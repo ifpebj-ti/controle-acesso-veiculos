@@ -1,4 +1,4 @@
-# ADR 0007 — Observabilidade gerenciada pela OCI no piloto
+# ADR 0012 — Observabilidade gerenciada pela OCI no piloto
 
 - **Status:** aceita como direção técnica; provisionamento condicionado ao plano e ao custo
 - **Data:** 26/10/2026

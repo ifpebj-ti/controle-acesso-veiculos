@@ -183,7 +183,7 @@ confirme:
 
 ## Observabilidade opcional
 
-A fundação aprovada na ADR 0007 permanece desabilitada por padrão. Para incluí-la
+A fundação aprovada na ADR 0012 permanece desabilitada por padrão. Para incluí-la
 no plano, defina `enable_observability = true` somente no OCI Resource Manager ou em
 um `terraform.tfvars` local ignorado. O plano cria:
 

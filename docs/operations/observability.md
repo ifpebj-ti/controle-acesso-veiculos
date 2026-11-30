@@ -3,7 +3,7 @@
 **Rastreabilidade:** Issue #102
 
 **Decisão em avaliação:**
-[ADR 0007 — observabilidade gerenciada pela OCI no piloto](../architecture/decisions/0007-oci-native-pilot-observability.md),
+[ADR 0012 — observabilidade gerenciada pela OCI no piloto](../architecture/decisions/0012-oci-native-pilot-observability.md),
 vinculada à Issue #500.
 
 ## Estado
