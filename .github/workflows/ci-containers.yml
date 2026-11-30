@@ -34,6 +34,10 @@ concurrency:
   group: containers-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Use official sources in order; a transient registry failure can fall back.
+  TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2
+
 jobs:
   build-and-scan:
     name: Build and scan ${{ matrix.image }} (${{ matrix.platform }})
