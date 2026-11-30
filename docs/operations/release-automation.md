@@ -5,7 +5,7 @@
 O ciclo publicou 0.5.0 na execução 44234320324, fonte eaccd72, e a promoção
 foi registrada separadamente na #686. O ajuste #763 acrescenta notas resumidas
 revisáveis, comandos de instalação e conferência de manifests antes da publicação.
-Esse ajuste é candidato até revisão/merge e não modifica a release 0.5.0.
+O ajuste foi incorporado pelo PR #770. A release 0.5.0 mantém suas notas originais.
 Não há deploy automático à Oracle, novo PAT, token duradouro ou merge por agente.
 
 ## Fluxo
