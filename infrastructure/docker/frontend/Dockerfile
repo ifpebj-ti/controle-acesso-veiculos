@@ -3,7 +3,9 @@ WORKDIR /app
 COPY src/frontend/package*.json src/frontend/.npmrc ./
 RUN npm ci
 COPY src/frontend/ .
-RUN npm run build
+# The same CI-validated build argument also provides the public release label.
+ARG IMAGE_VERSION=dev
+RUN VITE_APP_VERSION="$IMAGE_VERSION" npm run build
 
 FROM ghcr.io/nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:04c98c78c1de60ddeada00d7d2207dcd146ecd07b61b9941c9a5799cfb258d28 AS final
 # Local builds are explicitly unidentified; CI supplies validated application metadata.
