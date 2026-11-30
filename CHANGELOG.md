@@ -8,6 +8,15 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-30
+
+### Changed
+
+- Pin the official unprivileged Nginx 1.30.8 Alpine Slim image by manifest
+  digest for AMD64 and ARM64 (#792).
+- Generate backend line and branch coverage badges from successful default
+  branch runs and surface them in the repository README (#794, #776).
+
 ### Fixed
 
 - Align edge Referrer-Policy with no-referrer and reject missing, divergent or duplicate effective headers in the HTTP smoke verification (Refs #772).
