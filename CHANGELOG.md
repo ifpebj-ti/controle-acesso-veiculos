@@ -14,6 +14,18 @@ from its first published release.
   summary/history date controls and stack the entry event action without
   compressing its description; preserve desktop context, themes, focus and
   existing form/filter behavior (Refs #762).
+
+## [0.5.1] - 2026-11-30
+
+### Changed
+
+- Pin the official unprivileged Nginx 1.30.8 Alpine Slim image by manifest
+  digest for AMD64 and ARM64 (#792).
+- Generate backend line and branch coverage badges from successful default
+  branch runs and surface them in the repository README (#794, #776).
+
+### Fixed
+
 - Align edge Referrer-Policy with no-referrer and reject missing, divergent or duplicate effective headers in the HTTP smoke verification (Refs #772).
 - Clarify controlled security-fixture path concatenation with Path.Join while preserving negative cases and protective application catches (Refs #771).
 - Preserve concise, reviewed Technical MVP release notes with both Docker
@@ -71,6 +83,9 @@ from its first published release.
   responses and expiry states; scheduling, renewal and alert delivery remain
   operational work (#556).
 
+- Audited access correction requests with immutable snapshots, scoped queries,
+  independent decisions and transactional approval/audit (#451).
+
 ### Changed
 
 - Refresh the .NET 10 authentication/EF packages, OpenTelemetry, QuestPDF and
@@ -89,6 +104,9 @@ from its first published release.
   administrative action without changing authentication behavior.
 
 ### Fixed
+
+- Preserve the original exit author after descriptive corrections, using
+  unambiguous closure audit evidence for legacy attribution (#609).
 
 - Isolate the history pagination test from another driver's use of the same
   vehicle while preserving partial-plate, order and exact-total assertions
