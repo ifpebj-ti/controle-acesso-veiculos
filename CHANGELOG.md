@@ -14,6 +14,8 @@ from its first published release.
   spacing instead of distributing empty space across tall screens; preserve
   authentication and existing focus indicators (Refs #768).
 
+- Align edge Referrer-Policy with no-referrer and reject missing, divergent or duplicate effective headers in the HTTP smoke verification (Refs #772).
+- Clarify controlled security-fixture path concatenation with Path.Join while preserving negative cases and protective application catches (Refs #771).
 - Preserve concise, reviewed Technical MVP release notes with both Docker
   commands, verified semantic/source manifest digests, architecture checks and
   explicit pending/deployment limits; protect existing published releases
