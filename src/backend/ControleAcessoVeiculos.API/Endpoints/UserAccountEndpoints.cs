@@ -14,7 +14,9 @@ public static class UserAccountEndpoints
 
         group.MapGet(string.Empty, SearchAsync)
             .WithName("SearchUsers")
-            .WithSummary("Consulta contas de usuário");
+            .WithSummary("Consulta contas de usuário")
+            .Produces<UserAccountPageResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest);
         group.MapPost(string.Empty, CreateAsync)
             .WithName("CreateUser")
             .WithSummary("Cria uma conta com credencial temporária");
@@ -24,6 +26,17 @@ public static class UserAccountEndpoints
         group.MapPost("/{id:int}/reactivation", ReactivateAsync)
             .WithName("ReactivateUser")
             .WithSummary("Reativa uma conta de usuário");
+        group.MapPost("/{id:int}/reactivation-with-reset", ReactivateWithResetAsync)
+            .RequireRateLimiting(ApiRateLimiting.PasswordChangePolicy)
+            .WithName("ReactivateLocalUserWithCredential")
+            .WithSummary("Reativa uma conta local com nova credencial temporária")
+            .Produces<TemporaryCredentialResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status429TooManyRequests);
         group.MapPost("/{id:int}/temporary-credential", ResetCredentialAsync)
             .RequireRateLimiting(ApiRateLimiting.PasswordChangePolicy)
             .WithName("ResetUserCredential")
@@ -59,9 +72,30 @@ public static class UserAccountEndpoints
                 request.PageSize),
             cancellationToken);
 
-        return result.Status == SearchUserAccountsStatus.Success
-            ? Results.Ok(result.Result)
-            : Results.ValidationProblem(result.Errors);
+        if (result.Status != SearchUserAccountsStatus.Success)
+        {
+            return Results.ValidationProblem(result.Errors);
+        }
+
+        var page = result.Result!;
+        return Results.Ok(new UserAccountPageResponse(
+            page.Items.Select(account => new UserAccountResponse(
+                account.Id,
+                account.Name,
+                account.Email,
+                account.ProfileName,
+                account.Active,
+                account.CreatedAtUtc,
+                account.UpdatedAtUtc,
+                account.LockedUntilUtc,
+                account.RequiresPasswordChange,
+                account.TemporaryCredentialExpiresAtUtc,
+                account.AuthenticationMethod.ToString(),
+                account.ExternalIdentityLinked)).ToArray(),
+            page.Page,
+            page.PageSize,
+            page.TotalCount,
+            page.TotalPages));
     }
 
     private static async Task<IResult> CreateAsync(
@@ -160,6 +194,40 @@ public static class UserAccountEndpoints
         };
     }
 
+    private static async Task<IResult> ReactivateWithResetAsync(
+        int id, AdministrativeCredentialResetRequest request, HttpContext httpContext,
+        UserAccountReactivationService service, CancellationToken cancellationToken)
+    {
+        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId))
+            return Results.Unauthorized();
+
+        var result = await service.ReactivateAsync(id, actorUserId, request.Reason, cancellationToken);
+        if (result.Status == AdministrativeCredentialResetStatus.Success)
+        {
+            httpContext.Response.Headers.CacheControl = "no-store";
+            httpContext.Response.Headers.Pragma = "no-cache";
+            return Results.Ok(new TemporaryCredentialResponse(
+                result.TemporaryCredential!, result.TemporaryCredentialExpiresAtUtc!.Value));
+        }
+        return result.Status switch
+        {
+            AdministrativeCredentialResetStatus.NotFound => Results.NotFound(),
+            AdministrativeCredentialResetStatus.AlreadyActive => Results.Conflict(new
+            {
+                Message = "A conta já está ativa. Use a redefinição administrativa se necessário."
+            }),
+            AdministrativeCredentialResetStatus.SelfReset => Results.Conflict(new
+            {
+                Message = "Não é permitido reativar a própria conta."
+            }),
+            AdministrativeCredentialResetStatus.ExternalAuthentication => Results.Conflict(new
+            {
+                Message = "A conta Google deve usar a reativação sem credencial local."
+            }),
+            _ => Results.ValidationProblem(result.Errors)
+        };
+    }
+
     private static Task<IResult> DeactivateAsync(
         int id,
         HttpContext httpContext,
@@ -253,6 +321,11 @@ public static class UserAccountEndpoints
 
         return result.Status switch
         {
+            ChangeUserAccountStateStatus.CredentialResetRequired => Results.Conflict(new
+            {
+                Code = "local_reactivation_requires_credential_reset",
+                Message = "A reativação de conta local exige recuperação com nova credencial temporária."
+            }),
             ChangeUserAccountStateStatus.Success => Results.NoContent(),
             ChangeUserAccountStateStatus.NotFound => Results.NotFound(new
             {
@@ -277,6 +350,27 @@ public static class UserAccountEndpoints
         };
     }
 }
+
+public sealed record UserAccountResponse(
+    int Id,
+    string Name,
+    string Email,
+    string ProfileName,
+    bool Active,
+    DateTime CreatedAtUtc,
+    DateTime? UpdatedAtUtc,
+    DateTime? LockedUntilUtc,
+    bool RequiresPasswordChange,
+    DateTime? TemporaryCredentialExpiresAtUtc,
+    string AuthenticationMethod,
+    bool ExternalIdentityLinked);
+
+public sealed record UserAccountPageResponse(
+    IReadOnlyList<UserAccountResponse> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages);
 
 public sealed record SearchUserAccountsRequest(
     string? Search = null,

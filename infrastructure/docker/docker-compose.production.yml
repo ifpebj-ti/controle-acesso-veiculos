@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:${DEPLOYMENT_VERSION:?Defina DEPLOYMENT_VERSION com uma versao publicada, por exemplo 0.4.0}
+    image: ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:${DEPLOYMENT_VERSION:?Defina DEPLOYMENT_VERSION com uma versao publicada, por exemplo 0.5.0}
     pull_policy: always
     ports:
       - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8080}:8080"
@@ -31,11 +31,14 @@ services:
       - edge
 
   backend:
-    image: ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:${DEPLOYMENT_VERSION:?Defina DEPLOYMENT_VERSION com uma versao publicada, por exemplo 0.4.0}
+    image: ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:${DEPLOYMENT_VERSION:?Defina DEPLOYMENT_VERSION com uma versao publicada, por exemplo 0.5.0}
     pull_policy: always
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
+      # O backend nao possui porta publica: somente o proxy da rede edge pode
+      # alcanca-lo e sobrescreve X-Forwarded-For/X-Forwarded-Proto.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       AllowedHosts: ${ALLOWED_HOSTS:?Defina ALLOWED_HOSTS com o host publico da aplicacao}
       ConnectionStrings__DefaultConnectionFile: /run/secrets/database-connection
       Authentication__Jwt__SigningKeyFile: /run/secrets/jwt-signing-key
