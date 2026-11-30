@@ -121,7 +121,8 @@ public sealed class AccessCorrectionReviewServiceTests
         public SubmitAccessCorrectionCommand? Command { get; private set; }
         public (int RecordId, int ActorId, DateTime NowUtc, CancellationToken Token)? SubmissionContext { get; private set; }
         public (int RequestId, StatusSolicitacaoCorrecao Status, string Reason, int ActorId, DateTime NowUtc, CancellationToken Token)?
-            Decision { get; private set; }
+            Decision
+        { get; private set; }
 
         public Task<AccessCorrectionOperationResult> SubmitAsync(int accessRecordId, SubmitAccessCorrectionCommand command,
             int actorId, DateTime nowUtc, CancellationToken cancellationToken)
