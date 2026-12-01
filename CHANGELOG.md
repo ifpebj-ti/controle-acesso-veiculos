@@ -10,10 +10,21 @@ from its first published release.
 
 ### Added
 
+- Shared application footer with optional public build-version metadata and an
+  explicit unavailable-version fallback, without inferring the deployed release
+  from package placeholders or GitHub (Refs #782).
+
 - Audited access correction requests with immutable snapshots, scoped queries,
   independent decisions and transactional approval/audit (#451).
 
 ### Fixed
+
+- Focus callback errors after the login message mounts, without interrupting
+  administrative input or moving focus to the initial Google action (Refs #786).
+
+- Group login guidance, Google action and administrative access with bounded
+  spacing instead of distributing empty space across tall screens; preserve
+  authentication and existing focus indicators (Refs #768).
 
 - Preserve the original exit author after descriptive corrections, using
   unambiguous closure audit evidence for legacy attribution (#609).
