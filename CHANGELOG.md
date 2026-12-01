@@ -10,6 +10,9 @@ from its first published release.
 
 ### Added
 
+- Optional first-access guide on the dashboard with links to existing tasks
+  for each profile (Refs #819).
+
 - Shared application footer with optional public build-version metadata and an
   explicit unavailable-version fallback, without inferring the deployed release
   from package placeholders or GitHub (Refs #782).
