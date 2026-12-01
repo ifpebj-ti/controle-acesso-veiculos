@@ -7,7 +7,7 @@ obrigatória ausente. Este levantamento complementa a
 [matriz consolidada de 17 critérios](unit-2-readiness.md). Os totais das duas
 réguas não são diretamente comparáveis.
 
-**Resumo:** 17 atendidos, 15 parciais e 3 pendentes.
+**Resumo:** 18 atendidos, 14 parciais e 3 pendentes. Com peso de 0,5 para parcial, o índice é 71,4%.
 
 Fonte do código verificada: main 71336b4. Release publicada: v0.5.1. O
 frontend público servia o bundle identificado na implantação 0.5.0, com login
@@ -56,9 +56,9 @@ de etapas distintas.
 | Aplicação conteinerizada na VM                  | Atendido | [Implantação com Compose](release-050-rollout-2026-11-18.md) e imagens fixadas por digest.                                                                                             |
 | Plataforma de gerenciamento disponível          | Pendente | [#501][501]; guia preparado, plataforma disponível aos operadores ainda sem comprovação.                                                                                               |
 | Guia de deploy concluído e atualizado           | Atendido | [Guia de deploy versionado](../operations/versioned-container-deployment.md), [notas da v0.5.1][releases] e [roteiro de recuperação](../operations/homologation-recovery-exercise.md). |
-| Observabilidade com métricas básicas disponível | Parcial  | Instrumentação prevista; confirmar painel e coleta na OCI na [#500][500].                                                                                                              |
-| Logs da aplicação disponíveis                   | Parcial  | Compose configura logs com rotação. Falta comprovar consulta e retenção pelos operadores no ambiente da avaliação.                                                                     |
-| Traces disponíveis                              | Pendente | Confirmar traço completo consultável na OCI na [#500][500].                                                                                                                            |
+| Observabilidade com métricas básicas disponível | Atendido | OCI Monitoring retornou 7 amostras de CPU e 7 de memória, com último ponto às 15h45 de 01/12 (Brasília). Métricas da aplicação e alertas seguem na [#500][500].                        |
+| Logs da aplicação disponíveis                   | Parcial  | Compose configura rotação. A consulta OCI encontrou log de WAF habilitado, sem coleta de stdout da aplicação comprovada.                                                               |
+| Traces disponíveis                              | Pendente | A consulta no compartimento não retornou domínio APM. Confirmar ingestão de traços e consulta na [#500][500].                                                                          |
 | Teste de carga com k6 executado                 | Parcial  | [Ensaio local](k6-local-baseline-2026-11-13.md) com 975 requisições. Medição na OCI em [#502][502].                                                                                    |
 | Análise básica de gargalos realizada            | Parcial  | O ensaio local tem métricas; falta correlacionar desempenho e recursos no ambiente público.                                                                                            |
 | Sugestões de melhoria registradas               | Atendido | [Revisão arquitetural e roteiro](architecture-and-homologation-2026-11-30.md) e issues vinculadas.                                                                                     |

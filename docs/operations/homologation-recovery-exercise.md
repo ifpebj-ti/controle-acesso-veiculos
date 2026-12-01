@@ -28,6 +28,22 @@ do exercício é distinta da política institucional da [#30][30] e do PITR da
   arquivadas. Pré-carregar imagens no destino antes do cronômetro, registrando
   esse preparo para que a medição possa ser interpretada.
 
+## Entrega ao segundo operador
+
+- Conceder acesso individual ao destino protegido e confirmar que o segundo
+  operador consegue recuperar artefatos, inventário e configurações mesmo
+  durante indisponibilidade do computador do primeiro operador. O arquivo
+  criptografado pela conta do Windows permanece como cópia individual.
+- Em destino Linux, preservar a propriedade e as permissões dos arquivos de
+  configuração sensível, PFX e chaveiro conforme o
+  [guia de deploy](versioned-container-deployment.md). Conferir a leitura pelo
+  UID efetivo do backend. Montagens de teste vindas do Windows podem representar
+  permissões mais amplas do que os arquivos Linux e impedir a inicialização.
+- Confirmar os acessos administrativos à OCI e ao DNS separadamente. Se a
+  homologação depender da mesma tenancy ou região indisponível no exercício,
+  acionar o destino independente já combinado e validar o acesso controlado
+  antes de promover um endereço público.
+
 ## Janela de 60 minutos
 
 | Minutos desde T0 | Ação                                                                                                                                                                                                                                                                                                                                                        |
@@ -78,6 +94,26 @@ em repositório alternativo depende da autorização do proprietário.
   recuperável das configurações e segredos, a recuperação completa da aplicação
   em destino independente, os testes autenticados e a medição integral de
   RTO/RPO. Os 4,60 segundos medem exclusivamente o banco neste ensaio.
+
+## Ensaio integrado local de 01/12
+
+A equipe técnica remontou a pilha 0.5.0 a partir do código extraído do bundle e
+das imagens AMD64 disponíveis no Docker local. A origem e o destino eram
+projetos Compose distintos, com portas em loopback e bancos fictícios.
+A preparação incluiu as migrations da tag, a criação de fixtures e um dump
+com SHA-256. Esses passos ficaram fora do cronômetro de recuperação.
+
+Com a origem parada, o destino levou **24,78 segundos** do início da recuperação
+até a validação. Nesse intervalo foram iniciados PostgreSQL, backend e frontend
+em volumes novos, com as imagens locais e sem pull. O dump foi restaurado.
+Passaram a página de login HTTP 200, a prontidão da API, a autenticação
+administrativa local, a consulta com a mesma contagem de três registros e a
+gravação de uma entrada fictícia, confirmada em nova consulta. As duas pilhas
+foram paradas ao final.
+
+O ensaio local não inclui falha de região, provisionamento da VM, DNS, TLS
+público, login Google ou abertura de backup por outro operador. A meta de 60
+minutos do exercício e a perda real de dados seguem pendentes na [#815][815].
 
 ## Registro mínimo do exercício
 
