@@ -1,7 +1,8 @@
 # Revisão auditada de correções de acesso
 
-**Rastreabilidade:** #451 / PR #607, ADR 0007. Estado: candidato de backend,
-sem implantação ou aceite da interface. Não é fluxo de contingência em papel.
+**Rastreabilidade:** #451 / PR #607, ADR 0007. Backend incorporado à main pelo #607.
+Interface #613, validação integrada e implantação pendentes. O fluxo de papel
+tem processo próprio.
 
 ## Regra operacional
 
@@ -116,4 +117,7 @@ backup verificável, revisar/aplicar as duas migrations em janela controlada e p
 imagens versionadas compatíveis. O banco de homologação ainda permanece intacto.
 Downgrade remove a nova tabela e a coluna dedicada de autoria: testar somente em banco descartável; após uso
 real, planejar restauração/compatibilidade sem apagar solicitações existentes.
-Manter #607 draft/Refs #451 enquanto integração e critérios restantes faltarem.
+A versão 0.5.1 foi publicada de uma fonte anterior ao #607. Qualquer versão que
+inclua esse backend precisa de interface compatível e revisão do plano de migrations.
+O deploy deve conferir explicitamente `AccessCorrections__RequireApproval`, que
+é verdadeiro por padrão e controla a disponibilidade da correção direta legada.
