@@ -10,6 +10,9 @@ from its first published release.
 
 ### Added
 
+- Show a warning to gatehouse operators when a motorcycle taxi remains checked
+  in for at least ten minutes (Refs #820).
+
 - Shared application footer with optional public build-version metadata and an
   explicit unavailable-version fallback, without inferring the deployed release
   from package placeholders or GitHub (Refs #782).
