@@ -15,7 +15,7 @@ IFPE — Campus Belo Jardim.
 
 [Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki) ·
 [Documentação](#documentação) ·
-[Release atual](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.5.0) ·
+[Release atual](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.5.1) ·
 [Issues](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues)
 
 </div>
@@ -63,7 +63,8 @@ correção de isolamento dos testes #757 e as dependências #738/#739 foram
 incorporadas. A interface de papel (#712) e a confirmação de exportação PDF
 por identidade Google (#699) continuam pendentes.
 
-A release técnica `v0.5.0` está publicada e foi promovida à homologação em
+A release publicada é `v0.5.1`. Em 30/11, a homologação ainda servia o frontend da `0.5.0`.
+A `v0.5.0` foi promovida à homologação em
 18/11, fonte `eaccd72`, com frontend/backend versionados e 23 migrations.
 Backup restaurado em banco separado, configuração protegida e rollback foram
 conferidos; 46 verificações HTTPS da API e a conferência HTTP do frontend passaram.
@@ -84,8 +85,8 @@ e aplica piso de 70% às linhas escritas à mão. A
 [execução da main `fccc58b`](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/44353086524)
 mediu 93,67% nesse recorte. O relatório Cobertura mesclado mediu 87,25% de
 ramificações, incluindo código gerado. Cada candidato mantém sua medição própria. O [ciclo de releases](docs/operations/release-automation.md)
-prepara changelog, tag e publicação após os gates das imagens. A release publicada
-é `v0.5.0`, promovida na #686; #713 registra a preparação incorporada.
+prepara changelog, tag e publicação após os gates das imagens. A `v0.5.1` foi
+preparada no #802; a promoção de homologação da `v0.5.0` está registrada na #686.
 
 ## Arquitetura
 
@@ -199,28 +200,28 @@ docker compose down
 
 ## Imagens versionadas
 
-A release técnica publicada é `v0.5.0`. Os comandos pedidos para consumo humano
+A release técnica publicada é `v0.5.1`. Os comandos para consumo humano
 e para o Compose de implantação são:
 
 ```bash
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.5.0
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.5.0
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.5.1
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.5.1
 ```
 
 As duas tags foram verificadas como manifestos para `linux/amd64` e
-`linux/arm64`. Elas representam a release publicada em 18 de novembro de 2026,
-não atualizações posteriores da branch `main`.
+`linux/arm64`. Elas representam a release publicada em 30 de novembro de 2026,
+a partir de `b97a801`. Alterações posteriores da `main` aguardam outra release.
 
-| Componente | Digest verificado da release `0.5.0`                                      |
+| Componente | Digest verificado da release `0.5.1`                                      |
 | ---------- | ------------------------------------------------------------------------- |
-| Backend    | `sha256:1534ee794f47772299d85f396257f9e7043ba0151678fdb72fbb1a4397abb2f8` |
-| Frontend   | `sha256:805b4585ef3568f9b797ece0cf784b6db0500da4e11812498752609758e973c8` |
+| Backend    | `sha256:56304bb94022aa9d1832058e147d5753bebe137b1e11f0e3055992113ec17177` |
+| Frontend   | `sha256:712fed8788e776bc1da7fb1ee2909ae166858b4e02d1c7d307099aa258922e67` |
 
 ### Qual referência usar
 
 | Referência       | Uso                                 | Exemplo            |
 | ---------------- | ----------------------------------- | ------------------ |
-| versão semântica | implantação de uma release revisada | `:0.5.0`           |
+| versão semântica | implantação de uma release revisada | `:0.5.1`           |
 | commit           | rastreabilidade técnica da CI       | `:sha-<commit>`    |
 | digest           | fixação criptográfica exata         | `@sha256:<digest>` |
 
@@ -267,7 +268,7 @@ partir da primeira release publicada:
 - `MINOR`: funcionalidade compatível adicionada;
 - `PATCH`: correção compatível.
 
-`v0.5.0` e as imagens `0.5.0` são imutáveis por política. Mudanças posteriores
+As tags Git de release e as tags semânticas das imagens são imutáveis por política. Mudanças posteriores
 ficam em [`Unreleased`](CHANGELOG.md#unreleased) até um Pull Request próprio de
 release revisar o changelog, escolher a versão e criar a tag Git. Releases
 anteriores, incluindo `v0.2.0`, permanecem disponíveis como histórico imutável.
@@ -378,9 +379,9 @@ Containers:
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml config --quiet
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.5.0
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.5.1
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.5.0
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.5.1
 ```
 
 ## Estrutura do repositório
