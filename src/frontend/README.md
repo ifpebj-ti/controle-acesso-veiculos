@@ -31,6 +31,12 @@ Validação local não comprova a versão hospedada ou uma implantação.
 
 ## Fundação visual
 
+O retorno de callback com erro (Refs #786) direciona o foco após a mensagem estar
+montada. A descoberta de provedores não reposiciona o foco na ação inicial depois
+desse erro. Se a pessoa já iniciou a digitação no formulário administrativo, a
+mensagem continua anunciada por `role="alert"`, preservando o campo em foco. O
+ajuste não altera sessão, contrato, autorização ou navegação do provedor.
+
 A proposta de composição da Issue #768 agrupa orientação, Google e acesso
 administrativo por espaçamentos definidos, sem distribuir os vazios conforme a
 altura da janela. Mantém o contorno aprovado do botão, uma divisão para o acesso

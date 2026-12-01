@@ -19,6 +19,9 @@ from its first published release.
 
 ### Fixed
 
+- Focus callback errors after the login message mounts, without interrupting
+  administrative input or moving focus to the initial Google action (Refs #786).
+
 - Group login guidance, Google action and administrative access with bounded
   spacing instead of distributing empty space across tall screens; preserve
   authentication and existing focus indicators (Refs #768).
