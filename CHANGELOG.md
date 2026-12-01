@@ -10,6 +10,10 @@ from its first published release.
 
 ### Added
 
+- Shared application footer with optional public build-version metadata and an
+  explicit unavailable-version fallback, without inferring the deployed release
+  from package placeholders or GitHub (Refs #782).
+
 - Audited access correction requests with immutable snapshots, scoped queries,
   independent decisions and transactional approval/audit (#451).
 
