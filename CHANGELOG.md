@@ -8,11 +8,19 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Audited access correction requests with immutable snapshots, scoped queries,
+  independent decisions and transactional approval/audit (#451).
+
 ### Fixed
 
 - Group login guidance, Google action and administrative access with bounded
   spacing instead of distributing empty space across tall screens; preserve
   authentication and existing focus indicators (Refs #768).
+
+- Preserve the original exit author after descriptive corrections, using
+  unambiguous closure audit evidence for legacy attribution (#609).
 
 ## [0.5.1] - 2026-11-30
 
@@ -82,9 +90,6 @@ from its first published release.
   responses and expiry states; scheduling, renewal and alert delivery remain
   operational work (#556).
 
-- Audited access correction requests with immutable snapshots, scoped queries,
-  independent decisions and transactional approval/audit (#451).
-
 ### Changed
 
 - Refresh the .NET 10 authentication/EF packages, OpenTelemetry, QuestPDF and
@@ -103,9 +108,6 @@ from its first published release.
   administrative action without changing authentication behavior.
 
 ### Fixed
-
-- Preserve the original exit author after descriptive corrections, using
-  unambiguous closure audit evidence for legacy attribution (#609).
 
 - Isolate the history pagination test from another driver's use of the same
   vehicle while preserving partial-plate, order and exact-total assertions
