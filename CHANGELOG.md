@@ -19,6 +19,10 @@ from its first published release.
 
 ### Fixed
 
+- Group login guidance, Google action and administrative access with bounded
+  spacing instead of distributing empty space across tall screens; preserve
+  authentication and existing focus indicators (Refs #768).
+
 - Preserve the original exit author after descriptive corrections, using
   unambiguous closure audit evidence for legacy attribution (#609).
 
