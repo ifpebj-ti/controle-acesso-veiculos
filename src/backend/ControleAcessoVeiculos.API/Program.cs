@@ -309,6 +309,10 @@ builder.Services.AddAuthorizationBuilder()
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
+    .AddPolicy(AuthorizationPolicies.RegisterGeneralAccessEntry, policy => policy.RequireRole(
+        ProfileNames.Doorman,
+        ProfileNames.SecurityGuard,
+        ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ReviewAccessRecords, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,

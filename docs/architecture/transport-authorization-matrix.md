@@ -9,22 +9,30 @@ A política `ManageUsers` protege todas essas operações no servidor.
 
 ## Matriz da API na main
 
-| Função                                                          | Porteiro e Vigilante       | Transporte           | Administrador |
-| --------------------------------------------------------------- | -------------------------- | -------------------- | ------------- |
-| Registrar entrada, saída e encerramento excepcional justificado | Sim                        | Sim                  | Sim           |
-| Consultar acessos e resumo operacional                          | Sim                        | Sim                  | Sim           |
-| Correção descritiva vigente com auditoria                       | Sim                        | Sim                  | Sim           |
-| Consultar catálogos da frota, motoristas e eventos              | Sim                        | Sim                  | Sim           |
-| Manter frota, motoristas, eventos e pré-cadastros               | Não                        | Sim                  | Sim           |
-| Consultar utilizações e relatórios administrativos              | Conforme fluxo operacional | Sim                  | Sim           |
-| Consultar trilha de auditoria                                   | Não                        | Sim                  | Sim           |
-| Criar ou gerenciar contas, perfis e credenciais                 | Não                        | Não                  | Sim           |
-| Exportar PDF com confirmação de senha local válida              | Não                        | Conta local elegível | Sim           |
-| Exportar PDF pela conta Google                                  | Não                        | Pendente #699        | Não se aplica |
+| Função                                                 | Porteiro e Vigilante       | Transporte           | Administrador |
+| ------------------------------------------------------ | -------------------------- | -------------------- | ------------- |
+| Registrar entrada geral (ajuste candidato #823)        | Sim                        | Não                  | Sim           |
+| Registrar saída e encerramento excepcional justificado | Sim                        | Sim                  | Sim           |
+| Consultar acessos e resumo operacional                 | Sim                        | Sim                  | Sim           |
+| Correção descritiva vigente com auditoria              | Sim                        | Sim                  | Sim           |
+| Consultar catálogos da frota, motoristas e eventos     | Sim                        | Sim                  | Sim           |
+| Manter frota, motoristas, eventos e pré-cadastros      | Não                        | Sim                  | Sim           |
+| Consultar utilizações e relatórios administrativos     | Conforme fluxo operacional | Sim                  | Sim           |
+| Consultar trilha de auditoria                          | Não                        | Sim                  | Sim           |
+| Criar ou gerenciar contas, perfis e credenciais        | Não                        | Não                  | Sim           |
+| Exportar PDF com confirmação de senha local válida     | Não                        | Conta local elegível | Sim           |
+| Exportar PDF pela conta Google                         | Não                        | Pendente #699        | Não se aplica |
 
 O pré-cadastro foi incorporado pelo #695. O fluxo novo de proposta e revisão de correção
 continua nos candidatos #607/#613. A matriz descreve permissões da API na main `8b61ccd`. A integração dos controles
 de navegação e ações do frontend é acompanhada no #705/#703.
+
+## Ajuste candidato de entrada geral — #823
+
+A política de registro de entrada protege exclusivamente
+`POST /access-records/entries`. Setor de Transporte continua autorizado a
+consultar `GET /access-records/open` e registrar saída pela política compartilhada.
+A interface e o roteiro da #162 aguardam validação da composição identificada.
 
 ## Confirmação da exportação
 
