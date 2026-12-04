@@ -11,23 +11,12 @@ public sealed class DatabaseReadinessHealthCheck(IServiceScopeFactory scopeFacto
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<ControleAcessoVeiculosDbContext>();
 
-            return await dbContext.Database.CanConnectAsync(cancellationToken)
-                ? HealthCheckResult.Healthy()
-                : HealthCheckResult.Unhealthy("Database is unavailable.");
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            return HealthCheckResult.Unhealthy("Database is unavailable.");
-        }
+        return await dbContext.Database.CanConnectAsync(cancellationToken)
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy("Database is unavailable.");
     }
 }
