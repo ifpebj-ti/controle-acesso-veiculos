@@ -22,6 +22,11 @@ from its first published release.
 
 ### Fixed
 
+- Keep the operational overview in normal flow on mobile/tablet, constrain native
+  summary/history date controls and stack the entry event action without
+  compressing its description; preserve desktop context, themes, focus and
+  existing form/filter behavior (Refs #762).
+
 - Focus callback errors after the login message mounts, without interrupting
   administrative input or moving focus to the initial Google action (Refs #786).
 
