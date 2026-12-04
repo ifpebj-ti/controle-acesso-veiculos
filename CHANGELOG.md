@@ -32,6 +32,14 @@ from its first published release.
 - Preserve the original exit author after descriptive corrections, using
   unambiguous closure audit evidence for legacy attribution (#609).
 
+### Audit presentation ? Refs #638
+
+- Present administrative audit summaries and known account-state fields in
+  Portuguese using canonical structured data, keeping free descriptions and
+  unknown values available in explicit original-data disclosures.
+- Keep long audit descriptions and JSON inside responsive cards, with native
+  keyboard-operable disclosures and visible focus for scrollable original data.
+
 ## [0.5.1] - 2026-11-30
 
 ### Changed
