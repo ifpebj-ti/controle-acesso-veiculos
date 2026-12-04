@@ -1,6 +1,6 @@
 import { ApplicationVersion } from "./ApplicationFooter";
 import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import {
   canShowPasswordChange,
@@ -8,6 +8,8 @@ import {
   useAuthenticatedSession,
 } from "../../features/authentication";
 import { AppearanceSelector } from "../../features/appearance";
+import { MotorcycleTaxiMonitor } from "../../features/access-records/components/MotorcycleTaxiAlert";
+import { monitorsMotorcycleTaxis } from "../../features/access-records/model/motorcycleTaxiMonitoring";
 import {
   FullscreenControl,
   FullscreenInvitation,
@@ -217,7 +219,8 @@ function StandardAppLayout({
 }: {
   fullscreen: FullscreenController;
 }) {
-  const { sessionNotice } = useAuthenticatedSession();
+  const { sessionNotice, user } = useAuthenticatedSession();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuDialogRef = useRef<HTMLElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -365,6 +368,10 @@ function StandardAppLayout({
               mantidos; verifique a conexão antes de continuar.
             </div>
           )}
+          {monitorsMotorcycleTaxis(user.profileName) &&
+            pathname.replace(/\/+$/, "") !== "/acessos/abertos" && (
+              <MotorcycleTaxiMonitor key={user.id} />
+            )}
           <FullscreenInvitation
             fullscreen={fullscreen}
             blocked={menuOpen || !!sessionNotice}
