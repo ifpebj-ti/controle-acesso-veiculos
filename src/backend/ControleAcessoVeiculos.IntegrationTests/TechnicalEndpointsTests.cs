@@ -3,8 +3,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
 using ControleAcessoVeiculos.Application.EventAuthorizations;
+using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
 
@@ -96,6 +99,25 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.NotNull(body);
         Assert.Equal("Unhealthy", body.Status);
+    }
+
+    [Fact]
+    public async Task ReadinessSanitizesUnexpectedDatabaseCheckFailure()
+    {
+        using var missingDatabaseFactory = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.RemoveAll<ControleAcessoVeiculosDbContext>()));
+        using var client = missingDatabaseFactory.CreateClient();
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var response = await client.GetAsync("/health/ready", cancellationToken);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var payload = json.RootElement;
+        Assert.Equal("Unhealthy", payload.GetProperty("status").GetString());
+        Assert.Equal(2, payload.EnumerateObject().Count());
+        Assert.True(payload.GetProperty("timestamp").TryGetDateTime(out _));
     }
 
     [Fact]
