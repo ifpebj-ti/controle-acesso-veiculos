@@ -119,12 +119,13 @@ minutos do exercício e a perda real de dados seguem pendentes na [#815][815].
 
 - Bundles novos do código e da Wiki foram restaurados em diretórios distintos
   e aprovados por fsck e comparação das referências. O snapshot contém a
-  main b1f8e8e e a Wiki 7873b26. Os metadados públicos e a configuração de
+  main a6b93b7 e a Wiki 7873b26. Os metadados públicos e a configuração de
   proteção da branch foram exportados para consulta.
 - O dump de 01/12, já restaurado isoladamente, recebeu uma cópia portátil
   protegida em CMS com AES-256-GCM. A descriptografia reproduziu o SHA-256 do
   dump de origem. Uma cópia capturada em 04/12 ainda depende de recuperar
-  o acesso administrativo à VM pelo Bastion.
+  o acesso administrativo à VM. Uma nova sessão SSH gerenciada foi criada
+  no Bastion, mas a conexão foi recusada antes de acessar o PostgreSQL.
 - A equipe escolheu disco externo criptografado para a cópia independente e
   confirmou Raíssa como segunda operadora. Transferência, custódia separada
   da chave e abertura em outro equipamento permanecem a confirmar.
