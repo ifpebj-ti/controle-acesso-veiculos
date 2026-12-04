@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ControleAcessoVeiculos.Domain.Enums;
 
 namespace ControleAcessoVeiculos.Application.AdministrativeReports;
@@ -228,7 +229,7 @@ public sealed class AdministrativeReportService(
         if (confirmation.Status != AdministrativeReportExportConfirmationStatus.Success ||
             string.IsNullOrWhiteSpace(confirmation.ActorName))
         {
-            await store.RecordExportAsync(
+            await store.TryRecordExportAsync(
                 actorUserId,
                 reportType,
                 from,
@@ -239,18 +240,47 @@ public sealed class AdministrativeReportService(
                 AdministrativeReportExportStatus.Unauthorized);
         }
 
+        var result = AdministrativeReportExportResult.Failure(
+            AdministrativeReportExportStatus.GenerationFailed);
+        var auditRecorded = false;
         try
         {
-            var (totalCount, items) = await load(criteria);
-            if (totalCount > MaximumExportRecords)
+            result = await PrepareExportAsync();
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
             {
-                await store.RecordExportAsync(
+                auditRecorded = await store.TryRecordExportAsync(
                     actorUserId,
                     reportType,
                     from,
                     to,
-                    false,
+                    result.Status == AdministrativeReportExportStatus.Success,
                     cancellationToken);
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return auditRecorded ? result : AdministrativeReportExportResult.Failure(
+            AdministrativeReportExportStatus.GenerationFailed);
+
+        async Task<AdministrativeReportExportResult> PrepareExportAsync()
+        {
+            int totalCount;
+            IReadOnlyList<TItem> items;
+            try
+            {
+                (totalCount, items) = await load(criteria);
+            }
+            catch (Exception exception) when (exception is DbException or TimeoutException)
+            {
+                return AdministrativeReportExportResult.Failure(
+                    AdministrativeReportExportStatus.GenerationFailed);
+            }
+
+            if (totalCount > MaximumExportRecords)
+            {
                 return AdministrativeReportExportResult.Failure(
                     AdministrativeReportExportStatus.TooLarge,
                     new Dictionary<string, string[]>
@@ -268,31 +298,17 @@ public sealed class AdministrativeReportService(
                 ["vehicleIdentification"] = Normalize(vehicleIdentification),
                 ["status"] = Normalize(status)
             };
-            var generated = render(items, totalCount, confirmation.ActorName, filters);
-            await store.RecordExportAsync(
-                actorUserId,
-                reportType,
-                from,
-                to,
-                true,
-                cancellationToken);
-            return AdministrativeReportExportResult.Success(generated);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            await store.RecordExportAsync(
-                actorUserId,
-                reportType,
-                from,
-                to,
-                false,
-                cancellationToken);
-            return AdministrativeReportExportResult.Failure(
-                AdministrativeReportExportStatus.GenerationFailed);
+
+            try
+            {
+                return AdministrativeReportExportResult.Success(
+                    render(items, totalCount, confirmation.ActorName, filters));
+            }
+            catch (AdministrativeReportRenderingException)
+            {
+                return AdministrativeReportExportResult.Failure(
+                    AdministrativeReportExportStatus.GenerationFailed);
+            }
         }
     }
 
