@@ -115,6 +115,28 @@ O ensaio local não inclui falha de região, provisionamento da VM, DNS, TLS
 público, login Google ou abertura de backup por outro operador. A meta de 60
 minutos do exercício e a perda real de dados seguem pendentes na [#815][815].
 
+## Preparação em 04/12
+
+- Bundles novos do código e da Wiki foram restaurados em diretórios distintos
+  e aprovados por fsck e comparação das referências. O snapshot contém a
+  main 16b2b46 e a Wiki 80531e7. Os metadados públicos e a configuração de
+  proteção da branch foram exportados para consulta.
+- O dump de 01/12, já restaurado isoladamente, recebeu uma cópia portátil
+  protegida em CMS com AES-256-GCM. A descriptografia reproduziu o SHA-256 do
+  dump de origem. Uma cópia capturada em 04/12 ainda depende de recuperar
+  o acesso administrativo à VM pelo Bastion.
+- A equipe escolheu disco externo criptografado para a cópia independente e
+  indicou Raíssa como segunda operadora. Transferência, custódia separada
+  da chave e abertura em outro equipamento permanecem a confirmar.
+- A verificação externa em 04/12 retornou TLS 1.3, prontidão HTTP 200 e 51 dias
+  completos até o vencimento do certificado. As consultas sem sessão para
+  usuários, auditoria e acessos em aberto retornaram HTTP 401.
+- No SHA 16b2b46, a CI de frontend, containers e CodeQL passou. As consultas
+  de Dependabot e Code Scanning retornaram zero alertas abertos. A main exige
+  aprovação, Quality Gate e base atualizada. Force-push e exclusão da branch
+  estão desabilitados. A aplicação das regras a administradores carece de
+  decisão operacional com os responsáveis pelo repositório.
+
 ## Registro mínimo do exercício
 
 | Campo        | Evidência a anotar                                                                           |
