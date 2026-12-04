@@ -1,6 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 
 export type IconName =
+  | "alert-triangle"
   | "ambulance"
   | "arrow-right"
   | "bus"
@@ -40,6 +41,9 @@ interface IconProps extends SVGProps<SVGSVGElement> {
 }
 
 const paths: Record<IconName, ReactNode> = {
+  "alert-triangle": (
+    <path d="M10.3 4.4a2 2 0 0 1 3.4 0l7.8 13.3a2 2 0 0 1-1.7 3H4.2a2 2 0 0 1-1.7-3L10.3 4.4ZM12 9v4m0 3.5h.01" />
+  ),
   maximize: <path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" />,
   minimize: <path d="M3 8h5V3M16 3v5h5M21 16h-5v5M8 21v-5H3" />,
   ambulance: (
