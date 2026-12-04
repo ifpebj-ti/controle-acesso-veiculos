@@ -78,6 +78,28 @@ Os três bloqueios de evidência mais imediatos são fechar o alerta crítico,
 preparar a recuperação de 60 minutos e comprovar a operação na OCI. O ensaio
 de recuperação tem critérios próprios na [#815][815].
 
+## Complemento de 04/12/2026
+
+**Estado atualizado:** 18 atendidos, 15 parciais e 2 pendentes. O índice passou
+de 71,4% para **72,9%** com a mesma régua. A tabela acima preserva a fotografia
+de 01/12.
+
+- **Sem vulnerabilidades críticas · Parcial.** A consulta de 04/12 retornou zero
+  alertas abertos em Dependabot e Code Scanning. Isso resolve a pendência dos
+  alertas da tabela de 01/12. O scan atualizado das imagens efetivamente
+  implantadas ainda deve ser associado à evidência deste item.
+- **Equipe sabe operar · Parcial.** Houve nova recuperação local em 21,18 s
+  com dados fictícios. Raíssa foi confirmada como segunda operadora. Faltam
+  abertura da cópia em outro equipamento e recuperação cronometrada na [#815][815].
+- **Rastreabilidade · Parcial.** O alerta visual de mototáxi tem
+  [história #820](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/820),
+  [PR #821 com testes e checks](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/821/checks)
+  e commit de integração b1f8e8e. A demonstração no ambiente atualizado ainda
+  precisa de registro.
+- **Pendências integrais.** Plataforma de gerenciamento disponível ([#501][501])
+  e traces disponíveis ([#500][500]). A coleta de logs da aplicação e o k6 em
+  homologação continuam parciais. O aceite dos quatro perfis segue na [#162][162].
+
 [main]: https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/
 [changelog]: ../../CHANGELOG.md
 [releases]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases

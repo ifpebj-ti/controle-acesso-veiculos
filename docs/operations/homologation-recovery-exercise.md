@@ -119,14 +119,14 @@ minutos do exercício e a perda real de dados seguem pendentes na [#815][815].
 
 - Bundles novos do código e da Wiki foram restaurados em diretórios distintos
   e aprovados por fsck e comparação das referências. O snapshot contém a
-  main 16b2b46 e a Wiki 80531e7. Os metadados públicos e a configuração de
+  main b1f8e8e e a Wiki 7873b26. Os metadados públicos e a configuração de
   proteção da branch foram exportados para consulta.
 - O dump de 01/12, já restaurado isoladamente, recebeu uma cópia portátil
   protegida em CMS com AES-256-GCM. A descriptografia reproduziu o SHA-256 do
   dump de origem. Uma cópia capturada em 04/12 ainda depende de recuperar
   o acesso administrativo à VM pelo Bastion.
 - A equipe escolheu disco externo criptografado para a cópia independente e
-  indicou Raíssa como segunda operadora. Transferência, custódia separada
+  confirmou Raíssa como segunda operadora. Transferência, custódia separada
   da chave e abertura em outro equipamento permanecem a confirmar.
 - A verificação externa em 04/12 retornou TLS 1.3, prontidão HTTP 200 e 51 dias
   completos até o vencimento do certificado. As consultas sem sessão para
@@ -136,6 +136,11 @@ minutos do exercício e a perda real de dados seguem pendentes na [#815][815].
   aprovação, Quality Gate e base atualizada. Force-push e exclusão da branch
   estão desabilitados. A aplicação das regras a administradores carece de
   decisão operacional com os responsáveis pelo repositório.
+
+Na repetição local de 04/12, a recuperação da release 0.5.0 concluiu em
+**21,18 segundos** com imagens previamente disponíveis e dump fictício. Passaram
+a prontidão, o login administrativo, a leitura dos três registros e a gravação
+com nova consulta. O teste não mede a recuperação independente nem o RPO da VM.
 
 ## Registro mínimo do exercício
 
