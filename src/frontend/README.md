@@ -2,6 +2,22 @@
 
 Frontend do sistema Controle de Acesso de Veículos do IFPE – Campus Belo Jardim.
 
+## Aviso de permanência de mototáxi
+
+Para Porteiro e Vigilante, o aviso da #820 aparece no topo da área autenticada
+quando a consulta de acessos em aberto confirma um Mototáxi com pelo menos
+dez minutos desde a entrada oficial. O cálculo usa o relógio do dispositivo
+para comparar esse horário e a lista é revalidada na aba visível a cada
+30 segundos ou ao atingir um prazo conhecido, o que acontecer primeiro.
+Ao retornar à aba, uma nova consulta confirma os dados. Em Acessos em aberto,
+o aviso reaproveita a leitura da página. Saídas confirmadas nessa página
+retiram o aviso correspondente e saídas de outra sessão aparecem na consulta
+seguinte. Falha na consulta sinaliza que os avisos não puderam ser confirmados.
+
+O aviso orienta a conferência da portaria. A saída continua sendo registrada
+pela operação normal. A regra de dez minutos aguarda validação com a portaria
+no ensaio da #162.
+
 ## Guia rápido na Visão geral
 
 O guia da #819 apresenta tarefas por perfil com os nomes e destinos do menu

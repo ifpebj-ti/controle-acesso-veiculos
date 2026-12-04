@@ -154,7 +154,8 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
         int page, int pageSize, CancellationToken cancellationToken)
     {
         var query = Visible(actorId, canReview);
-        if (status.HasValue) query = query.Where(x => x.Status == status.Value);
+        if (status is { } requestedStatus)
+            query = query.Where(x => x.Status == requestedStatus);
         var count = await query.CountAsync(cancellationToken);
         var items = await Project(query.OrderByDescending(x => x.SolicitadoEmUtc).ThenByDescending(x => x.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize))

@@ -10,6 +10,9 @@ from its first published release.
 
 ### Added
 
+- Show a warning to gatehouse operators when a motorcycle taxi remains checked
+  in for at least ten minutes (Refs #820).
+
 - Optional first-access guide on the dashboard with links to existing tasks
   for each profile (Refs #819).
 
