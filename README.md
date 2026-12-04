@@ -13,21 +13,17 @@ IFPE — Campus Belo Jardim.
 [![Release](https://img.shields.io/github/v/release/ifpebj-ti/controle-acesso-veiculos?display_name=tag)](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-[Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki) ·
-[Documentação](#documentação) ·
-[Release atual](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.5.1) ·
-[Issues](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues)
-
+[Homologação](https://dat.ernandescosta.me/login) ·
+[Executar com Docker](#início-rápido-com-docker) ·
+[Releases](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/latest) ·
+[Evidências acadêmicas](docs/validation/academic-delivery-index.md) ·
+[Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki)
 </div>
 
 > [!IMPORTANT]
-> O MVP técnico está integrado e pode ser demonstrado com dados fictícios. Ele
-> possui uma homologação técnica na OCI com borda HTTPS, WAF, origem privada
-> e certificado público confiável, validado pelo hostname temporário de
-> homologação. Gestão definitiva de segredos, renovação automática do certificado,
-> monitoramento operado, backup protegido, exercício de recuperação e homologação
-> formal permanecem pendentes. O ambiente ainda não está autorizado para operação
-> institucional.
+> A homologação técnica na OCI está disponível para demonstrações e testes com
+> dados fictícios. O aceite institucional e a liberação para operação no campus
+> continuam pendentes.
 
 ## Visão geral
 
@@ -49,44 +45,17 @@ cancelas e fluxo de pedestres não pertencem ao MVP atual.
 O estado confirmado, as hipóteses e as pendências estão na página
 [Status do Projeto](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Status-do-Projeto).
 
-## Estado em 18/11/2026
+## Código, release e homologação
 
-A main de referência `8089eb4` incorpora o pré-cadastro e as sugestões de entrada (#704), a
-navegação e as ações de negócio do Transporte (#705), a reativação de contas
-pela interface (#672) e os incrementos anteriores. Gestão de contas e concessão
-de perfis permanecem exclusivas do Administrador.
+| Etapa             | Referência                                                                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) reúne as alterações incorporadas, incluindo o alerta de permanência de mototáxi (#821). |
+| Release publicada | A [v0.5.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.5.1) disponibiliza imagens versionadas de frontend e backend.                        |
+| Homologação       | A última verificação registrou a interface da versão 0.5.0. Consulte o [registro da promoção](docs/validation/release-050-rollout-2026-11-18.md).                     |
 
-O backend de contingência em papel (#611) e a consulta de eventos com
-`status=all` (#745/#751) também estão incorporados. Os relatórios preservam os
-filtros próprios de cada tipo, compartilhando somente o período (#752). A
-correção de isolamento dos testes #757 e as dependências #738/#739 foram
-incorporadas. A interface de papel (#712) e a confirmação de exportação PDF
-por identidade Google (#699) continuam pendentes.
-
-A release publicada é `v0.5.1`. Em 30/11, a homologação ainda servia o frontend da `0.5.0`.
-A `v0.5.0` foi promovida à homologação em
-18/11, fonte `eaccd72`, com frontend/backend versionados e 23 migrations.
-Backup restaurado em banco separado, configuração protegida e rollback foram
-conferidos; 46 verificações HTTPS da API e a conferência HTTP do frontend passaram.
-As notas incluem os comandos Docker dos dois serviços. As evidências e limites
-estão no [registro da promoção](docs/validation/release-050-rollout-2026-11-18.md).
-A implantação continua explícita: um merge não atualiza automaticamente a VM.
-Isso não declara autorização para operação institucional.
-
-Os contratos de categorias, pré-cadastro e permissões estão no
-[guia de pré-cadastro](docs/development/campus-driver-registry-contract.md)
-e na [matriz de permissões](docs/architecture/transport-authorization-matrix.md).
-Transporte e Administrador podem manter o pré-cadastro. O nascimento conferido
-é usado na verificação de maioridade. A portaria confirma pessoa e objetivo
-antes da nova entrada.
-
-A CI publica o resumo de [cobertura backend](docs/development/backend-coverage-gate.md)
-e aplica piso de 70% às linhas escritas à mão. A
-[execução da main `fccc58b`](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/44353086524)
-mediu 93,67% nesse recorte. O relatório Cobertura mesclado mediu 87,25% de
-ramificações, incluindo código gerado. Cada candidato mantém sua medição própria. O [ciclo de releases](docs/operations/release-automation.md)
-prepara changelog, tag e publicação após os gates das imagens. A `v0.5.1` foi
-preparada no #802; a promoção de homologação da `v0.5.0` está registrada na #686.
+A atualização da VM segue um [processo de implantação explícito](docs/operations/versioned-container-deployment.md).
+O [índice acadêmico](docs/validation/academic-delivery-index.md) reúne as
+evidências da Unidade 1 e os critérios ainda abertos da Unidade 2.
 
 ## Arquitetura
 
@@ -116,6 +85,10 @@ composição da aplicação.
 | Infraestrutura | Docker, Compose, Nginx, GitHub Actions e GHCR                                          |
 | Segurança      | RBAC no servidor, sessão renovável, auditoria, CodeQL, Trivy, SBOM, proveniência e ZAP |
 
+Consulte o [contrato do pré-cadastro](docs/development/campus-driver-registry-contract.md)
+e a [matriz de permissões](docs/architecture/transport-authorization-matrix.md)
+para os fluxos por perfil e as regras aplicadas pela API.
+
 ## Início rápido com Docker
 
 ### 1. Pré-requisitos
@@ -134,11 +107,12 @@ docker compose version
 
 ### 2. Preparar o ambiente local
 
-Linux ou macOS:
+Linux ou macOS com PowerShell 7 (`pwsh`):
 
 ```bash
 cd infrastructure/docker
 cp .env.example .env
+pwsh -NoProfile -File ./New-DataProtectionCertificate.ps1
 ```
 
 PowerShell:
