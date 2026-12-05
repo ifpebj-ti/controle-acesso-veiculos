@@ -10,11 +10,17 @@ from its first published release.
 
 ### Added
 
+- Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
+
+## [0.6.0] - 2026-12-05
+
+### Added
+
+- Run a daily public TLS and readiness check in GitHub Actions, with a manual
+  trigger and explicit certificate-expiry thresholds (#827).
+
 - Show a warning to gatehouse operators when a motorcycle taxi remains checked
   in for at least ten minutes (Refs #820).
-
-- Optional first-access guide on the dashboard with links to existing tasks
-  for each profile (Refs #819).
 
 - Shared application footer with optional public build-version metadata and an
   explicit unavailable-version fallback, without inferring the deployed release
@@ -25,6 +31,16 @@ from its first published release.
 
 ### Fixed
 
+- Restrict general vehicle entry to Doorman, Security Guard and Administrator.
+  Transportation keeps open-access consultation and normal exit operations
+  (#823, #825, #838).
+- Keep PDF export blocked when its audit record cannot be persisted and handle
+  query and rendering failures separately (#831, #833).
+- Restore focus after a failed PDF export only once the password control is
+  enabled and rendered (#788, #796).
+- Keep database readiness responses sanitized and describe existing account
+  administration responses in OpenAPI (#829, #832, #837).
+
 - Focus callback errors after the login message mounts, without interrupting
   administrative input or moving focus to the initial Google action (Refs #786).
 
@@ -34,6 +50,11 @@ from its first published release.
 
 - Preserve the original exit author after descriptive corrections, using
   unambiguous closure audit evidence for legacy attribution (#609).
+
+### Security
+
+- Update cross-spawn and minimatch in the frontend development dependency tree
+  (#814, #824, #826).
 
 ## [0.5.1] - 2026-11-30
 

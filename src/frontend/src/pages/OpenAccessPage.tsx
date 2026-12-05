@@ -18,7 +18,10 @@ import {
   useOpenAccessRecords,
 } from "../features/access-records";
 import { useAuthenticatedSession } from "../features/authentication";
-import { profileHasCapability } from "../routes/routeMetadata";
+import {
+  canProfileAccessRoute,
+  profileHasCapability,
+} from "../routes/routeMetadata";
 import { MotorcycleTaxiAlert } from "../features/access-records/components/MotorcycleTaxiAlert";
 import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorcycleTaxiMonitoring";
 
@@ -153,9 +156,11 @@ export function OpenAccessPage() {
       )}
       <PageHeader
         action={
-          <Link className="ui-button ui-button--primary" to="/acessos/novo">
-            <Icon name="plus" size={18} /> Nova entrada
-          </Link>
+          canProfileAccessRoute(user.profileName, "/acessos/novo") ? (
+            <Link className="ui-button ui-button--primary" to="/acessos/novo">
+              <Icon name="plus" size={18} /> Nova entrada
+            </Link>
+          ) : undefined
         }
         description="Localize veículos que ainda não registraram saída e encerre o acesso após a conferência manual."
         eyebrow="Operação da portaria"
