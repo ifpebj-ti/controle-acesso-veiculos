@@ -185,14 +185,7 @@ var authenticationBuilder = builder.Services
                     return;
                 }
 
-                var credentialVersionClaim = context.Principal.FindFirst(
-                    AuthenticationClaimTypes.CredentialVersion)?.Value;
-                if (!int.TryParse(
-                        credentialVersionClaim,
-                        System.Globalization.NumberStyles.None,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out var credentialVersion) ||
-                    credentialVersion <= 0)
+                if (!AuthenticatedUser.TryGetCredentialVersion(context.Principal, out var credentialVersion))
                 {
                     context.Fail("Invalid credential version.");
                     return;
@@ -832,13 +825,15 @@ app.MapPost("/auth/password", async (
 {
     SetAuthenticationResponseHeaders(httpContext.Response);
 
-    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId))
+    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId) ||
+        !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
     {
         return Results.Unauthorized();
     }
 
     var result = await passwordChangeService.ChangeAsync(
         userId,
+        credentialVersion,
         request.CurrentPassword,
         request.NewPassword,
         cancellationToken);
@@ -847,6 +842,16 @@ app.MapPost("/auth/password", async (
     {
         sessionCookie.Delete(httpContext.Response);
         return Results.NoContent();
+    }
+
+    if (result.RetryAfter is TimeSpan retryAfter)
+    {
+        httpContext.Response.Headers.RetryAfter =
+            Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        return Results.Problem(
+            statusCode: StatusCodes.Status429TooManyRequests,
+            title: "Limite de tentativas de confirmação excedido.",
+            detail: "Aguarde antes de confirmar a senha atual novamente.");
     }
 
     return result.Status switch
