@@ -310,6 +310,21 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
         Assert.True(schemas.TryGetProperty("AccessCorrectionRecord", out _));
     }
 
+    [Fact]
+    public async Task DevelopmentOpenApiPublishesAccountGovernanceResponses()
+    {
+        using var developmentFactory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var client = developmentFactory.CreateClient();
+        using var document = JsonDocument.Parse(await client.GetStringAsync(
+            "/openapi/v1.json", TestContext.Current.CancellationToken));
+        var paths = document.RootElement.GetProperty("paths");
+
+        Assert.Equal(["201", "400", "401", "403", "409"],
+            ResponseCodes(paths, "/users", "post"));
+        Assert.Equal(["200", "400", "401", "403", "404", "409"],
+            ResponseCodes(paths, "/users/{id}/profile", "put"));
+    }
+
     private static string[] ResponseCodes(
         JsonElement paths,
         string path,

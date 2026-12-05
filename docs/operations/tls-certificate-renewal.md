@@ -59,6 +59,18 @@ python3 -B -m unittest discover \
   --pattern test_public_tls.py --verbose
 ```
 
+### Verificação diária no GitHub Actions
+
+O workflow `Ops - Public TLS readiness` roda diariamente às 9h23 de Brasília
+(12h23 UTC) e também pode ser acionado manualmente. Ele usa o verificador
+somente leitura com o endereço público fixado no workflow. O resumo contém o
+resultado sanitizado. Se houver menos de 30 dias, cadeia inválida ou falha de
+readiness, a execução falha e indica a ação operacional correspondente.
+
+O agendamento fornece evidência no GitHub Actions. A renovação DNS-01, a
+promoção no Load Balancer e a confirmação do canal institucional de alertas
+continuam na #509.
+
 ## Arquitetura-alvo da renovação
 
 ```text

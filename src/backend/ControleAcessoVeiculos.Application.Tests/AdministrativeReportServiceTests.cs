@@ -201,7 +201,7 @@ public sealed class AdministrativeReportServiceTests
     }
 
     [Fact]
-    public async Task ExportConvertsUnexpectedRenderingFailureIntoAuditedResult()
+    public async Task ExportConvertsRenderingFailureIntoAuditedResult()
     {
         var store = new FakeStore();
         var renderer = new FakePdfRenderer { ThrowOnRender = true };
@@ -215,6 +215,67 @@ public sealed class AdministrativeReportServiceTests
 
         Assert.Equal(AdministrativeReportExportStatus.GenerationFailed, result.Status);
         Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
+    }
+
+    [Fact]
+    public async Task ExportAuditsQueryFailureWithoutInvokingRenderer()
+    {
+        var store = new FakeStore { VehicleQueryFailure = new TimeoutException() };
+        var renderer = new FakePdfRenderer();
+        var service = CreateService(store, renderer: renderer);
+
+        var result = await service.ExportVehicleMovementsAsync(
+            new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
+            7,
+            "Current-test-password-123!",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(AdministrativeReportExportStatus.GenerationFailed, result.Status);
+        Assert.Null(result.Report);
+        Assert.Null(renderer.LastVehicleReport);
+        Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
+        Assert.Equal(1, store.ExportAuditAttempts);
+    }
+
+    [Fact]
+    public async Task ExportDoesNotReturnPdfOrRetryWhenAuditCannotBeRecorded()
+    {
+        var store = new FakeStore { ExportAuditAvailable = false };
+        var renderer = new FakePdfRenderer();
+        var service = CreateService(store, renderer: renderer);
+
+        var result = await service.ExportVehicleMovementsAsync(
+            new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
+            7,
+            "Current-test-password-123!",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(AdministrativeReportExportStatus.GenerationFailed, result.Status);
+        Assert.Null(result.Report);
+        Assert.NotNull(renderer.LastVehicleReport);
+        Assert.Null(store.LastExportAudit);
+        Assert.Equal(1, store.ExportAuditAttempts);
+    }
+
+    [Fact]
+    public async Task ExportPropagatesRequestCancellationWithoutRecordingFailure()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var store = new FakeStore
+        {
+            VehicleQueryFailure = new OperationCanceledException(cancellation.Token)
+        };
+        var service = CreateService(store);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.ExportVehicleMovementsAsync(
+                new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
+                7,
+                "Current-test-password-123!",
+                cancellation.Token));
+
+        Assert.Equal(0, store.ExportAuditAttempts);
     }
 
     [Fact]
@@ -242,6 +303,9 @@ public sealed class AdministrativeReportServiceTests
     private sealed class FakeStore : IAdministrativeReportStore
     {
         public int TotalCount { get; init; }
+        public Exception? VehicleQueryFailure { get; init; }
+        public bool ExportAuditAvailable { get; init; } = true;
+        public int ExportAuditAttempts { get; private set; }
         public AdministrativeReportCriteria? Criteria { get; private set; }
         public (int ActorId, string ReportType)? LastAudit { get; private set; }
         public (int ActorId, string ReportType, bool Succeeded)? LastExportAudit
@@ -254,6 +318,11 @@ public sealed class AdministrativeReportServiceTests
                 CancellationToken cancellationToken)
         {
             Criteria = criteria;
+            if (VehicleQueryFailure is not null)
+            {
+                return Task.FromException<PagedAdministrativeReport<VehicleMovementReportItem>>(VehicleQueryFailure);
+            }
+
             return Task.FromResult(new PagedAdministrativeReport<VehicleMovementReportItem>(
                 [], criteria.Page, criteria.PageSize, TotalCount, 0,
                 criteria.From, criteria.To, timeZoneId));
@@ -283,7 +352,7 @@ public sealed class AdministrativeReportServiceTests
             return Task.CompletedTask;
         }
 
-        public Task RecordExportAsync(
+        public Task<bool> TryRecordExportAsync(
             int actorUserId,
             string reportType,
             DateOnly from,
@@ -291,8 +360,13 @@ public sealed class AdministrativeReportServiceTests
             bool succeeded,
             CancellationToken cancellationToken)
         {
-            LastExportAudit = (actorUserId, reportType, succeeded);
-            return Task.CompletedTask;
+            ExportAuditAttempts++;
+            if (ExportAuditAvailable)
+            {
+                LastExportAudit = (actorUserId, reportType, succeeded);
+            }
+
+            return Task.FromResult(ExportAuditAvailable);
         }
     }
 
@@ -338,7 +412,7 @@ public sealed class AdministrativeReportServiceTests
         {
             if (ThrowOnRender)
             {
-                throw new InvalidOperationException("Simulated rendering failure.");
+                throw new AdministrativeReportRenderingException();
             }
 
             LastVehicleReport = report;
