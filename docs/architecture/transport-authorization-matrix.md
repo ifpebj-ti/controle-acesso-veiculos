@@ -26,6 +26,16 @@ O pré-cadastro foi incorporado pelo #695. O fluxo novo de proposta e revisão d
 continua nos candidatos #607/#613. A matriz descreve permissões da API na main `8b61ccd`. A integração dos controles
 de navegação e ações do frontend é acompanhada no #705/#703.
 
+## Governança de contas (#449)
+
+O perfil Administrador é único. Com a política Google operacional ativa,
+a conta operacional inicia com vínculo Google pendente, sem credencial local.
+A mudança de perfil exige justificativa, preserva autoria na auditoria e
+revoga sessões incompatíveis. A promoção para Administrador desvincula
+a identidade Google e emite credencial local temporária. O rebaixamento
+remove a credencial local e volta ao vínculo Google pendente. O servidor
+impede autoalteração de perfil e perda do último Administrador ativo.
+
 ## Confirmação da exportação
 
 A API mantém confirmação de senha local válida e auditoria da exportação.
