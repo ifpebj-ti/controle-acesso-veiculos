@@ -8,6 +8,10 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
+
 ## [0.6.1] - 2026-12-05
 
 ### Security
