@@ -13,6 +13,9 @@ from its first published release.
 - Show a warning to gatehouse operators when a motorcycle taxi remains checked
   in for at least ten minutes (Refs #820).
 
+- Optional first-access guide on the dashboard with links to existing tasks
+  for each profile (Refs #819).
+
 - Shared application footer with optional public build-version metadata and an
   explicit unavailable-version fallback, without inferring the deployed release
   from package placeholders or GitHub (Refs #782).
