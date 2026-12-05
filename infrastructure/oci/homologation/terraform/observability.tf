@@ -1,3 +1,7 @@
+locals {
+  backend_log_collection_enabled = var.enable_observability && nonsensitive(var.observability_backend_log_path != "")
+}
+
 resource "oci_ons_notification_topic" "observability" {
   count = var.enable_observability ? 1 : 0
 
@@ -59,7 +63,7 @@ resource "oci_logging_log_group" "homologation" {
 }
 
 resource "oci_logging_log" "containers" {
-  count = var.enable_observability ? 1 : 0
+  count = local.backend_log_collection_enabled ? 1 : 0
 
   display_name       = "${var.resource_prefix}-container-stdout"
   log_group_id       = oci_logging_log_group.homologation[0].id
@@ -70,7 +74,7 @@ resource "oci_logging_log" "containers" {
 }
 
 resource "oci_identity_dynamic_group" "observability_agent" {
-  count = var.enable_observability ? 1 : 0
+  count = local.backend_log_collection_enabled ? 1 : 0
 
   compartment_id = var.tenancy_ocid
   name           = replace("${var.resource_prefix}_observability_agent", "-", "_")
@@ -79,11 +83,11 @@ resource "oci_identity_dynamic_group" "observability_agent" {
 }
 
 resource "oci_logging_unified_agent_configuration" "containers" {
-  count = var.enable_observability ? 1 : 0
+  count = local.backend_log_collection_enabled ? 1 : 0
 
   compartment_id = oci_identity_compartment.homologation.id
   display_name   = "${var.resource_prefix}-container-log-collection"
-  description    = "Collect Docker JSON stdout without reading historical files from their beginning."
+  description    = "Collect only the approved backend JSON log and start at the end of the file."
   is_enabled     = true
   freeform_tags  = var.freeform_tags
 
@@ -101,7 +105,7 @@ resource "oci_logging_unified_agent_configuration" "containers" {
     sources {
       name        = "docker-json-stdout"
       source_type = "LOG_TAIL"
-      paths       = ["/var/lib/docker/containers/*/*.log"]
+      paths       = [var.observability_backend_log_path]
 
       advanced_options {
         is_read_from_head = false
@@ -115,7 +119,7 @@ resource "oci_logging_unified_agent_configuration" "containers" {
 }
 
 resource "oci_identity_policy" "observability_instance" {
-  count = var.enable_observability ? 1 : 0
+  count = local.backend_log_collection_enabled ? 1 : 0
 
   compartment_id = var.tenancy_ocid
   name           = "${var.resource_prefix}-observability-instance-policy"

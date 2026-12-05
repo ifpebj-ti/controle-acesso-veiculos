@@ -19,6 +19,16 @@ e 6 GiB. Ela ainda não está provisionada: plano do Terraform, confirmação da
 assinatura de alertas, ingestão OTLP, amostragem e procedimento de resposta precisam
 ser validados antes da operação.
 
+Em 05/12/2026, a consulta somente leitura do compartimento de homologação
+encontrou 12 amostras de CPU e 12 de memória na última hora. O único log
+configurado encontrado foi o log de serviço do WAF. A consulta ao compartimento
+retornou zero alarmes e zero domínios APM.
+
+A coleta opcional de stdout da API começa desativada. Para preparar o plano,
+consulte a [configuração de observabilidade da OCI](../../infrastructure/oci/homologation/terraform/README.md#observabilidade-opcional)
+e selecione o arquivo exato do contêiner do backend. Revise o novo caminho
+sempre que o contêiner for recriado.
+
 Foram habilitados, quando configurados:
 
 - traces das requisições ASP.NET Core, exceto `/health`, `/health/live` e
