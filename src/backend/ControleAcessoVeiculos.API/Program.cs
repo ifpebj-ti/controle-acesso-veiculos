@@ -31,6 +31,7 @@ using ControleAcessoVeiculos.Infrastructure.EventAuthorizations;
 using ControleAcessoVeiculos.Infrastructure.OperationalSummaries;
 using ControleAcessoVeiculos.Infrastructure.AdministrativeReports;
 using System.Globalization;
+using System.Net.Mail;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -647,23 +648,42 @@ app.MapPost("/auth/login", async (
     HttpContext httpContext,
     CancellationToken cancellationToken) =>
 {
-    if (string.IsNullOrWhiteSpace(request.Email) ||
-        string.IsNullOrWhiteSpace(request.Password) ||
-        request.Email.Length > 254 ||
-        request.Password.Length > 1024)
+    SetAuthenticationResponseHeaders(httpContext.Response);
+
+    var email = request.Email?.Trim();
+    var errors = new Dictionary<string, string[]>();
+    if (string.IsNullOrEmpty(email))
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["credentials"] = ["E-mail e senha são obrigatórios."]
-        });
+        errors["email"] = ["Informe o e-mail."];
+    }
+    else if (request.Email!.Length > 254)
+    {
+        errors["email"] = ["O e-mail deve possuir até 254 caracteres."];
+    }
+    else if (!MailAddress.TryCreate(email, out var address) ||
+             !string.Equals(address.Address, email, StringComparison.OrdinalIgnoreCase))
+    {
+        errors["email"] = ["Informe um e-mail válido."];
+    }
+
+    if (string.IsNullOrWhiteSpace(request.Password))
+    {
+        errors["password"] = ["Informe a senha."];
+    }
+    else if (request.Password.Length > 1024)
+    {
+        errors["password"] = ["A senha deve possuir até 1024 caracteres."];
+    }
+
+    if (errors.Count > 0)
+    {
+        return Results.ValidationProblem(errors);
     }
 
     var result = await loginService.AuthenticateAsync(
-        request.Email,
+        email!,
         request.Password,
         cancellationToken);
-
-    SetAuthenticationResponseHeaders(httpContext.Response);
 
     if (!result.IsSuccess)
     {

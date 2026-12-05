@@ -178,8 +178,11 @@ aplicação. Um não substitui o outro.
 - evitar log injection e dados fornecidos pelo usuário sem normalização;
 - restringir acesso e retenção dos logs.
 
-Estado implementado nas Issues #49 e #51: toda resposta possui correlation ID;
-logs HTTP registram apenas método, template de rota, status e duração; exceções
+Toda resposta tratada pelo middleware possui um correlation ID gerado no servidor.
+O cabeçalho recebido do cliente não define esse identificador. O mesmo valor de
+correlação acompanha o log e o contrato de erro. O trace distribuído é um campo
+distinto de diagnóstico.
+Os logs HTTP registram apenas método, template de rota, status e duração; exceções
 inesperadas geram resposta `ProblemDetails` sem mensagem interna ou stack trace.
 O método HTTP é projetado por lista permitida para um valor constante antes de
 chegar ao log; métodos desconhecidos ou com caracteres de controle usam o rótulo
