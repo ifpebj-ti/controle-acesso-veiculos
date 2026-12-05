@@ -461,22 +461,21 @@ fluxo homologado.
 
 ### Cenário 3 — fronteira do Setor de Transporte
 
-| Campo    | Valor                                                                                              |
-| -------- | -------------------------------------------------------------------------------------------------- |
-| Perfil   | SetorTransporte                                                                                    |
-| Ação     | consultar histórico e resumo; corrigir descrição; tentar registrar entrada geral                   |
-| Esperado | consultas e correção descritiva 200; tentativa de operação geral 403                               |
-| Pergunta | supervisão com correção auditada, mas sem operar entrada ou saída, corresponde à responsabilidade? |
+| Campo    | Valor                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| Perfil   | SetorTransporte                                                                                             |
+| Ação     | consultar acessos em aberto, registrar saída de um acesso fictício e tentar abrir a tela de entrada geral   |
+| Esperado | consulta e saída 200; atalho de entrada ausente, rota direta negada e POST de entrada 403 sem novo registro |
+| Pergunta | a separação entre acompanhar e encerrar acessos e registrar novas entradas corresponde à rotina?            |
 
-Se o cliente disser que o setor também opera a portaria, registre a observação;
-não altere a permissão durante a sessão.
+Registre divergências observadas para deliberação posterior.
 
 Confirme também a arquitetura de informação esperada por perfil:
 
 - Porteiro e Vigilante possuem navegação idêntica, organizada em `Visão geral`,
   `Operações` e `Consultas de apoio`;
 - Setor de Transporte possui `Visão geral`, `Supervisão` e `Gestão`, sem entrada
-  geral nem acessos gerais em aberto;
+  geral e com consulta de acessos gerais em aberto;
 - Administrador possui `Visão geral`, `Supervisão`, `Consultas de apoio` e
   `Gestão técnica`; operações excepcionais continuam acessíveis por rota direta,
   mas não são promovidas no menu rotineiro.
@@ -648,7 +647,8 @@ O roteiro completo e o registro das decisões ficam no
       auditoria.
 - [ ] Mantém frota e autorizações de motoristas.
 - [ ] Consulta autorizações de eventos sem executar sua manutenção.
-- [ ] Não registra entrada, saída ou encerramento excepcional na portaria.
+- [ ] Consulta acessos em aberto e registra saída pela operação normal.
+- [ ] Não registra entrada geral nem realiza encerramento excepcional.
 - [ ] Avalia se o resumo reduz a conferência manual.
 - [ ] Define quais decisões precisam de relatório ou exportação futura.
 
