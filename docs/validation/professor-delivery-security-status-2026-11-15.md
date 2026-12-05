@@ -208,6 +208,36 @@ recuperação com RPO/RTO, renovação automática TLS, métricas/alertas operad
 piloto acompanhado. As correções de papel, revisão e PDF federado precisam da
 conclusão dos respectivos fluxos.
 
+## Conferência da v0.6.0 e candidatos de 05/12/2026
+
+O ambiente HTTPS usa a release
+[v0.6.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.0),
+fonte `5eadc7c0`. As 50 verificações HTTPS incluíram sessão, acesso
+administrativo, proteção de cache nos endpoints exercitados e consulta de
+solicitações de correção. O titular confirmou continuidade da sessão como
+Porteiro após uma recarga. Os checks públicos de cabeçalhos e recursos passaram.
+O [pipeline da release](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47473222464)
+preserva os resultados por imagem e arquitetura.
+
+| Achados                                 | Evidência ou ação em 05/12                                                                                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CAV-01 e CAV-11                         | O smoke da release verificou revogação da sessão e `no-store` nas rotas protegidas consultadas. O reteste independente continua a cargo do avaliador.                               |
+| CAV-02, CAV-14 e CAV-15                 | As correções de validação e consulta foram preservadas. Os casos específicos mantêm as evidências anteriores.                                                                       |
+| CAV-03                                  | A contenção histórica permanece. A solução completa depende de snapshot do veículo e regra para registros legados.                                                                  |
+| CAV-04 a CAV-06                         | A #727 centraliza o assunto. Limites efetivos da borda, disponibilidade e homologação do candidato ainda precisam de evidência.                                                     |
+| CAV-07 e CAV-28                         | A recuperação Local está incorporada. Uso, entrega e retenção continuam sujeitos ao procedimento institucional.                                                                     |
+| CAV-08, CAV-09 e CAV-18                 | API de correções e migrations já implantadas. A composição do frontend #613 com a main passou 121 testes locais. Ainda falta o fluxo acompanhado em HTTPS.                          |
+| CAV-10                                  | O acesso à auditoria é restrito, com conteúdo livre ainda sujeito à revisão de minimização.                                                                                         |
+| CAV-12, CAV-13 e CAV-24                 | Readiness, logout e controles de borda possuem evidências pontuais. Ainda faltam a avaliação de custo e os limites do conjunto.                                                     |
+| CAV-16 e CAV-25                         | O candidato #843 identifica a requisição no servidor e distingue os erros de entrada do login. As mudanças estão em revisão antes de integração e promoção.                         |
+| CAV-17, CAV-21, CAV-22, CAV-23 e CAV-27 | O verificador público aprovou redirect, frames, referrer, cache e 404 de recurso estático ausente na release implantada. A avaliação de rotas SPA desconhecidas permanece separada. |
+| CAV-19 e CAV-20                         | O contrato de CSRF do login e a política de metadados públicos de trace ainda precisam de decisão documentada.                                                                      |
+| CAV-26                                  | A suíte da #823 preserva a restrição de entrada de Transporte e a leitura de acessos abertos. O aceite observado dos quatro perfis continua na #162.                                |
+
+A issue de composição inicial [#581](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/581)
+foi arquivada por substituição. Continuam abertas as validações acompanhadas do
+Google e dos perfis nas #162, #448 e #593.
+
 ## Evidências e referências
 
 - [Promoção de segurança e 162 verificações HTTPS](backend-security-rollout-2026-11-10.md).
