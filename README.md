@@ -50,8 +50,8 @@ O estado confirmado, as hipóteses e as pendências estão na página
 | Etapa             | Referência                                                                                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) reúne as alterações incorporadas, incluindo o alerta de permanência de mototáxi (#821). |
-| Release publicada | A [v0.5.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.5.1) disponibiliza imagens versionadas de frontend e backend.                        |
-| Homologação       | A última verificação registrou a interface da versão 0.5.0. Consulte o [registro da promoção](docs/validation/release-050-rollout-2026-11-18.md).                     |
+| Release publicada | A [v0.6.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.0) disponibiliza imagens versionadas de frontend e backend.                        |
+| Homologação       | A VM está na versão 0.6.0. Consulte o [registro da promoção e dos testes HTTPS](docs/validation/release-060-rollout-2026-12-05.md).                                   |
 
 A atualização da VM segue um [processo de implantação explícito](docs/operations/versioned-container-deployment.md).
 O [índice acadêmico](docs/validation/academic-delivery-index.md) reúne as
@@ -174,28 +174,28 @@ docker compose down
 
 ## Imagens versionadas
 
-A release técnica publicada é `v0.5.1`. Os comandos para consumo humano
+A release técnica publicada é `v0.6.0`. Os comandos para consumo humano
 e para o Compose de implantação são:
 
 ```bash
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.5.1
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.5.1
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.6.0
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.6.0
 ```
 
 As duas tags foram verificadas como manifestos para `linux/amd64` e
-`linux/arm64`. Elas representam a release publicada em 30 de novembro de 2026,
-a partir de `b97a801`. Alterações posteriores da `main` aguardam outra release.
+`linux/arm64`. Elas representam a release publicada em 5 de dezembro de 2026,
+a partir de `5eadc7c`. Alterações posteriores da `main` aguardam outra release.
 
-| Componente | Digest verificado da release `0.5.1`                                      |
+| Componente | Digest verificado da release `0.6.0`                                      |
 | ---------- | ------------------------------------------------------------------------- |
-| Backend    | `sha256:56304bb94022aa9d1832058e147d5753bebe137b1e11f0e3055992113ec17177` |
-| Frontend   | `sha256:712fed8788e776bc1da7fb1ee2909ae166858b4e02d1c7d307099aa258922e67` |
+| Backend    | `sha256:67de8d9059ec66f12cdddb09cf8476ae5a6c11de2fd0c3eee20e9f6e2e99c236` |
+| Frontend   | `sha256:abbcfd36b4162b0f2f1e93dc18538168ab067d91e44262fabde52c6e016b4de9` |
 
 ### Qual referência usar
 
 | Referência       | Uso                                 | Exemplo            |
 | ---------------- | ----------------------------------- | ------------------ |
-| versão semântica | implantação de uma release revisada | `:0.5.1`           |
+| versão semântica | implantação de uma release revisada | `:0.6.0`           |
 | commit           | rastreabilidade técnica da CI       | `:sha-<commit>`    |
 | digest           | fixação criptográfica exata         | `@sha256:<digest>` |
 
@@ -353,9 +353,9 @@ Containers:
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml config --quiet
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.5.1
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.6.0
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.5.1
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.6.0
 ```
 
 ## Estrutura do repositório
