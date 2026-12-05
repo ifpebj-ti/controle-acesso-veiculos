@@ -16,7 +16,7 @@ public sealed class RequestSafetyMiddleware(
         HttpContext context,
         IProblemDetailsService problemDetailsService)
     {
-        var correlationId = ResolveCorrelationId(context.Request.Headers);
+        var correlationId = Guid.NewGuid().ToString("D");
         context.Items[CorrelationIdItemKey] = correlationId;
         context.Response.OnStarting(() =>
         {
@@ -119,15 +119,6 @@ public sealed class RequestSafetyMiddleware(
         "PATCH" => "PATCH",
         _ => "<other-method>"
     };
-
-    private static string ResolveCorrelationId(IHeaderDictionary headers)
-    {
-        var suppliedValue = headers[CorrelationIdHeaderName].ToString();
-
-        return Guid.TryParse(suppliedValue, out var suppliedId)
-            ? suppliedId.ToString("D")
-            : Guid.NewGuid().ToString("D");
-    }
 
     private static string GetSafeRequestPath(HttpContext context) =>
         context.GetEndpoint() is RouteEndpoint routeEndpoint

@@ -237,7 +237,7 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 - transação e índice único parcial impedem dois acessos abertos para o mesmo veículo;
 - bloqueio transacional do evento impede consumo concorrente acima da cota e preserva a associação por FK;
 - transação e índice único parcial impedem dois usos institucionais abertos para o mesmo veículo;
-- correlation ID validado ou gerado pelo servidor em todas as respostas;
+- correlation ID gerado pelo servidor por requisição, sem usar o valor recebido do cliente;
 - logs HTTP estruturados com método projetado por lista permitida e template de
   rota, sem valores livres da URL, query string, corpo ou cabeçalho de autorização;
 - métricas HTTP/runtime e traces ASP.NET Core exportáveis por OTLP somente quando habilitados, sem instrumentação de corpo, credenciais, SQL ou logs, com valores de query obrigatoriamente redigidos e health checks excluídos dos traces;

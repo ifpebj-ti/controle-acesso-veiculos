@@ -64,21 +64,24 @@ public sealed class RequestSafetyTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task ValidCorrelationIdShouldBeNormalizedAndReturned()
+    public async Task ClientCorrelationHeaderDoesNotControlRequestIdentity()
     {
         using var client = factory.CreateClient();
-        var correlationId = Guid.NewGuid();
-        client.DefaultRequestHeaders.Add(
-            RequestSafetyMiddleware.CorrelationIdHeaderName,
-            correlationId.ToString("B").ToUpperInvariant());
+        var supplied = Guid.NewGuid().ToString("D");
+        client.DefaultRequestHeaders.Add(RequestSafetyMiddleware.CorrelationIdHeaderName, supplied);
 
-        var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
+        using var first = await client.GetAsync("/health", TestContext.Current.CancellationToken);
+        using var second = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 
-        response.EnsureSuccessStatusCode();
-        Assert.Equal(
-            correlationId.ToString("D"),
-            Assert.Single(response.Headers.GetValues(
-                RequestSafetyMiddleware.CorrelationIdHeaderName)));
+        first.EnsureSuccessStatusCode();
+        second.EnsureSuccessStatusCode();
+        var firstId = GetCorrelationId(first);
+        var secondId = GetCorrelationId(second);
+        Assert.True(Guid.TryParseExact(firstId, "D", out _));
+        Assert.True(Guid.TryParseExact(secondId, "D", out _));
+        Assert.NotEqual(supplied, firstId);
+        Assert.NotEqual(supplied, secondId);
+        Assert.NotEqual(firstId, secondId);
     }
 
     [Fact]

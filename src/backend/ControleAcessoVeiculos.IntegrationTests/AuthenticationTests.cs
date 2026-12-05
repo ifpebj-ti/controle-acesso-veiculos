@@ -108,6 +108,40 @@ public sealed class AuthenticationTests(ApiFactory factory)
         protectedResponse.EnsureSuccessStatusCode();
     }
 
+    [Theory]
+    [InlineData("", "Test-only-password-123!", "email", "Informe o e-mail.")]
+    [InlineData("texto sem endereco", "Test-only-password-123!", "email", "Informe um e-mail válido.")]
+    [InlineData("Nome <conta@example.test>", "Test-only-password-123!", "email", "Informe um e-mail válido.")]
+    [InlineData("long-email", "Test-only-password-123!", "email", "O e-mail deve possuir até 254 caracteres.")]
+    [InlineData("conta@example.test", "", "password", "Informe a senha.")]
+    [InlineData("conta@example.test", "long-password", "password", "A senha deve possuir até 1024 caracteres.")]
+    public async Task MalformedLoginReturnsFieldValidationWithoutStartingASession(
+        string email,
+        string password,
+        string field,
+        string message)
+    {
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var auditCount = await CountAuthenticationAuditsAsync();
+
+        using var response = await client.PostAsJsonAsync(
+            "/auth/login",
+            new
+            {
+                email = email == "long-email" ? new string('a', 243) + "@example.test" : email,
+                password = password == "long-password" ? new string('a', 1025) : password
+            },
+            cancellationToken);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.Equal(message, body.RootElement.GetProperty("errors").GetProperty(field)[0].GetString());
+        Assert.Equal(auditCount, await CountAuthenticationAuditsAsync());
+    }
+
     [Fact]
     public async Task InvalidCredentialsReturnGenericUnauthorizedResponse()
     {
