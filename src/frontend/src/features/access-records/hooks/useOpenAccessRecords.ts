@@ -17,6 +17,7 @@ interface RefreshOptions {
   exitPlate?: string;
   regularizedPlate?: string;
   preserveRecords?: boolean;
+  keepQueryErrorUntilSuccess?: boolean;
 }
 
 export function useOpenAccessRecords() {
@@ -40,7 +41,7 @@ export function useOpenAccessRecords() {
       options.preserveRecords ?? hasSuccessfulResponse.current;
     const requestId = ++requestSequence.current;
 
-    setQueryError(null);
+    if (!options.keepQueryErrorUntilSuccess) setQueryError(null);
     if (preserveRecords) {
       setIsRefreshing(true);
     } else {
@@ -54,6 +55,7 @@ export function useOpenAccessRecords() {
 
       setRecords(response);
       setLastUpdatedAt(new Date());
+      setQueryError(null);
       setStatus("ready");
       hasSuccessfulResponse.current = true;
       return true;

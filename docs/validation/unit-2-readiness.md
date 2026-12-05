@@ -1,5 +1,8 @@
 # Preparação para a Unidade 2
 
+O [checklist detalhado de 01/12](unit-2-checklist-2026-12-01.md) registra
+as 35 linhas fornecidas pela equipe, preservando a matriz consolidada abaixo.
+
 ## Atualização em 18/11/2026
 
 A release `0.5.0` está publicada e instalada na homologação, fonte `eaccd72`,

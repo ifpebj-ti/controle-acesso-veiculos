@@ -435,16 +435,18 @@ describe("OpenAccessPage", () => {
       renderPage(profileName);
 
       await screen.findByText("1 em aberto");
+      expect(screen.getByRole("link", { name: "Nova entrada" })).toBeVisible();
       expect(exitButton()).toBeInTheDocument();
       expect(exceptionalButton()).toBeInTheDocument();
     },
   );
 
-  it("offers exceptional closure to Transportation", async () => {
+  it("keeps open accesses and exit actions for Transportation without offering a new entry", async () => {
     vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
     renderPage("SetorTransporte");
 
     await screen.findByText("1 em aberto");
+    expect(screen.queryByRole("link", { name: "Nova entrada" })).toBeNull();
     expect(exitButton()).toBeInTheDocument();
     expect(
       within(mobileList()).queryByRole("button", {
@@ -650,11 +652,11 @@ describe("OpenAccessPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("updates elapsed information using a controlled clock without another API request", async () => {
+  it("updates elapsed information without another request for profiles outside gatehouse monitoring", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-11T12:30:00.000Z"));
     vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
-    renderPage();
+    renderPage("Administrador");
 
     await act(async () => Promise.resolve());
     expect(within(mobileList()).getByText("30 min")).toBeInTheDocument();
