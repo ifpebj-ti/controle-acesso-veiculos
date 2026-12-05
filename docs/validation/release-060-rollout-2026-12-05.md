@@ -45,9 +45,10 @@ proveniência assinada foi conferida para a tag, o commit, o workflow e cada dig
 - O provedor Google continuou habilitado. O login de um titular e a
   homologação acompanhada dos quatro perfis têm evidências próprias. O titular
   compartilhou uma captura do painel autenticado como Porteiro às 07h54, após
-  a promoção. A captura confirma o acesso ao painel no perfil esperado. A
-  recarga permanece sem confirmação explícita. A identidade e a captura
-  original foram mantidas fora deste registro.
+  a promoção, e confirmou que a tela foi capturada depois de pressionar F5.
+  O ensaio com titular confirma a continuidade da sessão em uma recarga no
+  perfil esperado. A identidade e a captura original ficaram fora do registro.
+  Os demais perfis e cenários seguem na homologação acompanhada.
 - O acesso temporário do Bastion foi encerrado e a regra temporária foi
   removida. A recuperação integral com a segunda operadora e a renovação
   automática do TLS seguem abertas.
