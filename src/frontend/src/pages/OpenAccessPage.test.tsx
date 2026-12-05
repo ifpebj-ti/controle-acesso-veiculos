@@ -682,11 +682,11 @@ describe("OpenAccessPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("updates elapsed information using a controlled clock without another API request", async () => {
+  it("updates elapsed information without another request for profiles outside gatehouse monitoring", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-11T12:30:00.000Z"));
     vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
-    renderPage();
+    renderPage("Administrador");
 
     await act(async () => Promise.resolve());
     expect(within(mobileList()).getByText("30 min")).toBeInTheDocument();

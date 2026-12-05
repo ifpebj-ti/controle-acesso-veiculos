@@ -1,0 +1,52 @@
+name: Ops - Public TLS readiness
+
+on:
+  schedule:
+    - cron: "23 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-tls-readiness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check certificate and public readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check certificate and public readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          result="$(mktemp)"
+          trap 'rm -f "$result"' EXIT
+
+          exit_code=0
+          python3 -B infrastructure/oci/homologation/scripts/check_public_tls.py \
+            --origin https://dat.ernandescosta.me > "$result" || exit_code=$?
+
+          {
+            printf '### Public TLS and readiness\n\n'
+            printf 'Exit code: %s\n\n' "$exit_code"
+            printf '\x60\x60\x60json\n'
+            cat "$result"
+            printf '\n\x60\x60\x60\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          case "$exit_code" in
+            0) ;;
+            1) echo '::error::Certificate expires within 30 days. Start renewal.' ;;
+            2) echo '::error::Certificate expires within 14 days. Escalate renewal.' ;;
+            3) echo '::error::Certificate expires within 7 days. Activate renewal contingency.' ;;
+            *) echo '::error::Public TLS or application readiness check failed.' ;;
+          esac
+          exit "$exit_code"

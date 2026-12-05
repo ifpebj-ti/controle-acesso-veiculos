@@ -539,6 +539,16 @@ Desativação e reativação podem ser demonstradas somente em conta fictícia q
 não será usada nos demais cenários. O Administrador não pode desativar a própria
 conta nem remover o último Administrador ativo.
 
+Para a governança da #449, use uma conta fictícia separada para cada transição.
+Com a política Google operacional ativa, crie uma conta operacional e confira
+o estado Google pendente. Em conta de teste elegível, altere o perfil com
+justificativa. Confira o método resultante, a revogação da sessão anterior e
+a autoria na auditoria. Teste a proteção do último Administrador em ambiente
+descartável. Com uma conta de Transporte,
+verifique que a consulta à auditoria autorizada está disponível e que as ações
+em Usuários e permissões recebem negação. Registre a versão, o perfil e o
+resultado observado sem credenciais ou dados de identidade.
+
 Produção, retenção, backup e contingência não são aprovados por esta sessão. As
 decisões de liberação e governança continuam nas Issues #30 e #100; este roteiro
 apenas coleta evidências e dúvidas que possam apoiar essas decisões.

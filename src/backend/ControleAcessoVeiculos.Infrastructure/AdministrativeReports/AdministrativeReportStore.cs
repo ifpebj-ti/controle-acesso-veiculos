@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ControleAcessoVeiculos.Infrastructure.Search;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
@@ -231,21 +232,25 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
             succeeded,
             cancellationToken);
 
-    public async Task RecordExportAsync(
+    public async Task<bool> TryRecordExportAsync(
         int actorUserId,
         string reportType,
         DateOnly from,
         DateOnly to,
         bool succeeded,
-        CancellationToken cancellationToken) =>
-        await RecordActionAsync(
-            actorUserId,
-            "Export",
-            reportType,
-            from,
-            to,
-            succeeded,
-            cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RecordActionAsync(
+                actorUserId, "Export", reportType, from, to, succeeded, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException)
+        {
+            return false;
+        }
+    }
 
     private async Task RecordActionAsync(
         int actorUserId,
