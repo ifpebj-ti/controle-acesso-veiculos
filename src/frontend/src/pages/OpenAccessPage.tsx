@@ -22,6 +22,8 @@ import {
   canProfileAccessRoute,
   profileHasCapability,
 } from "../routes/routeMetadata";
+import { MotorcycleTaxiAlert } from "../features/access-records/components/MotorcycleTaxiAlert";
+import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorcycleTaxiMonitoring";
 
 interface LocationState {
   notice?: string;
@@ -149,6 +151,9 @@ export function OpenAccessPage() {
 
   return (
     <div>
+      {monitorsMotorcycleTaxis(user.profileName) && (
+        <MotorcycleTaxiAlert access={accessRecords} onOpenAccessPage />
+      )}
       <PageHeader
         action={
           canProfileAccessRoute(user.profileName, "/acessos/novo") ? (

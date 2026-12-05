@@ -19,7 +19,13 @@ public static class UserAccountEndpoints
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
         group.MapPost(string.Empty, CreateAsync)
             .WithName("CreateUser")
-            .WithSummary("Cria uma conta com credencial temporária");
+            .WithSummary("Cria uma conta com o método de autenticação do perfil")
+            .WithDescription("Contas locais recebem credencial temporária. Com a política Google operacional ativa, os perfis operacionais iniciam com vínculo Google pendente.")
+            .Produces<CreateUserResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
         group.MapDelete("/{id:int}", DeactivateAsync)
             .WithName("DeactivateUser")
             .WithSummary("Desativa uma conta de usuário");
@@ -53,6 +59,7 @@ public static class UserAccountEndpoints
             .Produces<ChangeUserProfileResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict);
 

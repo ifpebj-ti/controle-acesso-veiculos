@@ -3,8 +3,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
 using ControleAcessoVeiculos.Application.EventAuthorizations;
+using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
 
@@ -96,6 +99,25 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.NotNull(body);
         Assert.Equal("Unhealthy", body.Status);
+    }
+
+    [Fact]
+    public async Task ReadinessSanitizesUnexpectedDatabaseCheckFailure()
+    {
+        using var missingDatabaseFactory = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.RemoveAll<ControleAcessoVeiculosDbContext>()));
+        using var client = missingDatabaseFactory.CreateClient();
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var response = await client.GetAsync("/health/ready", cancellationToken);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var payload = json.RootElement;
+        Assert.Equal("Unhealthy", payload.GetProperty("status").GetString());
+        Assert.Equal(2, payload.EnumerateObject().Count());
+        Assert.True(payload.GetProperty("timestamp").TryGetDateTime(out _));
     }
 
     [Fact]
@@ -286,6 +308,21 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
         Assert.True(submission.GetProperty("properties").TryGetProperty("requestKey", out _));
         Assert.False(submission.GetProperty("properties").TryGetProperty("actorUserId", out _));
         Assert.True(schemas.TryGetProperty("AccessCorrectionRecord", out _));
+    }
+
+    [Fact]
+    public async Task DevelopmentOpenApiPublishesAccountGovernanceResponses()
+    {
+        using var developmentFactory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var client = developmentFactory.CreateClient();
+        using var document = JsonDocument.Parse(await client.GetStringAsync(
+            "/openapi/v1.json", TestContext.Current.CancellationToken));
+        var paths = document.RootElement.GetProperty("paths");
+
+        Assert.Equal(["201", "400", "401", "403", "409"],
+            ResponseCodes(paths, "/users", "post"));
+        Assert.Equal(["200", "400", "401", "403", "404", "409"],
+            ResponseCodes(paths, "/users/{id}/profile", "put"));
     }
 
     private static string[] ResponseCodes(
