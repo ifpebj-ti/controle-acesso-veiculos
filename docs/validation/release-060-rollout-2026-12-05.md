@@ -15,7 +15,10 @@ proveniência assinada foi conferida para a tag, o commit, o workflow e cada dig
 
 - A cópia cifrada fora da VM foi restaurada em um PostgreSQL isolado e conferida
   com as 23 migrations anteriores. Após pausar as escritas do backend, o dump
-  de corte teve seu catálogo lido e foi cifrado no host.
+  de corte teve seu catálogo lido e foi cifrado no host. O arquivo cifrado
+  foi transferido para fora da VM, conferido por SHA-256 e restaurado em
+  PostgreSQL sem rede, com dados em memória. A restauração confirmou os 23 IDs
+  do ponto anterior à migration e levou 13,45 s na estação do operador.
 - Os dois IDs faltantes eram `20261103160537_AddAccessCorrectionReview` e
   `20261103164228_PreserveAccessClosureActor`. O SQL idempotente revisado foi
   aplicado e a lista final conferiu com os 25 IDs da tag.
