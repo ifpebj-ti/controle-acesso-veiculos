@@ -37,14 +37,12 @@ describe("profile route and navigation metadata", () => {
     expect(
       profileHasCapability("SetorTransporte", "manage-administration"),
     ).toBe(false);
-    for (const path of [
-      "/auditoria",
-      "/relatorios",
-      "/acessos/novo",
-      "/acessos/abertos",
-    ]) {
+    for (const path of ["/auditoria", "/relatorios", "/acessos/abertos"]) {
       expect(canProfileAccessRoute("SetorTransporte", path)).toBe(true);
     }
+    expect(canProfileAccessRoute("SetorTransporte", "/acessos/novo")).toBe(
+      false,
+    );
     for (const profile of ["Porteiro", "Vigilante"] as const) {
       expect(canProfileAccessRoute(profile, "/auditoria")).toBe(false);
       expect(canProfileAccessRoute(profile, "/relatorios")).toBe(false);
@@ -88,10 +86,7 @@ describe("profile route and navigation metadata", () => {
     expect(navigationSnapshot("SetorTransporte")).toEqual([
       { items: undefined, label: "Visão geral", to: "/visao-geral" },
       {
-        items: [
-          { label: "Registrar entrada", to: "/acessos/novo" },
-          { label: "Acessos em aberto", to: "/acessos/abertos" },
-        ],
+        items: [{ label: "Acessos em aberto", to: "/acessos/abertos" }],
         label: "Operações",
         to: undefined,
       },
@@ -202,7 +197,7 @@ describe("profile route and navigation metadata", () => {
       SetorTransporte: {
         "/acessos/abertos": true,
         "/acessos/historico": true,
-        "/acessos/novo": true,
+        "/acessos/novo": false,
         "/administracao": false,
         "/conta/senha": true,
         "/eventos": true,

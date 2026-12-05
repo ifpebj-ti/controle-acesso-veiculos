@@ -336,8 +336,8 @@ describe("AppLayout", () => {
       within(dialog).getByRole("link", { name: "Histórico de acessos" }),
     ).toBeVisible();
     expect(
-      within(dialog).getByRole("link", { name: "Registrar entrada" }),
-    ).toBeVisible();
+      within(dialog).queryByRole("link", { name: "Registrar entrada" }),
+    ).not.toBeInTheDocument();
     expect(
       within(dialog).getByRole("link", { name: "Acessos em aberto" }),
     ).toBeVisible();
