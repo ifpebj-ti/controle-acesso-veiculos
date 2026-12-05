@@ -100,6 +100,24 @@ de 01/12.
   e traces disponíveis ([#500][500]). A coleta de logs da aplicação e o k6 em
   homologação continuam parciais. O aceite dos quatro perfis segue na [#162][162].
 
+## Complemento de 05/12/2026
+
+**Estado atualizado:** 19 atendidos, 14 parciais e 2 pendentes. O índice pela
+mesma régua de 35 itens passou de 72,9% para **74,3%**.
+
+- **Sem vulnerabilidades críticas · Atendido no recorte verificado.** Os dois
+  digests ativos na homologação correspondem a imagens que passaram no gate de
+  vulnerabilidades críticas do pipeline da tag. A consulta do dia também
+  retornou zero alertas abertos no Dependabot e no Code Scanning. O resultado
+  corresponde aos artefatos e às bases consultadas em 05/12.
+  [Evidência da versão implantada](release-060-rollout-2026-12-05.md).
+- **Equipe sabe operar · Parcial.** Backup recente, recuperação isolada do
+  banco e rollback de imagens foram validados pelo operador principal. O
+  ensaio integral com a segunda operadora continua na [#815][815].
+- **Aceite e rastreabilidade · Parciais.** A versão nova passou nos cenários
+  HTTPS automatizados. A execução acompanhada dos quatro perfis e a demo com
+  registro da história de mototáxi continuam pendentes.
+
 [main]: https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/
 [changelog]: ../../CHANGELOG.md
 [releases]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases
