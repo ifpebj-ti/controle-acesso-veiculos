@@ -8,6 +8,10 @@ from its first published release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the mobile overview, native date controls and event action usable on narrow screens while preserving existing form behavior (Refs #762).
+
 ## [0.6.1] - 2026-12-05
 
 ### Security
