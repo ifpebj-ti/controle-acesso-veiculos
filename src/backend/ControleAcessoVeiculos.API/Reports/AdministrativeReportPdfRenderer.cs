@@ -1,5 +1,6 @@
 using System.Globalization;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
+using QuestPDF.Drawing.Exceptions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -33,7 +34,7 @@ public sealed class AdministrativeReportPdfRenderer(
         Action<ColumnDescriptor, T> composeItem)
     {
         var generatedAt = ToInstitutionalTime(report.GeneratedAtUtc);
-        return Document.Create(document =>
+        var pdf = Document.Create(document =>
         {
             document.Page(page =>
             {
@@ -92,7 +93,18 @@ public sealed class AdministrativeReportPdfRenderer(
                     text.TotalPages();
                 });
             });
-        }).GeneratePdf();
+        });
+
+        try
+        {
+            return pdf.GeneratePdf();
+        }
+        catch (Exception exception) when (exception is
+            DocumentComposeException or DocumentDrawingException or DocumentLayoutException)
+        {
+            // QuestPDF exception messages can include fragments of the report.
+            throw new AdministrativeReportRenderingException();
+        }
     }
 
     private static void ComposeFilters(

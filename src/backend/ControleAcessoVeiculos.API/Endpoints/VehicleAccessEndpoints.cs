@@ -13,7 +13,8 @@ public static class VehicleAccessEndpoints
             .WithTags("Vehicle access");
 
         group.MapPost("/entries", RegisterEntryAsync)
-            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
+            .RequireAuthorization(AuthorizationPolicies.RegisterGeneralAccessEntry)
+            .Produces(StatusCodes.Status403Forbidden)
             .WithName("RegisterVehicleEntry")
             .WithSummary("Registra a entrada de um veículo")
             .WithDescription(VehiclePlateOpenApi.CompletePlate +
