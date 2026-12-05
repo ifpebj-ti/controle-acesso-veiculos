@@ -8,6 +8,10 @@ from its first published release.
 
 ## [Unreleased]
 
+### Changed
+
+- Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
+
 ## [0.6.1] - 2026-12-05
 
 ### Security
