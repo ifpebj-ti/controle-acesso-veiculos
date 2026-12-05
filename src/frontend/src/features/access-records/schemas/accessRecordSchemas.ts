@@ -34,6 +34,7 @@ export const accessRecordSchema = z.object({
   exceptionalClosureReason: z.string().nullable().optional(),
   exceptionalClosureObservation: z.string().nullable().optional(),
   regularizedAtUtc: z.string().nullable().optional(),
+  paperReviewStatus: z.string().nullish(),
 });
 
 export const accessRecordListSchema = z.array(accessRecordSchema);
