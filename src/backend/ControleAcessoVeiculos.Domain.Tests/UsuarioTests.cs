@@ -96,6 +96,57 @@ public sealed class UsuarioTests
     }
 
     [Fact]
+    public void PasswordConfirmationPauseDoesNotExtendWhenAnotherFailureIsRecorded()
+    {
+        var now = DateTime.UtcNow;
+        var user = new Usuario("confirmation@example.test", "test-hash", 1, 1);
+        var window = TimeSpan.FromMinutes(10);
+        var pause = TimeSpan.FromMinutes(5);
+
+        user.RegistrarFalhaConfirmacaoSenha(now, 2, window, pause);
+        user.RegistrarFalhaConfirmacaoSenha(now.AddMinutes(1), 2, window, pause);
+        user.RegistrarFalhaConfirmacaoSenha(now.AddMinutes(2), 2, window, pause);
+
+        Assert.Equal(2, user.FalhasConfirmacaoSenha);
+        Assert.Equal(now, user.PrimeiraFalhaConfirmacaoSenhaEm);
+        Assert.Equal(now.AddMinutes(6), user.PausaConfirmacaoSenhaAte);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PasswordConfirmationFailureStartsNewWindowAtExpiration(bool wasPaused)
+    {
+        var now = DateTime.UtcNow;
+        var user = new Usuario("confirmation@example.test", "test-hash", 1, 1);
+        var window = TimeSpan.FromMinutes(10);
+        var pause = TimeSpan.FromMinutes(5);
+        var nextFailure = now + (wasPaused ? pause : window);
+
+        user.RegistrarFalhaConfirmacaoSenha(now, wasPaused ? 1 : 2, window, pause);
+        user.RegistrarFalhaConfirmacaoSenha(nextFailure, 2, window, pause);
+
+        Assert.Equal(1, user.FalhasConfirmacaoSenha);
+        Assert.Equal(nextFailure, user.PrimeiraFalhaConfirmacaoSenhaEm);
+        Assert.Null(user.PausaConfirmacaoSenhaAte);
+    }
+
+    [Fact]
+    public void PasswordRotationClearsPasswordConfirmationPause()
+    {
+        var now = DateTime.UtcNow;
+        var user = new Usuario("confirmation@example.test", "old-test-hash", 1, 1);
+        var pause = TimeSpan.FromMinutes(5);
+        user.RegistrarFalhaConfirmacaoSenha(now, 1, pause, pause);
+
+        user.TrocarSenhaHash("new-test-hash", now.AddSeconds(1));
+
+        Assert.Equal(0, user.FalhasConfirmacaoSenha);
+        Assert.Null(user.PrimeiraFalhaConfirmacaoSenhaEm);
+        Assert.Null(user.PausaConfirmacaoSenhaAte);
+    }
+
+    [Fact]
     public void InactiveAccountCannotAuthenticate()
     {
         var now = DateTime.UtcNow;
