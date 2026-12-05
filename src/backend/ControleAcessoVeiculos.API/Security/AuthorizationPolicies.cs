@@ -5,6 +5,7 @@ public static class AuthorizationPolicies
     public const string ManagePaperReconciliation = "paper-reconciliation:manage";
     public const string ManageCampusDrivers = "campus-drivers:manage";
     public const string OperateAccess = "access:operate";
+    public const string RegisterGeneralAccessEntry = "access-records:register-entry";
     public const string ReviewAccessRecords = "access-records:review";
     public const string CorrectAccessRecords = "access-records:correct";
     public const string ReviewAccessCorrections = "access-corrections:review";

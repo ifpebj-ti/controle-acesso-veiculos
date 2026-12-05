@@ -461,28 +461,46 @@ fluxo homologado.
 
 ### Cenário 3 — fronteira do Setor de Transporte
 
-| Campo    | Valor                                                                                              |
-| -------- | -------------------------------------------------------------------------------------------------- |
-| Perfil   | SetorTransporte                                                                                    |
-| Ação     | consultar histórico e resumo; corrigir descrição; tentar registrar entrada geral                   |
-| Esperado | consultas e correção descritiva 200; tentativa de operação geral 403                               |
-| Pergunta | supervisão com correção auditada, mas sem operar entrada ou saída, corresponde à responsabilidade? |
+| Campo    | Valor                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| Perfil   | SetorTransporte                                                                                             |
+| Ação     | consultar acessos em aberto, registrar saída de um acesso fictício e tentar abrir a tela de entrada geral   |
+| Esperado | consulta e saída 200; atalho de entrada ausente, rota direta negada e POST de entrada 403 sem novo registro |
+| Pergunta | a separação entre acompanhar e encerrar acessos e registrar novas entradas corresponde à rotina?            |
 
-Se o cliente disser que o setor também opera a portaria, registre a observação;
-não altere a permissão durante a sessão.
+Registre divergências observadas para deliberação posterior.
 
 Confirme também a arquitetura de informação esperada por perfil:
 
 - Porteiro e Vigilante possuem navegação idêntica, organizada em `Visão geral`,
   `Operações` e `Consultas de apoio`;
 - Setor de Transporte possui `Visão geral`, `Supervisão` e `Gestão`, sem entrada
-  geral nem acessos gerais em aberto;
+  geral e com consulta de acessos gerais em aberto;
 - Administrador possui `Visão geral`, `Supervisão`, `Consultas de apoio` e
   `Gestão técnica`; operações excepcionais continuam acessíveis por rota direta,
   mas não são promovidas no menu rotineiro.
 
 Esses agrupamentos organizam a interface, mas não substituem a autorização do
 backend e permanecem hipóteses reversíveis até a homologação.
+
+#### Rodada autenticada dos quatro perfis — 04/12/2026
+
+Em Brave/Windows, a composição local usou frontend `b170618`, backend
+`8728edd` e PostgreSQL 16 descartável com migrations do candidato. Porteiro
+e Administrador em 1440 px e Vigilante em 390 px registraram entradas na
+interface. Cada registro retornou HTTP 201 com autoria correta e um único POST.
+
+Transporte em 390 px consultou os abertos com HTTP 200, sem atalho de entrada
+no menu ou na lista. A rota direta exibiu acesso negado. Uma tentativa
+autenticada de entrada retornou HTTP 403. O PostgreSQL continha os mesmos três
+registros antes e depois. A saída de um acesso existente pela interface
+retornou HTTP 200, com autoria e encerramento confirmados no banco.
+
+As contas e os registros foram fictícios e ficaram restritos ao ambiente
+local descartável. A rodada técnica está registrada na
+[Issue #823](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/823#issuecomment-7430332924).
+O aceite pelos representantes e a conferência no ambiente de homologação
+seguem como etapas distintas.
 
 ### Cenário 4 — frota e motoristas autorizados
 
@@ -538,6 +556,16 @@ registros no intervalo; o sistema não preenche lacunas com dados demonstrativos
 Desativação e reativação podem ser demonstradas somente em conta fictícia que
 não será usada nos demais cenários. O Administrador não pode desativar a própria
 conta nem remover o último Administrador ativo.
+
+Para a governança da #449, use uma conta fictícia separada para cada transição.
+Com a política Google operacional ativa, crie uma conta operacional e confira
+o estado Google pendente. Em conta de teste elegível, altere o perfil com
+justificativa. Confira o método resultante, a revogação da sessão anterior e
+a autoria na auditoria. Teste a proteção do último Administrador em ambiente
+descartável. Com uma conta de Transporte,
+verifique que a consulta à auditoria autorizada está disponível e que as ações
+em Usuários e permissões recebem negação. Registre a versão, o perfil e o
+resultado observado sem credenciais ou dados de identidade.
 
 Produção, retenção, backup e contingência não são aprovados por esta sessão. As
 decisões de liberação e governança continuam nas Issues #30 e #100; este roteiro
@@ -619,7 +647,8 @@ O roteiro completo e o registro das decisões ficam no
       auditoria.
 - [ ] Mantém frota e autorizações de motoristas.
 - [ ] Consulta autorizações de eventos sem executar sua manutenção.
-- [ ] Não registra entrada, saída ou encerramento excepcional na portaria.
+- [ ] Consulta acessos em aberto e registra saída pela operação normal.
+- [ ] Não registra entrada geral nem realiza encerramento excepcional.
 - [ ] Avalia se o resumo reduz a conferência manual.
 - [ ] Define quais decisões precisam de relatório ou exportação futura.
 

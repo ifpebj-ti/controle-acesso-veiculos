@@ -151,7 +151,7 @@ irreversível.
   sessões da aplicação;
 - disponibilidade do login passa a depender parcialmente do Google, mitigada
   por contas de emergência controladas;
-- implementação exige migration, endpoints OIDC, governança mestre, atualização
+- implementação exige migration, endpoints OIDC, governança do Administrador único, atualização
   do frontend, threat model e ensaio real em HTTPS;
 - a exportação segura da #441 pode usar uma abstração única de step-up sem exigir
   senha inexistente de uma conta Google.
