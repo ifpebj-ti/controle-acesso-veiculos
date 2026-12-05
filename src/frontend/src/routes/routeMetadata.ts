@@ -110,16 +110,11 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
     title: "Visão geral",
   },
   "/acessos/novo": {
-    allowedProfiles: operationalProfiles,
+    allowedProfiles: [...portariaProfiles, "Administrador"],
     navigation: {
       icon: "plus",
       label: "Registrar entrada",
-      placements: [
-        {
-          profiles: [...portariaProfiles, "SetorTransporte"],
-          section: "operations",
-        },
-      ],
+      placements: [{ profiles: portariaProfiles, section: "operations" }],
     },
     title: "Registrar entrada",
   },

@@ -99,25 +99,30 @@ depende também do cliente OAuth externo, segredo protegido e teste com o
 provedor. O WAF possui base provisionada, com validação operacional completa
 pendente na Issue #468.
 
-## Release disponível
+## Seleção da release
 
-A release técnica atual é `v0.4.0`. As duas imagens foram verificadas como
-manifestos para `linux/amd64` e `linux/arm64`:
+Escolha uma versão publicada na
+[página de releases](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases).
+Use a versão sem o prefixo `v` em `DEPLOYMENT_VERSION`. As notas da release
+registram os digests dos manifests de frontend e backend. Confirme ambas as
+imagens e a arquitetura da VM antes de alterar a configuração implantada.
+
+Com `DEPLOYMENT_VERSION` preenchida na sessão para a versão escolhida, confira
+os manifests sem alterar a stack:
 
 ```bash
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.4.0
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.4.0
+docker buildx imagetools inspect "ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:${DEPLOYMENT_VERSION}"
+docker buildx imagetools inspect "ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:${DEPLOYMENT_VERSION}"
 ```
 
-Os manifests verificados são, respectivamente,
-`sha256:c14ec8fe6b6c6719755924ec687b69dabbc486bdeb25d3d1cf3d87558a808c48`
-e `sha256:c39240dcff6ad9d9db157118099dc7b18ece0dcfabf59420f1838408c50ee620`.
+Os digests devem corresponder às notas e os manifests devem conter
+`linux/amd64` e `linux/arm64`. A presença de uma tag Git, por si só, apenas
+identifica a fonte. A etapa de publicação valida as duas imagens antes de
+publicar as notas com os digests.
 
-O GHCR armazena as imagens da aplicação, enquanto proveniência e SBOM assinados
-permanecem no serviço GitHub Artifact Attestations. Para fixar conteúdo por
-digest, use `imagem@sha256:<digest>`; para implantar a release revisada, use
-`imagem:0.4.0`. Nunca mova uma versão publicada para outro digest: mudanças
-posteriores exigem uma nova release conforme Semantic Versioning.
+O GHCR armazena as imagens. Proveniência e SBOM assinados permanecem no
+GitHub Artifact Attestations. Use `imagem@sha256:<digest>` quando precisar
+fixar o conteúdo exato. Uma versão publicada deve preservar seus digests.
 
 Os packages principais são canais de release. Pushes comuns na `main` executam
 as validações, mas não publicam uma nova versão. Em uma tag Git revisada, a CI
@@ -157,7 +162,7 @@ Copy-Item .env.production.example .env.production
 
 Defina no arquivo local:
 
-- `DEPLOYMENT_VERSION`: a mesma release para frontend e backend, como `0.4.0`;
+- `DEPLOYMENT_VERSION`: a mesma versão publicada de frontend e backend, sem o prefixo `v`;
 - `ALLOWED_HOSTS`: a lista explícita do domínio público esperado pela API e
   `localhost`, usado somente pela verificação de saúde interna. Não use `*`;
 - caminhos absolutos para três arquivos protegidos: senha do PostgreSQL,
@@ -304,10 +309,24 @@ institucional, verifique também as atestações conforme
 O Compose não aplica migrations automaticamente. Isso evita que toda réplica da
 API altere o schema ao iniciar. Antes da promoção, um operador autorizado deve:
 
-1. criar e verificar um backup;
-2. revisar as migrations da mesma tag Git da imagem;
-3. aplicá-las uma única vez por um caminho administrativo protegido;
-4. confirmar a compatibilidade de rollback.
+1. criar e testar a leitura de um backup recente, incluindo a estratégia de
+   restauração em destino isolado;
+2. comparar a lista de migrations da tag Git com todos os IDs em
+   `__EFMigrationsHistory` no banco de destino;
+3. revisar o SQL idempotente completo quando houver migrations faltantes.
+   Algumas podem ter identificador anterior ao último registrado no banco;
+4. ensaiar a aplicação em uma cópia descartável com schema compatível, verificar
+   as migrations esperadas e repetir o SQL para confirmar idempotência;
+5. confirmar o caminho de rollback. O retorno das imagens depende de
+   compatibilidade com o schema atualizado. Se o rollback exigir restauração,
+   prepare o destino separado e o ponto verificado antes da promoção;
+6. aplicar o SQL aprovado por um caminho administrativo protegido e conferir
+   novamente o histórico antes de iniciar as imagens candidatas.
+
+No ensaio de preparação da v0.6.0, a base fictícia v0.5.1 passou de 23 para
+25 migrations, mantendo 25 na segunda aplicação. As duas faltantes tinham
+IDs anteriores ao último registrado. A Issue #382 reúne as evidências a
+conferir na VM antes da promoção.
 
 Depois dessa etapa controlada, inicie os serviços:
 
@@ -401,7 +420,7 @@ porque o Dockerfile ou uma execução de CI mudou.
 
 ### Primeira promoção após os ajustes de HTTPS
 
-Antes de aplicar o Compose atual à VM que ainda executa `0.4.0`:
+Se o destino ainda executar a versão histórica `0.4.0`, antes de atualizar:
 
 1. publicar uma nova release revisada que inclua os PRs #518, #520, #524 e #521,
    após concluir o incremento funcional escolhido;
