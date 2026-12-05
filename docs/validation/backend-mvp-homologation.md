@@ -484,6 +484,25 @@ Confirme também a arquitetura de informação esperada por perfil:
 Esses agrupamentos organizam a interface, mas não substituem a autorização do
 backend e permanecem hipóteses reversíveis até a homologação.
 
+#### Rodada autenticada dos quatro perfis — 04/12/2026
+
+Em Brave/Windows, a composição local usou frontend `b170618`, backend
+`8728edd` e PostgreSQL 16 descartável com migrations do candidato. Porteiro
+e Administrador em 1440 px e Vigilante em 390 px registraram entradas na
+interface. Cada registro retornou HTTP 201 com autoria correta e um único POST.
+
+Transporte em 390 px consultou os abertos com HTTP 200, sem atalho de entrada
+no menu ou na lista. A rota direta exibiu acesso negado. Uma tentativa
+autenticada de entrada retornou HTTP 403. O PostgreSQL continha os mesmos três
+registros antes e depois. A saída de um acesso existente pela interface
+retornou HTTP 200, com autoria e encerramento confirmados no banco.
+
+As contas e os registros foram fictícios e ficaram restritos ao ambiente
+local descartável. A rodada técnica está registrada na
+[Issue #823](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/823#issuecomment-7430332924).
+O aceite pelos representantes e a conferência no ambiente de homologação
+seguem como etapas distintas.
+
 ### Cenário 4 — frota e motoristas autorizados
 
 | Campo    | Valor                                                                                                                   |
