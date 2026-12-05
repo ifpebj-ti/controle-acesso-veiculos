@@ -119,7 +119,7 @@ minutos do exercício e a perda real de dados seguem pendentes na [#815][815].
 
 - Bundles novos do código e da Wiki foram restaurados em diretórios distintos
   e aprovados por fsck e comparação das referências. O snapshot contém a
-  main a6b93b7 e a Wiki 7873b26. Os metadados públicos e a configuração de
+  main 9a8f530 e a Wiki 7873b26. Os metadados públicos e a configuração de
   proteção da branch foram exportados para consulta.
 - O dump de 01/12, já restaurado isoladamente, recebeu uma cópia portátil
   protegida em CMS com AES-256-GCM. A descriptografia reproduziu o SHA-256 do
@@ -143,6 +143,23 @@ Na repetição local de 04/12, a recuperação da release 0.5.0 concluiu em
 a prontidão, o login administrativo, a leitura dos três registros e a gravação
 com nova consulta. O teste não mede a recuperação independente nem o RPO da VM.
 
+## Perda de acesso ao GitHub
+
+O ensaio local de 04/12 recuperou o código e a Wiki por bundle, conferiu 429
+referências do espelho e verificou as pontas dos 10 PRs então abertos. Também
+transferiu branches e tags para um repositório bare isolado e abriu um checkout
+da main. Bundle, restauração, fsck e transferência local levaram 2,54 segundos
+após a captura. A abertura da cópia por outro operador ainda precisa ser testada.
+
+Em indisponibilidade, retome o trabalho local a partir do SHA conferido e
+registre a origem do checkout. Em caso de remoção do repositório, acione o
+owner da organização para avaliar a [restauração pelo GitHub][github-restore]
+ou autorizar um destino de contingência. Confira o acesso de cada equipe,
+a proteção da main e o estado das automações antes de liberar contribuições.
+O inventário de PRs preserva referências de código, e os metadados exportados
+servem para consulta. Aprovações, Projects, credenciais de CI e permissões
+exigem recuperação própria.
+
 ## Registro mínimo do exercício
 
 | Campo        | Evidência a anotar                                                                           |
@@ -159,3 +176,4 @@ Referências de continuidade: [#815][815], [#30][30], [#311][311] e [#312][312].
 [30]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/30
 [311]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/311
 [312]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/312
+[github-restore]: https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository
