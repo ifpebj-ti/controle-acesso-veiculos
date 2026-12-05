@@ -28,19 +28,22 @@ public sealed class PaperReconciliationMigrationTests(ApiFactory factory)
             var options = new DbContextOptionsBuilder<ControleAcessoVeiculosDbContext>().UseNpgsql(connection.ConnectionString).Options;
             await using var db = new ControleAcessoVeiculosDbContext(options);
             var migrations = db.Database.GetMigrations().ToArray();
-            Assert.EndsWith("AddPaperReconciliation", migrations[^1]);
+            var paperIndex = Array.FindIndex(migrations, item => item.EndsWith("_AddPaperReconciliation", StringComparison.Ordinal));
+            Assert.True(paperIndex > 0);
+            var beforePaper = migrations[paperIndex - 1];
+            var afterPaper = migrations[paperIndex];
             var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync(migrations[^2], ct);
+            await migrator.MigrateAsync(beforePaper, ct);
             var person = new Pessoa("Pessoa fictícia preexistente");
             db.Pessoas.Add(person);
             await db.SaveChangesAsync(ct);
-            await migrator.MigrateAsync(migrations[^1], ct);
+            await migrator.MigrateAsync(afterPaper, ct);
             Assert.Empty(await db.ReconciliacoesContingencia.ToListAsync(ct));
             Assert.Empty(await db.IncidentesContingencia.ToListAsync(ct));
             Assert.False(db.Database.HasPendingModelChanges());
-            await migrator.MigrateAsync(migrations[^2], ct);
+            await migrator.MigrateAsync(beforePaper, ct);
             Assert.Equal(person.Id, (await db.Pessoas.SingleAsync(ct)).Id);
-            await migrator.MigrateAsync(migrations[^1], ct);
+            await migrator.MigrateAsync(afterPaper, ct);
             Assert.Equal(person.Id, (await db.Pessoas.SingleAsync(ct)).Id);
             Assert.Empty(await db.ReconciliacoesContingencia.ToListAsync(ct));
         }

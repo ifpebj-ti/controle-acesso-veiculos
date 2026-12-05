@@ -15,7 +15,7 @@ public sealed class AuthenticatedPasswordChangeServiceTests
         var store = new FakeStore(CreateUser());
         var service = CreateService(store);
 
-        var result = await service.ChangeAsync(1, string.Empty, "short", TestContext.Current.CancellationToken);
+        var result = await service.ChangeAsync(1, 1, string.Empty, "short", TestContext.Current.CancellationToken);
 
         Assert.Equal(AuthenticatedPasswordChangeStatus.Validation, result.Status);
         Assert.Contains("currentPassword", result.Errors.Keys);
@@ -31,7 +31,7 @@ public sealed class AuthenticatedPasswordChangeServiceTests
         var store = new FakeStore(user, session);
         var service = CreateService(store);
 
-        var result = await service.ChangeAsync(1, "Wrong-password-123!", "New-test-password-456!", TestContext.Current.CancellationToken);
+        var result = await service.ChangeAsync(1, 1, "Wrong-password-123!", "New-test-password-456!", TestContext.Current.CancellationToken);
 
         Assert.Equal(
             AuthenticatedPasswordChangeStatus.InvalidCurrentPassword,
@@ -50,7 +50,7 @@ public sealed class AuthenticatedPasswordChangeServiceTests
         var store = new FakeStore(user, session);
         var service = CreateService(store);
 
-        var result = await service.ChangeAsync(1, "Current-test-password-123!", "New-test-password-456!", TestContext.Current.CancellationToken);
+        var result = await service.ChangeAsync(1, 1, "Current-test-password-123!", "New-test-password-456!", TestContext.Current.CancellationToken);
 
         Assert.Equal(AuthenticatedPasswordChangeStatus.Success, result.Status);
         Assert.Equal("HASH::New-test-password-456!", user.SenhaHash);
@@ -70,11 +70,86 @@ public sealed class AuthenticatedPasswordChangeServiceTests
         var store = new FakeStore(user);
         var service = CreateService(store);
 
-        var result = await service.ChangeAsync(1, "Current-test-password-123!", "Current-test-password-123!", TestContext.Current.CancellationToken);
+        var result = await service.ChangeAsync(1, 1, "Current-test-password-123!", "Current-test-password-123!", TestContext.Current.CancellationToken);
 
         Assert.Equal(AuthenticatedPasswordChangeStatus.Validation, result.Status);
         Assert.Equal(0, store.TransactionCalls);
         Assert.Equal(1, user.VersaoCredencial);
+    }
+
+    [Fact]
+    public async Task ConfirmationPauseExpiresWithoutExtendingOrBlockingNormalLogin()
+    {
+        var user = CreateUser();
+        var store = new FakeStore(user);
+        var clock = new FixedTimeProvider(FixedNow);
+        var service = new AuthenticatedPasswordChangeService(store, new FakePasswordHashService(), clock);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            var result = await service.ChangeAsync(1, 1, "Wrong-password-123!", "New-test-password-456!", cancellationToken);
+            Assert.Equal(
+                attempt < 5 ? AuthenticatedPasswordChangeStatus.InvalidCurrentPassword
+                    : AuthenticatedPasswordChangeStatus.Throttled,
+                result.Status);
+        }
+
+        Assert.Equal(FixedNow.UtcDateTime.AddMinutes(5), store.PauseAudits.Single());
+        Assert.Null(user.BloqueadoAte);
+        Assert.Equal(0, user.TentativasFalhas);
+        clock.Now = FixedNow.AddMinutes(4);
+
+        var paused = await service.ChangeAsync(1, 1, "Current-test-password-123!", "New-test-password-456!", cancellationToken);
+        Assert.Equal(TimeSpan.FromMinutes(1), paused.RetryAfter);
+        Assert.Single(store.PauseAudits);
+
+        clock.Now = FixedNow.AddMinutes(5);
+        var changed = await service.ChangeAsync(1, 1, "Current-test-password-123!", "New-test-password-456!", cancellationToken);
+        Assert.Equal(AuthenticatedPasswordChangeStatus.Success, changed.Status);
+        Assert.Equal(0, user.FalhasConfirmacaoSenha);
+        Assert.Null(user.PausaConfirmacaoSenhaAte);
+    }
+
+    [Fact]
+    public async Task OldFailuresExpireAndAdministrativeResetClearsConfirmationState()
+    {
+        var user = CreateUser();
+        var store = new FakeStore(user);
+        var clock = new FixedTimeProvider(FixedNow);
+        var service = new AuthenticatedPasswordChangeService(store, new FakePasswordHashService(), clock);
+
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            await service.ChangeAsync(1, 1, "Wrong-password-123!", "New-test-password-456!", TestContext.Current.CancellationToken);
+        }
+
+        clock.Now = FixedNow.AddMinutes(15);
+        await service.ChangeAsync(1, 1, "Wrong-password-123!", "New-test-password-456!", TestContext.Current.CancellationToken);
+        Assert.Equal(1, user.FalhasConfirmacaoSenha);
+        Assert.Empty(store.PauseAudits);
+
+        user.DefinirCredencialTemporaria("HASH::Temporary-test-password-123!", clock.Now.UtcDateTime.AddHours(1), clock.Now.UtcDateTime);
+        Assert.Equal(0, user.FalhasConfirmacaoSenha);
+        Assert.Null(user.PrimeiraFalhaConfirmacaoSenhaEm);
+        Assert.Null(user.PausaConfirmacaoSenhaAte);
+    }
+
+    [Fact]
+    public async Task OlderCredentialVersionDoesNotCountAgainstReplacementCredential()
+    {
+        var user = CreateUser();
+        user.DefinirCredencialTemporaria("HASH::Replacement-test-password!", FixedNow.UtcDateTime.AddHours(1), FixedNow.UtcDateTime);
+        var store = new FakeStore(user);
+        var service = CreateService(store);
+
+        var result = await service.ChangeAsync(
+            1, 1, "Wrong-test-password!", "New-test-password-456!", TestContext.Current.CancellationToken);
+
+        Assert.Equal(AuthenticatedPasswordChangeStatus.Unauthorized, result.Status);
+        Assert.Equal(0, user.FalhasConfirmacaoSenha);
+        Assert.Null(user.PausaConfirmacaoSenhaAte);
+        Assert.Empty(store.PauseAudits);
     }
 
     private static AuthenticatedPasswordChangeService CreateService(FakeStore store) =>
@@ -99,6 +174,7 @@ public sealed class AuthenticatedPasswordChangeServiceTests
         Usuario? user,
         params SessaoAutenticacao[] sessions) : IAuthenticatedPasswordChangeStore
     {
+        public List<DateTime> PauseAudits { get; } = [];
         public int TransactionCalls { get; private set; }
         public AuthenticatedPasswordChangeAudit? Audit { get; private set; }
 
@@ -117,6 +193,20 @@ public sealed class AuthenticatedPasswordChangeServiceTests
             CancellationToken cancellationToken)
         {
             Audit = audit;
+            return Task.CompletedTask;
+        }
+
+        public Task SaveConfirmationFailureAsync(
+            int userId,
+            DateTime occurredAtUtc,
+            DateTime? pausedUntilUtc,
+            CancellationToken cancellationToken)
+        {
+            if (pausedUntilUtc is DateTime pause)
+            {
+                PauseAudits.Add(pause);
+            }
+
             return Task.CompletedTask;
         }
 
@@ -147,6 +237,8 @@ public sealed class AuthenticatedPasswordChangeServiceTests
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => now;
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }
