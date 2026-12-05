@@ -570,28 +570,80 @@ public sealed class VehicleAccessTests(ApiFactory factory)
             (await doormanClient.GetAsync("/access-records/history", TestContext.Current.CancellationToken)).StatusCode);
     }
 
-    [Fact]
-    public async Task TransportationProfileCanOperateGeneralAccess()
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    [InlineData(ProfileNames.Administrator)]
+    public async Task AuthorizedProfilesCanRegisterGeneralAccessEntries(string profileName)
     {
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(
-            ProfileNames.TransportationDepartment,
-            password);
+        var ct = TestContext.Current.CancellationToken;
+        var (actorId, email) = await CreateUserAsync(profileName, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
+        var plate = TestPlate.From(Guid.NewGuid().ToString("N"));
 
-        var entry = await client.PostAsJsonAsync("/access-records/entries", new
+        using var response = await client.PostAsJsonAsync("/access-records/entries", new
         {
             driverName = "Condutor Fictício",
-            plate = TestPlate.From(Guid.NewGuid().ToString("N")),
-            objective = "Operação de transporte autorizada",
+            plate,
+            objective = "Visita de teste",
             categoryName = AccessCategoryNames.Visitor
-        }, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Created, entry.StatusCode);
-        using var created = JsonDocument.Parse(await entry.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        var id = created.RootElement.GetProperty("id").GetInt32();
-        var exit = await client.PostAsync($"/access-records/{id}/exit", null, TestContext.Current.CancellationToken);
+        }, ct);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var entry = await response.Content.ReadFromJsonAsync<AccessRecordResponse>(cancellationToken: ct);
+        Assert.NotNull(entry);
+        Assert.Equal(plate, entry.Plate);
+        Assert.Equal(actorId, entry.CreatedById);
+    }
+
+    [Fact]
+    public async Task TransportationCannotRegisterEntriesButCanReadAndCloseOpenAccess()
+    {
+        const string password = "Test-only-password-123!";
+        var ct = TestContext.Current.CancellationToken;
+        var (transportationId, transportationEmail) = await CreateUserAsync(
+            ProfileNames.TransportationDepartment, password);
+        using var transportationClient = factory.CreateClient();
+        await AuthenticateClientAsync(transportationClient, transportationEmail, password);
+        var plate = TestPlate.From(Guid.NewGuid().ToString("N"));
+        var request = new
+        {
+            driverName = "Condutor Fictício",
+            plate,
+            objective = "Visita de teste",
+            categoryName = AccessCategoryNames.Visitor
+        };
+
+        using var denied = await transportationClient.PostAsJsonAsync("/access-records/entries", request, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            Assert.False(await db.RegistrosAcesso.AnyAsync(access => access.CriadoPorId == transportationId, ct));
+        }
+
+        var (_, doormanEmail) = await CreateUserAsync(ProfileNames.Doorman, password);
+        using var doormanClient = factory.CreateClient();
+        await AuthenticateClientAsync(doormanClient, doormanEmail, password);
+        using var created = await doormanClient.PostAsJsonAsync("/access-records/entries", request, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var entry = await created.Content.ReadFromJsonAsync<AccessRecordResponse>(cancellationToken: ct);
+        Assert.NotNull(entry);
+
+        using var open = await transportationClient.GetAsync("/access-records/open", ct);
+        Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+        var records = await open.Content.ReadFromJsonAsync<List<AccessRecordResponse>>(cancellationToken: ct);
+        Assert.NotNull(records);
+        Assert.Contains(records, record => record.Id == entry.Id);
+
+        using var exit = await transportationClient.PostAsync($"/access-records/{entry.Id}/exit", null, ct);
         Assert.Equal(HttpStatusCode.OK, exit.StatusCode);
+        var closed = await exit.Content.ReadFromJsonAsync<AccessRecordResponse>(cancellationToken: ct);
+        Assert.NotNull(closed);
+        Assert.Equal(transportationId, closed.UpdatedById);
     }
 
     [Fact]

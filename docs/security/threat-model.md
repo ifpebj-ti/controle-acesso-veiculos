@@ -218,6 +218,8 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 - criação administrativa e bootstrap auditados atomicamente, distinguindo ator autenticado de origem de sistema sem duplicar dados da conta;
 - consulta da trilha restrita a Administrador por política dedicada, com filtros, paginação, janela máxima e distinção entre ator humano e sistema;
 - autorização deny-by-default e políticas preliminares testadas;
+  o ajuste candidato #823 restringe a entrada geral por rota, conforme a
+  [matriz de autorização](../architecture/transport-authorization-matrix.md);
 - políticas distintas para consultar e gerenciar a frota institucional;
 - políticas distintas para consultar e gerenciar autorizações de eventos, com
   manutenção restrita ao Administrador e leitura preservada aos quatro perfis;
