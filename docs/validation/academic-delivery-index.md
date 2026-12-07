@@ -15,11 +15,17 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
   [CI de contêineres da main](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47882690336).
 - O [guia rápido v0.6.1](homologation-v061-quick-guide.md) descreve os quatro
   perfis, o fluxo a demonstrar e onde coletar os resultados.
-- A [pré-conferência HTTPS](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7470482423)
-  validou as consultas públicas. O aceite dos quatro perfis segue em aberto.
+- Raíssa relatou aprovação dos quatro roteiros individuais na v0.6.1,
+  incluindo recarga e logout. Transporte confirmou a saída e o bloqueio da
+  rota direta de entrada. Também passou o fluxo de Porteiro por teclado e a
+  navegação em largura móvel emulada no Brave. Restam no roteiro de aceite
+  os recortes de sequência de pico, turno e frota e a validação com os
+  responsáveis. [Resultados dos perfis](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495155666)
+  e [resultado de acessibilidade](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495483706).
 - Raíssa [confirmou a restauração de Git e Wiki em 2,42 s](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7470481916),
-  com os bundles já preparados. A abertura da cópia cifrada e a recuperação
-  integral do banco no equipamento dela ainda precisam de medição.
+  com os bundles já preparados. A [pré-verificação do notebook](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7494777097)
+  confirmou Docker Linux/AMD64 e 32,6 GiB livres. A localização da cópia
+  cifrada e a abertura independente ainda precisam ser confirmadas.
 
 ## Unidade 1
 
