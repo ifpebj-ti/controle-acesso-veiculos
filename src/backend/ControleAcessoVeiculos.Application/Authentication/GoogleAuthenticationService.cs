@@ -117,7 +117,8 @@ public sealed class GoogleAuthenticationService(
                 authenticationUser.User.Id,
                 authenticationUser.User.Email,
                 authenticationUser.ProfileName,
-                RequiresPasswordChange: false));
+                RequiresPasswordChange: false,
+                SessionFamilyId: session.FamiliaId));
     }
 
     private static bool TryNormalizeIdentity(

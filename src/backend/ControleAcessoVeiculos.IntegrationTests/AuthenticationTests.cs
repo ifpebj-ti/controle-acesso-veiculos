@@ -2,6 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Security.Claims;
+using ControleAcessoVeiculos.API.Security;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Domain.Entities;
@@ -451,6 +458,102 @@ public sealed class AuthenticationTests(ApiFactory factory)
         }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GoogleAvatarIsOptionalAndFollowsTheAuthorizedSession(bool hasPicture)
+    {
+        const string password = "Test-only-password-123!";
+        var email = await CreateUserAsync(ProfileNames.Doorman, password);
+        var admin = await CreateUserAsync(ProfileNames.Administrator, password);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var handler = new GoogleAvatarServiceTests.FixtureImageHandler(() =>
+            GoogleAvatarServiceTests.ImageResponse(GoogleAvatarServiceTests.Png));
+
+        using var avatarFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Authentication:Google:Enabled", "true");
+            builder.UseSetting("Authentication:Google:AvatarEnabled", "true");
+            builder.UseSetting("Authentication:Google:ClientId", "fictional-client");
+            builder.UseSetting("Authentication:Google:ClientSecret", "fictional-secret");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<GoogleAvatarService>();
+                services.AddSingleton(_ => new GoogleAvatarService(new HttpClient(handler), TimeProvider.System));
+            });
+        });
+
+        using var client = avatarFactory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+        using var anonymous = await client.GetAsync("/auth/avatar", cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        var claims = new List<Claim>
+        {
+            new("sub", $"fixture-{Guid.NewGuid():N}"),
+            new("email", email),
+            new("email_verified", "true")
+        };
+        if (hasPicture)
+        {
+            claims.Add(new Claim("picture", GoogleAvatarServiceTests.AllowedPicture));
+        }
+
+        var cookieOptions = avatarFactory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(GoogleOidcOptions.ExternalCookieScheme);
+        var ticket = new AuthenticationTicket(
+            new ClaimsPrincipal(new ClaimsIdentity(claims, GoogleOidcOptions.Scheme)),
+            new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5) },
+            GoogleOidcOptions.ExternalCookieScheme);
+        using var complete = new HttpRequestMessage(HttpMethod.Get, "/auth/google/complete");
+        complete.Headers.Add("Cookie", $"{cookieOptions.Cookie.Name}={cookieOptions.TicketDataFormat.Protect(ticket)}");
+        using var redirect = await client.SendAsync(complete, cancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
+        Assert.EndsWith("status=success", redirect.Headers.Location?.OriginalString);
+        Assert.Equal(0, handler.RequestCount);
+
+        var csrf = await client.GetFromJsonAsync<JsonElement>("/auth/csrf", cancellationToken);
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrf.GetProperty("requestToken").GetString());
+        using var refresh = await client.PostAsync("/auth/refresh", null, cancellationToken);
+        refresh.EnsureSuccessStatusCode();
+        var session = await refresh.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        Assert.Equal(
+            hasPicture ? GoogleAvatarService.PublicPath : null,
+            session.GetProperty("user").GetProperty("avatarUrl").GetString());
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", session.GetProperty("accessToken").GetString());
+        using var image = await client.GetAsync("/auth/avatar", cancellationToken);
+        Assert.Equal(hasPicture ? HttpStatusCode.OK : HttpStatusCode.NotFound, image.StatusCode);
+        Assert.True(image.Headers.CacheControl?.NoStore);
+        if (hasPicture)
+        {
+            Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(GoogleAvatarServiceTests.Png, await image.Content.ReadAsByteArrayAsync(cancellationToken));
+        }
+
+        using var localClient = avatarFactory.CreateClient();
+        using var localLogin = await localClient.PostAsJsonAsync("/auth/login", new { email = admin, password }, cancellationToken);
+        localLogin.EnsureSuccessStatusCode();
+        var local = await localLogin.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        Assert.Equal(JsonValueKind.Null, local.GetProperty("user").GetProperty("avatarUrl").ValueKind);
+        localClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", local.GetProperty("accessToken").GetString());
+        using var localAvatar = await localClient.GetAsync("/auth/avatar", cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, localAvatar.StatusCode);
+
+        var authorization = client.DefaultRequestHeaders.Authorization;
+        client.DefaultRequestHeaders.Authorization = null;
+        using var logout = await client.PostAsync("/auth/logout", null, cancellationToken);
+        logout.EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Authorization = authorization;
+        using var revoked = await client.GetAsync("/auth/avatar", cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+        Assert.Equal(hasPicture ? 1 : 0, handler.RequestCount);
     }
 
     private static async Task AuthenticateClientAsync(

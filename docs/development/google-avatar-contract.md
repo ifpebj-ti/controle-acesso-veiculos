@@ -1,7 +1,10 @@
-# Contrato proposto do avatar Google na sessão — #859
+# Contrato do avatar Google na sessão — #859
 
-Proposta de integração para revisão. A main de referência é `fdaa9f9`.
-A API hospedada ainda não oferece os campos e a rota abaixo.
+Implementação candidata sobre a main `fdaa9f9`. A API hospedada ainda
+não oferece o campo. A emissão exige `Authentication__Google__Enabled=true`
+e `Authentication__Google__AvatarEnabled=true`, com o leitor compatível
+já publicado. O override de Google do Compose usa `GOOGLE_AVATAR_ENABLED`
+para fornecer a configuração. O valor padrão é falso.
 
 ## Contrato com o frontend
 
@@ -44,7 +47,7 @@ A rota autenticada `GET /api/auth/avatar` utiliza o token **da aplicação**
 no cabeçalho Authorization e resolve somente a conta e a família da sessão
 corrente. Não recebe ID, e-mail ou URL como parâmetro. A resposta é
 `200` com imagem JPEG, PNG ou WebP validada, `401` para sessão inválida
-ou `404` quando não há imagem apta a servir. Respostas da rota usam
+ou `404` quando não há imagem apta a servir. Respostas autorizadas da rota usam
 `Cache-Control: private, no-store` e `X-Content-Type-Options: nosniff`.
 
 Use o cliente autenticado para buscar a imagem, valide tipo e tamanho e
@@ -68,7 +71,7 @@ A lista inicial aceita somente HTTPS em `lh3.googleusercontent.com`,
 porta padrão, com host exato e sem credenciais embutidas ou fragmento.
 A busca parte do backend, sem cookies ou autorização Google, com
 redirecionamento desativado, timeout curto, tamanho máximo de 256 KiB e
-verificação de tipo pelo conteúdo. SVG e HTML ficam fora. Falhas são
+conferência da assinatura do formato declarado. SVG e HTML ficam fora. Falhas são
 best-effort e não interferem no login ou refresh.
 
 Manter a referência apenas em cache volátil e limitado, identificada pela

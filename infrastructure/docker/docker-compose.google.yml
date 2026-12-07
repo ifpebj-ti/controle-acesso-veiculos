@@ -3,6 +3,7 @@ services:
   backend:
     environment:
       Authentication__Google__Enabled: "true"
+      Authentication__Google__AvatarEnabled: "${GOOGLE_AVATAR_ENABLED:-false}"
       Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:?Defina GOOGLE_CLIENT_ID do cliente web de homologacao}
       Authentication__Google__ClientSecretFile: /run/secrets/google-client-secret
       Authentication__Google__CallbackPath: /signin-google

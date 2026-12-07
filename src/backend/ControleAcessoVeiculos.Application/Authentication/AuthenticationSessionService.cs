@@ -119,7 +119,8 @@ public sealed class AuthenticationSessionService(
                         authenticationSession.User.Id,
                         authenticationSession.User.Email,
                         authenticationSession.ProfileName,
-                        authenticationSession.User.TrocaSenhaObrigatoria));
+                        authenticationSession.User.TrocaSenhaObrigatoria,
+                        nextSession.FamiliaId));
             },
             cancellationToken);
     }

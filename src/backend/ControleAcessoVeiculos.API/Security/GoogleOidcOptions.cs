@@ -9,6 +9,7 @@ public sealed class GoogleOidcOptions
     public const string DefaultFrontendCompletionPath = "/login";
 
     public bool Enabled { get; init; }
+    public bool AvatarEnabled { get; init; }
     public string ClientId { get; init; } = string.Empty;
     public string ClientSecret { get; init; } = string.Empty;
     public string CallbackPath { get; init; } = DefaultCallbackPath;

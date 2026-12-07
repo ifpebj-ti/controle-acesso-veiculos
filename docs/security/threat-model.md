@@ -510,3 +510,16 @@ O acesso de escrita para publicação permanece nos jobs de release existentes.
 O risco de alteração maliciosa do próprio workflow continua sujeito à revisão,
 CODEOWNERS e proteção efetiva da branch. A ativação do check obrigatório e as
 exceções administrativas ficam registradas na #661 após o ensaio do candidato.
+
+## Avatar opcional da conta federada — candidato #859
+
+A rota de imagem introduz uma conexão de saída da API para um host HTTPS
+exato do provedor. O navegador conversa somente com a aplicação. A
+autorização usa a conta local e a família autenticada, e a origem vem de
+um claim Google validado depois do aceite local. A URL externa fica em
+cache volátil e limitado. Não é registrada em auditoria nem repassada ao
+cliente. Limites de tempo, bytes e downloads simultâneos restringem o
+consumo de recursos. Redirecionamentos, cookies e proxy estão desativados
+para essa conexão. Mantenha a funcionalidade desligada até a integração
+com o cliente e o ensaio da homologação.
+[Contrato e testes previstos](../development/google-avatar-contract.md).
