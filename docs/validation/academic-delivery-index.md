@@ -1,8 +1,22 @@
 # Evidências para a apresentação final
 
-Conferência de 04/12/2026 para a apresentação de quarta-feira, 09/12. As seções
+A conferência inicial de 04/12/2026 preserva o marco acadêmico. A atualização
+de 07/12 prepara a apresentação final de 08/12. As seções
 15.1 e 15.2 do documento de entregas definem os marcos. As seções 17.1 e 17.2
 detalham o acompanhamento. Este índice aponta as fontes e os itens ainda abertos.
+
+## Versão para a demonstração final
+
+- [Homologação HTTPS](https://dat.ernandescosta.me/login) e
+  [release v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1)
+  correspondem à fonte `2d2cd0b`. A main verificada em 07/12 é `13a654a`.
+- O [guia rápido v0.6.1](homologation-v061-quick-guide.md) descreve os quatro
+  perfis, o fluxo a demonstrar e onde coletar os resultados.
+- A [pré-conferência HTTPS](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7470482423)
+  validou as consultas públicas. O aceite dos quatro perfis segue em aberto.
+- Raíssa [confirmou a restauração de Git e Wiki em 2,42 s](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7470481916),
+  com os bundles já preparados. A abertura da cópia cifrada e a recuperação
+  integral do banco no equipamento dela ainda precisam de medição.
 
 ## Unidade 1
 
@@ -16,7 +30,7 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
 ## Unidade 2
 
 Use a [matriz de 17 marcos](unit-2-readiness.md) em conjunto com o
-[checklist de 35 itens](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/817).
+[checklist de 35 itens](unit-2-checklist-2026-12-01.md).
 Os dois levantamentos têm critérios e granularidades diferentes.
 
 | Grupo                            | Evidência existente                                                                                                                                                                                                                            | Para completar                                                                                                                                                                                                                         |
