@@ -1,32 +1,46 @@
 name: Maintenance - Closed PR cache cleanup
 
 on:
-  pull_request_target:
-    types:
-      - closed
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete caches for confirmed closed PRs
+        type: boolean
+        default: false
 
 permissions:
   actions: write
-  contents: read
+  pull-requests: read
 
 concurrency:
-  group: closed-pr-cache-${{ github.event.pull_request.number }}
+  group: closed-pr-cache
   cancel-in-progress: false
 
 jobs:
   cleanup:
-    name: Delete closed PR cache
+    name: Review caches for closed PRs
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
-      - name: Delete caches scoped to the closed PR
+      - name: Inspect PR state and clean matching cache refs
+        shell: bash
         env:
-          CACHE_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh cache delete
-          --all
-          --succeed-on-no-caches
-          --ref "${CACHE_REF}"
+        run: |
+          refs=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[].ref' | sort -u)
+          while IFS= read -r ref; do
+            [[ "$ref" =~ ^refs/pull/([1-9][0-9]*)/merge$ ]] || continue
+            pr=${BASH_REMATCH[1]}
+            state=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .state)
+            [[ "$state" == closed ]] || continue
+            if [[ "$APPLY" == true ]]; then
+              gh cache delete --all --succeed-on-no-caches --ref "$ref"
+            else
+              printf 'Eligible cache ref: %s\n' "$ref"
+            fi
+          done <<< "$refs"
