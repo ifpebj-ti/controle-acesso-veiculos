@@ -89,6 +89,24 @@ describe("dedicated audit page behavior migrated from administration", () => {
       within(auditSummary).getByText("Logins").nextSibling,
     ).toHaveTextContent("0");
   });
+  it("preserves accents in account names supplied by the audit snapshot", async () => {
+    vi.mocked(searchAuditTrail).mockResolvedValue({
+      ...auditPage,
+      items: auditPage.items.map((entry) => ({
+        ...entry,
+        previousState: { name: "Conta fictícia de homologação" },
+        newState: { name: "Conta fictícia de revisão" },
+      })),
+    });
+    const user = userEvent.setup();
+    renderAuditPage();
+    await user.click(await screen.findByText("Estado anterior"));
+    await user.click(screen.getByText("Novo estado"));
+
+    expect(screen.getByText(/Conta fictícia de homologação/)).toBeVisible();
+    expect(screen.getByText(/Conta fictícia de revisão/)).toBeVisible();
+  });
+
   it("keeps valid audit results when a local period is invalid", async () => {
     const user = userEvent.setup();
     renderAuditPage();
