@@ -159,7 +159,7 @@ export function AccessHistoryResults({
           <div className="grid gap-3 md:grid-cols-2 2xl:hidden">
             {records.map((record) => (
               <article
-                className="history-record-card rounded-xl border border-border bg-surface-subtle p-4"
+                className="history-record-card border border-border bg-surface-subtle"
                 key={record.id}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -169,7 +169,7 @@ export function AccessHistoryResults({
                       showLabel={false}
                       vehicleType={record.vehicleType}
                     />
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <strong className="block text-ink">{record.plate}</strong>
                       <span className="text-xs text-ink-soft">
                         {getAccessCategoryLabel(record.categoryName)} • #
@@ -179,17 +179,19 @@ export function AccessHistoryResults({
                   </div>
                   <StatusBadge {...closureStatus(record)} />
                 </div>
-                <p className="mt-3 text-sm font-semibold text-ink-soft">
+                <p className="mt-4 text-sm font-semibold leading-relaxed text-ink-soft [overflow-wrap:anywhere]">
                   {record.driverName}
                 </p>
-                <p className="mt-1 text-sm text-ink-soft">{record.objective}</p>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft [overflow-wrap:anywhere]">
+                  {record.objective}
+                </p>
                 {linkedEventName(record) && (
                   <p className="mt-2 text-sm text-ink-soft">
                     <span className="font-bold text-ink">Evento:</span>{" "}
                     {linkedEventName(record)}
                   </p>
                 )}
-                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs">
+                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-xs leading-relaxed">
                   <div>
                     <dt className="font-bold uppercase tracking-wider text-ink-soft">
                       Entrada
@@ -208,10 +210,10 @@ export function AccessHistoryResults({
                   </div>
                 </dl>
                 <ExceptionalClosureDetails record={record} />
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <Button
                     aria-label={`Ver detalhes do registro ${record.plate} de ${record.driverName}`}
-                    className="w-full"
+                    className="history-record-card-action w-full"
                     onClick={(event) => onDetails(record, event.currentTarget)}
                     type="button"
                     variant="secondary"
@@ -222,7 +224,7 @@ export function AccessHistoryResults({
                   {onCorrect && (
                     <Button
                       aria-label={`Solicitar correção do registro ${record.plate} de ${record.driverName}`}
-                      className="w-full"
+                      className="history-record-card-action w-full"
                       onClick={(event) =>
                         onCorrect(record, event.currentTarget)
                       }

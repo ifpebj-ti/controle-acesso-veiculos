@@ -223,6 +223,7 @@ function StandardAppLayout({
   const { sessionNotice, user } = useAuthenticatedSession();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [desktopMenuExpanded, setDesktopMenuExpanded] = useState(true);
   const menuDialogRef = useRef<HTMLElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
@@ -296,7 +297,33 @@ function StandardAppLayout({
         Ir para o conteúdo
       </a>
 
-      <aside className="sidebar-scroll fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto overflow-x-hidden border-r border-border bg-navigation-surface xl:block">
+      <div
+        className={`hidden ${desktopMenuExpanded ? "fixed left-52 top-5 z-40 xl:block" : "items-center gap-3 border-b border-border bg-surface px-4 py-2 xl:flex"}`}
+      >
+        <Button
+          aria-controls="menu-lateral-desktop"
+          aria-expanded={desktopMenuExpanded}
+          aria-label={
+            desktopMenuExpanded
+              ? "Recolher menu lateral"
+              : "Expandir menu lateral"
+          }
+          className="shell-icon-button"
+          variant="secondary"
+          onClick={() => setDesktopMenuExpanded((expanded) => !expanded)}
+          type="button"
+        >
+          <Icon name="menu" />
+        </Button>
+        {!desktopMenuExpanded && (
+          <ApplicationVersion className="break-all text-xs text-text-muted" />
+        )}
+      </div>
+
+      <aside
+        className={`sidebar-scroll fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto overflow-x-hidden border-r border-border bg-navigation-surface ${desktopMenuExpanded ? "xl:block" : ""}`}
+        id="menu-lateral-desktop"
+      >
         <SidebarContent fullscreen={fullscreen} />
       </aside>
 
@@ -354,7 +381,7 @@ function StandardAppLayout({
       )}
 
       <main
-        className="min-h-svh min-w-0 max-w-full bg-background pb-24 xl:pl-72"
+        className={`min-h-svh min-w-0 max-w-full bg-background pb-24 ${desktopMenuExpanded ? "xl:pl-72" : ""}`}
         id="conteudo-principal"
         tabIndex={-1}
       >

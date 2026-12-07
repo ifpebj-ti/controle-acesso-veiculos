@@ -246,6 +246,7 @@ export function useAccessHistory() {
   }
 
   return {
+    appliedFilters: filters,
     applyFilters,
     categoryCounts,
     categoryCountsStatus,

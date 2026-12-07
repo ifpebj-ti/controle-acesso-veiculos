@@ -133,6 +133,7 @@ function HistoryContent() {
 
       <section className="institutional-catalog mt-5 overflow-hidden rounded-[2rem] border border-border bg-surface">
         <AccessHistoryFilters
+          appliedFilters={history.appliedFilters}
           draft={history.draft}
           onApply={history.applyFilters}
           onClear={history.clearFilters}
