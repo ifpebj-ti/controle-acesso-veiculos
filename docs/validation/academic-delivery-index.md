@@ -9,10 +9,17 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
 
 - [Homologação HTTPS](https://dat.ernandescosta.me/login) e
   [release v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1)
-  correspondem à fonte `2d2cd0b`. A main verificada em 07/12 é `21acf39`,
+  correspondem à fonte `2d2cd0b`. A main verificada em 07/12 é `fdaa9f9`,
   que inclui as atualizações Dependabot #871 (testes .NET), #872 (npm) e
   #873 (imagem-base Nginx). Confira a
   [CI de contêineres da main](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47882690336).
+- O painel de Transporte, o menu lateral recolhível, o seletor de tema,
+  o ajuste dos cards e os filtros recolhíveis já foram incorporados pelos
+  PRs #865, #866, #867, #868 e #870. Os checks da
+  [CI frontend](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47931036698)
+  e da
+  [CI de contêineres](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47931036705)
+  passaram na main. A versão pública continua na v0.6.1.
 - O [guia rápido v0.6.1](homologation-v061-quick-guide.md) descreve os quatro
   perfis, o fluxo a demonstrar e onde coletar os resultados.
 - Raíssa relatou aprovação dos quatro roteiros individuais na v0.6.1,
