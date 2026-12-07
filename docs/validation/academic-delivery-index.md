@@ -9,7 +9,10 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
 
 - [Homologação HTTPS](https://dat.ernandescosta.me/login) e
   [release v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1)
-  correspondem à fonte `2d2cd0b`. A main verificada em 07/12 é `13a654a`.
+  correspondem à fonte `2d2cd0b`. A main verificada em 07/12 é `21acf39`,
+  que inclui as atualizações Dependabot #871 (testes .NET), #872 (npm) e
+  #873 (imagem-base Nginx). Confira a
+  [CI de contêineres da main](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47882690336).
 - O [guia rápido v0.6.1](homologation-v061-quick-guide.md) descreve os quatro
   perfis, o fluxo a demonstrar e onde coletar os resultados.
 - A [pré-conferência HTTPS](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7470482423)
