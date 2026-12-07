@@ -391,7 +391,7 @@ function NewAccessWorkspace() {
           aria-labelledby="entry-form-title"
           className="institutional-catalog overflow-hidden rounded-[2rem] border border-border bg-surface shadow-sm"
         >
-          <div className="entry-form-heading flex flex-wrap items-center gap-3 border-b border-border px-5 py-4 sm:px-7">
+          <div className="entry-form-heading grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-border px-5 py-4 sm:flex sm:flex-wrap sm:items-center sm:px-7">
             <span
               aria-hidden="true"
               className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-success-surface text-primary"
@@ -406,7 +406,7 @@ function NewAccessWorkspace() {
                 Identifique o veículo, o condutor e a finalidade da entrada.
               </p>
             </div>
-            <p className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-muted">
+            <p className="col-start-2 justify-self-start rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-muted">
               <span className="font-bold text-danger-text">*</span> Campos
               obrigatórios
             </p>
