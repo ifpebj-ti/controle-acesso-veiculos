@@ -14,6 +14,22 @@ procedimentais não substituem uma barreira de autorização técnica.
 Não copie comandos genéricos da internet para a VM: a versão e o digest devem
 ser revisados no PR de implantação.
 
+## Parecer de 06/12/2026
+
+O manifesto oficial `lts` conferiu com o digest de 2.45.4. O Trivy 0.77.0
+encontrou zero achados críticos e nove de severidade alta no artefato AMD64,
+sete com correção disponível. A imagem não está liberada para implantação.
+Reavalie a próxima versão corrigida, o SBOM e os resultados do scan antes
+de qualquer ativação do perfil explícito `management`. O acesso HTTPS
+também precisa ser repetido e confirmado com seu túnel real. O preflight
+local sem socket não recebeu HTTP 200 no endereço de loopback.
+
+Foi possível inspecionar pela sessão gerenciada do Bastion os serviços da
+v0.6.1 e o histórico de 25 migrations. No ensaio local isolado, o reinício
+do frontend preservou os horários de início do backend e do PostgreSQL e
+a prontidão retornou. O teste operacional pela console e o segundo
+mantenedor continuam pendentes.
+
 ## Arquitetura de acesso
 
 ```text
@@ -57,8 +73,22 @@ A implantação deve usar Compose separado da aplicação, com:
 - nenhuma montagem do repositório, `.env`, certificados ou diretórios de backup;
 - nenhuma porta de agente, túnel Edge ou atualização automática.
 
-O arquivo final só deve ser criado depois da confirmação do digest e da versão
-compatível; `latest` não é aceito.
+O [Compose candidato](../../infrastructure/docker/docker-compose.portainer.yml)
+fixa o Portainer CE 2.45.4 e o digest do manifesto, em projeto independente.
+Ele não é invocado pelo deploy da aplicação. Após a aprovação da ADR e da
+janela, usar o procedimento deste runbook. A inicialização conserva o token
+de setup gerado pelo Portainer, acessível somente ao mantenedor autorizado
+no host. O preflight verifica HTTPS em `/api/status` e exige recusa em
+`/api/endpoints` sem autenticação. A saída detalhada do contêiner de setup
+pode conter segredo e deve permanecer restrita ao operador.
+
+A rede isolada e a publicação local reduzem a superfície de rede. Trate o
+socket como privilégio administrativo integral e reserve a console a
+mantenedores já autorizados no host. Antes de operar na VM, confirme a
+compatibilidade do túnel gerenciado com a porta de loopback, a versão do
+Docker, o inventário dos contêineres visíveis e a política de recursos.
+Os controles de perfil da edição CE não constituem autorização granular
+para reiniciar apenas um serviço.
 
 ## Acesso e validação
 
