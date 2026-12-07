@@ -35,6 +35,35 @@ resultados por módulo orientam a escolha dos próximos cenários. A régua
 de 90% da Unidade 2 exige comprovar o recorte crítico completo, com
 autenticação, autorização e fluxos operacionais.
 
+## Recorte crítico proposto para a Segunda Unidade
+
+A evidência da main `13a654a` foi baixada da CI. No backend, o relatório
+consolidado registra 10.132/10.632 linhas (95,30%). O código de backend é o
+mesmo do [ensaio em `51604f3`](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47546903179).
+As suítes unitárias mediram Domain 94,62% de linhas e 91,77% de ramificações,
+e Application 91,85% de linhas e 90,65% de ramificações.
+
+No frontend, a [CI da main](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47734541593)
+emite `coverage-summary.json`. Somam-se os numeradores e denominadores por
+arquivo em cada família de risco. A taxa é a razão dessas somas. Incluem-se
+as páginas de entrada do fluxo e as pastas inteiras, incluindo arquivos
+medidos com zero cobertura. A seleção abaixo precisa de revisão da equipe
+antes de virar um novo gate.
+
+| Família                    | Pastas em `features/` e entradas em `src/`                                                                                              | Linhas | Ramificações |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -----: | -----------: |
+| Autenticação e sessão      | `authentication`; LoginPage, PasswordChangePage, `services/api.ts`, `routes/loginDestination.ts`                                        | 91,52% |       85,79% |
+| Autorização e contas       | `user-accounts`; AdminPage, ProfileRoute, ProtectedRoute                                                                                | 94,17% |       84,90% |
+| Entrada, saída e histórico | `access-records`, `operational-summary`, `vehicle-plates`; NewAccessPage, OpenAccessPage, HistoryPage, DashboardPage                    | 92,73% |       82,57% |
+| Frota e motoristas         | `institutional-drivers`, `institutional-usages`, `institutional-vehicles`; FleetPage, InstitutionalDriversPage, InstitutionalUsagesPage | 90,83% |       76,45% |
+| Cadastro e eventos         | `person-preregistration`, `event-authorizations`; CampusDriversPage, EventsPage                                                         | 89,66% |       82,17% |
+| Relatórios e auditoria     | `administrative-reports`, `audit-trail`; ReportsPage, AuditPage                                                                         | 89,15% |       72,75% |
+
+No candidato com os sete testes adicionais de sessão, a família de
+autenticação atingiu 86,82% de ramificações. O piso existente permanece
+ativo. Priorize relatórios e auditoria, frota, gestão de contas e as
+transições de renovação do provedor de sessão.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
