@@ -22,10 +22,16 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
   os recortes de sequência de pico, turno e frota e a validação com os
   responsáveis. [Resultados dos perfis](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495155666)
   e [resultado de acessibilidade](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495483706).
-- Raíssa [confirmou a restauração de Git e Wiki em 2,42 s](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7470481916),
-  com os bundles já preparados. A [pré-verificação do notebook](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7494777097)
-  confirmou Docker Linux/AMD64 e 32,6 GiB livres. A localização da cópia
-  cifrada e a abertura independente ainda precisam ser confirmadas.
+- Raíssa concluiu o [ensaio independente em 6 min 11 s](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7497325895).
+  Git, Wiki, banco e aplicação foram restaurados em seu notebook. Passaram
+  prontidão, login, leitura, nova gravação fictícia e auditoria. A meta de
+  60 minutos foi atendida. A perda de dados segue indeterminada.
+- Na avaliação ponderada de 35 itens, a evidência de operação por uma segunda
+  operadora eleva a estimativa técnica de 75,7% para **77,1%**. São 20 itens
+  atendidos, 14 parciais e 1 pendente. A base da estimativa inclui o
+  [complemento de observabilidade em revisão](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/846).
+  Permanecem abertos o aceite completo dos fluxos, o recorte de cobertura,
+  a observabilidade na OCI e a plataforma protegida.
 
 ## Unidade 1
 
