@@ -12,26 +12,26 @@ essa meta como concluída. Este documento estabelece uma linha de base reproduz�
 o limiar de 90% somente será ativado depois que o recorte crítico for aprovado e as
 lacunas correspondentes receberem testes significativos.
 
-## Evid?ncia de 06/12/2026
+## Evidência de 06/12/2026
 
 A baseline do frontend na `main` `5646987` ? de 1.009 testes em 85 arquivos,
-92,43% de linhas e 82,89% de ramifica??es. As mesmas m?tricas apareceram na
-valida??o do #854, que atualiza uma depend?ncia de desenvolvimento. O
+92,43% de linhas e 82,89% de ramificações. As mesmas métricas apareceram na
+validação do #854, que atualiza uma dependência de desenvolvimento. O
 [candidato da #499](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/499)
-acrescenta seis cen?rios de continuidade de sess?o, falha de armazenamento
-e retorno ? aba. A su?te passou com 1.015 testes em 85 arquivos.
+acrescenta seis cenários de continuidade de sessão, falha de armazenamento
+e retorno ? aba. A suíte passou com 1.015 testes em 85 arquivos.
 
-| Escopo                                             | Linhas |         Ramifica??es |
+| Escopo                                             | Linhas |         Ramificações |
 | -------------------------------------------------- | -----: | -------------------: |
 | Frontend global                                    | 92,53% | 3.550/4.279 (82,96%) |
 | Metadados de continuidade (`sessionContinuity.ts`) |   100% |       24/25 (96,00%) |
 | Atividade e retomada (`humanActivity.ts`)          |   100% |       10/11 (90,90%) |
 
-A edi??o altera somente testes e esta evid?ncia. O pr?ximo recorte de sess?o
+A edição altera somente testes e esta evidência. O próximo recorte de sessão
 precisa incluir `SessionProvider.tsx`, onde a baseline mediu 68,70% de
-ramifica??es. A documenta??o e os resultados por m?dulo orientam a escolha
-dos pr?ximos cen?rios. A r?gua de 90% da Unidade 2 ainda exige comprovar o
-recorte cr?tico completo, com autentica??o, autoriza??o e fluxos operacionais.
+ramificações. A documentação e os resultados por módulo orientam a escolha
+dos próximos cenários. A régua de 90% da Unidade 2 ainda exige comprovar o
+recorte crítico completo, com autenticação, autorização e fluxos operacionais.
 
 ## Frontend
 
