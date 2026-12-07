@@ -60,17 +60,16 @@ que a meta de 90% já foi alcançada.
 
 ### Ciclo de vida do cache
 
-Os builds de container reutilizam escopos separados por imagem e arquitetura. O
-GitHub materializa esses dados em entradas de cache associadas à referência da
-execução. Quando uma Pull Request é encerrada, sua referência de merge deixa de
-ser útil aos próximos builds e o workflow `Maintenance - Closed PR cache cleanup`
-remove somente esse conjunto.
+Os builds de container reutilizam escopos separados por imagem e arquitetura.
+O workflow `Maintenance - Closed PR cache cleanup` consulta os caches diariamente
+e confere o estado de cada PR associado antes de remover sua refer?ncia de merge.
+O acionamento manual come?a em modo de simula??o. Use a op??o `apply` para
+executar a remo??o dos caches eleg?veis.
 
-O workflow usa `pull_request_target` para receber `actions: write` inclusive em
-contribuições originadas de forks. Ele não faz checkout, não executa código da
-Pull Request e deriva a referência exclusivamente do número inteiro fornecido
-pelo evento do GitHub. Caches da `main`, de tags e de branches ativas não são
-removidos.
+O workflow opera sem checkout e usa `actions: write` para a remo??o e
+`pull-requests: read` para a consulta. A sele??o aceita somente
+`refs/pull/<n?mero>/merge` cujo PR esteja fechado. Caches da `main`, tags,
+branches e PRs abertos ficam fora da sele??o.
 
 ## Dependabot
 
