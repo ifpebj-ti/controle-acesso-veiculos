@@ -64,6 +64,14 @@ autenticação atingiu 86,82% de ramificações. O piso existente permanece
 ativo. Priorize relatórios e auditoria, frota, gestão de contas e as
 transições de renovação do provedor de sessão.
 
+Com o teste do relatório de frota, o candidato passou em 1.017 testes de
+85 arquivos e atingiu 92,81% de linhas e 83,59% de ramificações no frontend.
+A família de relatórios e auditoria passou de 89,15% para 92,22% de linhas
+(391/424) e de 72,75% para 79,49% de ramificações (283/356). O teste verifica
+quatro situações do relatório, dados ausentes e a exibição de zero quilômetro
+na tabela e nos cartões. Cadastro e eventos ainda medem 89,66% de linhas e
+nenhuma das seis famílias atinge 90% de ramificações neste candidato.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:

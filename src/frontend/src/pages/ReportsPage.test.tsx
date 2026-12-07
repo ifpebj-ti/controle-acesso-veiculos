@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type AdministrativeReportPage,
+  type InstitutionalFleetReportItem,
   ReportExportReauthenticationError,
   type VehicleMovementReportItem,
   exportVehicleMovementReport,
@@ -247,6 +248,88 @@ describe("ReportsPage", () => {
     expect(searchInstitutionalFleetReport).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: "Concluido" }),
     );
+  });
+
+  it("shows fleet status, missing return data, and zero distance in both layouts", async () => {
+    const user = userEvent.setup();
+    const departureActor = {
+      userId: 2,
+      name: "Porteiro Fictício",
+      profile: "Porteiro",
+    };
+    const active: InstitutionalFleetReportItem = {
+      id: 11,
+      plate: null,
+      vehicleIdentification: "FROTA-11",
+      driverName: "Condutor Fictício A",
+      departureAtUtc: "2026-10-10T12:00:00Z",
+      departureMileage: 150,
+      returnAtUtc: null,
+      returnMileage: null,
+      distance: null,
+      itinerary: "Portaria",
+      status: "EmUso",
+      departureRecordedBy: departureActor,
+      returnRecordedBy: null,
+    };
+    const completed: InstitutionalFleetReportItem = {
+      ...active,
+      id: 12,
+      plate: "QAZ8R12",
+      vehicleIdentification: null,
+      driverName: "Condutor Fictício B",
+      returnAtUtc: "2026-10-10T13:00:00Z",
+      returnMileage: 150,
+      distance: 0,
+      status: "Concluido",
+      returnRecordedBy: {
+        userId: 3,
+        name: "Vigilante Fictício",
+        profile: "Vigilante",
+      },
+    };
+    vi.mocked(searchInstitutionalFleetReport).mockResolvedValue({
+      ...movementPage,
+      items: [
+        active,
+        completed,
+        { ...active, id: 13, status: "PendenteRetorno" },
+        { ...completed, id: 14, status: "Corrigido" },
+      ],
+      totalCount: 4,
+    });
+
+    renderPage();
+    await user.click(
+      screen.getByRole("button", { name: "Frota institucional" }),
+    );
+
+    const table = await screen.findByRole("table", {
+      name: "Relatório de utilizações da frota institucional",
+    });
+    const activeRow = within(table).getByRole("row", { name: /Registro #11/ });
+    const completedRow = within(table).getByRole("row", {
+      name: /Registro #12/,
+    });
+    const activeCard = screen.getByText("Utilização #11").closest("li");
+    const completedCard = screen.getByText("Utilização #12").closest("li");
+
+    expect(activeCard).toHaveTextContent("Não informada");
+    expect(activeRow).toHaveTextContent("Sem placa");
+    for (const layout of [activeCard, activeRow]) {
+      expect(layout).toHaveTextContent("Não registrada");
+      expect(layout).toHaveTextContent(/distância: não calculada/i);
+      expect(layout).toHaveTextContent("Em uso");
+    }
+    for (const layout of [completedCard, completedRow]) {
+      expect(layout).toHaveTextContent("QAZ8R12");
+      expect(layout).toHaveTextContent("Distância: 0 km");
+      expect(layout).toHaveTextContent("Vigilante Fictício");
+      expect(layout).toHaveTextContent("Concluído");
+    }
+
+    expect(within(table).getByText("Pendente de retorno")).toBeInTheDocument();
+    expect(within(table).getByText("Corrigido")).toBeInTheDocument();
   });
 
   it("restores each tab's filters and selection focus while sharing only the period", async () => {
