@@ -18,14 +18,11 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
     <div
       aria-describedby={statusId}
       aria-labelledby={labelId}
-      className={`appearance-selector flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-border px-2.5 py-1 ${className}`}
+      className={`appearance-selector min-w-0 rounded-xl border border-border bg-surface-subtle p-2.5 ${className}`}
       role="group"
     >
-      <div className="flex min-w-0 items-center gap-1.5">
-        <p
-          className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted"
-          id={labelId}
-        >
+      <div className="mb-1 flex min-w-0 items-center justify-between gap-3 px-1">
+        <p className="text-sm font-semibold text-text" id={labelId}>
           Aparência
         </p>
         <svg
@@ -61,11 +58,11 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
           <circle className="appearance-gate-pivot" cx="56" cy="38" r="3.5" />
         </svg>
       </div>
-      <div className="grid grid-cols-2 gap-1">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface p-1">
         {options.map((option) => (
           <button
             aria-pressed={resolvedTheme === option.value}
-            className="appearance-selector-option min-h-11 min-w-11 rounded-lg px-1.5 text-xs font-semibold text-text"
+            className="appearance-selector-option min-h-11 min-w-0 rounded-md border border-transparent px-1 text-sm font-semibold text-text"
             key={option.value}
             onClick={() => setPreference(option.value)}
             type="button"
