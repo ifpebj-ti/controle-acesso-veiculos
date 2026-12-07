@@ -510,3 +510,13 @@ O acesso de escrita para publicação permanece nos jobs de release existentes.
 O risco de alteração maliciosa do próprio workflow continua sujeito à revisão,
 CODEOWNERS e proteção efetiva da branch. A ativação do check obrigatório e as
 exceções administrativas ficam registradas na #661 após o ensaio do candidato.
+
+## Separação da trilha de auditoria por perfil — candidato #857
+
+Transporte compartilha a rota de auditoria com Administrador. O backend
+restringe os eventos antes de filtros, contagem e paginação para evitar
+exposição por resultado direto ou por totais. O catálogo é uma lista
+positiva de pares entidade/ação. Eventos genéricos de pessoa só entram
+com origem operacional registrada pelo servidor. Eventos desconhecidos
+permanecem restritos. A trilha completa continua disponível ao
+Administrador. [Catálogo aprovado para revisão](../architecture/transport-authorization-matrix.md#catálogo-de-auditoria-operacional--candidato-857).
