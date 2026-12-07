@@ -71,7 +71,7 @@ describe("appearance preference", () => {
     installMatchMedia(true);
     renderSelector();
 
-    expect(screen.getByRole("button", { name: "Automático" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Escuro" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -119,7 +119,7 @@ describe("appearance preference", () => {
     );
   });
 
-  it("follows system changes only while Automático is selected", async () => {
+  it("follows device changes until a theme is explicitly selected", async () => {
     const media = installMatchMedia(false);
     const user = userEvent.setup();
     renderSelector();
@@ -138,7 +138,7 @@ describe("appearance preference", () => {
     installMatchMedia(false);
     renderSelector();
 
-    expect(screen.getByRole("button", { name: "Automático" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Claro" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
