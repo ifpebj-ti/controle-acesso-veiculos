@@ -72,6 +72,13 @@ quatro situações do relatório, dados ausentes e a exibição de zero quilôme
 na tabela e nos cartões. Cadastro e eventos ainda medem 89,66% de linhas e
 nenhuma das seis famílias atinge 90% de ramificações neste candidato.
 
+Em 07/12, três cenários do pré-cadastro foram acrescentados. Eles exercitam
+vínculo de veículo após validação do formulário e cancelamento ou
+confirmação explícita da desativação. Passaram 1.020 testes em 85 arquivos.
+A cobertura global passou a 93,50% de linhas e 84,22% de ramificações.
+Cadastro e eventos passaram para 94,90% de linhas (633/667) e 86,95% de
+ramificações (473/544). A medição é do candidato local.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
