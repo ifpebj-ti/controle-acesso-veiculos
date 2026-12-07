@@ -6,7 +6,6 @@ import type { AppearancePreference } from "./types";
 const options: Array<{ label: string; value: AppearancePreference }> = [
   { label: "Claro", value: "light" },
   { label: "Escuro", value: "dark" },
-  { label: "Automático", value: "system" },
 ];
 
 export function AppearanceSelector({ className = "" }: { className?: string }) {
@@ -19,23 +18,16 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
     <div
       aria-describedby={statusId}
       aria-labelledby={labelId}
-      className={`appearance-selector min-w-0 rounded-2xl border border-border bg-surface-subtle p-2.5 ${className}`}
+      className={`appearance-selector flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-border px-2.5 py-1 ${className}`}
       role="group"
     >
-      <div className="flex items-center justify-between gap-3 px-1 pb-2.5">
-        <div className="min-w-0">
-          <p
-            className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted"
-            id={labelId}
-          >
-            Aparência
-          </p>
-          <p aria-hidden="true" className="mt-0.5 text-xs text-ink-soft">
-            {preference === "system"
-              ? `Dispositivo · ${resolvedThemeLabel}`
-              : `Tema ${resolvedThemeLabel}`}
-          </p>
-        </div>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <p
+          className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted"
+          id={labelId}
+        >
+          Aparência
+        </p>
         <svg
           aria-hidden="true"
           className="appearance-selector-mark"
@@ -69,11 +61,11 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
           <circle className="appearance-gate-pivot" cx="56" cy="38" r="3.5" />
         </svg>
       </div>
-      <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,1.3fr)] gap-1 rounded-xl border border-border bg-surface p-1">
+      <div className="grid grid-cols-2 gap-1">
         {options.map((option) => (
           <button
-            aria-pressed={preference === option.value}
-            className="appearance-selector-option min-h-11 min-w-0 rounded-lg px-1 text-[0.72rem] font-bold text-text"
+            aria-pressed={resolvedTheme === option.value}
+            className="appearance-selector-option min-h-11 min-w-11 rounded-lg px-1.5 text-xs font-semibold text-text"
             key={option.value}
             onClick={() => setPreference(option.value)}
             type="button"
@@ -84,7 +76,7 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
       </div>
       <p aria-live="polite" className="sr-only" id={statusId} role="status">
         Preferência{" "}
-        {options.find((option) => option.value === preference)?.label}. Tema
+        {preference === "system" ? "do dispositivo" : resolvedThemeLabel}. Tema
         aplicado: {resolvedThemeLabel}.
       </p>
     </div>

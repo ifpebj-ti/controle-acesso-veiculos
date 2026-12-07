@@ -101,8 +101,8 @@ body {
 }
 
 .appearance-selector-mark {
-  width: 4.5rem;
-  height: 3rem;
+  width: 2.25rem;
+  height: 1.5rem;
   flex: none;
   overflow: visible;
   color: var(--ui-primary);
