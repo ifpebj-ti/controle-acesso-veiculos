@@ -18,11 +18,14 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
     <div
       aria-describedby={statusId}
       aria-labelledby={labelId}
-      className={`appearance-selector min-w-0 rounded-xl border border-border bg-surface-subtle p-2.5 ${className}`}
+      className={`appearance-selector grid min-w-0 grid-cols-2 items-center gap-2 rounded-xl border border-border bg-surface-subtle p-2.5 ${className}`}
       role="group"
     >
-      <div className="mb-1 flex min-w-0 items-center justify-between gap-3 px-1">
-        <p className="text-sm font-semibold text-text" id={labelId}>
+      <div className="flex min-w-0 flex-col items-start gap-2 px-1">
+        <p
+          className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted"
+          id={labelId}
+        >
           Aparência
         </p>
         <svg
@@ -58,7 +61,7 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
           <circle className="appearance-gate-pivot" cx="56" cy="38" r="3.5" />
         </svg>
       </div>
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface p-1">
+      <div className="grid gap-1 rounded-lg bg-surface p-1">
         {options.map((option) => (
           <button
             aria-pressed={resolvedTheme === option.value}
