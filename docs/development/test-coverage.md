@@ -14,24 +14,26 @@ lacunas correspondentes receberem testes significativos.
 
 ## Evidência de 06/12/2026
 
-A baseline do frontend na `main` `5646987` ? de 1.009 testes em 85 arquivos,
+A baseline do frontend na `main` `5646987` é de 1.009 testes em 85 arquivos,
 92,43% de linhas e 82,89% de ramificações. As mesmas métricas apareceram na
 validação do #854, que atualiza uma dependência de desenvolvimento. O
 [candidato da #499](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/499)
-acrescenta seis cenários de continuidade de sessão, falha de armazenamento
-e retorno ? aba. A suíte passou com 1.015 testes em 85 arquivos.
+acrescenta sete cenários de continuidade de sessão, falha de armazenamento,
+retorno à aba e recusa de uma resposta de renovação fora do contrato. A suíte
+passou com 1.016 testes em 85 arquivos.
 
 | Escopo                                             | Linhas |         Ramificações |
 | -------------------------------------------------- | -----: | -------------------: |
-| Frontend global                                    | 92,53% | 3.550/4.279 (82,96%) |
+| Frontend global                                    | 92,55% | 3.553/4.279 (83,03%) |
+| Provedor de sessão (`SessionProvider.tsx`)         | 83,33% |     103/147 (70,06%) |
 | Metadados de continuidade (`sessionContinuity.ts`) |   100% |       24/25 (96,00%) |
 | Atividade e retomada (`humanActivity.ts`)          |   100% |       10/11 (90,90%) |
 
-A edição altera somente testes e esta evidência. O próximo recorte de sessão
-precisa incluir `SessionProvider.tsx`, onde a baseline mediu 68,70% de
-ramificações. A documentação e os resultados por módulo orientam a escolha
-dos próximos cenários. A régua de 90% da Unidade 2 ainda exige comprovar o
-recorte crítico completo, com autenticação, autorização e fluxos operacionais.
+A edição altera somente testes e esta evidência. A cobertura de ramificações
+do provedor de sessão subiu de 68,70% para 70,06%. A documentação e os
+resultados por módulo orientam a escolha dos próximos cenários. A régua
+de 90% da Unidade 2 exige comprovar o recorte crítico completo, com
+autenticação, autorização e fluxos operacionais.
 
 ## Frontend
 
