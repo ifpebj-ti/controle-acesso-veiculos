@@ -32,9 +32,10 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
   Git, Wiki, banco e aplicação foram restaurados em seu notebook. Passaram
   prontidão, login, leitura, nova gravação fictícia e auditoria. A meta de
   60 minutos foi atendida. A perda de dados segue indeterminada.
-- Na avaliação ponderada de 35 itens, a evidência de operação por uma segunda
-  operadora eleva a estimativa técnica de 75,7% para **77,1%**. São 20 itens
-  atendidos, 14 parciais e 1 pendente. A base da estimativa inclui o
+- Na avaliação ponderada de 35 itens, o exercício com uma segunda operadora
+  elevou a estimativa de 75,7% para 77,1%. A comprovação da automação de tag,
+  release e changelog eleva o índice a **78,6%**. São 21 itens atendidos,
+  13 parciais e 1 pendente. A base da estimativa inclui o
   [complemento de observabilidade em revisão](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/846).
   Permanecem abertos o aceite completo dos fluxos, o recorte de cobertura,
   a observabilidade na OCI e a plataforma protegida.
