@@ -6,7 +6,6 @@ import type { AppearancePreference } from "./types";
 const options: Array<{ label: string; value: AppearancePreference }> = [
   { label: "Claro", value: "light" },
   { label: "Escuro", value: "dark" },
-  { label: "Automático", value: "system" },
 ];
 
 export function AppearanceSelector({ className = "" }: { className?: string }) {
@@ -69,10 +68,10 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
           <circle className="appearance-gate-pivot" cx="56" cy="38" r="3.5" />
         </svg>
       </div>
-      <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,1.3fr)] gap-1 rounded-xl border border-border bg-surface p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1">
         {options.map((option) => (
           <button
-            aria-pressed={preference === option.value}
+            aria-pressed={resolvedTheme === option.value}
             className="appearance-selector-option min-h-11 min-w-0 rounded-lg px-1 text-[0.72rem] font-bold text-text"
             key={option.value}
             onClick={() => setPreference(option.value)}
@@ -84,7 +83,7 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
       </div>
       <p aria-live="polite" className="sr-only" id={statusId} role="status">
         Preferência{" "}
-        {options.find((option) => option.value === preference)?.label}. Tema
+        {preference === "system" ? "do dispositivo" : resolvedThemeLabel}. Tema
         aplicado: {resolvedThemeLabel}.
       </p>
     </div>
