@@ -1,7 +1,6 @@
 # Evidências para a apresentação final
 
-A conferência inicial de 04/12/2026 preserva o marco acadêmico. A atualização
-de 07/12 prepara a apresentação final de 08/12. As seções
+A conferência inicial de 04/12/2026 preserva o marco acadêmico. A atualização prepara a demonstração final. As seções
 15.1 e 15.2 do documento de entregas definem os marcos. As seções 17.1 e 17.2
 detalham o acompanhamento. Este índice aponta as fontes e os itens ainda abertos.
 

@@ -1,7 +1,6 @@
 # Guia rápido da homologação v0.6.1
 
-Referência para a apresentação de 08/12/2026. A conferência pública de 07/12
-identificou a v0.6.1, fonte `2d2cd0b`. Consulte a
+Roteiro para a demonstração final. A conferência pública de 07/12 identificou a v0.6.1, fonte `2d2cd0b`. Consulte a
 [release](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1)
 para os identificadores das imagens e a
 [#162](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162) para
