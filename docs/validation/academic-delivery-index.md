@@ -1,8 +1,43 @@
 # Evidências para a apresentação final
 
-Conferência de 04/12/2026 para a apresentação de quarta-feira, 09/12. As seções
+A conferência inicial de 04/12/2026 preserva o marco acadêmico. A atualização prepara a demonstração final. As seções
 15.1 e 15.2 do documento de entregas definem os marcos. As seções 17.1 e 17.2
 detalham o acompanhamento. Este índice aponta as fontes e os itens ainda abertos.
+
+## Versão para a demonstração final
+
+- [Homologação HTTPS](https://dat.ernandescosta.me/login) e
+  [release v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1)
+  correspondem à fonte `2d2cd0b`. A main verificada em 07/12 é `fdaa9f9`,
+  que inclui as atualizações Dependabot #871 (testes .NET), #872 (npm) e
+  #873 (imagem-base Nginx). Confira a
+  [CI de contêineres da main](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47882690336).
+- O painel de Transporte, o menu lateral recolhível, o seletor de tema,
+  o ajuste dos cards e os filtros recolhíveis já foram incorporados pelos
+  PRs #865, #866, #867, #868 e #870. Os checks da
+  [CI frontend](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47931036698)
+  e da
+  [CI de contêineres](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47931036705)
+  passaram na main. A versão pública continua na v0.6.1.
+- O [guia rápido v0.6.1](homologation-v061-quick-guide.md) descreve os quatro
+  perfis, o fluxo a demonstrar e onde coletar os resultados.
+- Raíssa relatou aprovação dos quatro roteiros individuais na v0.6.1,
+  incluindo recarga e logout. Transporte confirmou a saída e o bloqueio da
+  rota direta de entrada. Também passou o fluxo de Porteiro por teclado e a
+  navegação em largura móvel emulada no Brave. Restam no roteiro de aceite
+  os recortes de sequência de pico, turno e frota e a validação com os
+  responsáveis. [Resultados dos perfis](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495155666)
+  e [resultado de acessibilidade](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495483706).
+- Raíssa concluiu o [ensaio independente em 6 min 11 s](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7497325895).
+  Git, Wiki, banco e aplicação foram restaurados em seu notebook. Passaram
+  prontidão, login, leitura, nova gravação fictícia e auditoria. A meta de
+  60 minutos foi atendida. A perda de dados segue indeterminada.
+- Na avaliação ponderada de 35 itens, a evidência de operação por uma segunda
+  operadora eleva a estimativa técnica de 75,7% para **77,1%**. São 20 itens
+  atendidos, 14 parciais e 1 pendente. A base da estimativa inclui o
+  [complemento de observabilidade em revisão](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/846).
+  Permanecem abertos o aceite completo dos fluxos, o recorte de cobertura,
+  a observabilidade na OCI e a plataforma protegida.
 
 ## Unidade 1
 
@@ -16,7 +51,7 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
 ## Unidade 2
 
 Use a [matriz de 17 marcos](unit-2-readiness.md) em conjunto com o
-[checklist de 35 itens](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/817).
+[checklist de 35 itens](unit-2-checklist-2026-12-01.md).
 Os dois levantamentos têm critérios e granularidades diferentes.
 
 | Grupo                            | Evidência existente                                                                                                                                                                                                                            | Para completar                                                                                                                                                                                                                         |
