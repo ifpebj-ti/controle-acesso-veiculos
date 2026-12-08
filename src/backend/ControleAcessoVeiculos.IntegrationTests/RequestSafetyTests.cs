@@ -119,8 +119,9 @@ public sealed class RequestSafetyTests(ApiFactory factory)
         Assert.Equal(
             GetCorrelationId(response),
             body.RootElement.GetProperty("correlationId").GetString());
-        Assert.False(string.IsNullOrWhiteSpace(
-            body.RootElement.GetProperty("traceId").GetString()));
+        Assert.Equal(
+            body.RootElement.GetProperty("correlationId").GetString(),
+            body.RootElement.GetProperty("traceId").GetString());
         Assert.Contains(
             factory.RequestLogs.Messages,
             message => message.Contains("413", StringComparison.Ordinal));
