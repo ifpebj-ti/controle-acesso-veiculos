@@ -96,6 +96,26 @@ function renderNavigableLayout() {
 }
 
 describe("AppLayout", () => {
+  it("toggles the desktop sidebar from the keyboard without losing focus", async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const menuToggle = screen.getByRole("button", {
+      name: "Recolher menu lateral",
+    });
+    menuToggle.focus();
+
+    await user.keyboard("{Enter}");
+    expect(menuToggle).toHaveAccessibleName("Expandir menu lateral");
+    expect(menuToggle).toHaveAttribute("aria-expanded", "false");
+    expect(menuToggle).toHaveFocus();
+    expect(screen.getByRole("main")).not.toHaveClass("xl:pl-72");
+
+    await user.keyboard("{Enter}");
+    expect(menuToggle).toHaveAccessibleName("Recolher menu lateral");
+    expect(menuToggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("main")).toHaveClass("xl:pl-72");
+  });
+
   it.each<ProfileName>([
     "Porteiro",
     "Vigilante",
