@@ -309,6 +309,36 @@ describe("HistoryPage", () => {
     );
   });
 
+  it("keeps applied criteria and unsent edits separate when filters are collapsed", async () => {
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Nenhum registro encontrado");
+
+    const driver = screen.getByRole("textbox", { name: "Condutor" });
+    await user.type(driver, "Pessoa aplicada");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    await screen.findByText("Nenhum registro encontrado");
+    await user.type(driver, " com edição pendente");
+    const toggle = screen.getByRole("button", { name: "Recolher filtros" });
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+    expect(driver).not.toBeVisible();
+    expect(
+      screen.getByRole("list", { name: "Filtros aplicados" }),
+    ).toHaveTextContent("Condutor: Pessoa aplicada");
+    expect(screen.queryByText(/edição pendente/)).not.toBeInTheDocument();
+    expect(searchAccessHistory).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Nenhum registro encontrado")).toBeVisible();
+
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(driver).toBeVisible();
+    expect(driver).toHaveValue("Pessoa aplicada com edição pendente");
+  });
+
   it("applies featured categories as immediate server-side filters", async () => {
     vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
     const user = userEvent.setup();
