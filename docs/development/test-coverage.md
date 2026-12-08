@@ -79,6 +79,24 @@ A cobertura global passou a 93,50% de linhas e 84,22% de ramificações.
 Cadastro e eventos passaram para 94,90% de linhas (633/667) e 86,95% de
 ramificações (473/544). A medição é do candidato local.
 
+## Evidência do candidato em 08/12/2026
+
+Com a base `fdaa9f9` e quatro novos cenários do hook de auditoria, passaram
+1.028 testes em 86 arquivos, lint e build. Os testes cobrem consultas
+desativadas, recuperação após corrigir filtros inválidos, tratamento dos
+erros de campo da API e uma falha em resposta antiga após a resposta atual.
+
+| Escopo                 |               Linhas |         Ramificações |
+| ---------------------- | -------------------: | -------------------: |
+| Frontend global        | 93,69% (4.752/5.072) | 84,61% (3.652/4.316) |
+| Relatórios e auditoria |     94,34% (400/424) |     83,99% (299/356) |
+| Hook `useAuditTrail`   |      95,19% (99/104) |       92,18% (59/64) |
+
+As seis famílias de risco superaram 90% de linhas neste candidato. As
+ramificações por família variaram de 76,45% (frota e motoristas) a 86,95%
+(cadastro e eventos). A meta da #499 continua em acompanhamento e os
+limites atuais do pipeline foram preservados.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
