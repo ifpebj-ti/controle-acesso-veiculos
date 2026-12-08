@@ -180,8 +180,10 @@ aplicação. Um não substitui o outro.
 
 Toda resposta tratada pelo middleware possui um correlation ID gerado no servidor.
 O cabeçalho recebido do cliente não define esse identificador. O mesmo valor de
-correlação acompanha o log e o contrato de erro. O trace distribuído é um campo
-distinto de diagnóstico.
+correlação acompanha o log e o contrato de erro. Use `correlationId` e
+`X-Correlation-ID` para suporte. O campo legado `traceId` em `ProblemDetails`
+é um alias do identificador público. O identificador do trace distribuído
+permanece no diagnóstico interno.
 Os logs HTTP registram apenas método, template de rota, status e duração; exceções
 inesperadas geram resposta `ProblemDetails` sem mensagem interna ou stack trace.
 O método HTTP é projetado por lista permitida para um valor constante antes de
