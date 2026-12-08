@@ -43,8 +43,9 @@ public sealed class RateLimitingTests(ApiFactory factory)
         Assert.Equal(
             GetCorrelationId(rejected),
             body.RootElement.GetProperty("correlationId").GetString());
-        Assert.False(string.IsNullOrWhiteSpace(
-            body.RootElement.GetProperty("traceId").GetString()));
+        Assert.Equal(
+            body.RootElement.GetProperty("correlationId").GetString(),
+            body.RootElement.GetProperty("traceId").GetString());
         Assert.DoesNotContain(
             "missing-rate-limit-user",
             await rejected.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),

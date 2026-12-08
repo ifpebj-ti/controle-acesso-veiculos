@@ -11,6 +11,26 @@ from its first published release.
 ### Added
 
 - Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
+- Show operational charts on the Transportation overview (#865).
+
+### Changed
+
+- Add collapsible desktop navigation, a compact appearance selector and
+  collapsible history filters (#866, #867, #870).
+- Update the unprivileged Nginx base image and the frontend dependency tree
+  (#854, #872, #873).
+
+### Fixed
+
+- Preserve readable card spacing in operational screens (#868).
+- Clean eligible PR caches from trusted closed-PR events (#852).
+
+### Tests and operations
+
+- Exercise frontend session continuity, fleet reports, pre-registration and
+  audit filters and record the measured coverage (#855).
+- Record the independent recovery exercise and update the v0.6.1 demonstration
+  guide and academic checklist (#875, #876).
 
 ## [0.6.1] - 2026-12-05
 
