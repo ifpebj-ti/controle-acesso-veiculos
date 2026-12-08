@@ -138,6 +138,29 @@ ponderada de 35 itens, o índice fica em **75,7%**.
   em [#162][162] e [#815][815]. O recorte crítico de frontend continua
   abaixo da meta em ramificações, conforme a [#499][499].
 
+## Balanço para a apresentação final
+
+**Estado atualizado:** 20 atendidos, 14 parciais e 1 pendente. A mesma régua
+de 35 itens, com peso de 0,5 para cada parcial, resulta em **77,1%**.
+A tabela inicial preserva a fotografia de 01/12.
+
+- **Equipe sabe operar · Atendido.** A segunda operadora recuperou Git, Wiki,
+  PostgreSQL e a aplicação em outro computador, em 6 min 11 s. Passaram a
+  prontidão, o login administrativo, a leitura, a gravação e a auditoria.
+  A perda de dados segue indeterminada. [Evidência do ensaio](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7497325895).
+- **Traces disponíveis · Parcial.** A exportação OTLP foi exercitada em
+  ambiente local. Ainda faltam ingestão, consulta e operação com alertas na
+  OCI. A configuração candidata de coleta de logs está em [#846](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/846).
+- **Aceite dos fluxos · Parcial.** Os quatro perfis passaram nos roteiros
+  individuais pela v0.6.1. Restam sequência de pico, passagem de turno, frota
+  e validação com os responsáveis. [Evidência dos quatro perfis](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495155666).
+- **Teste de carga e gargalos · Parciais.** O perfil baixo do k6 fez 63
+  requisições a uma pilha isolada na VM, com p95 de 42,32 ms e zero falhas.
+  Restam o trajeto público com WAF, os demais perfis e a análise de capacidade.
+  A evidência da linha de base está na [#502][502].
+- **Plataforma de gerenciamento · Pendente.** Validação da operação e dos
+  controles de acesso na OCI ainda vinculada à [#501][501].
+
 [main]: https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/
 [changelog]: ../../CHANGELOG.md
 [releases]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases
