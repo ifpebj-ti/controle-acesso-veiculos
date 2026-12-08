@@ -141,6 +141,23 @@ A tabela inicial preserva a fotografia de 01/12.
 - **Plataforma de gerenciamento · Pendente.** Validação da operação e dos
   controles de acesso na OCI ainda vinculada à [#501][501].
 
+## Evidência de automação de release em 08/12/2026
+
+**Estado atualizado:** 21 atendidos, 13 parciais e 1 pendente, ou **78,6%**
+pela mesma régua de 35 itens. A evidência completa o critério de tags,
+releases e changelog automatizados.
+
+- A preparação gera uma seção versionada a partir de `Unreleased`. A
+  [verificação da proposta v0.7.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/48168703931)
+  validou changelog e notas revisadas.
+- Após a revisão e o merge da proposta v0.6.1, a
+  [automação de tag](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47548694211)
+  concluiu a criação da tag e disparou o pipeline da versão.
+- A [publicação v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47548709005)
+  ocorreu após os scans e a verificação dos manifestos AMD64 e ARM64.
+  A revisão humana das notas antecede a automação. A promoção na VM
+  segue um procedimento próprio e os critérios operacionais continuam abertos.
+
 [main]: https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/
 [changelog]: ../../CHANGELOG.md
 [releases]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases
