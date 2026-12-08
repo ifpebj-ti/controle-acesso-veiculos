@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearSessionContinuity,
@@ -16,7 +16,10 @@ const snapshot = {
 
 describe("session continuity metadata", () => {
   beforeEach(clearSessionContinuity);
-  afterEach(clearSessionContinuity);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearSessionContinuity();
+  });
 
   it("persists only versioned non-sensitive temporal metadata", () => {
     expect(writeSessionContinuity(snapshot)).toBe(true);
@@ -47,6 +50,56 @@ describe("session continuity metadata", () => {
       expect(localStorage.getItem(sessionContinuityStorageKey)).toBeNull();
     },
   );
+
+  it.each([
+    [
+      "absolute deadline precedes inactivity deadline",
+      {
+        ...snapshot,
+        absoluteDeadlineEpochMilliseconds: now + 1,
+      },
+    ],
+    [
+      "inactivity window exceeds its bound",
+      {
+        ...snapshot,
+        humanDeadlineEpochMilliseconds: now + 15 * 60_000 + 1,
+      },
+    ],
+    [
+      "maximum lifetime exceeds its bound",
+      {
+        ...snapshot,
+        absoluteDeadlineEpochMilliseconds: now + 12 * 60 * 60_000 + 1,
+      },
+    ],
+  ])("discards continuity when %s", (_reason, invalidSnapshot) => {
+    expect(writeSessionContinuity(snapshot)).toBe(true);
+
+    expect(writeSessionContinuity(invalidSnapshot)).toBe(false);
+    expect(readSessionContinuity(now)).toBeNull();
+  });
+
+  it("clears stale continuity when the browser denies a storage write", () => {
+    expect(writeSessionContinuity(snapshot)).toBe(true);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new DOMException("Storage write denied", "QuotaExceededError");
+    });
+
+    expect(writeSessionContinuity(snapshot)).toBe(false);
+    expect(readSessionContinuity(now)).toBeNull();
+  });
+
+  it("fails closed when access to browser storage is denied", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage read denied", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new DOMException("Storage removal denied", "SecurityError");
+    });
+
+    expect(readSessionContinuity(now)).toBeNull();
+  });
 
   it("fails closed after a gross local clock regression", () => {
     writeSessionContinuity(snapshot);
