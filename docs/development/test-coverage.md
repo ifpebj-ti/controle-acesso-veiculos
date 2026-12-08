@@ -97,6 +97,16 @@ ramificações por família variaram de 76,45% (frota e motoristas) a 86,95%
 (cadastro e eventos). A meta da #499 continua em acompanhamento e os
 limites atuais do pipeline foram preservados.
 
+## Histórico da frota: candidato sobre a main 6928ef5
+
+Os nove novos cenários testam período inválido, recusa, recuperação, erro
+por campo e concorrência de consultas. Passaram 1.037 testes em 87 arquivos,
+lint e build. A cobertura global do frontend mediu 93,86% de linhas e
+84,70% de ramificações. Frota e motoristas atingiram 92,20% de linhas
+(603/654) e 77,45% de ramificações (467/603). No hook do histórico da frota,
+a cobertura foi de 96,94% de linhas (95/98) e 84,78% de ramificações
+(39/46). A meta do recorte crítico completo segue na #499.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
