@@ -1,10 +1,14 @@
-import type { FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
-import { generalAccessCategoryOptions } from "../model/accessCategories";
+import {
+  generalAccessCategoryOptions,
+  getAccessCategoryLabel,
+} from "../model/accessCategories";
+import type { AccessHistoryFilters as AppliedFilters } from "../types";
 import type {
   AccessHistoryFilterDraft,
   AccessHistoryRequestStatus,
@@ -12,6 +16,7 @@ import type {
 } from "../hooks/useAccessHistory";
 
 interface AccessHistoryFiltersProps {
+  appliedFilters: AppliedFilters;
   draft: AccessHistoryFilterDraft;
   requestStatus: AccessHistoryRequestStatus;
   onApply: () => void;
@@ -20,7 +25,12 @@ interface AccessHistoryFiltersProps {
   onPeriodChange: (period: PeriodPreset) => void;
 }
 
+const periodFormatter = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+});
+
 export function AccessHistoryFilters({
+  appliedFilters,
   draft,
   requestStatus,
   onApply,
@@ -28,6 +38,9 @@ export function AccessHistoryFilters({
   onDraftChange,
   onPeriodChange,
 }: AccessHistoryFiltersProps) {
+  const [expanded, setExpanded] = useState(true);
+  const filterId = useId();
+  const periodId = `${filterId}-periodo`;
   function submit(event: FormEvent) {
     event.preventDefault();
 
@@ -60,12 +73,56 @@ export function AccessHistoryFilters({
               </h2>
             </div>
           </div>
-          <Button onClick={onClear} type="button" variant="secondary">
-            Limpar filtros
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {expanded && (
+              <Button onClick={onClear} type="button" variant="secondary">
+                Limpar filtros
+              </Button>
+            )}
+            <Button
+              aria-controls={`${periodId} ${filterId}`}
+              aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}
+              type="button"
+              variant="secondary"
+            >
+              {expanded ? "Recolher filtros" : "Mostrar filtros"}
+            </Button>
+          </div>
         </div>
 
-        <fieldset className="mt-5">
+        {!expanded && (
+          <ul
+            aria-label="Filtros aplicados"
+            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft [overflow-wrap:anywhere]"
+          >
+            {appliedFilters.from && appliedFilters.to && (
+              <li>
+                Período: {periodFormatter.format(new Date(appliedFilters.from))}{" "}
+                a {periodFormatter.format(new Date(appliedFilters.to))}
+              </li>
+            )}
+            {appliedFilters.plate && <li>Placa: {appliedFilters.plate}</li>}
+            {appliedFilters.driverName && (
+              <li>Condutor: {appliedFilters.driverName}</li>
+            )}
+            {appliedFilters.status && (
+              <li>
+                Situação:{" "}
+                {appliedFilters.status === "Aberto"
+                  ? "Em aberto"
+                  : "Concluídos"}
+              </li>
+            )}
+            {appliedFilters.categoryName && (
+              <li>
+                Categoria: {getAccessCategoryLabel(appliedFilters.categoryName)}
+              </li>
+            )}
+          </ul>
+        )}
+
+        <fieldset className="mt-5" hidden={!expanded} id={periodId}>
           <legend className="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
             Período
           </legend>
@@ -92,7 +149,7 @@ export function AccessHistoryFilters({
         </fieldset>
       </div>
 
-      <div className="p-5 sm:p-6">
+      <div className="p-5 sm:p-6" hidden={!expanded} id={filterId}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div>
             <label

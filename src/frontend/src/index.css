@@ -363,8 +363,13 @@ button:disabled {
 }
 
 .history-record-card {
+  --history-card-padding: 1rem;
+  --history-card-radius: 1.5rem;
+
   position: relative;
   overflow: hidden;
+  padding: var(--history-card-padding);
+  border-radius: var(--history-card-radius);
   background: color-mix(
     in srgb,
     var(--ui-surface-subtle) 56%,
@@ -374,6 +379,10 @@ button:disabled {
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
+}
+
+.history-record-card .history-record-card-action {
+  border-radius: calc(var(--history-card-radius) - var(--history-card-padding));
 }
 
 .history-record-card::before {
