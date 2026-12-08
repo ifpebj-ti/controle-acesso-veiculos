@@ -931,6 +931,44 @@ describe("authentication flow", () => {
     }
   });
 
+  it("clears a restored session when the renewal response violates its contract", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2030-06-10T12:00:00Z"));
+
+    try {
+      seedRestorableSession();
+      vi.mocked(api.get).mockResolvedValue({
+        data: { requestToken: "test-only-csrf-token" },
+      });
+      const post = vi
+        .spyOn(api, "post")
+        .mockResolvedValueOnce(responseFor("Porteiro", 120_000))
+        .mockResolvedValue({ data: {} });
+
+      renderAuthenticationFlow("/visao-geral");
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(
+        screen.getByText("operator@example.test — Porteiro"),
+      ).toBeInTheDocument();
+
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(
+        screen.getByText("Sua sessão não é mais válida. Entre novamente."),
+      ).toHaveAttribute("role", "alert");
+      expect(
+        screen.queryByText("operator@example.test — Porteiro"),
+      ).not.toBeInTheDocument();
+      expect(localStorage.getItem(sessionContinuityStorageKey)).toBeNull();
+
+      await act(async () => vi.advanceTimersByTimeAsync(120_000));
+      expect(
+        post.mock.calls.filter(([url]) => url === "/auth/refresh"),
+      ).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a renewable session when only the access token expires", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2030-06-10T12:00:00Z"));

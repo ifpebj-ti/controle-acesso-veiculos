@@ -50,8 +50,8 @@ O estado confirmado, as hipóteses e as pendências estão na página
 | Etapa             | Referência                                                                                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) reúne as alterações incorporadas, incluindo o alerta de permanência de mototáxi (#821). |
-| Release publicada | A [v0.6.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.0) disponibiliza imagens versionadas de frontend e backend.                        |
-| Homologação       | A VM está na versão 0.6.0. Consulte o [registro da promoção e dos testes HTTPS](docs/validation/release-060-rollout-2026-12-05.md).                                   |
+| Release publicada | A [v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1) disponibiliza imagens versionadas de frontend e backend.                        |
+| Homologação       | A VM executa a v0.6.1, fonte `2d2cd0b`. Veja o [guia rápido da versão](docs/validation/homologation-v061-quick-guide.md).                                             |
 
 A atualização da VM segue um [processo de implantação explícito](docs/operations/versioned-container-deployment.md).
 O [índice acadêmico](docs/validation/academic-delivery-index.md) reúne as
