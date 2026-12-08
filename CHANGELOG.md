@@ -8,6 +8,8 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
 ### Added
 
 - Show operational charts on the Transportation overview (#865).
@@ -24,6 +26,11 @@ from its first published release.
 
 - Preserve readable card spacing in operational screens (#868).
 - Clean eligible PR caches from trusted closed-PR events (#852).
+
+### Security
+
+- Keep internal trace identifiers out of public errors while preserving the
+  legacy field as a public correlation alias (CAV-20, #887).
 
 ### Tests and operations
 
