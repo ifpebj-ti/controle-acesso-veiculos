@@ -12,6 +12,91 @@ essa meta como concluída. Este documento estabelece uma linha de base reproduz�
 o limiar de 90% somente será ativado depois que o recorte crítico for aprovado e as
 lacunas correspondentes receberem testes significativos.
 
+## Evidência de 06/12/2026
+
+A baseline do frontend na `main` `5646987` é de 1.009 testes em 85 arquivos,
+92,43% de linhas e 82,89% de ramificações. As mesmas métricas apareceram na
+validação do #854, que atualiza uma dependência de desenvolvimento. O
+[candidato da #499](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/499)
+acrescenta sete cenários de continuidade de sessão, falha de armazenamento,
+retorno à aba e recusa de uma resposta de renovação fora do contrato. A suíte
+passou com 1.016 testes em 85 arquivos.
+
+| Escopo                                             | Linhas |         Ramificações |
+| -------------------------------------------------- | -----: | -------------------: |
+| Frontend global                                    | 92,55% | 3.553/4.279 (83,03%) |
+| Provedor de sessão (`SessionProvider.tsx`)         | 83,33% |     103/147 (70,06%) |
+| Metadados de continuidade (`sessionContinuity.ts`) |   100% |       24/25 (96,00%) |
+| Atividade e retomada (`humanActivity.ts`)          |   100% |       10/11 (90,90%) |
+
+A edição altera somente testes e esta evidência. A cobertura de ramificações
+do provedor de sessão subiu de 68,70% para 70,06%. A documentação e os
+resultados por módulo orientam a escolha dos próximos cenários. A régua
+de 90% da Unidade 2 exige comprovar o recorte crítico completo, com
+autenticação, autorização e fluxos operacionais.
+
+## Recorte crítico proposto para a Segunda Unidade
+
+A evidência da main `13a654a` foi baixada da CI. No backend, o relatório
+consolidado registra 10.132/10.632 linhas (95,30%). O código de backend é o
+mesmo do [ensaio em `51604f3`](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47546903179).
+As suítes unitárias mediram Domain 94,62% de linhas e 91,77% de ramificações,
+e Application 91,85% de linhas e 90,65% de ramificações.
+
+No frontend, a [CI da main](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/47734541593)
+emite `coverage-summary.json`. Somam-se os numeradores e denominadores por
+arquivo em cada família de risco. A taxa é a razão dessas somas. Incluem-se
+as páginas de entrada do fluxo e as pastas inteiras, incluindo arquivos
+medidos com zero cobertura. A seleção abaixo precisa de revisão da equipe
+antes de virar um novo gate.
+
+| Família                    | Pastas em `features/` e entradas em `src/`                                                                                              | Linhas | Ramificações |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -----: | -----------: |
+| Autenticação e sessão      | `authentication`; LoginPage, PasswordChangePage, `services/api.ts`, `routes/loginDestination.ts`                                        | 91,52% |       85,79% |
+| Autorização e contas       | `user-accounts`; AdminPage, ProfileRoute, ProtectedRoute                                                                                | 94,17% |       84,90% |
+| Entrada, saída e histórico | `access-records`, `operational-summary`, `vehicle-plates`; NewAccessPage, OpenAccessPage, HistoryPage, DashboardPage                    | 92,73% |       82,57% |
+| Frota e motoristas         | `institutional-drivers`, `institutional-usages`, `institutional-vehicles`; FleetPage, InstitutionalDriversPage, InstitutionalUsagesPage | 90,83% |       76,45% |
+| Cadastro e eventos         | `person-preregistration`, `event-authorizations`; CampusDriversPage, EventsPage                                                         | 89,66% |       82,17% |
+| Relatórios e auditoria     | `administrative-reports`, `audit-trail`; ReportsPage, AuditPage                                                                         | 89,15% |       72,75% |
+
+No candidato com os sete testes adicionais de sessão, a família de
+autenticação atingiu 86,82% de ramificações. O piso existente permanece
+ativo. Priorize relatórios e auditoria, frota, gestão de contas e as
+transições de renovação do provedor de sessão.
+
+Com o teste do relatório de frota, o candidato passou em 1.017 testes de
+85 arquivos e atingiu 92,81% de linhas e 83,59% de ramificações no frontend.
+A família de relatórios e auditoria passou de 89,15% para 92,22% de linhas
+(391/424) e de 72,75% para 79,49% de ramificações (283/356). O teste verifica
+quatro situações do relatório, dados ausentes e a exibição de zero quilômetro
+na tabela e nos cartões. Cadastro e eventos ainda medem 89,66% de linhas e
+nenhuma das seis famílias atinge 90% de ramificações neste candidato.
+
+Em 07/12, três cenários do pré-cadastro foram acrescentados. Eles exercitam
+vínculo de veículo após validação do formulário e cancelamento ou
+confirmação explícita da desativação. Passaram 1.020 testes em 85 arquivos.
+A cobertura global passou a 93,50% de linhas e 84,22% de ramificações.
+Cadastro e eventos passaram para 94,90% de linhas (633/667) e 86,95% de
+ramificações (473/544). A medição é do candidato local.
+
+## Evidência do candidato em 08/12/2026
+
+Com a base `fdaa9f9` e quatro novos cenários do hook de auditoria, passaram
+1.028 testes em 86 arquivos, lint e build. Os testes cobrem consultas
+desativadas, recuperação após corrigir filtros inválidos, tratamento dos
+erros de campo da API e uma falha em resposta antiga após a resposta atual.
+
+| Escopo                 |               Linhas |         Ramificações |
+| ---------------------- | -------------------: | -------------------: |
+| Frontend global        | 93,69% (4.752/5.072) | 84,61% (3.652/4.316) |
+| Relatórios e auditoria |     94,34% (400/424) |     83,99% (299/356) |
+| Hook `useAuditTrail`   |      95,19% (99/104) |       92,18% (59/64) |
+
+As seis famílias de risco superaram 90% de linhas neste candidato. As
+ramificações por família variaram de 76,45% (frota e motoristas) a 86,95%
+(cadastro e eventos). A meta da #499 continua em acompanhamento e os
+limites atuais do pipeline foram preservados.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:

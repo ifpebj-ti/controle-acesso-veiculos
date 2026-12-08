@@ -62,6 +62,27 @@ describe("human activity detection", () => {
     unsubscribe();
   });
 
+  it("rechecks on visibility and page restoration without recording a gesture", () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const onResume = vi.fn();
+    const onActivity = vi.fn();
+    const unsubscribe = subscribeToHumanActivity({ onResume, onActivity });
+
+    try {
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(onResume).not.toHaveBeenCalled();
+
+      visibility.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pageshow"));
+      expect(onResume).toHaveBeenCalledTimes(2);
+      expect(onActivity).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
   it("removes every listener when the subscription ends", () => {
     const documentAdd = vi.spyOn(document, "addEventListener");
     const documentRemove = vi.spyOn(document, "removeEventListener");

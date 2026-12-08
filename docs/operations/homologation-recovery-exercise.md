@@ -160,6 +160,37 @@ O inventário de PRs preserva referências de código, e os metadados exportados
 servem para consulta. Aprovações, Projects, credenciais de CI e permissões
 exigem recuperação própria.
 
+## Ensaio independente de 07/12/2026
+
+Raíssa abriu a cópia cifrada em seu notebook e recuperou, de forma isolada,
+a main `21acf39`, a Wiki `1e4e4f3`, o PostgreSQL 16 e o DAT v0.6.1
+(`2d2cd0b`). O cronômetro começou antes da abertura do banco, às 18:47:14
+(Brasília), e terminou às 18:53:25. O tempo total de **6 min 11 s** atende à
+meta de 60 minutos do exercício. Prontidão, login administrativo, leitura
+do histórico, gravação fictícia e auditoria passaram. O ambiente do ensaio
+foi desligado depois da conferência.
+[Registro da segunda operadora](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/815#issuecomment-7497325895).
+
+A última entrada recuperada foi de 01/12 às 17:19:50 e o último evento de
+auditoria, de 06/12 às 01:06:38, em horário de Brasília. A perda permaneceu
+indeterminada pela ausência de um ponto de comparação na origem. Esses
+horários descrevem registros recuperados. O relógio do ensaio mede o tempo
+de recuperação, e a publicação das imagens ou a retomada pública em outro
+destino ficam fora deste resultado.
+
+### Referência para medir perda de dados no próximo ensaio
+
+Antes do corte simulado, registre a data e hora UTC de referência da origem,
+a identificação do dump e os últimos horários e totais de registros de acesso
+e auditoria. Se houver escritas em andamento, obtenha a referência e a
+exportação sob o mesmo snapshot consistente, ou use uma janela sem escritas
+autorizada. Compare com os mesmos agregados do destino restaurado antes de
+qualquer gravação de teste. Quando o cenário simular perda entre backups,
+registre também os agregados esperados no ponto escolhido para a interrupção.
+Use somente contagens e horários na evidência publicada. Se faltar a
+referência comparável, registre a perda como indeterminada e mantenha o
+acompanhamento de recuperação pontual em [#312][312].
+
 ## Registro mínimo do exercício
 
 | Campo        | Evidência a anotar                                                                           |
