@@ -103,8 +103,20 @@ describe("dedicated audit page behavior migrated from administration", () => {
     await user.click(await screen.findByText("Estado anterior"));
     await user.click(screen.getByText("Novo estado"));
 
-    expect(screen.getByText(/Conta fictícia de homologação/)).toBeVisible();
-    expect(screen.getByText(/Conta fictícia de revisão/)).toBeVisible();
+    for (const label of [
+      "Dados originais — estado anterior",
+      "Dados originais — novo estado",
+    ]) {
+      const disclosure = screen.queryByText(label);
+      if (disclosure) await user.click(disclosure);
+    }
+
+    expect(
+      screen.getByText(/Conta fictícia de homologação/, { selector: "pre" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/Conta fictícia de revisão/, { selector: "pre" }),
+    ).toBeVisible();
   });
 
   it("keeps valid audit results when a local period is invalid", async () => {
