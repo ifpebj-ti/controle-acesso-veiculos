@@ -44,7 +44,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -95,10 +94,10 @@ builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>
     {
-        context.ProblemDetails.Extensions["correlationId"] =
-            RequestSafetyMiddleware.GetCorrelationId(context.HttpContext);
-        context.ProblemDetails.Extensions["traceId"] =
-            Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+        var correlationId = RequestSafetyMiddleware.GetCorrelationId(context.HttpContext);
+        context.ProblemDetails.Extensions["correlationId"] = correlationId;
+        // Preserve the legacy field without exposing infrastructure trace identifiers.
+        context.ProblemDetails.Extensions["traceId"] = correlationId;
     };
 });
 builder.Services.AddAntiforgery(options =>

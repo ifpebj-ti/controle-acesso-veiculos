@@ -242,6 +242,7 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
   rota, sem valores livres da URL, query string, corpo ou cabeçalho de autorização;
 - métricas HTTP/runtime e traces ASP.NET Core exportáveis por OTLP somente quando habilitados, sem instrumentação de corpo, credenciais, SQL ou logs, com valores de query obrigatoriamente redigidos e health checks excluídos dos traces;
 - exceções inesperadas retornam `ProblemDetails` sem mensagem interna ou stack trace;
+  o campo legado `traceId` referencia a correlação pública, sem expor o identificador do trace interno;
 - limite global de 1 MiB para corpos de requisição;
 - rate limiting em memória, sem fila, particionado por usuário autenticado ou endereço da conexão, com política específica para login e health checks isentos;
 - consultas históricas com período máximo de 366 dias, paginação limitada e índices orientados aos filtros temporais;
