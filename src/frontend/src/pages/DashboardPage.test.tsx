@@ -131,7 +131,7 @@ describe("DashboardPage", () => {
     expect(pageHeader).toHaveClass("sticky", "top-16", "lg:top-0");
   });
 
-  it.each<ProfileName>(["Porteiro", "Vigilante", "SetorTransporte"])(
+  it.each<ProfileName>(["Porteiro", "Vigilante"])(
     "loads the same authorized summary for the %s profile",
     async (profile) => {
       renderPage(profile);
@@ -140,6 +140,9 @@ describe("DashboardPage", () => {
         await screen.findByRole("heading", { name: "Acessos gerais" }),
       ).toBeInTheDocument();
       expect(getDailyOperationalSummary).toHaveBeenCalledWith();
+      expect(
+        screen.queryByRole("heading", { name: "Fluxo de acessos" }),
+      ).not.toBeInTheDocument();
       expect(screen.getByText(/10 de junho de 2030/)).toBeInTheDocument();
     },
   );
@@ -305,7 +308,10 @@ describe("DashboardPage", () => {
       });
     const user = userEvent.setup();
     renderPage("SetorTransporte");
-    await screen.findByRole("heading", { name: "Acessos gerais" });
+    expect(
+      screen.getByRole("heading", { name: "Painel do Setor de Transporte" }),
+    ).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Fluxo de acessos" });
 
     fireEvent.change(screen.getByLabelText("Data do resumo"), {
       target: { value: "2030-06-11" },
@@ -314,80 +320,92 @@ describe("DashboardPage", () => {
 
     expect(await screen.findByText(/11 de junho de 2030/)).toBeInTheDocument();
     expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
-    expect(screen.getByText("Entradas").nextElementSibling).toHaveTextContent(
-      "12",
-    );
+    expect(
+      screen.getByText("Total de acessos").nextElementSibling,
+    ).toHaveTextContent("12");
   });
 
-  it("updates every administrative graph when the selected date changes", async () => {
-    const nextSummary: DailyOperationalSummary = {
-      ...summary,
-      accessCategories: [{ count: 4, label: "Evento" }],
-      hourlyAccess: summary.hourlyAccess.map((item) => ({
-        ...item,
-        entries: item.hour === 9 ? 4 : 0,
-        exits: item.hour === 16 ? 3 : 0,
-      })),
-      localDate: "2030-06-11",
-      recentDailyAccess: summary.recentDailyAccess.map((item, index) => ({
-        ...item,
-        entries: index === 13 ? 4 : 0,
-        exits: index === 13 ? 3 : 0,
-        localDate:
-          index === 13
-            ? "2030-06-11"
-            : (summary.recentDailyAccess[index + 1]?.localDate ??
-              item.localDate),
-      })),
-      vehicleTypes: [{ count: 4, label: "Van" }],
-    };
-    vi.mocked(getDailyOperationalSummary)
-      .mockResolvedValueOnce(summary)
-      .mockResolvedValueOnce(nextSummary);
-    const user = userEvent.setup();
-    renderPage("Administrador");
-    await screen.findByText("6 (75%)");
+  it.each<ProfileName>(["Administrador", "SetorTransporte"])(
+    "updates the consolidated graphs for %s when the selected date changes",
+    async (profile) => {
+      const nextSummary: DailyOperationalSummary = {
+        ...summary,
+        accessCategories: [{ count: 4, label: "Evento" }],
+        hourlyAccess: summary.hourlyAccess.map((item) => ({
+          ...item,
+          entries: item.hour === 9 ? 4 : 0,
+          exits: item.hour === 16 ? 3 : 0,
+        })),
+        localDate: "2030-06-11",
+        recentDailyAccess: summary.recentDailyAccess.map((item, index) => ({
+          ...item,
+          entries: index === 13 ? 4 : 0,
+          exits: index === 13 ? 3 : 0,
+          localDate:
+            index === 13
+              ? "2030-06-11"
+              : (summary.recentDailyAccess[index + 1]?.localDate ??
+                item.localDate),
+        })),
+        vehicleTypes: [{ count: 4, label: "Van" }],
+      };
+      vi.mocked(getDailyOperationalSummary)
+        .mockResolvedValueOnce(summary)
+        .mockResolvedValueOnce(nextSummary);
+      const user = userEvent.setup();
+      renderPage(profile);
+      await screen.findByText("6 (75%)");
 
-    fireEvent.change(screen.getByLabelText("Data do resumo"), {
-      target: { value: "2030-06-11" },
-    });
-    await user.click(screen.getByRole("button", { name: "Atualizar resumo" }));
+      fireEvent.change(screen.getByLabelText("Data do resumo"), {
+        target: { value: "2030-06-11" },
+      });
+      await user.click(
+        screen.getByRole("button", { name: "Atualizar resumo" }),
+      );
 
-    expect(await screen.findByText("Evento")).toBeInTheDocument();
-    expect(screen.getByText("Van")).toBeInTheDocument();
-    expect(screen.queryByText("Visitante")).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Entradas e saídas por hora em 11/06/2030"),
-    ).toBeInTheDocument();
-    expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
-  });
+      expect(await screen.findByText("Evento")).toBeInTheDocument();
+      expect(screen.getByText("Van")).toBeInTheDocument();
+      expect(screen.queryByText("Visitante")).not.toBeInTheDocument();
+      expect(
+        screen.getByText("Entradas e saídas por hora em 11/06/2030"),
+      ).toBeInTheDocument();
+      expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
+    },
+  );
 
-  it("removes previous totals after a request failure and retries the query", async () => {
-    vi.mocked(getDailyOperationalSummary)
-      .mockResolvedValueOnce(summary)
-      .mockRejectedValueOnce(new Error("network"))
-      .mockResolvedValueOnce({ ...summary, localDate: "2030-06-11" });
-    const user = userEvent.setup();
-    renderPage("Administrador");
-    await screen.findByRole("heading", { name: "Fluxo de acessos" });
+  it.each<ProfileName>(["Administrador", "SetorTransporte"])(
+    "removes previous totals for %s after a request failure and retries the query",
+    async (profile) => {
+      vi.mocked(getDailyOperationalSummary)
+        .mockResolvedValueOnce(summary)
+        .mockRejectedValueOnce(new Error("network"))
+        .mockResolvedValueOnce({ ...summary, localDate: "2030-06-11" });
+      const user = userEvent.setup();
+      renderPage(profile);
+      await screen.findByRole("heading", { name: "Fluxo de acessos" });
 
-    fireEvent.change(screen.getByLabelText("Data do resumo"), {
-      target: { value: "2030-06-11" },
-    });
-    await user.click(screen.getByRole("button", { name: "Atualizar resumo" }));
+      fireEvent.change(screen.getByLabelText("Data do resumo"), {
+        target: { value: "2030-06-11" },
+      });
+      await user.click(
+        screen.getByRole("button", { name: "Atualizar resumo" }),
+      );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível consultar o resumo operacional.",
-    );
-    expect(
-      screen.queryByRole("heading", { name: "Fluxo de acessos" }),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    expect(
-      await screen.findByRole("heading", { name: "Fluxo de acessos" }),
-    ).toBeInTheDocument();
-    expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
-  });
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não foi possível consultar o resumo operacional.",
+      );
+      expect(
+        screen.queryByRole("heading", { name: "Fluxo de acessos" }),
+      ).not.toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Tentar novamente" }),
+      );
+      expect(
+        await screen.findByRole("heading", { name: "Fluxo de acessos" }),
+      ).toBeInTheDocument();
+      expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
+    },
+  );
 
   it("shows an explicit access barrier for a forbidden response", async () => {
     vi.mocked(getDailyOperationalSummary).mockRejectedValue(
@@ -434,46 +452,49 @@ describe("DashboardPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows accessible empty states instead of administrative charts with invented data", async () => {
-    vi.mocked(getDailyOperationalSummary).mockResolvedValue({
-      ...summary,
-      accessCategories: [],
-      generalAccess: { entries: 0, exits: 0, openAtEnd: 0, openAtStart: 0 },
-      hourlyAccess: summary.hourlyAccess.map((item) => ({
-        ...item,
-        entries: 0,
-        exits: 0,
-      })),
-      recentDailyAccess: summary.recentDailyAccess.map((item) => ({
-        ...item,
-        entries: 0,
-        exits: 0,
-      })),
-      vehicleTypes: [],
-    });
-    renderPage("Administrador");
+  it.each<ProfileName>(["Administrador", "SetorTransporte"])(
+    "shows accessible empty states for %s when charts have no data",
+    async (profile) => {
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue({
+        ...summary,
+        accessCategories: [],
+        generalAccess: { entries: 0, exits: 0, openAtEnd: 0, openAtStart: 0 },
+        hourlyAccess: summary.hourlyAccess.map((item) => ({
+          ...item,
+          entries: 0,
+          exits: 0,
+        })),
+        recentDailyAccess: summary.recentDailyAccess.map((item) => ({
+          ...item,
+          entries: 0,
+          exits: 0,
+        })),
+        vehicleTypes: [],
+      });
+      renderPage(profile);
 
-    expect(
-      await screen.findByText(
-        "Nenhuma entrada ou saída foi registrada em 10/06/2030.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Nenhuma categoria de acesso foi contabilizada em 10/06/2030.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Nenhuma entrada ou saída foi registrada entre 28/05/2030 e 10/06/2030.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Nenhum tipo de veículo foi contabilizado nos acessos de 10/06/2030.",
-      ),
-    ).toBeInTheDocument();
-  });
+      expect(
+        await screen.findByText(
+          "Nenhuma entrada ou saída foi registrada em 10/06/2030.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Nenhuma categoria de acesso foi contabilizada em 10/06/2030.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Nenhuma entrada ou saída foi registrada entre 28/05/2030 e 10/06/2030.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Nenhum tipo de veículo foi contabilizado nos acessos de 10/06/2030.",
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("has no serious automated accessibility violations", async () => {
     const { container } = renderPage("Vigilante");

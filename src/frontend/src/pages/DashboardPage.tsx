@@ -79,6 +79,8 @@ function institutionalDateTime(date: Date, timeZoneId?: string) {
 export function DashboardPage() {
   const { user } = useAuthenticatedSession();
   const isAdministrator = user.profileName === "Administrador";
+  const isTransportation = user.profileName === "SetorTransporte";
+  const showsConsolidatedIndicators = isAdministrator || isTransportation;
   const operationalSummary = useOperationalSummary();
   const [now, setNow] = useState(() => new Date());
   const currentInstitutionalTime = useMemo(
@@ -142,7 +144,7 @@ export function DashboardPage() {
         <div className="flex flex-col justify-between gap-5 rounded-2xl border border-border bg-surface px-5 py-5 shadow-[0_8px_24px_rgba(1,36,40,0.035)] sm:px-6 lg:flex-row lg:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.15em] text-brand-dark">
-              {isAdministrator
+              {showsConsolidatedIndicators
                 ? "Indicadores consolidados"
                 : "Movimentações do dia"}
             </p>
@@ -150,7 +152,9 @@ export function DashboardPage() {
               className="mt-2 text-2xl font-bold text-text"
               id="daily-summary-title"
             >
-              {isAdministrator ? "Painel administrativo" : "Resumo do dia"}
+              {isTransportation && "Painel do Setor de Transporte"}
+              {isAdministrator && "Painel administrativo"}
+              {!showsConsolidatedIndicators && "Resumo do dia"}
             </h2>
             {operationalSummary.summary && (
               <p className="mt-2 text-sm text-ink-soft">
@@ -197,14 +201,14 @@ export function DashboardPage() {
 
         {operationalSummary.status === "ready" &&
           operationalSummary.summary &&
-          (isAdministrator ? (
+          (showsConsolidatedIndicators ? (
             <AdministrativeSummaryPanel summary={operationalSummary.summary} />
           ) : (
             <DailySummaryPanel summary={operationalSummary.summary} />
           ))}
       </section>
 
-      {!isAdministrator && (
+      {!showsConsolidatedIndicators && (
         <details className="group mt-5 overflow-hidden rounded-xl border border-border bg-surface text-sm leading-6">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 font-bold text-text hover:bg-surface-subtle focus:outline-3 focus:outline-offset-[-3px] focus:outline-focus [&::-webkit-details-marker]:hidden">
             <span
