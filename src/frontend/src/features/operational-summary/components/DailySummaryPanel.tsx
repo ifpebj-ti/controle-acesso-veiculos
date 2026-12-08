@@ -33,10 +33,10 @@ function PrimaryMetricCard({ metric }: { metric: PrimaryMetric }) {
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink-soft">{metric.label}</p>
-          <p className="mt-1 text-3xl font-bold leading-none tabular-nums text-ink">
+          <p className="mt-2 text-3xl font-bold leading-none tabular-nums text-ink">
             {metric.value}
           </p>
-          <p className="mt-1 text-xs leading-5 text-ink-soft">
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
             {metric.description}
           </p>
         </div>
