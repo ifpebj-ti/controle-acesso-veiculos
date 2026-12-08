@@ -1,5 +1,7 @@
 # Balanço das entregas e da segurança — 15/11/2026
 
+Veja o [acompanhamento dos 28 achados na v0.6.1](professor-security-retest-v061.md).
+
 ## Complemento de 28/11/2026
 
 O [balanço de entregas](delivery-closure-2026-11-18.md#complemento-de-28112026)
