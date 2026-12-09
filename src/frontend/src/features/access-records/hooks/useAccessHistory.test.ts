@@ -1,0 +1,98 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  countAccessHistoryByCategory,
+  searchAccessHistory,
+} from "../services/accessRecordsService";
+import type { PagedAccessRecords } from "../types";
+import { useAccessHistory } from "./useAccessHistory";
+
+vi.mock("../services/accessRecordsService", () => ({
+  countAccessHistoryByCategory: vi.fn(),
+  searchAccessHistory: vi.fn(),
+}));
+
+const emptyPage: PagedAccessRecords = {
+  items: [],
+  page: 1,
+  pageSize: 25,
+  totalCount: 0,
+  totalPages: 0,
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("useAccessHistory", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(searchAccessHistory).mockResolvedValue(emptyPage);
+    vi.mocked(countAccessHistoryByCategory).mockResolvedValue({});
+  });
+
+  it.each(["success", "error"] as const)(
+    "keeps the current category counts after a stale %s",
+    async (outcome) => {
+      const obsolete = deferred<Record<string, number>>();
+      vi.mocked(countAccessHistoryByCategory)
+        .mockReturnValueOnce(obsolete.promise)
+        .mockResolvedValueOnce({ Visitante: 3 });
+      const { result } = renderHook(useAccessHistory);
+
+      act(() =>
+        result.current.setDraft({ ...result.current.draft, plate: "DEM1A23" }),
+      );
+      act(() => result.current.applyFilters());
+      await waitFor(() =>
+        expect(result.current.categoryCounts).toEqual({ Visitante: 3 }),
+      );
+      expect(countAccessHistoryByCategory).toHaveBeenLastCalledWith(
+        expect.objectContaining({ plate: "DEM1A23", page: 1, pageSize: 1 }),
+        expect.any(Array),
+      );
+
+      await act(async () => {
+        if (outcome === "success") obsolete.resolve({ Visitante: 25 });
+        else obsolete.reject(new Error("obsolete category request"));
+      });
+
+      expect(result.current.categoryCountsStatus).toBe("ready");
+      expect(result.current.categoryCounts).toEqual({ Visitante: 3 });
+    },
+  );
+
+  it.each(["success", "error"] as const)(
+    "keeps the current history page after a stale %s",
+    async (outcome) => {
+      const obsolete = deferred<PagedAccessRecords>();
+      const pageTwo = { ...emptyPage, page: 2, totalPages: 2, totalCount: 26 };
+      vi.mocked(searchAccessHistory)
+        .mockReturnValueOnce(obsolete.promise)
+        .mockResolvedValueOnce(pageTwo);
+      const { result } = renderHook(useAccessHistory);
+
+      act(() => result.current.goToPage(2));
+      await waitFor(() => expect(result.current.result).toEqual(pageTwo));
+      expect(searchAccessHistory).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2 }),
+      );
+
+      await act(async () => {
+        if (outcome === "success") obsolete.resolve(emptyPage);
+        else obsolete.reject(new Error("obsolete history request"));
+      });
+
+      expect(result.current.result).toEqual(pageTwo);
+      expect(result.current.requestStatus).toBe("ready");
+      expect(result.current.errorMessage).toBeNull();
+    },
+  );
+});
