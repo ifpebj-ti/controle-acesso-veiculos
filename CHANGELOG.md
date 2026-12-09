@@ -8,6 +8,8 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-08
+
 ### Security
 
 - Restrict Transportation audit results to operational events before filtering,
@@ -19,7 +21,8 @@ from its first published release.
 ### Tests and operations
 
 - Cover accented names in the original audit snapshots, stale access-history
-  responses, and cancellation and recovery in fleet operations (#869, #898, #905).
+  responses, cancellation and recovery in fleet operations, and recovery
+  after account profile changes (#869, #898, #905, #909).
 - Record the v0.7.0 promotion preflight, the current report profile matrix and
   the reviewed academic delivery evidence (#897, #901, #904).
 
