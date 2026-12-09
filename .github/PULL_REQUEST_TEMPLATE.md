@@ -42,7 +42,7 @@ Commands and results:
 
 ## Risks, dependencies, and pending decisions
 
-<!-- Separate confirmed behavior from hypotheses, institutional validation, and future work. -->
+<!-- Separate confirmed behavior from hypotheses, institutional validation, and future work. For dependent work, include the upstream PR, tested SHA and merge order. -->
 
 -
 
