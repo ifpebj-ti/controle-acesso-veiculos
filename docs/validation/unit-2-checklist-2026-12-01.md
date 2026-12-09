@@ -118,6 +118,26 @@ mesma régua de 35 itens passou de 72,9% para **74,3%**.
   HTTPS automatizados. A execução acompanhada dos quatro perfis e a demo com
   registro da história de mototáxi continuam pendentes.
 
+## Complemento de 06/12/2026
+
+**Balanço técnico:** 19 atendidos, 15 parciais e 1 pendente. Na régua
+ponderada de 35 itens, o índice fica em **75,7%**.
+
+- **Traces disponíveis · Parcial.** A v0.6.1 exportou traces e métricas
+  por OTLP em rede isolada, com evidência de privacidade e prontidão
+  durante falha do collector. A confirmação da ingestão na OCI segue
+  aberta. [Ensaio](../operations/observability.md).
+- **Plataforma de gerenciamento · Pendente.** A inspeção pelo Bastion e o
+  reinício seletivo local passaram. A imagem candidata do painel teve
+  achados altos corrigíveis e não está aprovada para implantação.
+  A evidência de operação pelo painel continua em [#501][501].
+- **Aceite, recuperação e cobertura · Parciais.** A repetição local com
+  as imagens arquivadas da v0.6.1 passou para os quatro perfis pela API.
+  A recuperação fictícia cronometrada levou 23,25 s com artefatos
+  preparados. As rodadas com titulares e segunda operadora seguem
+  em [#162][162] e [#815][815]. O recorte crítico de frontend continua
+  abaixo da meta em ramificações, conforme a [#499][499].
+
 ## Balanço para a apresentação final
 
 **Estado atualizado:** 20 atendidos, 14 parciais e 1 pendente. A mesma régua

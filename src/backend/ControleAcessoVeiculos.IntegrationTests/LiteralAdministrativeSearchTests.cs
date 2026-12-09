@@ -68,7 +68,7 @@ public sealed class LiteralAdministrativeSearchTests(ApiFactory factory)
         Assert.Equal(1, (await reports.SearchInstitutionalFleetAsync(criteria with { VehicleIdentification = character }, "America/Recife", ct)).TotalCount);
         Assert.Equal(2, (await reports.SearchVehicleMovementsAsync(criteria with { DriverName = "driver" }, "America/Recife", ct)).TotalCount);
 
-        var auditCriteria = new AuditTrailSearchCriteria(day.Date, day.Date.AddDays(1), null,
+        var auditCriteria = new AuditTrailSearchCriteria(AuditTrailScope.Complete, day.Date, day.Date.AddDays(1), null,
             $"QA{character}", null, user.Id, null, 1, 25);
         Assert.Equal(1, (await new AuditTrailStore(db).SearchAsync(auditCriteria, ct)).TotalCount);
         Assert.Equal(0, (await new AuditTrailStore(db).SearchAsync(auditCriteria with { Entity = character }, ct)).TotalCount);

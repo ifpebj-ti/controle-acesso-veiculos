@@ -21,4 +21,5 @@ enable_observability     = false
 # Enabling observability without this endpoint creates disabled alarms.
 observability_alert_endpoint = "operations@example.invalid"
 observability_log_retention_days = 30
+observability_backend_log_path = ""
 load_balancer_certificate_id = "ocid1.certificate.oc1.sa-saopaulo-1.exampleuniqueid"
