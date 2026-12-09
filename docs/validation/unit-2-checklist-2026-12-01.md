@@ -178,6 +178,23 @@ releases e changelog automatizados.
   A revisão humana das notas antecede a automação. A promoção na VM
   segue um procedimento próprio e os critérios operacionais continuam abertos.
 
+## Revisão final dos documentos em 08/12/2026
+
+**Estimativa atualizada:** 22 atendidos, 12 parciais e 1 pendente. Com
+peso de 0,5 por parcial, o índice técnico é **80,0%**.
+
+O critério **Documentação final revisada** passa a atendido nesta revisão
+técnica. A conferência abrangeu o README, o changelog, o índice, o checklist,
+os guias da demonstração e implantação, o contrato e roteiro de relatórios,
+segurança, cobertura, recuperação e observabilidade. A
+[conferência da entrega](academic-delivery-index.md#conferência-da-entrega-em-08122026)
+registra as fontes e separa os estados de integração, publicação e
+implantação.
+
+A revisão mantém abertas a homologação do manual com os perfis, a promoção
+da v0.7.0 e a validação de logs e traces na OCI. A estimativa usa a régua
+técnica da equipe e permanece sujeita à avaliação acadêmica.
+
 [main]: https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/
 [changelog]: ../../CHANGELOG.md
 [releases]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases
