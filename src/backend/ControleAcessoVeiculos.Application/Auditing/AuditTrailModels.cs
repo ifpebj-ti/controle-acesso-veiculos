@@ -13,7 +13,14 @@ public sealed record SearchAuditTrailCommand(
     int Page = 1,
     int PageSize = 25);
 
+public enum AuditTrailScope
+{
+    Operational,
+    Complete
+}
+
 public sealed record AuditTrailSearchCriteria(
+    AuditTrailScope Scope,
     DateTime FromUtc,
     DateTime ToUtc,
     TipoAcaoAuditoria? Action,

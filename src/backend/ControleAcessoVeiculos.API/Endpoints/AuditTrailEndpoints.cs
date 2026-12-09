@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ControleAcessoVeiculos.API.Security;
 using ControleAcessoVeiculos.Application.Auditing;
+using ControleAcessoVeiculos.Application.Authorization;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
 
@@ -21,8 +22,23 @@ public static class AuditTrailEndpoints
     private static async Task<IResult> SearchAsync(
         [AsParameters] SearchAuditTrailRequest request,
         AuditTrailService service,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
+        AuditTrailScope scope;
+        if (context.User.IsInRole(ProfileNames.Administrator))
+        {
+            scope = AuditTrailScope.Complete;
+        }
+        else if (context.User.IsInRole(ProfileNames.TransportationDepartment))
+        {
+            scope = AuditTrailScope.Operational;
+        }
+        else
+        {
+            return Results.Forbid();
+        }
+
         var result = await service.SearchAsync(
             new SearchAuditTrailCommand(
                 request.FromUtc,
@@ -34,6 +50,7 @@ public static class AuditTrailEndpoints
                 request.SystemOnly,
                 request.Page,
                 request.PageSize),
+            scope,
             cancellationToken);
 
         if (result.Status == SearchAuditTrailStatus.Invalid)
