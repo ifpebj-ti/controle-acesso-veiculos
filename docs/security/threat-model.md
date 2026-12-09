@@ -524,3 +524,13 @@ consumo de recursos. Redirecionamentos, cookies e proxy estão desativados
 para essa conexão. Mantenha a funcionalidade desligada até a integração
 com o cliente e o ensaio da homologação.
 [Contrato e testes previstos](../development/google-avatar-contract.md).
+
+## Separação da trilha de auditoria por perfil — candidato #857
+
+Transporte compartilha a rota de auditoria com Administrador. O backend
+restringe os eventos antes de filtros, contagem e paginação para evitar
+exposição por resultado direto ou por totais. O catálogo é uma lista
+positiva de pares entidade/ação. Eventos genéricos de pessoa só entram
+com origem operacional registrada pelo servidor. Eventos desconhecidos
+permanecem restritos. A trilha completa continua disponível ao
+Administrador. [Catálogo aprovado para revisão](../architecture/transport-authorization-matrix.md#catálogo-de-auditoria-operacional--candidato-857).

@@ -189,9 +189,16 @@ um `terraform.tfvars` local ignorado. O plano cria:
 
 - tópico de Notifications e assinatura de e-mail pendente de confirmação;
 - alarmes de CPU e memória, habilitados apenas quando houver destinatário;
-- grupo e log customizado com retenção inicial de 30 dias;
-- coleta dos arquivos JSON de stdout do Docker pelo Oracle Cloud Agent;
-- domínio gratuito do OCI APM, sem versionar chave ou endpoint privado.
+- grupo de logs e domínio gratuito do OCI APM, sem versionar credenciais;
+- coleta opcional do stdout do backend, com retenção inicial de 30 dias.
+
+A coleta fica desativada enquanto `observability_backend_log_path` está vazio.
+Pelo acesso administrativo privado, confirme o driver `json-file` e obtenha
+`docker inspect --format '{{.LogPath}}' cav-hml-backend-1`. Revise previamente o
+conteúdo e informe o caminho exato somente nas variáveis privadas. Após recriar
+o contêiner, confira o novo caminho e revise o plano antes de atualizar a coleta.
+Depois, confirme a ingestão de uma requisição de teste pelo serviço esperado.
+[Configuração do agente OCI](https://docs.oracle.com/en-us/iaas/Content/Logging/Task/create-logging-agent-configuration.htm).
 
 O endereço de alerta é dado operacional e não deve entrar em commit. Depois do
 `apply`, o titular precisa confirmar a assinatura recebida por e-mail. A chave

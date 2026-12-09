@@ -19,6 +19,16 @@ e 6 GiB. Ela ainda não está provisionada: plano do Terraform, confirmação da
 assinatura de alertas, ingestão OTLP, amostragem e procedimento de resposta precisam
 ser validados antes da operação.
 
+Em 05/12/2026, a consulta somente leitura do compartimento de homologação
+encontrou 12 amostras de CPU e 12 de memória na última hora. O único log
+configurado encontrado foi o log de serviço do WAF. A consulta ao compartimento
+retornou zero alarmes e zero domínios APM.
+
+A coleta opcional de stdout da API começa desativada. Para preparar o plano,
+consulte a [configuração de observabilidade da OCI](../../infrastructure/oci/homologation/terraform/README.md#observabilidade-opcional)
+e selecione o arquivo exato do contêiner do backend. Revise o novo caminho
+sempre que o contêiner for recriado.
+
 Foram habilitados, quando configurados:
 
 - traces das requisições ASP.NET Core, exceto `/health`, `/health/live` e
@@ -109,6 +119,35 @@ Os sinais iniciais para discussão em homologação são:
 Nenhum valor de SLO ou alerta deve ser tratado como compromisso institucional
 antes de medir carga real e definir horário de suporte, destinatários e processo
 de resposta a incidentes.
+
+## Ensaio isolado de 06/12/2026
+
+A API v0.6.1, fonte `2d2cd0b`, exportou traces e métricas HTTP para
+OpenTelemetry Collector 0.166.0, com PostgreSQL fictício e rede interna
+do Docker. A captura confirmou a rota normalizada de acessos em aberto,
+a exclusão de health checks dos traces e a ausência do valor de query
+sentinela e do token. Após parar o collector, a consulta protegida e a
+prontidão seguiram funcionando. O ensaio não exigiu mudanças na VM.
+
+Na consulta OCI do mesmo dia, o compartimento da homologação não
+retornou um domínio APM. A evidência local cobre emissão e transporte
+OTLP. Para validar a operação em nuvem, registre o domínio e confirme
+a chegada dos sinais pelo Trace Explorer após o provisionamento aprovado.
+
+A estimativa inicial de APM pressupõe um domínio **Always Free**, com até
+1.000 spans/hora por região e retenção de traces de 31 dias. Antes de
+habilitar o piloto, confira a disponibilidade da franquia, a estimativa
+dos serviços adjacentes e a configuração efetiva do plano. Defina
+amostragem conservadora e monitore `SpanIngestions`.
+
+O APM recebe OTLP por HTTPS em rotas distintas de traces e métricas.
+Valide a configuração por sinal e mantenha a chave privada de ingestão
+no mecanismo de segredos da implantação. Nenhuma chave deve ir para TF
+state, logs, Wiki ou Git. A busca inicial deve usar uma janela curta,
+roteiro fictício e rótulo do serviço, sem identidade de usuário.
+
+[Endpoints e autenticação OTLP](https://docs.oracle.com/en-us/iaas/application-performance-monitoring/doc/configure-opentelemetry.html) ·
+[Limites Always Free](https://docs.oracle.com/en-us/iaas/application-performance-monitoring/doc/application-performance-monitoring-terminology.html)
 
 ## Pendências para produção
 
