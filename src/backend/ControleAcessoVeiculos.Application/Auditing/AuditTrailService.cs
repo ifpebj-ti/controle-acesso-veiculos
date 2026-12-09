@@ -11,6 +11,7 @@ public sealed class AuditTrailService(
 
     public async Task<SearchAuditTrailResult> SearchAsync(
         SearchAuditTrailCommand command,
+        AuditTrailScope scope,
         CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
@@ -25,6 +26,7 @@ public sealed class AuditTrailService(
 
         var result = await store.SearchAsync(
             new AuditTrailSearchCriteria(
+                scope,
                 fromUtc.UtcDateTime,
                 toUtc.UtcDateTime,
                 action,

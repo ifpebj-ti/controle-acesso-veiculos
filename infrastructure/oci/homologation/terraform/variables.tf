@@ -211,6 +211,23 @@ variable "observability_alert_endpoint" {
   }
 }
 
+variable "observability_backend_log_path" {
+  description = "Exact LogPath from the current cav-hml backend container. Set only in private variables after approving application log collection."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = var.observability_backend_log_path == "" || try(
+      regex("^/var/lib/docker/containers/([0-9a-f]{64})/([0-9a-f]{64})-json[.]log$", var.observability_backend_log_path)[0] ==
+      regex("^/var/lib/docker/containers/([0-9a-f]{64})/([0-9a-f]{64})-json[.]log$", var.observability_backend_log_path)[1],
+      false
+    )
+    error_message = "Provide the exact Docker json-file path with the same full container ID in the directory and file name, or leave it empty."
+  }
+}
+
 variable "observability_log_retention_days" {
   description = "OCI Logging retention in supported 30-day increments."
   type        = number
