@@ -47,11 +47,11 @@ O estado confirmado, as hipóteses e as pendências estão na página
 
 ## Código, release e homologação
 
-| Etapa             | Referência                                                                                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) reúne as alterações incorporadas, incluindo o alerta de permanência de mototáxi (#821). |
-| Release publicada | A [v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1) disponibiliza imagens versionadas de frontend e backend.                        |
-| Homologação       | A VM executa a v0.6.1, fonte `2d2cd0b`. Veja o [guia rápido da versão](docs/validation/homologation-v061-quick-guide.md).                                             |
+| Etapa             | Referência                                                                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) reúne as alterações incorporadas, incluindo o alerta de permanência de mototáxi (#821).                                                                |
+| Release publicada | A [v0.7.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.0), fonte `005021b`, oferece imagens AMD64 e ARM64. Consulte a [pré-verificação da promoção](docs/validation/release-070-promotion-preflight.md). |
+| Homologação       | A última implantação identificada na VM é a v0.6.1, fonte `2d2cd0b`. Veja o [guia rápido da versão](docs/validation/homologation-v061-quick-guide.md).                                                                               |
 
 A atualização da VM segue um [processo de implantação explícito](docs/operations/versioned-container-deployment.md).
 O [índice acadêmico](docs/validation/academic-delivery-index.md) reúne as
