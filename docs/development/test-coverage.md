@@ -107,6 +107,16 @@ lint e build. A cobertura global do frontend mediu 93,86% de linhas e
 a cobertura foi de 96,94% de linhas (95/98) e 84,78% de ramificações
 (39/46). A meta do recorte crítico completo segue na #499.
 
+## Concorrência no histórico de acessos
+
+Na base `c647271`, quatro regressões confirmaram que respostas defasadas
+de contagem e paginação, bem-sucedidas ou com erro, não substituem o
+resultado atual. Passaram 1.041 testes em 88 arquivos, lint e build.
+O frontend alcançou 93,86% de linhas e 84,82% de ramificações. No recorte
+de entrada, saída e histórico, foram 92,78% de linhas (1.130/1.218) e
+82,91% de ramificações (839/1.012). O hook de histórico atingiu 76,19%
+de ramificações (32/42). A meta geral segue na #499.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
