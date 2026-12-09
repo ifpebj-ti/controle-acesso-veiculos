@@ -117,6 +117,16 @@ de entrada, saída e histórico, foram 92,78% de linhas (1.130/1.218) e
 82,91% de ramificações (839/1.012). O hook de histórico atingiu 76,19%
 de ramificações (32/42). A meta geral segue na #499.
 
+## Falhas e cancelamento na operação da frota
+
+Na base `06ce4aa`, seis novos cenários cobriram bloqueio da consulta,
+cancelamento do retorno, recusa após envio e recuperação de formulário
+em falhas transitórias. Passaram 1.049 testes em 90 arquivos, lint e build.
+O frontend mediu 93,90% de linhas (4.763/5.072) e 85,03% de ramificações
+(3.670/4.316) no relatório do Vitest. Em frota e motoristas, foram
+92,51% de linhas (605/654) e 78,77% de ramificações (475/603). A cobertura
+do recorte completo de 90% segue em #499.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
