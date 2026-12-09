@@ -1,17 +1,25 @@
 # Contrato dos relatórios administrativos
 
-Este documento descreve o recorte técnico implementado pela Issue #441. Os
-relatórios são destinados exclusivamente ao perfil `Administrador`; ocultar uma
-tela no frontend não substitui a política aplicada pela API.
+O contrato foi introduzido na #441 e a matriz de perfis foi ampliada na #693.
+A API aplica a política `reports:read` para as quatro rotas de relatórios.
+A tabela descreve a API. Na interface atual, o botão de exportação é habilitado
+para Administrador. O Setor de Transporte usa a tela para consulta.
+
+| Perfil e método            | Consulta  | Exportação PDF                                                                                                       |
+| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| Administrador Local        | Permitida | Exige a senha local vigente.                                                                                         |
+| Setor de Transporte Local  | Permitida | Exige a senha local vigente.                                                                                         |
+| Setor de Transporte Google | Permitida | Indisponível até a confirmação federada da [#699](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/699). |
+| Porteiro e Vigilante       | Negada    | Negada.                                                                                                              |
 
 ## Consultas disponíveis
 
-| Relatório | Endpoint |
-| --- | --- |
-| Movimentações gerais de veículos | `GET /reports/vehicle-movements` |
-| Utilizações da frota institucional | `GET /reports/institutional-fleet` |
-| PDF de movimentações | `POST /reports/vehicle-movements/pdf` |
-| PDF de utilizações da frota | `POST /reports/institutional-fleet/pdf` |
+| Relatório                          | Endpoint                                |
+| ---------------------------------- | --------------------------------------- |
+| Movimentações gerais de veículos   | `GET /reports/vehicle-movements`        |
+| Utilizações da frota institucional | `GET /reports/institutional-fleet`      |
+| PDF de movimentações               | `POST /reports/vehicle-movements/pdf`   |
+| PDF de utilizações da frota        | `POST /reports/institutional-fleet/pdf` |
 
 Parâmetros comuns:
 
@@ -42,14 +50,14 @@ hash, token e demais dados desnecessários não integram o contrato.
 
 O servidor resolve nome e perfil dos responsáveis usando os identificadores já
 persistidos. O cliente não informa autoria. Cada consulta bem-sucedida cria um
-registro mínimo de auditoria com Administrador, tipo de relatório, período e
+registro mínimo de auditoria com o perfil solicitante, tipo de relatório, período e
 resultado; o conteúdo pessoal do relatório não é duplicado na auditoria.
 
 ## Exportação PDF e confirmação reforçada
 
 Os endpoints de exportação recebem período, filtros e `currentPassword` no corpo
 JSON. A senha nunca integra URL, nome de arquivo, PDF, log ou auditoria. No
-contrato local atual, cada exportação exige a senha vigente do Administrador e
+contrato local atual, cada exportação exige a senha vigente da conta autorizada e
 usa a mesma política de limitação de tentativas das operações sensíveis.
 Uma falha nessa confirmação devolve `403` com o código estável
 `report_export_reauthentication_failed`. Ela não significa que a sessão venceu;
@@ -63,20 +71,16 @@ O servidor:
 - resolve autoria e nome do exportador sem aceitar esses valores do navegador;
 - gera o arquivo em memória, sem armazenamento permanente;
 - devolve `application/pdf`, nome previsível e `Cache-Control: no-store`;
-- audita tipo, período, resultado e Administrador sem copiar o conteúdo;
+- audita tipo, período, resultado e exportador sem copiar o conteúdo;
 - produz um PDF vazio válido quando nenhum registro atende aos filtros.
 
-A renderização usa QuestPDF 2026.9.1 no processo da API. A dependência não faz
+A renderização usa QuestPDF 2026.9.2 no processo da API. A dependência não faz
 chamadas de rede nem recebe dados do relatório; a licença Community foi escolhida
 por se tratar de projeto acadêmico e aberto. Qualquer atualização de versão ou
 mudança de finalidade exige nova revisão de licença e segurança.
 
-Os perfis operacionais usam Google OIDC, mas não possuem autorização para estes
-relatórios. O perfil Administrador permanece local e confirma cada exportação
-com sua própria senha vigente. Essa separação elimina a antiga dependência de
-reautenticação Google para este contrato sem criar um quinto perfil ou uma conta
-“mestre”. A confirmação não reutiliza o endpoint de login e não envia segredo em
-URL, log ou auditoria.
+A confirmação local não aceita senha Google nem uma senha local antiga de uma
+conta vinculada ao provedor. A confirmação não reutiliza o endpoint de login.
 
 DOCX não compõe o recorte por ser um formato editável. CSV também permanece fora
 do escopo inicial; poderá ser avaliado em issue própria se houver necessidade

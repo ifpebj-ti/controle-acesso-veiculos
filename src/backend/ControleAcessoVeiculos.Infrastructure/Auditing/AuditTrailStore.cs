@@ -1,6 +1,8 @@
 using ControleAcessoVeiculos.Infrastructure.Search;
 using ControleAcessoVeiculos.Application.Auditing;
 using ControleAcessoVeiculos.Infrastructure.Data;
+using ControleAcessoVeiculos.Domain.Entities;
+using ControleAcessoVeiculos.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControleAcessoVeiculos.Infrastructure.Auditing;
@@ -12,9 +14,15 @@ public sealed class AuditTrailStore(ControleAcessoVeiculosDbContext dbContext)
         AuditTrailSearchCriteria criteria,
         CancellationToken cancellationToken)
     {
-        var query = dbContext.Auditorias
-            .AsNoTracking()
-            .Where(audit =>
+        var audits = dbContext.Auditorias.AsNoTracking();
+        var visibleAudits = criteria.Scope switch
+        {
+            AuditTrailScope.Complete => audits,
+            AuditTrailScope.Operational => OperationalEvents(audits),
+            _ => throw new ArgumentOutOfRangeException(nameof(criteria))
+        };
+
+        var query = visibleAudits.Where(audit =>
                 audit.DataHora >= criteria.FromUtc &&
                 audit.DataHora < criteria.ToUtc);
 
@@ -70,4 +78,21 @@ public sealed class AuditTrailStore(ControleAcessoVeiculosDbContext dbContext)
             totalCount,
             (int)Math.Ceiling(totalCount / (double)criteria.PageSize));
     }
+
+    private static IQueryable<Auditoria> OperationalEvents(IQueryable<Auditoria> audits) =>
+        audits.Where(audit =>
+            ((audit.TipoAcao == TipoAcaoAuditoria.Inclusao || audit.TipoAcao == TipoAcaoAuditoria.Alteracao) &&
+                (audit.Entidade == nameof(RegistroAcesso) ||
+                 audit.Entidade == nameof(SolicitacaoCorrecaoAcesso) ||
+                 audit.Entidade == nameof(EventoAcesso) ||
+                 audit.Entidade == nameof(Veiculo) ||
+                 audit.Entidade == nameof(MotoristaInstitucional) ||
+                 audit.Entidade == nameof(UsoVeiculoInstitucional))) ||
+            (audit.Entidade == nameof(IncidenteContingencia) && audit.TipoAcao == TipoAcaoAuditoria.Inclusao) ||
+            (audit.Entidade == nameof(ReconciliacaoContingencia) && audit.TipoAcao == TipoAcaoAuditoria.Alteracao) ||
+            (audit.Entidade == nameof(Pessoa) && audit.DadosNovos != null &&
+                ((audit.TipoAcao == TipoAcaoAuditoria.Inclusao &&
+                    EF.Functions.JsonContains(audit.DadosNovos, """{"source":"institutional-driver-authorization"}""")) ||
+                 ((audit.TipoAcao == TipoAcaoAuditoria.Inclusao || audit.TipoAcao == TipoAcaoAuditoria.Alteracao) &&
+                    EF.Functions.JsonContains(audit.DadosNovos, """{"source":"campus-driver-registry"}""")))));
 }

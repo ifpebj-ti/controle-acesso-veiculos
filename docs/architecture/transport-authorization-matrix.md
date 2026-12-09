@@ -27,6 +27,34 @@ O pré-cadastro foi incorporado pelo #695. O fluxo novo de proposta e revisão d
 continua nos candidatos #607/#613. A matriz descreve permissões da API na main `8b61ccd`. A integração dos controles
 de navegação e ações do frontend é acompanhada no #705/#703.
 
+## Catálogo de auditoria operacional — candidato #857
+
+`GET /audits` mantém o mesmo contrato de filtros e paginação. O perfil
+autenticado define o escopo. O Administrador conserva a trilha completa.
+O Setor de Transporte recebe apenas os pares entidade/ação listados abaixo.
+A restrição é aplicada na consulta ao PostgreSQL, antes dos filtros,
+da contagem e da paginação.
+
+| Entidade                                                                                                                      | Ações visíveis para Transporte |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `RegistroAcesso`, `SolicitacaoCorrecaoAcesso`, `EventoAcesso`, `Veiculo`, `MotoristaInstitucional`, `UsoVeiculoInstitucional` | `Inclusao`, `Alteracao`        |
+| `IncidenteContingencia`                                                                                                       | `Inclusao`                     |
+| `ReconciliacaoContingencia`                                                                                                   | `Alteracao`                    |
+| `Pessoa` com origem `campus-driver-registry`                                                                                  | `Inclusao`, `Alteracao`        |
+| `Pessoa` com origem `institutional-driver-authorization`                                                                      | `Inclusao`                     |
+
+Para `Pessoa`, a origem é a chave `source` do novo estado JSON, gravada
+pelo backend. Registros genéricos de pessoa, autenticação, contas, perfis,
+credenciais e pares desconhecidos ficam no escopo completo.
+`AdministrativeReport` permanece no escopo completo porque o mesmo
+registro legado também representa tentativas de confirmação de senha.
+Isso preserva as permissões do módulo de relatórios.
+
+Um filtro por evento reservado, usado por Transporte, devolve HTTP 200
+com lista vazia, `totalCount=0` e `totalPages=0`. Porteiro e Vigilante
+continuam sem acesso à trilha. Nenhum evento persistido ou estado original
+é alterado por essa consulta.
+
 ## Governança de contas (#449)
 
 O perfil Administrador é único. Com a política Google operacional ativa,

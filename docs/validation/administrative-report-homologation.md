@@ -30,22 +30,28 @@ Antes de aproveitá-las para encerrar esta issue, vincular a evidência ao cená
 à versão testada, ao dispositivo e às limitações. Não reinterpretar teste em
 viewport como tablet físico, emulação como zoom real ou axe como leitor de tela.
 
+## Evidência automatizada de 08/12/2026
+
+Na main `c79cd0c`, passaram 23 testes de API e renderização com PostgreSQL
+descartável e dados fictícios. A suíte verifica a matriz de consulta e
+exportação, PDF válido, autoria, filtros, negações e confirmação local. A
+conta fictícia de Transporte vinculada ao Google foi exercitada na camada de
+confirmação. Este resultado não cobre a sessão acompanhada, a revisão visual
+do PDF ou a confirmação federada da #699.
+
 ## Preparação
 
 1. Identificar o SHA das imagens/versão efetivamente implantada. Uma release
    anterior não contém automaticamente as mudanças atuais da `main`.
 2. Usar ambiente isolado com API e banco preparados pelo responsável; esta
    homologação não autoriza mudança de infraestrutura, migrations ou contratos.
-3. Usar uma conta fictícia de Administrador local e contas fictícias dos três
-   perfis operacionais para verificar a negação de acesso.
-   O fluxo padrão dos operadores usa Google previamente autorizado; acesso
-   local operacional só pode usar a exceção sintética e a janela explicitamente
-   preparadas pelo responsável. Não converter conta real nem ampliar a janela
-   para executar este roteiro. Credenciais permanecem no canal privado.
+3. Usar contas fictícias com os perfis autorizados e negados da matriz.
+   Manter o método da conta e conferir as restrições de exportação por perfil.
+   Credenciais permanecem no canal privado.
 4. Preparar, pelos fluxos reais, movimentações gerais e utilizações da frota em
    mais de uma página, além de um período vazio. Incluir identificação interna
    sem placa quando permitida pelo contrato, sem inventar correspondência.
-5. Combinar a sessão com um representante adequado do Administrador. Registrar
+5. Combinar a sessão com representantes de Administrador e Transporte. Registrar
    participantes pelo perfil, ambiente, navegador, dispositivo e data.
 6. Manter senha, cookies e tokens fora das evidências. Não salvar HAR bruto nem
    capturar corpos/cabeçalhos de autenticação. PDFs devem conter somente dados
@@ -61,7 +67,9 @@ Rejeitado ou Pendente, referência da evidência e limitação observada.
 | Cenário                 | Resultado esperado                                                                                                                                  | Resultado observado |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | Acesso do Administrador | A página `/relatorios` apresenta Movimentações gerais e Frota institucional.                                                                        | Pendente            |
-| Outros três perfis      | Menu e acesso direto não oferecem relatórios; a API também bloqueia a operação. Verificar ambas as camadas.                                         | Pendente            |
+| Setor de Transporte     | A consulta está disponível. O botão de PDF fica desabilitado para Transporte. A API aceita a confirmação de conta Local autorizada.                 | Pendente            |
+| Transporte Google       | A consulta está disponível. A exportação permanece indisponível por depender de confirmação federada.                                               | Pendente            |
+| Porteiro e Vigilante    | Menu, rota direta e API negam consulta e exportação.                                                                                                | Pendente            |
 | Dois relatórios         | Os dados conferem com os registros fictícios preparados, com responsáveis de entrada/saída ou saída/retorno vindos do servidor.                     | Pendente            |
 | Placa ausente           | A identificação interna aparece como identificação do veículo, nunca rotulada como placa.                                                           | Pendente            |
 | Período                 | Intervalo inclusivo de 1 a 31 dias é aceito; data invertida ou 32 dias recebe orientação e preserva os campos.                                      | Pendente            |
@@ -71,14 +79,14 @@ Rejeitado ou Pendente, referência da evidência e limitação observada.
 | Período vazio           | Estado vazio claro, sem registros, totais ou tendências inventados; a API pode gerar PDF vazio válido.                                              | Pendente            |
 | Rede indisponível       | Mensagem compreensível, filtros preservados e nova consulta explícita. Não enviar uma mutação novamente ao recarregar.                              | Pendente            |
 | Exportação correta      | Uma confirmação gera exatamente um POST e um PDF válido. Conferir assinatura PDF e abertura em leitor, além de tipo e nome do arquivo.              | Pendente            |
-| Senha no formulário     | É exigida a senha administrativa atual em cada tentativa. O campo fica vazio imediatamente após o envio, também em falha.                           | Pendente            |
+| Senha no formulário     | É exigida a senha vigente da conta Local autorizada em cada tentativa. O campo fica vazio imediatamente após o envio, também em falha.              | Pendente            |
 | Senha incorreta         | `403` com `report_export_reauthentication_failed` anuncia falha da confirmação, mantém sessão e filtros e não repete o POST nem faz refresh/logout. | Pendente            |
 | Sessão inválida         | `401` orienta nova entrada e não baixa arquivo nem repete a exportação.                                                                             | Pendente            |
 | Acesso negado           | `403` sem o código de confirmação apresenta a barreira de acesso correspondente, sem falso sucesso.                                                 | Pendente            |
 | Excesso de tentativas   | `429` tem mensagem própria, preserva filtros e não dispara nova exportação automaticamente.                                                         | Pendente            |
 | Arquivo incompatível    | JSON/HTML ou resposta sem Blob/PDF não produz download apresentado como sucesso. Usar teste controlado, sem alterar contrato real.                  | Pendente            |
 | Falha após envio        | A mensagem não afirma que uma operação incerta falhou definitivamente. Não repetir o POST para produzir evidência.                                  | Pendente            |
-| Autoria no PDF          | Conferir período, fuso, horário de geração, Administrador exportador e operadores dos registros; tudo vem da API.                                   | Pendente            |
+| Autoria no PDF          | Conferir período, fuso, horário de geração, identidade do exportador e operadores dos registros; tudo vem da API.                                   | Pendente            |
 | Minimização no PDF      | RG/CPF e segredos estão ausentes do contrato atual. Não confundir a futura proposta de documento mascarado com a versão vigente.                    | Pendente            |
 | Teclado e foco          | Ordem previsível, foco visível, diálogo contido, Escape e retorno ao acionador; erro e sucesso percebidos sem rolagem manual ao topo.               | Pendente            |
 | Leitor de tela          | Rótulos, cabeçalhos, identificação do tipo de relatório, erros e mensagens de estado são anunciados sem repetição confusa.                          | Pendente            |
@@ -91,8 +99,9 @@ Valores públicos de situação:
 
 O contrato atual usa datas, sem filtro de horas, e permite exportar no máximo
 1.000 registros. Não adicionar parâmetros nem reduzir silenciosamente o período.
-O Administrador usa autenticação local; o relatório não depende de reautenticação
-Google. Nenhum perfil é concedido ou alterado pelo frontend.
+A exportação exige confirmação local para as contas autorizadas. A confirmação
+federada do Transporte Google segue na [#699](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/699).
+Os estados da tabela permanecem pendentes até a homologação acompanhada.
 
 ## Registro de execução
 
@@ -117,11 +126,11 @@ manter homologação pendente até haver registro observado.
 
 | Página                  | Conteúdo a atualizar/conferir                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Manual de Uso           | Acesso administrativo, dois relatórios, filtros, 31 dias, paginação, vazio e exportação com senha atual.                                                            |
+| Manual de Uso           | Acesso de Administrador e Transporte, dois relatórios, filtros, 31 dias, paginação, vazio e exportação com senha atual.                                             |
 | Segurança e Privacidade | Senha por tentativa, ausência de armazenamento, autoria, minimização e diferença entre 401, 403 de confirmação e 429.                                               |
 | Arquitetura             | Separação entre apresentação/feature e geração de PDF no backend, sem novo contrato.                                                                                |
 | Estratégia de Testes    | Distinguir testes de contrato, interface simulada, execução integrada e aceite institucional.                                                                       |
-| Regras de Negócio       | Perfil exclusivo, limites reais, autoria do servidor e identificação interna separada da placa.                                                                     |
+| Regras de Negócio       | Matriz de perfis, limites reais, autoria do servidor e identificação interna separada da placa.                                                                     |
 | Status do Projeto       | Implementações incorporadas; homologação #443 e novo PDF #496 ainda pendentes. Retirar referências históricas à descoberta #272 como se ainda faltasse implementar. |
 
 O novo layout A4 paisagem, símbolo institucional e eventual documento mascarado
