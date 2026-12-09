@@ -351,6 +351,144 @@ describe("InstitutionalDriversPage", () => {
     expect(screen.queryByText(driver.name)).not.toBeInTheDocument();
   });
 
+  it("filters authorized names and distinguishes no match from an empty catalog", async () => {
+    vi.mocked(listInstitutionalDrivers).mockResolvedValue([
+      driver,
+      { ...driver, id: 9, name: "Pessoa de Ensaio" },
+    ]);
+    const user = userEvent.setup();
+    renderPage("Vigilante");
+    await screen.findByText(driver.name);
+
+    const search = screen.getByPlaceholderText("Nome do motorista");
+    await user.type(search, "  FICTÍCIO  ");
+    expect(screen.getByText(driver.name)).toBeVisible();
+    expect(screen.queryByText("Pessoa de Ensaio")).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "fora do catálogo");
+    expect(
+      screen.getByText("Nenhum motorista corresponde à busca"),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("Nenhum motorista autorizado"),
+    ).not.toBeInTheDocument();
+    expect(listInstitutionalDrivers).toHaveBeenCalledOnce();
+  });
+
+  it("cancels deactivation without changing the catalog", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(driver.name);
+
+    await user.click(
+      screen.getByRole("button", { name: "Desativar autorização" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    await user.keyboard("{Escape}");
+
+    expect(dialog).not.toBeInTheDocument();
+    expect(deactivateInstitutionalDriver).not.toHaveBeenCalled();
+    expect(screen.getByText(driver.name)).toBeVisible();
+  });
+
+  it("keeps the existing authorization on a transient failure and allows an explicit retry", async () => {
+    vi.mocked(deactivateInstitutionalDriver)
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(driver.name);
+
+    async function confirmDeactivation() {
+      await user.click(
+        screen.getByRole("button", { name: "Desativar autorização" }),
+      );
+      const dialog = await screen.findByRole("alertdialog");
+      await user.click(
+        within(dialog).getByRole("button", { name: "Desativar autorização" }),
+      );
+    }
+
+    await confirmDeactivation();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível consultar os motoristas.",
+    );
+    expect(screen.getByText(driver.name)).toBeVisible();
+    expect(deactivateInstitutionalDriver).toHaveBeenCalledOnce();
+
+    await confirmDeactivation();
+    const notice = await screen.findByText(
+      `Autorização de ${driver.name} desativada com sucesso.`,
+    );
+    expect(screen.queryByText(driver.name)).not.toBeInTheDocument();
+    expect(deactivateInstitutionalDriver).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole("button", { name: "Fechar mensagem" }));
+    expect(notice).not.toBeInTheDocument();
+  });
+
+  it("hides loaded driver data and authorization controls when a new authorization is denied", async () => {
+    vi.mocked(authorizeInstitutionalDriver).mockRejectedValueOnce(
+      new Error("forbidden"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      status: 403,
+      message: "A autorização foi recusada para o perfil atual.",
+    });
+    const user = userEvent.setup();
+    renderPage("SetorTransporte");
+    await screen.findByText(driver.name);
+
+    await user.click(screen.getByRole("button", { name: "Nova autorização" }));
+    await user.type(screen.getByLabelText("Nome completo"), "Pessoa de Teste");
+    await user.click(
+      screen.getByRole("button", { name: "Autorizar motorista" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "A autorização foi recusada para o perfil atual.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(driver.name)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Nova autorização" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides loaded driver data when a confirmed deactivation is denied", async () => {
+    vi.mocked(deactivateInstitutionalDriver).mockRejectedValueOnce(
+      new Error("forbidden"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      status: 403,
+      message: "A desativação foi recusada para o perfil atual.",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(driver.name);
+
+    await user.click(
+      screen.getByRole("button", { name: "Desativar autorização" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Desativar autorização" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "A desativação foi recusada para o perfil atual.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(driver.name)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Desativar autorização" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("has no serious or critical automated accessibility violations", async () => {
     const { container } = renderPage();
     await screen.findByText(driver.name);
