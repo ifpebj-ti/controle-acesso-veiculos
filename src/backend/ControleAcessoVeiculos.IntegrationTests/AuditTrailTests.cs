@@ -137,6 +137,91 @@ public sealed class AuditTrailTests(ApiFactory factory)
             document.RootElement.GetProperty("correlationId").GetString()));
     }
 
+    [Fact]
+    public async Task TransportationScopePrecedesUserFiltersTotalsAndPagination()
+    {
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        var transportation = await CreateUserAsync(ProfileNames.TransportationDepartment);
+        using var administratorClient = factory.CreateClient();
+        using var transportationClient = factory.CreateClient();
+        await AuthenticateClientAsync(administratorClient, administrator.Email);
+        await AuthenticateClientAsync(transportationClient, transportation.Email);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(RegistroAcesso), 101, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(SolicitacaoCorrecaoAcesso), 102, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), 103, administrator.Id,
+            dadosNovos: """{"source":"institutional-driver-authorization"}"""));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Pessoa), 104, administrator.Id,
+            dadosNovos: """{"source":"campus-driver-registry"}"""));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Usuario), 105, administrator.Id,
+            dadosNovos: """{"authenticationMethod":"Local"}"""));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(Usuario), 106, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), 107, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Consulta, "AdministrativeReport", 108, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, "AuditEventOutsideCatalog", 109, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(RegistroAcesso), 110, administrator.Id));
+
+        var from = Uri.EscapeDataString(now.AddSeconds(-1).ToString("O"));
+        var to = Uri.EscapeDataString(now.AddSeconds(1).ToString("O"));
+        var filters = $"fromUtc={from}&toUtc={to}&actorUserId={administrator.Id}&systemOnly=false";
+
+        var adminPage = await ReadPageAsync(administratorClient, $"{filters}&page=1&pageSize=2");
+        Assert.Equal(10, adminPage.GetProperty("totalCount").GetInt32());
+        Assert.Equal(5, adminPage.GetProperty("totalPages").GetInt32());
+        Assert.Equal([110, 109], RecordIds(adminPage));
+
+        var first = await ReadPageAsync(transportationClient, $"{filters}&page=1&pageSize=2");
+        var second = await ReadPageAsync(transportationClient, $"{filters}&page=2&pageSize=2");
+        var third = await ReadPageAsync(transportationClient, $"{filters}&page=3&pageSize=2");
+        foreach (var page in new[] { first, second, third })
+        {
+            Assert.Equal(4, page.GetProperty("totalCount").GetInt32());
+            Assert.Equal(2, page.GetProperty("totalPages").GetInt32());
+        }
+
+        Assert.Equal([104, 103], RecordIds(first));
+        Assert.Equal([102, 101], RecordIds(second));
+        Assert.Empty(RecordIds(third));
+        var administrative = await ReadPageAsync(administratorClient, $"{filters}&entity=usuario&action=Alteracao&recordId=105");
+        Assert.Equal([105], RecordIds(administrative));
+        var restricted = await ReadPageAsync(transportationClient, $"{filters}&entity=usuario&action=Alteracao&recordId=105");
+        Assert.Empty(RecordIds(restricted));
+        Assert.Equal(0, restricted.GetProperty("totalCount").GetInt32());
+        Assert.Equal(0, restricted.GetProperty("totalPages").GetInt32());
+        var registeredPeople = await ReadPageAsync(transportationClient, $"{filters}&entity=Pessoa&action=Alteracao");
+        Assert.Equal([104], RecordIds(registeredPeople));
+    }
+
+    [Fact]
+    public async Task AccountProfileAuditPreservesAccentsInTheOriginalApiResponse()
+    {
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        var fictitiousAccount = await CreateUserAsync(ProfileNames.Doorman);
+        await CreateUserAsync(ProfileNames.SecurityGuard);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, administrator.Email);
+        const string reason = "Revisão fictícia por Lívia Gonçalves";
+        using var change = await client.PutAsJsonAsync($"/users/{fictitiousAccount.Id}/profile", new
+        {
+            profileName = ProfileNames.SecurityGuard,
+            reason
+        }, TestContext.Current.CancellationToken);
+
+        change.EnsureSuccessStatusCode();
+
+        var page = await ReadPageAsync(client,
+            $"entity=Usuario&action=Alteracao&recordId={fictitiousAccount.Id}&actorUserId={administrator.Id}");
+        var audit = Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.Equal(reason, audit.GetProperty("newState").GetProperty("reason").GetString());
+    }
+
+    private static int[] RecordIds(JsonElement page) =>
+        page.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("recordId").GetInt32()).ToArray();
+
+    private static async Task<JsonElement> ReadPageAsync(HttpClient client, string filters) =>
+        await client.GetFromJsonAsync<JsonElement>($"/audits?{filters}", TestContext.Current.CancellationToken);
+
     private async Task<TestUser> CreateUserAsync(string profileName)
     {
         using var scope = factory.Services.CreateScope();

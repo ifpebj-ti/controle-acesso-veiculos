@@ -17,7 +17,7 @@ export function AuditPage() {
         title="Trilha de auditoria"
         variant="prominent"
       />
-      <AuditTrailPanel enabled />
+      <AuditTrailPanel enabled key={`${user.id}:${user.profileName}`} />
     </>
   );
 }
