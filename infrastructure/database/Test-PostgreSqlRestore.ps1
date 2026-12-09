@@ -3,7 +3,9 @@ param(
   [Parameter(Mandatory)]
   [string]$BackupPath,
 
-  [string]$ComposeFile = (Join-Path $PSScriptRoot '..\docker\docker-compose.yml')
+  [string]$ComposeFile = (Join-Path $PSScriptRoot '..\docker\docker-compose.yml'),
+
+  [switch]$CaptureRecoveryReference
 )
 
 Set-StrictMode -Version Latest
@@ -141,8 +143,28 @@ try {
     throw 'The restored database did not contain the expected application tables.'
   }
 
+  if ($CaptureRecoveryReference) {
+    $referenceSql = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Get-RecoveryReference.sql') -Raw
+    $referenceArguments = @(
+      'compose', '--file', $ComposeFile, 'exec', '-T', 'postgresql',
+      'psql', '--username', $postgresUser, '--dbname', $verificationDatabase,
+      '-X', '-qAt', '--set', 'ON_ERROR_STOP=1'
+    )
+    $referenceJson = $referenceSql | & docker @referenceArguments
+    if ($LASTEXITCODE -ne 0) {
+      throw 'Could not capture the recovery reference in the isolated database.'
+    }
+    $reference = ($referenceJson -join [Environment]::NewLine) | ConvertFrom-Json
+    if ($null -eq $reference) {
+      throw 'The isolated database did not return a recovery reference.'
+    }
+    Write-Output $reference
+  }
+  else {
+    Write-Output "Restore verified successfully in isolated database: $verificationDatabase"
+  }
+
   $operationSucceeded = $true
-  Write-Output "Restore verified successfully in isolated database: $verificationDatabase"
 }
 finally {
   try {
