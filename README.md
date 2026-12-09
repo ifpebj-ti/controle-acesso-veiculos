@@ -54,8 +54,8 @@ O estado confirmado, as hipóteses e as pendências estão na página
 
 | Etapa             | Referência                                                                                                                                                                                                                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) inclui as correções de operação e filtros da frota (#918 e #920) e da imagem backend (#923), incorporadas após a v0.7.1.                                                                                          |
-| Release publicada | A [v0.7.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.1), fonte `3546285`, é a release mais recente verificada. Consulte as [notas da versão](docs/releases/0.7.1.md) e o [histórico de releases](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases). |
+| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) inclui a referência de recuperação (#929) e novos testes do cadastro de condutores (#930), incorporados após a v0.7.2.                                                                                            |
+| Release publicada | A [v0.7.2](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.2), fonte `29043cf`, é a release mais recente verificada. Consulte as [notas da versão](docs/releases/0.7.2.md) e o [histórico de releases](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases). |
 | Homologação       | A última implantação identificada na VM é a v0.6.1, fonte `2d2cd0b`. Veja o [guia rápido da versão](docs/validation/homologation-v061-quick-guide.md).                                                                                                                                          |
 
 A atualização da VM segue um [processo de implantação explícito](docs/operations/versioned-container-deployment.md).
@@ -179,28 +179,27 @@ docker compose down
 
 ## Imagens versionadas
 
-Para obter as imagens da [última release publicada](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.1):
+Para obter as imagens da [última release publicada](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.2):
 
 ```bash
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.7.1
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.7.1
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.7.2
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.7.2
 ```
 
 Os dois manifests incluem `linux/amd64` e `linux/arm64` e correspondem
-à fonte `3546285`. A correção da glibc do #923 foi incorporada depois dessa
-publicação. O deploy segue o [runbook](docs/operations/versioned-container-deployment.md)
+à fonte `29043cf`. A release inclui a correção da glibc do backend (#923). O deploy segue o [runbook](docs/operations/versioned-container-deployment.md)
 e as verificações da versão que será efetivamente implantada.
 
-| Componente | Digest verificado da release `0.7.1`                                      |
+| Componente | Digest verificado da release `0.7.2`                                      |
 | ---------- | ------------------------------------------------------------------------- |
-| Backend    | `sha256:cab18e0f0552d1243debe0e83c3352732189079a16dc090464a2cb99d36b5026` |
-| Frontend   | `sha256:859e9933701f0d16d8b83696cfed1b3b2337e6a6ee0d84eadb9cb46a5d6d59c8` |
+| Backend    | `sha256:60148026261b2aac632d9b46443bb7ac633023f4c6f014838dcbdc3da1c4e671` |
+| Frontend   | `sha256:3c287966d645b82ed5a325b085e15e1287427e9fc4709a81a2a94e6604882dce` |
 
 ### Qual referência usar
 
 | Referência       | Uso                                 | Exemplo            |
 | ---------------- | ----------------------------------- | ------------------ |
-| versão semântica | implantação de uma release revisada | `:0.7.1`           |
+| versão semântica | implantação de uma release revisada | `:0.7.2`           |
 | commit           | rastreabilidade técnica da CI       | `:sha-<commit>`    |
 | digest           | fixação criptográfica exata         | `@sha256:<digest>` |
 
@@ -358,9 +357,9 @@ Containers:
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml config --quiet
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.7.1
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.7.2
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.7.1
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.7.2
 ```
 
 ## Estrutura do repositório
