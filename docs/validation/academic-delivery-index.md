@@ -15,6 +15,10 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
   [esteira da versão](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/48215348759)
   concluiu o smoke, os scans e a publicação. Os manifestos no GHCR
   incluem Linux AMD64 e ARM64 para frontend e backend.
+- **Frota:** a composição local `7c0957c` dos PRs #918 e #920 passou em
+  1.061 testes de frontend. A cobertura global dessa execução foi 93,99% de
+  linhas e 85,24% de ramificações. A evidência de 90% nos fluxos críticos
+  segue na [#499](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/499).
 - **Hospedagem:** a última implantação identificada segue como v0.6.1
   (`2d2cd0b`). A consulta atual ao endpoint público de provedores retornou
   HTTP 200 e Google habilitado. O acesso administrativo à VM não foi
