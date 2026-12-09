@@ -8,6 +8,21 @@ from its first published release.
 
 ## [Unreleased]
 
+### Security
+
+- Restrict Transportation audit results to operational events before filtering,
+  counting and pagination. Keep administrator access to the complete trail
+  and reset stale results when session scope changes (#877).
+- Limit optional OCI Docker log collection to the explicitly configured
+  backend JSON log path (#846).
+
+### Tests and operations
+
+- Cover accented names in the original audit snapshots, stale access-history
+  responses, and cancellation and recovery in fleet operations (#869, #898, #905).
+- Record the v0.7.0 promotion preflight, the current report profile matrix and
+  the reviewed academic delivery evidence (#897, #901, #904).
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
