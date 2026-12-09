@@ -26,6 +26,22 @@
 7. Não faça push, merge, rebase, force-push ou exclusão de branch sem autorização compatível com a solicitação atual. Nunca faça merge por conta própria.
 8. Após o merge, sincronize a Wiki em uma tarefa separada baseada na `main` já atualizada e relacione a alteração ao PR incorporado.
 
+## Preparação de vários PRs
+
+- Quando uma solicitação inclui frentes independentes, prepare-as em paralelo
+  em worktrees distintas, cada uma na issue e branch correspondentes.
+  Registre o SHA de base de cada frente. Preserve arquivos locais e o trabalho
+  de outras pessoas.
+- Se um PR depender de outro ainda em revisão, identifique a ordem e o SHA
+  da dependência. Use uma composição local para testar a integração. A
+  publicação, a promoção de draft e a incorporação seguem seus critérios.
+- Ao sincronizar uma branch ou corrigir um conflito, confira o diff final
+  e associe o resultado ao head testado. Use a execução efetiva do Quality
+  Gate para informar se o PR pode seguir para aprovação.
+- Ao apresentar uma remessa, informe quais PRs podem seguir em paralelo
+  e quais aguardam revisão, infraestrutura ou validação humana. Preserve
+  as proteções e a rastreabilidade das pendências.
+
 ## Limites técnicos e segurança
 
 - Mantenha a mudança dentro do escopo da issue. Expansões relevantes devem virar proposta ou nova issue.
