@@ -270,6 +270,41 @@ describe("administrativeReportsService", () => {
     expect(api.post).toHaveBeenCalledTimes(1);
   });
 
+  it("recognizes the reauthentication code in an already decoded response", async () => {
+    vi.mocked(api.post).mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: { code: "report_export_reauthentication_failed" },
+      },
+    });
+
+    await expect(
+      exportInstitutionalFleetReport(filters, "wrong-secret"),
+    ).rejects.toBeInstanceOf(ReportExportReauthenticationError);
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { label: "a different code", data: { code: "access_denied" } },
+    { label: "a missing code", data: { message: "Forbidden" } },
+    {
+      label: "an invalid problem document",
+      data: new Blob(["invalid JSON"], { type: "application/problem+json" }),
+    },
+  ])(
+    "propagates HTTP 403 with $label without a second POST",
+    async ({ data }) => {
+      const error = { isAxiosError: true, response: { status: 403, data } };
+      vi.mocked(api.post).mockRejectedValue(error);
+
+      await expect(exportVehicleMovementReport(filters, "secret")).rejects.toBe(
+        error,
+      );
+      expect(api.post).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it.each([401, 429])(
     "propagates HTTP %s without repeating the POST",
     async (status) => {
