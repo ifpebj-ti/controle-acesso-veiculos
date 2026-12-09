@@ -64,7 +64,9 @@ export function useOpenAccessRecords() {
 
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
+        hasSuccessfulResponse.current = false;
         setRecords([]);
+        setLastUpdatedAt(null);
         setStatus("denied");
         setQueryError(description.message);
         return false;
