@@ -4,7 +4,27 @@ A conferência inicial de 04/12/2026 preserva o marco acadêmico. A atualizaçã
 15.1 e 15.2 do documento de entregas definem os marcos. As seções 17.1 e 17.2
 detalham o acompanhamento. Este índice aponta as fontes e os itens ainda abertos.
 
-## Versão para a demonstração final
+## Conferência da entrega em 08/12/2026
+
+- **Código integrado:** a main `06ce4aa` contém a restrição de leitura
+  da auditoria do Transporte (#877), a configuração de coleta de logs
+  (#846) e a atualização do contrato e roteiro de relatórios (#901).
+  A [matriz de relatórios](../development/administrative-report-contract.md)
+  descreve as permissões da API e a interface atual.
+- **Release e hospedagem:** a
+  [v0.7.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.0)
+  foi publicada a partir de `005021b`, com imagens AMD64 e ARM64. A última
+  implantação identificada é a v0.6.1 (`2d2cd0b`).
+  [Pré-verificação e rollback](release-070-promotion-preflight.md).
+- **Evidências revisadas:** [relatório do professor](professor-security-retest-v061.md),
+  [cobertura](../development/test-coverage.md),
+  [recuperação](../operations/homologation-recovery-exercise.md),
+  [observabilidade](../operations/observability.md) e
+  [roteiro de homologação de relatórios](administrative-report-homologation.md).
+  Os documentos registram o que foi integrado, o que foi observado e as
+  validações operacionais que ainda faltam.
+
+## Histórico da demonstração na v0.6.1
 
 - [Homologação HTTPS](https://dat.ernandescosta.me/login) e
   [release v0.6.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.1)
@@ -34,7 +54,7 @@ detalham o acompanhamento. Este índice aponta as fontes e os itens ainda aberto
   60 minutos foi atendida. A perda de dados segue indeterminada.
 - Na avaliação ponderada de 35 itens, o exercício com uma segunda operadora
   elevou a estimativa de 75,7% para 77,1%. A comprovação da automação de tag,
-  release e changelog eleva o índice a **78,6%**. São 21 itens atendidos,
+  release e changelog eleva o índice a 78,6%. São 21 itens atendidos,
   13 parciais e 1 pendente. A base da estimativa inclui o
   [complemento de observabilidade em revisão](https://github.com/ifpebj-ti/controle-acesso-veiculos/pull/846).
   Permanecem abertos o aceite completo dos fluxos, o recorte de cobertura,
