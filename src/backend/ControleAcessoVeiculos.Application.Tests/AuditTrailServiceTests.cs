@@ -9,7 +9,7 @@ public sealed class AuditTrailServiceTests
     public async Task NullCharacterInEntityIsRejectedBeforeSearching()
     {
         var store = new FakeStore();
-        var result = await CreateService(store).SearchAsync(new(Entity: "Usuario\0"), TestContext.Current.CancellationToken);
+        var result = await CreateService(store).SearchAsync(new(Entity: "Usuario\0"), AuditTrailScope.Complete, TestContext.Current.CancellationToken);
         Assert.Equal(SearchAuditTrailStatus.Invalid, result.Status);
         Assert.Contains("entity", result.Errors.Keys);
         Assert.Null(store.Criteria);
@@ -28,7 +28,7 @@ public sealed class AuditTrailServiceTests
             Action: " alteracao ",
             Entity: " Usuario ",
             Page: 2,
-            PageSize: 10), TestContext.Current.CancellationToken);
+            PageSize: 10), AuditTrailScope.Complete, TestContext.Current.CancellationToken);
 
         Assert.Equal(SearchAuditTrailStatus.Success, result.Status);
         Assert.NotNull(result.Result);
@@ -49,7 +49,7 @@ public sealed class AuditTrailServiceTests
 
         var result = await service.SearchAsync(new SearchAuditTrailCommand(
             FromUtc: new DateTimeOffset(2026, 8, 29, 8, 0, 0, TimeSpan.FromHours(-3)),
-            ToUtc: new DateTimeOffset(2026, 8, 30, 8, 0, 0, TimeSpan.FromHours(-3))), TestContext.Current.CancellationToken);
+            ToUtc: new DateTimeOffset(2026, 8, 30, 8, 0, 0, TimeSpan.FromHours(-3))), AuditTrailScope.Complete, TestContext.Current.CancellationToken);
 
         Assert.Equal(SearchAuditTrailStatus.Success, result.Status);
         Assert.Equal(new DateTime(2026, 8, 29, 11, 0, 0, DateTimeKind.Utc),
@@ -73,7 +73,7 @@ public sealed class AuditTrailServiceTests
             ActorUserId: -1,
             SystemOnly: true,
             Page: 0,
-            PageSize: 101), TestContext.Current.CancellationToken);
+            PageSize: 101), AuditTrailScope.Complete, TestContext.Current.CancellationToken);
 
         Assert.Equal(SearchAuditTrailStatus.Invalid, result.Status);
         Assert.Contains("period", result.Errors.Keys);
