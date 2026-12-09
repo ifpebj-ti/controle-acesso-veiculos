@@ -155,4 +155,57 @@ describe("useInstitutionalUsageHistory", () => {
     expect(result.current.status).toBe("ready");
     expect(result.current.errorMessage).toBeNull();
   });
+
+  it("continues paginating the last accepted filters after the server rejects edited filters", async () => {
+    const firstPage = { ...emptyPage, totalCount: 26, totalPages: 2 };
+    searchHistory.mockResolvedValueOnce(firstPage);
+    const { result } = renderHook(() => useInstitutionalUsageHistory(true));
+    await waitFor(() => expect(result.current.page).toEqual(firstPage));
+
+    mockFilterErrors();
+    act(() =>
+      result.current.setDraft({ ...result.current.draft, plate: "INVALID" }),
+    );
+    act(() => result.current.applyFilters());
+    await waitFor(() =>
+      expect(result.current.serverFilterErrors.plate).toBe("Placa inválida."),
+    );
+    expect(result.current.page).toEqual(firstPage);
+
+    searchHistory.mockResolvedValueOnce({ ...firstPage, page: 2 });
+    act(() => result.current.goToPage(2));
+
+    await waitFor(() => expect(result.current.page?.page).toBe(2));
+    expect(searchHistory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, plate: "" }),
+    );
+    expect(result.current.draft.plate).toBe("INVALID");
+  });
+
+  it("retries the attempted filters after a transient failure and adopts them after success", async () => {
+    const { result } = renderHook(() => useInstitutionalUsageHistory(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    searchHistory.mockRejectedValueOnce(new Error("network"));
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "network",
+      message: "Indisponível.",
+    });
+    act(() =>
+      result.current.setDraft({ ...result.current.draft, plate: "TST1A23" }),
+    );
+    act(() => result.current.applyFilters());
+    await waitFor(() => expect(result.current.status).toBe("error"));
+
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(searchHistory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, plate: "TST1A23" }),
+    );
+
+    act(() => result.current.goToPage(2));
+    expect(searchHistory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, plate: "TST1A23" }),
+    );
+  });
 });

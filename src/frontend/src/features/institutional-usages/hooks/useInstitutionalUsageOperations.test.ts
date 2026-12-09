@@ -156,4 +156,92 @@ describe("useInstitutionalUsageOperations", () => {
     expect(result.current.notice).toBeNull();
     expect(result.current.pendingAction).toBeNull();
   });
+
+  it("serializes departure submissions started in the same render", async () => {
+    vi.mocked(registerInstitutionalDeparture).mockResolvedValueOnce(usage);
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.openDeparture());
+
+    await act(async () => {
+      await Promise.all([
+        result.current.saveDeparture(departure),
+        result.current.saveDeparture(departure),
+      ]);
+    });
+
+    expect(registerInstitutionalDeparture).toHaveBeenCalledOnce();
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+    expect(result.current.departureOpen).toBe(false);
+  });
+
+  it("allows a fresh return confirmation after canceling and submits only once", async () => {
+    let cancelConfirmation!: (allowed: boolean) => void;
+    confirm.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        cancelConfirmation = resolve;
+      }),
+    );
+    vi.mocked(registerInstitutionalReturn).mockResolvedValueOnce(usage);
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.openReturn(usage));
+
+    const input = { returnMileage: 320 };
+    let firstAttempt!: Promise<void>;
+    await act(async () => {
+      firstAttempt = result.current.saveReturn(input);
+      await result.current.saveReturn(input);
+    });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(registerInstitutionalReturn).not.toHaveBeenCalled();
+
+    await act(async () => {
+      cancelConfirmation(false);
+      await firstAttempt;
+    });
+    expect(result.current.returningUsage).toEqual(usage);
+    expect(result.current.pendingAction).toBeNull();
+
+    await act(async () => result.current.saveReturn(input));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(registerInstitutionalReturn).toHaveBeenCalledExactlyOnceWith(
+      usage.id,
+      input,
+    );
+    expect(result.current.returningUsage).toBeNull();
+  });
+
+  it("clears protected data and ignores a list response received after a denied return", async () => {
+    let resolveList!: (items: InstitutionalVehicleUsage[]) => void;
+    vi.mocked(registerInstitutionalReturn).mockRejectedValueOnce(
+      new Error("denied"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      message: "Acesso negado.",
+      status: 403,
+    });
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.openReturn(usage));
+
+    vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+    let refresh!: Promise<boolean>;
+    await act(async () => {
+      refresh = result.current.load();
+      await result.current.saveReturn({ returnMileage: 320 });
+      resolveList([usage]);
+      expect(await refresh).toBe(false);
+    });
+
+    expect(result.current.status).toBe("denied");
+    expect(result.current.usages).toEqual([]);
+    expect(result.current.errorMessage).toBe("Acesso negado.");
+    expect(result.current.notice).toBeNull();
+  });
 });
