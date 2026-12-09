@@ -4,6 +4,41 @@ A conferência inicial de 04/12/2026 preserva o marco acadêmico. A atualizaçã
 15.1 e 15.2 do documento de entregas definem os marcos. As seções 17.1 e 17.2
 detalham o acompanhamento. Este índice aponta as fontes e os itens ainda abertos.
 
+## Conferência da entrega em 09/12/2026
+
+- **Código integrado:** a `main` conferida está em `0d610f6`. Inclui o
+  tratamento de resultados de acessos em aberto após negativa de autorização
+  (#915), incorporado depois do commit da v0.7.1.
+- **Release publicada:** a
+  [v0.7.1](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.1)
+  corresponde à fonte `3546285`. A
+  [esteira da versão](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/48215348759)
+  concluiu o smoke, os scans e a publicação. Os manifestos no GHCR
+  incluem Linux AMD64 e ARM64 para frontend e backend.
+- **Frota:** a composição local `7c0957c` dos PRs #918 e #920 passou em
+  1.061 testes de frontend. A cobertura global dessa execução foi 93,99% de
+  linhas e 85,24% de ramificações. A evidência de 90% nos fluxos críticos
+  segue na [#499](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/499).
+- **Hospedagem:** a última implantação identificada segue como v0.6.1
+  (`2d2cd0b`). A consulta atual ao endpoint público de provedores retornou
+  HTTP 200 e Google habilitado. O acesso administrativo à VM não foi
+  restabelecido nesta conferência.
+- **Segurança:** a consulta de 09/12 ao GitHub retornou zero alertas abertos
+  em Dependabot e Code Scanning. O indicador de Code Quality e o reteste
+  na VM exigem suas próprias evidências.
+- **Aceite dos candidatos:** correções e auditoria (#613/#645/#857) usam
+  frontend `b57c4d6` e backend `2d3914f`. Foto Google (#859) usa frontend
+  `9dac0bd` e backend `7ff899b`. As duas composições têm smoke HTTPS local
+  registrado. Em 09/12, passaram 104 testes focados de frontend e 24 testes
+  de integração da API com PostgreSQL descartável, executados separadamente
+  nos SHAs de correções e auditoria. O ensaio compartilhado depende de
+  endereços verificados e
+  contas de teste. A foto depende também do callback e da flag no candidato.
+- **Segunda Unidade:** o [checklist de 35 itens](unit-2-checklist-2026-12-01.md)
+  permanece em 22 atendidos, 12 parciais e 1 pendente (80,0%). O tempo de
+  recuperação independente é 6 min 11 s. A perda de dados continua
+  indeterminada.
+
 ## Conferência da entrega em 08/12/2026
 
 - **Código integrado:** a main `06ce4aa` contém a restrição de leitura
