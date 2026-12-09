@@ -127,6 +127,16 @@ O frontend mediu 93,90% de linhas (4.763/5.072) e 85,03% de ramificações
 92,51% de linhas (605/654) e 78,77% de ramificações (475/603). A cobertura
 do recorte completo de 90% segue em #499.
 
+## Alteração de perfil e reconciliação
+
+Na base `f863a66`, cinco regressões verificaram conta inexistente,
+negação ou fim de sessão, nova tentativa explícita após conflito e
+bloqueio de entradas inválidas. Passaram 1.054 testes em 91 arquivos,
+lint e build. O hook de mudança de perfil atingiu 41/41 linhas (100%)
+e 35/38 ramificações (92,1%). Autorização e contas mediram 727/772 linhas
+(94,17%) e 581/682 ramificações (85,19%). O Vitest registrou 93,90% de
+linhas e 85,07% de ramificações no frontend. A meta geral segue na #499.
+
 ## Frontend
 
 Execute a partir de `src/frontend`:
