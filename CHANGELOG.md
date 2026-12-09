@@ -8,6 +8,8 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-09
+
 ### Fixed
 
 - Clear stale open-access results after an authorization denial (#915).
