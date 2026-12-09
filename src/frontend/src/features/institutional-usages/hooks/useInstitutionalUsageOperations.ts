@@ -20,6 +20,7 @@ import type {
 export function useInstitutionalUsageOperations(enabled: boolean) {
   const confirmAction = useConfirmation();
   const requestId = useRef(0);
+  const actionInFlight = useRef(false);
   const [usages, setUsages] = useState<InstitutionalVehicleUsage[]>([]);
   const [status, setStatus] = useState<
     "idle" | "loading" | "ready" | "error" | "denied"
@@ -89,7 +90,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
   }
 
   function openDeparture() {
-    if (pendingAction) return;
+    if (actionInFlight.current) return;
     setNotice(null);
     setErrorMessage(null);
     setReturningUsage(null);
@@ -98,12 +99,12 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
   }
 
   function closeDeparture() {
-    if (pendingAction) return;
+    if (actionInFlight.current) return;
     setDepartureOpen(false);
   }
 
   function openReturn(usage: InstitutionalVehicleUsage) {
-    if (pendingAction) return;
+    if (actionInFlight.current) return;
     setNotice(null);
     setErrorMessage(null);
     setDepartureOpen(false);
@@ -112,12 +113,20 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
   }
 
   function closeReturn() {
-    if (pendingAction) return;
+    if (actionInFlight.current) return;
     setReturningUsage(null);
   }
 
+  function markAccessDenied(message: string) {
+    requestId.current += 1;
+    setUsages([]);
+    setStatus("denied");
+    setErrorMessage(message);
+  }
+
   async function saveDeparture(input: InstitutionalDepartureInput) {
-    if (!departureOpen || pendingAction) return;
+    if (!departureOpen || actionInFlight.current) return;
+    actionInFlight.current = true;
     setPendingAction("departure");
     setNotice(null);
     setErrorMessage(null);
@@ -133,8 +142,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
-        setStatus("denied");
-        setErrorMessage(description.message);
+        markAccessDenied(description.message);
       } else {
         const validationErrors = getApiValidationErrors(error);
         setServerErrors(validationErrors);
@@ -145,29 +153,32 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
         );
       }
     } finally {
+      actionInFlight.current = false;
       setPendingAction(null);
     }
   }
 
   async function saveReturn(input: InstitutionalReturnInput) {
-    if (!returningUsage || pendingAction) return;
+    if (!returningUsage || actionInFlight.current) return;
+    actionInFlight.current = true;
     const usage = returningUsage;
-    const vehicleLabel =
-      usage.plate ?? usage.vehicleIdentification ?? "veículo";
-    const confirmed = await confirmAction({
-      confirmLabel: "Confirmar retorno",
-      description: `O retorno do ${vehicleLabel} será registrado com ${input.returnMileage} km. Confira a quilometragem antes de continuar.`,
-      eyebrow: "Utilização da frota",
-      title: "Confirmar retorno?",
-      tone: "positive",
-    });
-    if (!confirmed) return;
-
     setPendingAction(`return-${usage.id}`);
-    setNotice(null);
-    setErrorMessage(null);
-    resetFormMessages();
+
     try {
+      const vehicleLabel =
+        usage.plate ?? usage.vehicleIdentification ?? "veículo";
+      const confirmed = await confirmAction({
+        confirmLabel: "Confirmar retorno",
+        description: `O retorno do ${vehicleLabel} ser? registrado com ${input.returnMileage} km. Confira a quilometragem antes de continuar.`,
+        eyebrow: "Utilização da frota",
+        title: "Confirmar retorno?",
+        tone: "positive",
+      });
+      if (!confirmed) return;
+
+      setNotice(null);
+      setErrorMessage(null);
+      resetFormMessages();
       await registerInstitutionalReturn(usage.id, input);
       setReturningUsage(null);
       const refreshed = await load(
@@ -178,8 +189,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
-        setStatus("denied");
-        setErrorMessage(description.message);
+        markAccessDenied(description.message);
       } else {
         const validationErrors = getApiValidationErrors(error);
         setServerErrors(validationErrors);
@@ -190,6 +200,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
         );
       }
     } finally {
+      actionInFlight.current = false;
       setPendingAction(null);
     }
   }
