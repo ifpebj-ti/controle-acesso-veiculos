@@ -17,6 +17,7 @@ export type ProtectedRoutePath =
   | "/acessos/abertos"
   | "/acessos/historico"
   | "/utilizacoes-institucionais"
+  | "/contingencia/transcricoes"
   | "/frota"
   | "/motoristas-institucionais"
   | "/eventos"
@@ -155,6 +156,10 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
       ],
     },
     title: "Utilizações da frota",
+  },
+  "/contingencia/transcricoes": {
+    allowedProfiles: allProfiles,
+    title: "Transcrições de contingência",
   },
   "/frota": {
     allowedProfiles: allProfiles,
