@@ -10,6 +10,8 @@ IFPE — Campus Belo Jardim.
 [![Backend coverage-branches](https://raw.githubusercontent.com/ifpebj-ti/controle-acesso-veiculos/coverage-badges/coverage-branches.svg)](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-backend.yml)
 [![CI Frontend](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-frontend.yml/badge.svg)](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-frontend.yml)
 [![CI Containers](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-containers.yml/badge.svg)](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-containers.yml)
+[![Code Quality](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/dynamic/github-code-quality/codeql/badge.svg?branch=main)](https://github.com/ifpebj-ti/controle-acesso-veiculos/security/quality)
+[![Code Scanning](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/dynamic/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/ifpebj-ti/controle-acesso-veiculos/security/code-scanning)
 [![Release](https://img.shields.io/github/v/release/ifpebj-ti/controle-acesso-veiculos?display_name=tag)](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
@@ -28,6 +30,10 @@ IFPE — Campus Belo Jardim.
 > A homologação técnica na OCI está disponível para demonstrações e testes com
 > dados fictícios. O aceite institucional e a liberação para operação no campus
 > continuam pendentes.
+
+Os badges de Code Quality e Code Scanning mostram o resultado da última
+execução na `main`. Os painéis registram a classificação e os alertas;
+os alertas de dependências ficam no [Dependabot](https://github.com/ifpebj-ti/controle-acesso-veiculos/security/dependabot).
 
 ## Visão geral
 
