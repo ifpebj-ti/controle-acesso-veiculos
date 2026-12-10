@@ -61,6 +61,7 @@ from its first published release.
 
 ### Fixed
 
+- Keep the mobile overview, native date controls and event action usable on narrow screens while preserving existing form behavior (Refs #762).
 - Preserve readable card spacing in operational screens (#868).
 - Clean eligible PR caches from trusted closed-PR events (#852).
 
