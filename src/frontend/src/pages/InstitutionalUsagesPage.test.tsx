@@ -322,7 +322,7 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("12540 km");
+    expect(dialog).toHaveTextContent("será registrado com 12540 km");
     await user.click(
       within(dialog).getByRole("button", { name: "Confirmar retorno" }),
     );
