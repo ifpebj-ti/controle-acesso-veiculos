@@ -8,6 +8,11 @@ from its first published release.
 
 ## [Unreleased]
 
+### Security
+
+- Update the backend runtime, authentication packages and transitive
+  cryptography dependency for CVE-2026-128145 (#948).
+
 ## [0.7.2] - 2026-12-09
 
 ### Fixed
