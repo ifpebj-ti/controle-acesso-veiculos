@@ -45,10 +45,19 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using QuestPDF.Infrastructure;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddRuntimeSecretFiles();
+
+var googleOidcOptions = builder.Configuration
+    .GetSection(GoogleOidcOptions.SectionName)
+    .Get<GoogleOidcOptions>() ?? new GoogleOidcOptions();
+googleOidcOptions.Validate();
+var googleAvatarEnabled = googleOidcOptions.Enabled && googleOidcOptions.AvatarEnabled;
 
 QuestPDF.Settings.License = LicenseType.Community;
 
@@ -58,6 +67,26 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
     options.AddOperationTransformer<BearerSecurityRequirementTransformer>();
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        if (context.JsonTypeInfo.Type == typeof(LoginUserResponse))
+        {
+            schema.Required?.Remove("avatarUrl");
+            if (!googleAvatarEnabled)
+            {
+                schema.Properties?.Remove("avatarUrl");
+            }
+            else if (schema.Properties is { } properties && properties.ContainsKey("avatarUrl"))
+            {
+                properties["avatarUrl"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String | JsonSchemaType.Null
+                };
+            }
+        }
+
+        return Task.CompletedTask;
+    });
 });
 builder.Services.AddConfiguredDataProtection(builder.Configuration, builder.Environment);
 builder.Services.AddApiObservability(builder.Configuration);
@@ -112,10 +141,16 @@ builder.Services.Configure<AuthenticationSessionOptions>(
     builder.Configuration.GetSection(AuthenticationSessionOptions.SectionName));
 builder.Services.AddSingleton(sessionPolicy);
 
-var googleOidcOptions = builder.Configuration
-    .GetSection(GoogleOidcOptions.SectionName)
-    .Get<GoogleOidcOptions>() ?? new GoogleOidcOptions();
-googleOidcOptions.Validate();
+builder.Services.AddSingleton(services => new GoogleAvatarService(
+    new HttpClient(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = false,
+        ActivityHeadersPropagator = null,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    }),
+    services.GetRequiredService<TimeProvider>()));
 builder.Services.Configure<GoogleOidcOptions>(
     builder.Configuration.GetSection(GoogleOidcOptions.SectionName));
 var homologationTestAccess = builder.Configuration
@@ -581,6 +616,7 @@ app.MapGet("/auth/google/start", (HttpContext httpContext) =>
 
 app.MapGet("/auth/google/complete", async (
     GoogleAuthenticationService googleAuthenticationService,
+    GoogleAvatarService googleAvatar,
     AuthenticationSessionCookie sessionCookie,
     HttpContext httpContext,
     CancellationToken cancellationToken) =>
@@ -630,6 +666,15 @@ app.MapGet("/auth/google/complete", async (
             result.SessionObservedAtUtc!.Value,
             result.SessionInactivityExpiresAtUtc!.Value,
             result.SessionExpiresAtUtc.Value);
+        if (googleAvatarEnabled && result.User!.SessionFamilyId is { } familyId)
+        {
+            googleAvatar.Remember(
+                result.User.Id,
+                familyId,
+                principal.FindFirstValue("picture"),
+                result.SessionExpiresAtUtc.Value);
+        }
+
         return Results.Redirect(
             $"{googleOidcOptions.FrontendCompletionPath}?status=success");
     }
@@ -650,6 +695,7 @@ app.MapGet("/auth/google/complete", async (
 app.MapPost("/auth/login", async (
     LoginRequest request,
     LoginService loginService,
+    GoogleAvatarService googleAvatar,
     AuthenticationSessionCookie sessionCookie,
     HttpContext httpContext,
     CancellationToken cancellationToken) =>
@@ -711,11 +757,7 @@ app.MapPost("/auth/login", async (
     return Results.Ok(new LoginResponse(
         result.AccessToken!,
         result.ExpiresAtUtc!.Value,
-        new LoginUserResponse(
-            result.User!.Id,
-            result.User.Email,
-            result.User.ProfileName,
-            result.User.RequiresPasswordChange)));
+        SessionUserResponse(result.User!, googleAvatar, googleAvatarEnabled)));
 })
 .AllowAnonymous()
 .RequireRateLimiting(ApiRateLimiting.LoginPolicy)
@@ -742,6 +784,7 @@ app.MapGet("/auth/csrf", (
 
 app.MapPost("/auth/refresh", async (
     AuthenticationSessionService sessionService,
+    GoogleAvatarService googleAvatar,
     AuthenticationSessionCookie sessionCookie,
     Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery,
     HttpContext httpContext,
@@ -783,11 +826,7 @@ app.MapPost("/auth/refresh", async (
     return Results.Ok(new LoginResponse(
         result.AccessToken!,
         result.ExpiresAtUtc!.Value,
-        new LoginUserResponse(
-            result.User!.Id,
-            result.User.Email,
-            result.User.ProfileName,
-            result.User.RequiresPasswordChange)));
+        SessionUserResponse(result.User!, googleAvatar, googleAvatarEnabled)));
 })
 .AllowAnonymous()
 .RequireRateLimiting(ApiRateLimiting.LoginPolicy)
@@ -796,6 +835,35 @@ app.MapPost("/auth/refresh", async (
 .WithSummary("Renova e rotaciona uma sessão autenticada")
 .Produces<LoginResponse>(StatusCodes.Status200OK)
 .Produces(StatusCodes.Status401Unauthorized);
+
+app.MapGet("/auth/avatar", async (
+    HttpContext httpContext,
+    GoogleAvatarService googleAvatar,
+    CancellationToken cancellationToken) =>
+{
+    httpContext.Response.Headers.CacheControl = "private, no-store";
+    httpContext.Response.Headers.XContentTypeOptions = "nosniff";
+    if (!googleAvatarEnabled)
+    {
+        return Results.NotFound();
+    }
+
+    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId) ||
+        !Guid.TryParseExact(httpContext.User.FindFirstValue(AuthenticationClaimTypes.SessionFamilyId), "D", out var familyId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var image = await googleAvatar.ReadAsync(userId, familyId, cancellationToken);
+    return image is null ? Results.NotFound() : Results.File(image.Content, image.ContentType);
+})
+.RequireAuthorization()
+.WithTags("Authentication")
+.WithName("GetSessionAvatar")
+.WithSummary("Obt?m a foto opcional da pr?pria sess?o")
+.Produces(StatusCodes.Status200OK, contentType: "image/jpeg", additionalContentTypes: ["image/png", "image/webp"])
+.Produces(StatusCodes.Status401Unauthorized)
+.Produces(StatusCodes.Status404NotFound);
 
 app.MapPost("/auth/logout", async (
     AuthenticationSessionService sessionService,
@@ -943,6 +1011,10 @@ static async Task<bool> IsAntiforgeryRequestValidAsync(
     }
 }
 
+static LoginUserResponse SessionUserResponse(LoginUser user, GoogleAvatarService avatar, bool enabled) =>
+    new(user.Id, user.Email, user.ProfileName, user.RequiresPasswordChange,
+        enabled ? JsonSerializer.SerializeToElement(avatar.GetPath(user.Id, user.SessionFamilyId)) : null);
+
 public partial class Program
 {
 }
@@ -959,7 +1031,8 @@ public sealed record LoginUserResponse(
     int Id,
     string Email,
     string ProfileName,
-    bool RequiresPasswordChange);
+    bool RequiresPasswordChange,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? AvatarUrl);
 public sealed record LoginErrorResponse(string Message);
 public sealed record CsrfTokenResponse(string RequestToken);
 public sealed record AuthenticationProvidersResponse(bool GoogleEnabled);
