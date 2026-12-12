@@ -9,6 +9,7 @@ import {
   profileLabels,
   useAuthenticatedSession,
 } from "../features/authentication";
+import { FirstAccessGuide } from "../features/first-access/FirstAccessGuide";
 import {
   AdministrativeSummaryPanel,
   DailySummaryPanel,
@@ -119,6 +120,8 @@ export function DashboardPage() {
           </time>
         </div>
       </header>
+
+      <FirstAccessGuide key={user.profileName} profile={user.profileName} />
 
       <section aria-labelledby="daily-summary-title" className="mt-6">
         <div className="flex flex-col justify-between gap-5 rounded-2xl border border-border bg-surface px-5 py-5 shadow-[0_8px_24px_rgba(1,36,40,0.035)] sm:px-6 lg:flex-row lg:items-end">
