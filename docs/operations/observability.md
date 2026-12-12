@@ -72,9 +72,39 @@ API, mas produz falhas internas do exporter e não gera observabilidade útil.
 
 Outras opções padronizadas do exporter, como protocolo, timeout, headers e
 atributos de resource, podem usar as variáveis `OTEL_*` documentadas pelo
-OpenTelemetry. Headers de autenticação são segredos: devem vir do mecanismo de
-segredos do ambiente, nunca de `.env.example`, Compose versionado, issue, Wiki ou
-linha de comando compartilhada.
+OpenTelemetry. Headers de autenticação devem vir do mecanismo de segredos.
+
+### Transporte direto para o OCI APM no piloto
+
+O [overlay opcional do Compose](../../infrastructure/docker/docker-compose.oci-apm.yml)
+permite ao backend enviar traces e métricas por HTTP/protobuf ao domínio OCI APM
+de São Paulo. Só use o overlay com uma imagem que inclua esse suporte e com
+domínio, retenção, franquia e egress aprovados. A instalação padrão continua
+usando o Compose de produção correspondente à versão publicada.
+
+A configuração privada do overlay recebe `OCI_APM_ENDPOINT`, que é a URL HTTPS
+base do domínio, e `OCI_APM_INGESTION_KEY_FILE`, o caminho do arquivo protegido
+que contém a chave privada de ingestão. O Compose monta o arquivo apenas no
+backend. A chave recebe o prefixo exigido no cabeçalho Authorization em memória.
+O endpoint e o caminho ficam na configuração privada, e a chave deve permanecer
+fora de `.env`, Terraform state, logs, Git, Wiki e questões de acompanhamento.
+Confirme que o UID do backend tem leitura do arquivo e que o host restringe
+leitura e escrita às identidades operacionais autorizadas.
+
+A exportação usa endpoints distintos para traces privados e métricas. A amostragem
+de traces começa em 5% e é ajustável por `OCI_APM_TRACE_SAMPLE_RATIO`. Isso reduz o
+volume esperado. A capacidade do plano deve ser conferida usando `SpanIngestions`
+e as métricas de consumo do domínio. A coleta dos logs do aplicativo continua
+pelo OCI Logging, com o arquivo de stdout aprovado no Terraform.
+
+Para preparar a janela, renderize o Compose de produção junto com o overlay em
+ambiente restrito e confirme apenas a montagem do segredo, o endpoint do domínio e
+a ausência de novas portas. Preserve quaisquer overlays que já façam parte da
+implantação. Após autorização, valide prontidão, execute um fluxo fictício sem
+dados pessoais, confirme os sinais no painel e registre a versão. O rollback
+usa a definição Compose anterior, recria apenas o backend e verifica prontidão
+e autenticação. Se a ingestão falhar, mantenha os sinais locais, registre o
+problema e reverta o piloto durante a janela.
 
 ## Privacidade e segurança
 

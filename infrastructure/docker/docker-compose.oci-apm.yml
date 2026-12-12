@@ -1,0 +1,14 @@
+services:
+  backend:
+    environment:
+      Observability__Enabled: "true"
+      Observability__OciApmEndpoint: ${OCI_APM_ENDPOINT:?Defina a URL HTTPS base do dominio OCI APM}
+      Observability__OciApmIngestionKeyFile: /run/secrets/oci-apm-ingestion-key
+      Observability__OciApmTraceSampleRatio: ${OCI_APM_TRACE_SAMPLE_RATIO:-0.05}
+    secrets:
+      - source: oci-apm-ingestion-key
+        target: oci-apm-ingestion-key
+
+secrets:
+  oci-apm-ingestion-key:
+    file: ${OCI_APM_INGESTION_KEY_FILE:?Defina o caminho privado da chave de ingestao OCI APM}

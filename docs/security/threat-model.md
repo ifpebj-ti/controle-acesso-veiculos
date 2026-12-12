@@ -241,6 +241,10 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 - logs HTTP estruturados com método projetado por lista permitida e template de
   rota, sem valores livres da URL, query string, corpo ou cabeçalho de autorização;
 - métricas HTTP/runtime e traces ASP.NET Core exportáveis por OTLP somente quando habilitados, sem instrumentação de corpo, credenciais, SQL ou logs, com valores de query obrigatoriamente redigidos e health checks excluídos dos traces;
+- no piloto #500, a saída opcional de traces e métricas usa HTTPS para o domínio
+  OCI APM de São Paulo, com chave de ingestão montada como segredo do backend
+  e amostragem configurável de traces; controle IAM, egress, retenção e ensaio
+  operacional continuam condicionados ao aceite do ambiente;
 - exceções inesperadas retornam `ProblemDetails` sem mensagem interna ou stack trace;
   o campo legado `traceId` referencia a correlação pública, sem expor o identificador do trace interno;
 - limite global de 1 MiB para corpos de requisição;
