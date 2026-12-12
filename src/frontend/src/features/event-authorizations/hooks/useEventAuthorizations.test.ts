@@ -1,0 +1,288 @@
+﻿import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useConfirmation } from "../../../components/ui/confirmationContext";
+import {
+  cancelEventAuthorization,
+  createEventAuthorization,
+  searchEventAuthorizations,
+  updateEventAuthorization,
+} from "../services/eventAuthorizationsService";
+import type {
+  EventAuthorization,
+  EventAuthorizationInput,
+  EventAuthorizationPage,
+} from "../types";
+import { useEventAuthorizations } from "./useEventAuthorizations";
+
+vi.mock("../../../components/ui/confirmationContext", () => ({
+  useConfirmation: vi.fn(),
+}));
+vi.mock("../services/eventAuthorizationsService", () => ({
+  cancelEventAuthorization: vi.fn(),
+  createEventAuthorization: vi.fn(),
+  searchEventAuthorizations: vi.fn(),
+  updateEventAuthorization: vi.fn(),
+}));
+
+const input: EventAuthorizationInput = {
+  area: "Pátio fictício",
+  endsAtUtc: "2026-12-10T18:00:00.000Z",
+  name: "Feira fictícia",
+  notes: null,
+  overnightAllowed: false,
+  parkingLocation: "Interno",
+  responsible: "Equipe fictícia",
+  responsibleContact: "eventos@example.test",
+  startsAtUtc: "2026-12-10T13:00:00.000Z",
+  vehicleRules: [{ plate: null, quantity: 1, vehicleType: "AUTOMÓVEL" }],
+};
+const event: EventAuthorization = {
+  ...input,
+  active: true,
+  createdAtUtc: "2026-12-09T13:00:00.000Z",
+  createdById: 1,
+  id: 7,
+  updatedAtUtc: null,
+  updatedById: null,
+  vehicleRules: [
+    {
+      ...input.vehicleRules[0],
+      consumedQuantity: 0,
+      id: 1,
+      remainingQuantity: 1,
+    },
+  ],
+};
+const page: EventAuthorizationPage = {
+  items: [event],
+  page: 1,
+  pageSize: 10,
+  totalCount: 1,
+  totalPages: 1,
+};
+
+function errorFrom(status: number) {
+  return { isAxiosError: true, response: { data: {}, status } };
+}
+
+function pendingPage() {
+  let resolve!: (value: EventAuthorizationPage) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<EventAuthorizationPage>((accept, decline) => {
+    resolve = accept;
+    reject = decline;
+  });
+  return { promise, resolve, reject };
+}
+
+async function setup() {
+  const view = renderHook(useEventAuthorizations);
+  await act(async () => {});
+  expect(view.result.current.status).toBe("ready");
+  return view;
+}
+
+describe("useEventAuthorizations outcomes", () => {
+  const confirm = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(useConfirmation).mockReturnValue(confirm);
+    confirm.mockResolvedValue(true);
+    vi.mocked(searchEventAuthorizations).mockResolvedValue(page);
+    vi.mocked(createEventAuthorization).mockResolvedValue(event);
+    vi.mocked(updateEventAuthorization).mockResolvedValue(event);
+    vi.mocked(cancelEventAuthorization).mockResolvedValue(undefined);
+  });
+
+  it("distinguishes an initial denial from an empty result and allows a query retry", async () => {
+    vi.mocked(searchEventAuthorizations).mockRejectedValueOnce(errorFrom(403));
+    const { result } = renderHook(useEventAuthorizations);
+
+    await act(async () => {});
+    expect(result.current).toMatchObject({ page: null, status: "denied" });
+    expect(result.current.errorMessage).toMatch(/permissão/i);
+
+    await act(async () => result.current.retry());
+    expect(result.current).toMatchObject({
+      errorMessage: null,
+      page,
+      status: "ready",
+    });
+    expect(searchEventAuthorizations).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["initial", "success"],
+    ["initial", "failure"],
+    ["pagination", "success"],
+    ["pagination", "failure"],
+  ] as const)(
+    "ignores stale %s query %s after a newer query finishes",
+    async (phase, outcome) => {
+      const old = pendingPage();
+      if (phase === "initial")
+        vi.mocked(searchEventAuthorizations).mockReturnValueOnce(old.promise);
+      const { result } = renderHook(useEventAuthorizations);
+      if (phase === "pagination") {
+        await act(async () => {});
+        vi.mocked(searchEventAuthorizations).mockReturnValueOnce(old.promise);
+        act(() => result.current.goToPage(2));
+      }
+      const newPage = { ...page, items: [], totalCount: 0, totalPages: 0 };
+      vi.mocked(searchEventAuthorizations).mockResolvedValueOnce(newPage);
+      await act(async () => result.current.retry());
+      await act(async () => {
+        if (outcome === "success") old.resolve(page);
+        else old.reject(errorFrom(403));
+      });
+      expect(result.current).toMatchObject({
+        errorMessage: null,
+        page: newPage,
+        status: "ready",
+      });
+    },
+  );
+
+  it("blocks duplicate or competing actions while a save is pending", async () => {
+    const { result } = await setup();
+    const update = pendingPage();
+    vi.mocked(updateEventAuthorization).mockReturnValue(
+      update.promise.then((saved) => saved.items[0]),
+    );
+
+    await act(async () => result.current.saveEvent(input));
+    expect(createEventAuthorization).not.toHaveBeenCalled();
+    act(() => result.current.openForm(event));
+
+    let saving: Promise<void>;
+    act(() => {
+      saving = result.current.saveEvent(input);
+    });
+    expect(result.current.pendingAction).toBe("update-7");
+
+    await act(async () => {
+      result.current.closeForm();
+      result.current.openForm();
+      await result.current.saveEvent(input);
+      await result.current.cancelAuthorization(event);
+    });
+    expect(result.current).toMatchObject({
+      formOpen: true,
+      selectedEvent: event,
+    });
+    expect(updateEventAuthorization).toHaveBeenCalledOnce();
+    expect(createEventAuthorization).not.toHaveBeenCalled();
+    expect(cancelEventAuthorization).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+
+    await act(async () => {
+      update.resolve(page);
+      await saving;
+    });
+    expect(result.current).toMatchObject({
+      formOpen: false,
+      pendingAction: null,
+      selectedEvent: null,
+    });
+  });
+
+  it("reports a saved edit and retries only the query when its refresh fails", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm(event));
+    vi.mocked(searchEventAuthorizations).mockRejectedValueOnce(errorFrom(503));
+
+    await act(async () => result.current.saveEvent(input));
+    expect(result.current).toMatchObject({
+      formOpen: false,
+      notice: null,
+      status: "error",
+    });
+    expect(result.current.errorMessage).toMatch(
+      /atualizada.*não repita a alteração/i,
+    );
+
+    await act(async () => result.current.retry());
+    expect(result.current).toMatchObject({
+      errorMessage: null,
+      status: "ready",
+    });
+    expect(updateEventAuthorization).toHaveBeenCalledExactlyOnceWith(
+      event.id,
+      input,
+    );
+    expect(searchEventAuthorizations).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears results when refreshed permissions deny a query", async () => {
+    const { result } = await setup();
+    vi.mocked(searchEventAuthorizations).mockRejectedValueOnce(errorFrom(403));
+    await act(async () => result.current.retry());
+
+    expect(result.current).toMatchObject({ page: null, status: "denied" });
+    expect(result.current.errorMessage).toMatch(/permissão/i);
+  });
+
+  it("keeps the edit unsaved when the API denies the mutation", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm(event));
+    vi.mocked(updateEventAuthorization).mockRejectedValueOnce(errorFrom(403));
+
+    await act(async () => result.current.saveEvent(input));
+    expect(result.current).toMatchObject({
+      formOpen: true,
+      notice: null,
+      pendingAction: null,
+      status: "denied",
+    });
+    expect(result.current.errorMessage).toMatch(/permissão/i);
+    expect(searchEventAuthorizations).toHaveBeenCalledOnce();
+
+    act(() => result.current.closeForm());
+    expect(result.current).toMatchObject({
+      formOpen: false,
+      selectedEvent: null,
+    });
+  });
+
+  it("does not change the event when the user declines cancellation", async () => {
+    const { result } = await setup();
+    confirm.mockResolvedValueOnce(false);
+    await act(async () => result.current.cancelAuthorization(event));
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(cancelEventAuthorization).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({
+      notice: null,
+      page,
+      pendingAction: null,
+      status: "ready",
+    });
+  });
+
+  it.each([
+    [403, "denied"],
+    [503, "ready"],
+  ] as const)(
+    "reports an unsuccessful cancellation with HTTP %s without repeating it",
+    async (code, status) => {
+      const { result } = await setup();
+      vi.mocked(cancelEventAuthorization).mockRejectedValueOnce(
+        errorFrom(code),
+      );
+      await act(async () => result.current.cancelAuthorization(event));
+
+      expect(result.current).toMatchObject({
+        notice: null,
+        pendingAction: null,
+        status,
+      });
+      expect(result.current.errorMessage).not.toBeNull();
+      expect(cancelEventAuthorization).toHaveBeenCalledExactlyOnceWith(
+        event.id,
+      );
+      expect(searchEventAuthorizations).toHaveBeenCalledOnce();
+    },
+  );
+});
