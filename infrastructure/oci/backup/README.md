@@ -101,6 +101,32 @@ Do not enable a scheduler until the VM service account, protected local staging
 directory, log redaction, Notifications recipients, and isolated restore
 procedure have been reviewed in homologation.
 
+## Download and verify with the recovery identity
+
+Use an isolated Linux recovery host with Python 3.11+, PostgreSQL 16 client
+tools and an existing OCI CLI security-token profile for the individual
+recovery operator. Prefer encrypted local storage. Prepare a private output
+parent owned by the operator and an unused destination name.
+
+```bash
+mkdir -m 700 "$HOME/cav-recovery"
+python3 download_protected_backup.py \
+  --bucket "$BACKUP_BUCKET" \
+  --profile "$OCI_RECOVERY_PROFILE" \
+  --prefix "$BACKUP_OBJECT_PREFIX" \
+  --file "$BACKUP_FILE_NAME" \
+  --destination "$HOME/cav-recovery/verified-run"
+```
+
+Use the exact prefix printed by the publisher and its dump basename. The
+command verifies the manifest before downloading the dump, then checks
+size, SHA-256 and the archive table of contents with `pg_restore --list`.
+A failure removes the partial copy. Keep the archive and its manifest in
+the private destination and continue with an
+[isolated restoration](../../../docs/operations/homologation-recovery-exercise.md).
+Capture comparison fields before performing any verification writes. This
+command uses read-only object requests and does not restore into a database.
+
 ## Homologation gates
 
 The infrastructure is not production-ready merely because `terraform apply`
