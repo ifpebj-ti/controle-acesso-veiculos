@@ -244,4 +244,173 @@ describe("useInstitutionalUsageOperations", () => {
     expect(result.current.errorMessage).toBe("Acesso negado.");
     expect(result.current.notice).toBeNull();
   });
+
+  it.each(["departure", "return"] as const)(
+    "preserves the form and field feedback after a rejected %s",
+    async (operation) => {
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: "validation",
+        message: "Quilometragem inválida.",
+        status: 400,
+      });
+      const field =
+        operation === "departure" ? "departureMileage" : "returnMileage";
+      vi.mocked(getApiValidationErrors).mockReturnValue({
+        [field]: "Quilometragem inválida.",
+      });
+      const mutation =
+        operation === "departure"
+          ? registerInstitutionalDeparture
+          : registerInstitutionalReturn;
+      vi.mocked(mutation).mockRejectedValueOnce(
+        new Error("controlled validation failure"),
+      );
+      const { result } = renderHook(() =>
+        useInstitutionalUsageOperations(true),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+
+      if (operation === "departure") {
+        act(() => result.current.openDeparture());
+        await act(async () => result.current.saveDeparture(departure));
+        expect(result.current.departureOpen).toBe(true);
+        expect(result.current.formError).toMatch(/campos destacados/);
+        act(() => result.current.closeDeparture());
+        expect(result.current.departureOpen).toBe(false);
+      } else {
+        act(() =>
+          result.current.openReturn({ ...usage, vehicleIdentification: null }),
+        );
+        await act(async () =>
+          result.current.saveReturn({ returnMileage: 299 }),
+        );
+        expect(result.current.returningUsage?.id).toBe(usage.id);
+        expect(result.current.formError).toMatch(/quilometragem destacada/);
+        expect(confirm).toHaveBeenCalledWith(
+          expect.objectContaining({
+            description: expect.stringContaining("retorno do veículo"),
+          }),
+        );
+        act(() => result.current.closeReturn());
+        expect(result.current.returningUsage).toBeNull();
+      }
+      expect(result.current.serverErrors).toEqual({
+        [field]: "Quilometragem inválida.",
+      });
+      expect(mutation).toHaveBeenCalledOnce();
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps all operation controls locked while a submitted return is pending", async () => {
+    let resolveReturn!: (result: InstitutionalVehicleUsage) => void;
+    vi.mocked(registerInstitutionalReturn).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveReturn = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await result.current.saveDeparture(departure);
+      await result.current.saveReturn({ returnMileage: 320 });
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(registerInstitutionalDeparture).not.toHaveBeenCalled();
+
+    act(() => result.current.openReturn({ ...usage, plate: "DEM1A23" }));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current.saveReturn({ returnMileage: 320 });
+    });
+    expect(result.current.pendingAction).toBe("return-3");
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: expect.stringContaining("DEM1A23"),
+      }),
+    );
+    act(() => {
+      result.current.closeReturn();
+      result.current.openReturn({ ...usage, id: 90 });
+      result.current.openDeparture();
+      result.current.closeDeparture();
+    });
+    expect(result.current.returningUsage?.id).toBe(usage.id);
+    expect(result.current.departureOpen).toBe(false);
+    await act(async () => {
+      resolveReturn(usage);
+      await pending;
+    });
+    expect(result.current.returningUsage).toBeNull();
+    expect(registerInstitutionalReturn).toHaveBeenCalledExactlyOnceWith(3, {
+      returnMileage: 320,
+    });
+  });
+
+  it.each(["initial success", "initial failure", "retry failure"] as const)(
+    "ignores a stale %s after a newer response lists available vehicles",
+    async (outcome) => {
+      let resolveOld!: (items: InstitutionalVehicleUsage[]) => void;
+      let rejectOld!: (error: unknown) => void;
+      const old = new Promise<InstitutionalVehicleUsage[]>(
+        (resolve, reject) => {
+          resolveOld = resolve;
+          rejectOld = reject;
+        },
+      );
+      if (outcome !== "retry failure")
+        vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(old);
+      const { result } = renderHook(() =>
+        useInstitutionalUsageOperations(true),
+      );
+      let retry: Promise<boolean> | undefined;
+      if (outcome === "retry failure") {
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(old);
+        act(() => {
+          retry = result.current.load();
+        });
+      }
+      const newer = [{ ...usage, id: 12 }];
+      vi.mocked(listOpenInstitutionalUsages).mockResolvedValueOnce(newer);
+      await act(async () => result.current.load());
+      await act(async () => {
+        if (outcome === "initial success") resolveOld([usage]);
+        else rejectOld(new Error("obsolete query"));
+        await retry;
+      });
+      expect(result.current).toMatchObject({
+        errorMessage: null,
+        status: "ready",
+        usages: newer,
+      });
+    },
+  );
+
+  it("does not repeat a saved return after the refresh is denied", async () => {
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.openReturn(usage));
+    vi.mocked(listOpenInstitutionalUsages).mockRejectedValueOnce(
+      new Error("controlled denial"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      message: "Acesso negado.",
+      status: 403,
+    });
+
+    await act(async () => result.current.saveReturn({ returnMileage: 320 }));
+    expect(result.current).toMatchObject({
+      errorMessage: "Acesso negado.",
+      notice: null,
+      returningUsage: null,
+      status: "denied",
+      usages: [],
+    });
+    await act(async () => result.current.load());
+    expect(registerInstitutionalReturn).toHaveBeenCalledOnce();
+    expect(result.current.status).toBe("ready");
+  });
 });
