@@ -16,6 +16,8 @@ be reviewed in the target tenancy.
 - Objects are protected for 35 days. Lifecycle deletion begins after 36 days to
   avoid attempting deletion on the retention boundary, which OCI evaluates in
   UTC and processes asynchronously.
+- The regional Object Storage service receives the inspect and delete
+  permissions required for lifecycle execution, scoped to the backup bucket.
 - The retention rule is initially **unlocked**. Set `retention_lock_time` only
   after a successful homologation upload, expiry test, isolated restore, and
   review by two authorized people. A locked rule cannot be shortened or removed.
@@ -68,6 +70,8 @@ The plan must show:
 - `NoPublicAccess`, customer-managed KMS encryption, and no versioning;
 - exactly one 35-day retention rule without a lock time;
 - deletion after 36 days and abortion of incomplete multipart uploads;
+- the lifecycle service policy scoped to the backup bucket, and the regional
+  Object Storage permission to use the backup key before bucket creation;
 - the dynamic group matching only the approved VM OCID;
 - upload-only runtime permissions and separate human responsibilities;
 - no unexpected destroy or replacement action.
@@ -77,6 +81,10 @@ Apply only after a second authorized person approves the plan:
 ```bash
 terraform apply tfplan
 ```
+
+If OCI has not propagated a newly created IAM policy yet, verify that the
+policy is present and effective before reviewing a fresh plan. Keep the
+bucket private and its customer-managed key assigned.
 
 ## Publish a verified backup from the OCI VM
 

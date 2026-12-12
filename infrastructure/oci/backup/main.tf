@@ -48,6 +48,8 @@ resource "oci_objectstorage_bucket" "backup" {
   versioning            = "Disabled"
   freeform_tags         = var.freeform_tags
 
+  depends_on = [oci_identity_policy.object_storage_key_usage]
+
   retention_rules {
     display_name = "retain-backups-for-35-days"
 
@@ -67,6 +69,8 @@ resource "oci_objectstorage_bucket" "backup" {
 resource "oci_objectstorage_object_lifecycle_policy" "backup" {
   namespace = data.oci_objectstorage_namespace.backup.namespace
   bucket    = oci_objectstorage_bucket.backup.name
+
+  depends_on = [oci_identity_policy.object_storage_lifecycle]
 
   rules {
     action      = "DELETE"
@@ -114,6 +118,16 @@ resource "oci_identity_policy" "object_storage_key_usage" {
 
   statements = [
     "Allow service objectstorage-${var.region} to use keys in compartment id ${var.backup_compartment_ocid} where target.key.id='${oci_kms_key.backup.id}'"
+  ]
+}
+
+resource "oci_identity_policy" "object_storage_lifecycle" {
+  compartment_id = var.tenancy_ocid
+  name           = "${var.resource_prefix}-object-storage-lifecycle"
+  description    = "Allows regional Object Storage to expire backups and abort incomplete uploads in the protected bucket."
+
+  statements = [
+    "Allow service objectstorage-${var.region} to manage object-family in compartment id ${var.backup_compartment_ocid} where all {target.bucket.name='${var.bucket_name}', any {request.permission='BUCKET_INSPECT', request.permission='BUCKET_READ', request.permission='OBJECT_INSPECT', request.permission='OBJECT_DELETE'}}"
   ]
 }
 

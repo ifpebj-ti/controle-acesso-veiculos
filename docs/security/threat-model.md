@@ -278,6 +278,11 @@ resposta operacional. O ensaio local de backup não comprova Object Storage, Vau
 PITR, RPO de uma hora, RTO de quatro horas ou contingência institucional. Portanto,
 a homologação técnica não deve ser tratada como produção nem receber dados reais.
 
+Para o backup externo (#311), o descarte após a retenção é atribuído ao serviço
+regional de Object Storage, com permissões de inspeção e exclusão restritas ao
+bucket de backup. A VM publicadora e o grupo de recuperação seguem separados do
+descarte. A aplicação dessas políticas e o ciclo precisam ser validados na OCI.
+
 ## Responsabilidades
 
 | Área                        | Responsabilidade                                                       |
