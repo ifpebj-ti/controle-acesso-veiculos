@@ -362,10 +362,21 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
 
         var personId = await InsertLegacyPersonAsync("Fictitious legacy operator");
         var editorPersonId = await InsertLegacyPersonAsync("Fictitious legacy editor");
-        var exitActor = new Usuario("legacy-exit@example.test", "migration-fixture-not-a-login-hash", personId, profile.Id);
-        var editor = new Usuario("legacy-editor@example.test", "migration-fixture-not-a-login-hash", editorPersonId, profile.Id);
-        db.AddRange(exitActor, editor);
-        await db.SaveChangesAsync(token);
+        async Task<int> InsertLegacyUserAsync(string email, int legacyPersonId)
+        {
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO dbo.usuarios (email, senha_hash, metodo_autenticacao, pessoa_id, perfil_id, ativo, data_criacao)
+                VALUES (@email, 'migration-fixture-not-a-login-hash', 'Local', @person, @profile, true, CURRENT_TIMESTAMP)
+                RETURNING id;
+                """, connection);
+            command.Parameters.AddWithValue("email", email);
+            command.Parameters.AddWithValue("person", legacyPersonId);
+            command.Parameters.AddWithValue("profile", profile.Id);
+            return (int)(await command.ExecuteScalarAsync(token))!;
+        }
+
+        var exitActorId = await InsertLegacyUserAsync("legacy-exit@example.test", personId);
+        var editorId = await InsertLegacyUserAsync("legacy-editor@example.test", editorPersonId);
         var ids = new List<int>();
         for (var index = 0; index < 4; index++)
         {
@@ -382,22 +393,22 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
             command.Parameters.AddWithValue("vehicle", vehicle.Id);
             command.Parameters.AddWithValue("person", personId);
             command.Parameters.AddWithValue("category", category.Id);
-            command.Parameters.AddWithValue("actor", exitActor.Id);
-            command.Parameters.AddWithValue("editor", editor.Id);
+            command.Parameters.AddWithValue("actor", exitActorId);
+            command.Parameters.AddWithValue("editor", editorId);
             command.Parameters.AddWithValue("closed", index != 3);
             var id = (int)(await command.ExecuteScalarAsync(token))!;
             ids.Add(id);
             db.Auditorias.Add(new Auditoria(DateTime.UtcNow, TipoAcaoAuditoria.Alteracao,
-                "RegistroAcesso", id, editor.Id, dadosNovos: "{\"changedFields\":[\"objective\"]}", detalhes: "Descriptive correction."));
+                "RegistroAcesso", id, editorId, dadosNovos: "{\"changedFields\":[\"objective\"]}", detalhes: "Descriptive correction."));
             if (index is 0 or 2)
                 db.Auditorias.Add(new Auditoria(DateTime.UtcNow, TipoAcaoAuditoria.Alteracao,
-                    "RegistroAcesso", id, exitActor.Id, dadosNovos: "{\"status\":\"Encerrado\"}", detalhes: "Vehicle access exit registered."));
+                    "RegistroAcesso", id, exitActorId, dadosNovos: "{\"status\":\"Encerrado\"}", detalhes: "Vehicle access exit registered."));
             if (index == 2)
                 db.Auditorias.Add(new Auditoria(DateTime.UtcNow, TipoAcaoAuditoria.Alteracao,
-                    "RegistroAcesso", id, editor.Id, dadosNovos: "{\"status\":\"Encerrado\"}", detalhes: "Vehicle access exit registered."));
+                    "RegistroAcesso", id, editorId, dadosNovos: "{\"status\":\"Encerrado\"}", detalhes: "Vehicle access exit registered."));
         }
         await db.SaveChangesAsync(token);
-        return [.. ids, exitActor.Id];
+        return [.. ids, exitActorId];
     }
 
     private static async Task AssertLegacyClosureEvidenceAsync(ControleAcessoVeiculosDbContext db, int[] ids)
