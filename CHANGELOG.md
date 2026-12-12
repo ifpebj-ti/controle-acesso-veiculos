@@ -56,6 +56,7 @@ from its first published release.
 
 ### Changed
 
+- Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
 - Add collapsible desktop navigation, a compact appearance selector and
   collapsible history filters (#866, #867, #870).
 - Update the unprivileged Nginx base image and the frontend dependency tree
