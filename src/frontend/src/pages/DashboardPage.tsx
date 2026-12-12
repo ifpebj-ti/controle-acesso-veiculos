@@ -16,22 +16,12 @@ import {
   useOperationalSummary,
 } from "../features/operational-summary";
 
-const summaryDateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "long",
-});
-
-function capitalize(value: string) {
-  return value.charAt(0).toLocaleUpperCase("pt-BR") + value.slice(1);
-}
+import { formatSummaryDate } from "../features/operational-summary/summaryDate";
 
 function greetingForHour(hour: number) {
   if (hour < 12) return "Bom dia";
   if (hour < 18) return "Boa tarde";
   return "Boa noite";
-}
-
-function formatSummaryDate(localDate: string) {
-  return summaryDateFormatter.format(new Date(`${localDate}T12:00:00`));
 }
 
 function institutionalDateTime(date: Date, timeZoneId?: string) {
@@ -62,13 +52,6 @@ function institutionalDateTime(date: Date, timeZoneId?: string) {
       hourCycle: "h23",
       minute: "2-digit",
       second: "2-digit",
-    }).format(date),
-    fullDate: new Intl.DateTimeFormat("pt-BR", {
-      ...timeZone,
-      day: "numeric",
-      month: "long",
-      weekday: "long",
-      year: "numeric",
     }).format(date),
     hour,
     localDate: `${dateParts.year}-${dateParts.month}-${dateParts.day}`,
@@ -126,7 +109,7 @@ export function DashboardPage() {
 
         <div className="relative z-10 shrink-0 rounded-xl border border-border bg-surface/85 px-4 py-3 text-left shadow-sm backdrop-blur-sm lg:min-w-72 lg:text-right">
           <p className="text-sm font-semibold text-ink-soft">
-            {capitalize(currentInstitutionalTime.fullDate)}
+            {formatSummaryDate(currentInstitutionalTime.localDate)}
           </p>
           <time
             className="mt-1 block font-mono text-3xl font-semibold tracking-[0.08em] text-ink"
@@ -153,20 +136,18 @@ export function DashboardPage() {
               {isAdministrator && "Painel administrativo"}
               {!showsConsolidatedIndicators && "Resumo do dia"}
             </h2>
-            {operationalSummary.summary && (
-              <p className="mt-2 text-sm text-ink-soft">
-                {capitalize(
-                  formatSummaryDate(operationalSummary.summary.localDate),
-                )}
-              </p>
-            )}
+            {operationalSummary.status === "ready" &&
+              operationalSummary.summary && (
+                <p className="mt-2 text-sm text-ink-soft">
+                  {formatSummaryDate(operationalSummary.summary.localDate)}
+                </p>
+              )}
           </div>
           <SummaryDateFilter
-            date={operationalSummary.draftDate}
-            disabled={operationalSummary.status === "loading"}
+            date={operationalSummary.dateInput}
             error={operationalSummary.dateError}
-            onApply={operationalSummary.applyDate}
-            onChange={operationalSummary.setDraftDate}
+            onBlur={operationalSummary.validateDate}
+            onChange={operationalSummary.changeDate}
           />
         </div>
 
