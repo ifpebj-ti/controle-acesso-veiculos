@@ -49,6 +49,11 @@ console Run Command permite enviar scripts livres ao usuário do agente e não
 restringe sua operação a esses três comandos. Preserve o registro da sessão
 Bastion e dos comandos autorizados, sem incluir suas saídas brutas.
 
+O [exemplo de sudoers](../../infrastructure/oci/container-operations/cav-container-ops.sudoers.example)
+separa dois grupos locais dedicados. Leitores consultam estado e resumo. Operadores
+também podem reiniciar o frontend. Uma identidade sem grupo não recebe acesso.
+Os grupos e suas associações dependem da revisão do administrador do host.
+
 Ensaie consulta e resumo, uma operação fora da lista negada, o reinício de
 somente um frontend fictício, prontidão e a preservação dos horários de início
 do backend e do banco. Rejeite a execução durante deploy ou recuperação.
@@ -73,6 +78,22 @@ docker run --rm --pull never --network none \
   --mount "type=bind,src=$PWD/infrastructure/oci/container-operations,dst=/fixture,readonly" \
   --entrypoint /bin/bash ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.6.1 \
   /fixture/test-container-operation.sh
+```
+
+Para repetir o [ensaio da política com sudo real](../../infrastructure/oci/container-operations/test-container-sudo-policy.sh),
+use uma imagem Linux local que também tenha `sudo`, `visudo`, `runuser`,
+`groupadd` e `useradd`. O ensaio instala a política dentro do contêiner descartável
+e usa o mesmo cliente Docker fictício. Ele verifica consulta, resumo, reinício
+limitado e nega argumentos, preservação de ambiente, shell e uso direto do
+Docker. O contêiner precisa permitir a elevação pelo binário `sudo`.
+
+```bash
+docker run --rm --pull never --network none --user 0:0 \
+  --hostname cav-sudo-fixture --add-host cav-sudo-fixture:127.0.0.1 \
+  --mount "type=bind,src=$PWD/infrastructure/oci/container-operations,dst=/fixture,readonly" \
+  --entrypoint /bin/bash \
+  mcr.microsoft.com/vscode/devcontainers/base@sha256:d1fc409bd576f7b6f81c5cfd7399ac8b26d0fd80ba0d2eb269b1e6e1f151d22b \
+  /fixture/test-container-sudo-policy.sh
 ```
 
 ## Arquitetura de acesso

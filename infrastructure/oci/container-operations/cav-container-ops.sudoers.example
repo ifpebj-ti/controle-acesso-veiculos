@@ -1,0 +1,6 @@
+# Example for administrator review. Install only for dedicated host groups.
+Cmnd_Alias CAV_CONTAINER_READ = /usr/local/sbin/cav-container-status "", \
+    /usr/local/sbin/cav-container-log-summary ""
+Cmnd_Alias CAV_CONTAINER_RESTART = /usr/local/sbin/cav-container-restart-frontend ""
+%cav-container-readers ALL=(root) NOPASSWD: NOSETENV: CAV_CONTAINER_READ
+%cav-container-operators ALL=(root) NOPASSWD: NOSETENV: CAV_CONTAINER_READ, CAV_CONTAINER_RESTART
