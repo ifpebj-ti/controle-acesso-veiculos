@@ -220,6 +220,32 @@ describe("InstitutionalUsagesPage", () => {
     expect(listOpenInstitutionalUsages).toHaveBeenCalled();
   });
 
+  it("identifies catalog vehicles by asset number or record ID when the plate is absent", async () => {
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([
+      { ...vehicle, plate: null, identification: "FROTA-TESTE-04" },
+      {
+        ...vehicle,
+        id: 12,
+        plate: null,
+        identification: null,
+        brand: null,
+        model: null,
+      },
+    ]);
+    const user = userEvent.setup();
+    renderPage("Porteiro");
+    await user.click(
+      await screen.findByRole("button", { name: "Registrar saída" }),
+    );
+    await user.click(screen.getByLabelText("Veículo institucional"));
+
+    expect(
+      await screen.findByRole("option", { name: /FROTA-TESTE-04/ }),
+    ).toBeVisible();
+    expect(screen.getByRole("option", { name: "Veículo 12" })).toBeVisible();
+    expect(registerInstitutionalDeparture).not.toHaveBeenCalled();
+  });
+
   it("registers a departure with catalog identifiers", async () => {
     vi.mocked(registerInstitutionalDeparture).mockResolvedValue(openUsage);
     const user = userEvent.setup();
