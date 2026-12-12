@@ -12,6 +12,33 @@ essa meta como concluída. Este documento estabelece uma linha de base reproduz�
 o limiar de 90% somente será ativado depois que o recorte crítico for aprovado e as
 lacunas correspondentes receberem testes significativos.
 
+## Recorte crítico do frontend verificado em 12/12/2026
+
+A [CI da main em `b30297d`](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/48971945659)
+publicou o resumo após os merges de cobertura. Todos os grupos documentados
+atingiram pelo menos 90% nas duas métricas.
+
+| Família                    |               Linhas |       Ramificações |
+| -------------------------- | -------------------: | -----------------: |
+| Autenticação e sessão      |     721/755 (95,50%) |   530/584 (90,75%) |
+| Autorização e contas       |     755/772 (97,80%) |   618/682 (90,62%) |
+| Entrada, saída e histórico | 1.165/1.213 (96,04%) | 926/1.024 (90,43%) |
+| Frota e motoristas         |     646/661 (97,73%) |   543/603 (90,05%) |
+| Cadastro e eventos         |     641/667 (96,10%) |   493/544 (90,62%) |
+| Relatórios e auditoria     |     406/424 (95,75%) |   322/356 (90,45%) |
+
+Para repetir o gate na raiz do repositório após gerar a cobertura com
+`npm run test:coverage` em `src/frontend`:
+
+```bash
+python3 infrastructure/ci/assert_frontend_critical_coverage.py src/frontend/coverage/coverage-summary.json
+```
+
+A verificação compara numeradores e denominadores antes de arredondar, inclui
+arquivos medidos com zero cobertura e falha quando faltam as entradas ou
+pastas esperadas. Os pisos globais do Vitest e os gates do backend continuam
+aplicáveis.
+
 ## Evidência de 06/12/2026
 
 A baseline do frontend na `main` `5646987` é de 1.009 testes em 85 arquivos,
