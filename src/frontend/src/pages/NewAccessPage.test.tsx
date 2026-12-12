@@ -1576,6 +1576,43 @@ describe("NewAccessPage", () => {
     expect(details).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("navigates objectives by keyboard and opens the custom field at the end", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const first = screen.getByRole("radio", { name: quickAccessObjectives[0] });
+    const previous = screen.getByRole("radio", {
+      name: "Embarque ou desembarque",
+    });
+    const custom = screen.getByRole("radio", { name: "Outro" });
+    previous.focus();
+
+    await user.keyboard("{Home}");
+    expect(first).toBeChecked();
+    expect(first).toHaveFocus();
+
+    await user.keyboard("{End}");
+    expect(custom).toBeChecked();
+    const customField = screen.getByLabelText(/Outro objetivo/);
+    await waitFor(() => expect(customField).toHaveFocus());
+
+    custom.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(previous).toBeChecked();
+    expect(previous).toHaveFocus();
+    expect(customField).not.toBeInTheDocument();
+
+    await user.keyboard("{ArrowLeft}");
+    const activity = screen.getByRole("radio", {
+      name: "Participação em atividade",
+    });
+    expect(activity).toBeChecked();
+    expect(activity).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(previous).toBeChecked();
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("keeps the general entry route identical for Porteiro and Vigilante", () => {
     expect(operationalProfiles).toEqual(
       expect.arrayContaining(["Porteiro", "Vigilante"]),
