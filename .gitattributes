@@ -30,3 +30,4 @@ docs/security/evidence/zap-baseline-2026-09-16/zap-report.* -whitespace
 *.gif binary
 *.ico binary
 *.pdf binary
+infrastructure/database/test-postgresql-pitr.sh text eol=lf

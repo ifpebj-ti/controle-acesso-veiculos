@@ -50,6 +50,19 @@ jobs:
           hashicorp/terraform@sha256:6bbb82d575aa7bd4f0a2c6e3a0838ab9590426c08a71d7a2783643f01004d356
           validate
 
+      - name: Test separation of backup IAM roles without cloud credentials
+        run: >-
+          docker run --rm
+          --network none
+          --volume "${{ github.workspace }}:/workspace"
+          --workdir /workspace/infrastructure/oci/backup
+          hashicorp/terraform@sha256:6bbb82d575aa7bd4f0a2c6e3a0838ab9590426c08a71d7a2783643f01004d356
+          test -no-color
+
       - name: Test instance-principal backup publisher
         working-directory: infrastructure/oci/backup
         run: bash tests/Publish-PostgreSqlBackupToOci.Tests.sh
+
+      - name: Test protected backup download and verification
+        working-directory: infrastructure/oci/backup
+        run: python3 -m unittest discover -s tests -p test_download_protected_backup.py

@@ -97,6 +97,14 @@ jobs:
           }
           Write-Output 'Tampered backup rejected by SHA-256 manifest verification.'
 
+      - name: Rehearse point-in-time recovery and WAL rejection
+        run: >-
+          docker run --rm --network none --user postgres
+          --mount "type=bind,source=${{ github.workspace }}/infrastructure/database/test-postgresql-pitr.sh,target=/fixture.sh,readonly"
+          --entrypoint /bin/sh
+          postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+          /fixture.sh
+
       - name: Stop PostgreSQL
         if: always()
         run: >-
