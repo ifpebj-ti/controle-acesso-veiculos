@@ -72,6 +72,9 @@ jobs:
             exit 1
           fi
 
+      - name: Verify p50, p95 and p99 in an isolated k6 run
+        run: python3 infrastructure/load-testing/k6/tests/verify_summary_export.py
+
       - name: Validate native runner guards before authentication
         shell: pwsh
         run: |
