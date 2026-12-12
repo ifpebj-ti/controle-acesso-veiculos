@@ -8,6 +8,8 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-10
+
 ### Security
 
 - Update the backend runtime, authentication packages and transitive
