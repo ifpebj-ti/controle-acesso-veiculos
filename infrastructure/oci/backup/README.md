@@ -24,6 +24,8 @@ be reviewed in the target tenancy.
   direct OCI permissions must remain equally restricted.
 - The backup VM receives only object creation/inspection and metric publication.
   It cannot read, delete, or administer the protected copies.
+- Terraform requires three distinct group names for recovery, custody and audit.
+  Review individual memberships separately before applying the plan.
 - Recovery, key custody, and audit use existing, separate human groups. Human
   accounts must be individual and protected by MFA.
 - The Terraform state contains OCI identifiers and must use an approved remote
