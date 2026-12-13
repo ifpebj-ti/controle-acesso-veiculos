@@ -167,12 +167,12 @@ resource "oci_monitoring_alarm" "missing_backup" {
   metric_compartment_id = var.backup_compartment_ocid
   namespace             = "controle_acesso_veiculos"
   display_name          = "${var.resource_prefix}-missing-daily-backup"
-  body                  = "No successful protected database backup was reported within 26 hours. Follow the recovery runbook."
+  body                  = "The daily protected backup heartbeat is overdue. Follow the recovery runbook."
   destinations          = [var.alarm_topic_ocid]
   is_enabled            = true
-  query                 = "BackupSuccess[1h]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.groupBy(bucketName).absent(26h)"
+  query                 = "BackupSuccess[24h]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.groupBy(bucketName).absent(72h)"
   severity              = "CRITICAL"
-  pending_duration      = "PT1M"
-  resolution            = "1h"
+  pending_duration      = "PT1H"
+  resolution            = "1m"
   freeform_tags         = var.freeform_tags
 }

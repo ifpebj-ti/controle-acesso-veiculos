@@ -53,6 +53,11 @@ be reviewed in the target tenancy.
 6. An OCI Notifications topic with approved recipients before enabling the
    absence alarm.
 
+The alarm evaluates the daily heartbeat every minute. It triggers when a
+24-hour window without a success persists for one hour. The 72-hour OCI
+absence-detection period controls how long an absent stream is evaluated.
+Publish and confirm a first successful heartbeat before relying on the alarm.
+
 ## Prepare and review
 
 From this directory:

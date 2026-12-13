@@ -36,6 +36,23 @@ run "rejects_auditor_reusing_recovery_group" {
   expect_failures = [var.auditor_group_name]
 }
 
+run "monitors_a_daily_heartbeat_at_oci_alarm_resolution" {
+  command = plan
+
+  variables {
+    alarm_topic_ocid = "ocid1.onstopic.oc1.sa-saopaulo-1.fixture"
+  }
+
+  assert {
+    condition = (
+      oci_monitoring_alarm.missing_backup[0].resolution == "1m" &&
+      oci_monitoring_alarm.missing_backup[0].pending_duration == "PT1H" &&
+      oci_monitoring_alarm.missing_backup[0].query == "BackupSuccess[24h]{bucketName = \"controle-acesso-veiculos-backups\"}.groupBy(bucketName).absent(72h)"
+    )
+    error_message = "The absence alarm must use OCI's one-minute resolution and allow the daily backup schedule."
+  }
+}
+
 run "rejects_recovery_group_reusing_custody" {
   command = plan
 
