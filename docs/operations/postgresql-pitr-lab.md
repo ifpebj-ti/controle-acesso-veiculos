@@ -15,7 +15,7 @@ WAL contêm somente dados fictícios e são descartados ao sair.
 docker run --rm --network none --user postgres \
   --mount "type=bind,source=$PWD/infrastructure/database/test-postgresql-pitr.sh,target=/fixture.sh,readonly" \
   --entrypoint /bin/sh \
-  postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19be9fdc5970a6080ea \
+  postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea \
   /fixture.sh
 ```
 
@@ -32,6 +32,10 @@ e o corte simulado aconteceram no mesmo segundo. A medição confirma o
 comportamento no laboratório. A perda operacional e o tempo integral
 de recuperação dependem do destino remoto, do volume e do procedimento
 adotado na homologação.
+
+A [esteira de recuperação](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/runs/49027458818)
+usa o mesmo digest e verifica os três caminhos, com WAL íntegro, ausente e
+corrompido.
 
 ## Próxima configuração candidata
 
