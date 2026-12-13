@@ -18,6 +18,11 @@ be reviewed in the target tenancy.
   UTC and processes asynchronously.
 - The regional Object Storage service receives the inspect and delete
   permissions required for lifecycle execution, scoped to the backup bucket.
+- The default OCI Vault uses manual rotation for the HSM-protected backup key.
+  The designated key custodian creates a new key version every 90 days and
+  records the date and the result of a subsequent restore. Keep older versions
+  available while protected backups still depend on them. OCI automatic
+  rotation is available only in virtual private vaults.
 - The retention rule is initially **unlocked**. Set `retention_lock_time` only
   after a successful homologation upload, expiry test, isolated restore, and
   review by two authorized people. A locked rule cannot be shortened or removed.

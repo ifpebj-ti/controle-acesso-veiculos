@@ -25,12 +25,6 @@ resource "oci_kms_key" "backup" {
     length    = 32
   }
 
-  is_auto_rotation_enabled = true
-
-  auto_key_rotation_details {
-    rotation_interval_in_days = 90
-  }
-
   lifecycle {
     prevent_destroy = true
   }
