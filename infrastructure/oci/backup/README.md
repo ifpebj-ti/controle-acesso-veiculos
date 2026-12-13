@@ -16,6 +16,13 @@ be reviewed in the target tenancy.
 - Objects are protected for 35 days. Lifecycle deletion begins after 36 days to
   avoid attempting deletion on the retention boundary, which OCI evaluates in
   UTC and processes asynchronously.
+- The regional Object Storage service receives the inspect and delete
+  permissions required for lifecycle execution, scoped to the backup bucket.
+- The default OCI Vault uses manual rotation for the HSM-protected backup key.
+  The designated key custodian creates a new key version every 90 days and
+  records the date and the result of a subsequent restore. Keep older versions
+  available while protected backups still depend on them. OCI automatic
+  rotation is available only in virtual private vaults.
 - The retention rule is initially **unlocked**. Set `retention_lock_time` only
   after a successful homologation upload, expiry test, isolated restore, and
   review by two authorized people. A locked rule cannot be shortened or removed.
@@ -46,6 +53,11 @@ be reviewed in the target tenancy.
 6. An OCI Notifications topic with approved recipients before enabling the
    absence alarm.
 
+The alarm evaluates the daily heartbeat every minute. It triggers when a
+24-hour window without a success persists for one hour. The 72-hour OCI
+absence-detection period controls how long an absent stream is evaluated.
+Publish and confirm a first successful heartbeat before relying on the alarm.
+
 ## Prepare and review
 
 From this directory:
@@ -68,6 +80,8 @@ The plan must show:
 - `NoPublicAccess`, customer-managed KMS encryption, and no versioning;
 - exactly one 35-day retention rule without a lock time;
 - deletion after 36 days and abortion of incomplete multipart uploads;
+- the lifecycle service policy scoped to the backup bucket, and the regional
+  Object Storage permission to use the backup key before bucket creation;
 - the dynamic group matching only the approved VM OCID;
 - upload-only runtime permissions and separate human responsibilities;
 - no unexpected destroy or replacement action.
@@ -77,6 +91,10 @@ Apply only after a second authorized person approves the plan:
 ```bash
 terraform apply tfplan
 ```
+
+If OCI has not propagated a newly created IAM policy yet, verify that the
+policy is present and effective before reviewing a fresh plan. Keep the
+bucket private and its customer-managed key assigned.
 
 ## Publish a verified backup from the OCI VM
 
