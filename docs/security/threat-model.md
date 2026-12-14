@@ -288,6 +288,18 @@ Autorizações, caminhos protegidos, revogação, ausência de acesso direto
 ao Docker para o operador e separação entre ambientes exigem verificação
 antes da adoção.
 
+O painel visual da #501 ([ADR 0013](../architecture/decisions/0013-read-only-container-panel.md))
+introduz três ameaças. A primeira é o uso do painel para controlar o host: o
+proxy aceita somente GET e nega `exec`, `attach` e as ações de ciclo de vida. A
+segunda é a leitura de segredos: o proxy nega `archive`, `export`, `..`,
+`/images/get` e, por padrão, a inspeção de contêiner. O ensaio de 14/12/2026
+comprovou a cópia de um segredo fictício por `GET /archive` antes da regra e o
+bloqueio depois dela. A terceira é a exposição de rede: o painel escuta só no
+loopback e é alcançado por túnel SSH com identidade individual no Bastion. A
+auditoria de ambiente encontrou `POSTGRES_PASSWORD` literal no PostgreSQL em
+execução. A inspeção permanece negada até a recriação desse contêiner apenas com
+`_FILE`, e a rotação dessa senha é recomendada nessa janela.
+
 Para o backup externo (#311), o descarte após a retenção é atribuído ao serviço
 regional de Object Storage, com permissões de inspeção e exclusão restritas ao
 bucket de backup. A VM publicadora e o grupo de recuperação seguem separados do
