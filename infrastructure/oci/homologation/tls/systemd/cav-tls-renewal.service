@@ -1,0 +1,25 @@
+[Unit]
+Description=DAT homologation TLS renewal check (DNS-01, OCI Certificates)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+StateDirectory=cav-tls-renewal
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /opt/cav-tls-renewal/renew_certificate.py --env-file /etc/cav-tls-renewal/environment renew
+TimeoutStartSec=40min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cav-tls-renewal
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
