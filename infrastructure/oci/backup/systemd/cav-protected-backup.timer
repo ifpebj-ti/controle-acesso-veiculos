@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule the daily DAT protected PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 America/Fortaleza
+Persistent=true
+Unit=cav-protected-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -63,6 +63,10 @@ jobs:
         working-directory: infrastructure/oci/backup
         run: bash tests/Publish-PostgreSqlBackupToOci.Tests.sh
 
+      - name: Test the scheduled backup runner
+        working-directory: infrastructure/oci/backup
+        run: bash tests/Run-DailyPostgreSqlBackup.Tests.sh
+
       - name: Test protected backup download and verification
         working-directory: infrastructure/oci/backup
         run: python3 -m unittest discover -s tests -p test_download_protected_backup.py
