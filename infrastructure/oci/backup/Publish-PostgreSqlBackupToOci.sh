@@ -227,7 +227,7 @@ remote_size="$(
     --auth instance_principal \
     --bucket-name "$bucket_name" \
     --name "$backup_object" \
-    --query 'data."content-length"' \
+    --query '"content-length"' \
     --raw-output
 )"
 
