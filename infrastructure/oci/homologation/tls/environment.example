@@ -1,0 +1,20 @@
+# /etc/cav-tls-renewal/environment — owner root, mode 0600 (Issue #509).
+# Copy this file, replace every <placeholder> on the VM only, never commit the result.
+
+CAV_TLS_DOMAIN=dat.ernandescosta.me
+CAV_TLS_EMAIL=<responsavel-de-infraestrutura@exemplo>
+# staging first; switch to production only after the staging rehearsal passes.
+CAV_TLS_ACME_SERVER=staging
+# OCI Certificates resource referenced by the Load Balancer HTTPS listener.
+CAV_TLS_CERTIFICATE_OCID=<ocid-do-certificado-do-listener>
+# Compartment of the delegated DNS zone and of the custom metrics.
+CAV_TLS_COMPARTMENT_OCID=<ocid-do-compartimento-da-homologacao>
+CAV_TLS_RENEW_DAYS=30
+CAV_TLS_KEY_TYPE=RSA2048
+# false keeps issuance and import as separate, reviewed steps.
+CAV_TLS_AUTO_IMPORT=false
+CAV_TLS_PUBLISH_METRIC=true
+CAV_TLS_PROPAGATION_TIMEOUT=300
+CAV_TLS_ACTIVATION_TIMEOUT=900
+CAV_TLS_STATE_DIR=/var/lib/cav-tls-renewal
+CAV_TLS_LEGO=/usr/local/bin/lego
