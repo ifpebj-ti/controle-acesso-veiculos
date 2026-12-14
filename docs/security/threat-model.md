@@ -282,6 +282,12 @@ resposta operacional. O ensaio local de backup não comprova Object Storage, Vau
 PITR, RPO de uma hora, RTO de quatro horas ou contingência institucional. Portanto,
 a homologação técnica não deve ser tratada como produção nem receber dados reais.
 
+A alternativa em avaliação na #501 limita os comandos privilegiados sob
+Bastion a estado da stack, resumo agregado do log e reinício do frontend.
+Autorizações, caminhos protegidos, revogação, ausência de acesso direto
+ao Docker para o operador e separação entre ambientes exigem verificação
+antes da adoção.
+
 Para o backup externo (#311), o descarte após a retenção é atribuído ao serviço
 regional de Object Storage, com permissões de inspeção e exclusão restritas ao
 bucket de backup. A VM publicadora e o grupo de recuperação seguem separados do
