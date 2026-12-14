@@ -160,22 +160,26 @@ preferida às 5.10.x, publicadas em sequência de correções entre 10 e 14/12/2
 
 ### Permissões mínimas (IAM)
 
-Reaproveite o grupo dinâmico já usado pela VM e crie uma policy própria, no
-compartimento da homologação. Os identificadores ficam fora do Git:
+Reaproveite o grupo dinâmico já usado pela VM e crie uma policy própria. Os
+identificadores ficam fora do Git. A policy `cav-tls-renewal-20261214` foi
+criada na raiz da tenancy em 14/12/2026 com o texto abaixo. A OCI recusou os
+tipos `certificates`/`certificate-versions` ("No permissions found"). Os tipos
+do serviço Certificates para certificados importados são `leaf-certificates`
+e `leaf-certificate-versions`.
 
 ```text
-Allow dynamic-group <grupo-dinamico-da-vm> to use dns-records in compartment id <compartimento> where target.dns-zone.name = '_acme-challenge.dat.ernandescosta.me'
-Allow dynamic-group <grupo-dinamico-da-vm> to read dns-zones in compartment id <compartimento> where target.dns-zone.name = '_acme-challenge.dat.ernandescosta.me'
-Allow dynamic-group <grupo-dinamico-da-vm> to use certificates in compartment id <compartimento> where target.certificate.name = '<nome-do-certificado-do-listener>'
-Allow dynamic-group <grupo-dinamico-da-vm> to read certificate-authority-family in compartment id <compartimento> where target.certificate.name = '<nome-do-certificado-do-listener>'
-Allow dynamic-group <grupo-dinamico-da-vm> to use metrics in compartment id <compartimento> where target.metrics.namespace = 'cav_tls'
+Allow dynamic-group id <grupo-dinamico-da-vm> to use dns-records in compartment id <compartimento> where target.dns-zone.name='_acme-challenge.dat.ernandescosta.me'
+Allow dynamic-group id <grupo-dinamico-da-vm> to read dns-zones in compartment id <compartimento> where target.dns-zone.name='_acme-challenge.dat.ernandescosta.me'
+Allow dynamic-group id <grupo-dinamico-da-vm> to use leaf-certificates in compartment id <compartimento> where target.leaf-certificate.name='<nome-do-certificado-do-listener>'
+Allow dynamic-group id <grupo-dinamico-da-vm> to read leaf-certificate-versions in compartment id <compartimento> where target.leaf-certificate.name='<nome-do-certificado-do-listener>'
+Allow dynamic-group id <grupo-dinamico-da-vm> to use metrics in compartment id <compartimento> where target.metrics.namespace='cav_tls'
 ```
 
-Se a OCI exigir `manage certificates` para importar uma nova versão, limite o
-verbo por `request.permission` (`CERTIFICATE_UPDATE`, `CERTIFICATE_INSPECT`,
-`CERTIFICATE_READ`) e pelo mesmo nome. Registre na #509 qual forma foi aceita.
-Para o ensaio de staging, acrescente temporariamente o nome do certificado de
-laboratório e remova-o depois.
+Se a importação de uma nova versão for recusada com `use`, troque somente essa
+linha por `manage leaf-certificates`, limitada por
+`request.permission='CERTIFICATE_UPDATE'` e pelo mesmo nome. Registre na #509 a
+forma aceita. No ensaio de staging, acrescente temporariamente o nome do
+certificado de laboratório e remova-o depois.
 
 ### Instalação na VM
 
