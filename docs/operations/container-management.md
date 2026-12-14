@@ -1,6 +1,31 @@
 # Operação protegida da plataforma de contêineres
 
-## Estado
+## Operação implantada em 14/12/2026
+
+Na homologação, use uma sessão SSH individual e temporária pelo Bastion
+com a identidade restrita provisionada pelo administrador. O acesso direto por uma conta sem senha interativa foi conferido em 14/12. A política
+separa leitor de operador e barra argumentos, shell privilegiado e
+Docker direto. O acesso não usa porta de gestão pública.
+
+- Os três serviços foram consultados e o resumo de logs foi conferido.
+- O operador reiniciou o frontend real. A prontidão pública voltou em
+  seis segundos, com os horários de início do backend e do PostgreSQL
+  preservados.
+- A promoção e o rollback de frontend foram ensaiados em rede isolada
+  da mesma VM, com a sequência v0.7.2, v0.7.3, v0.7.2 por digest.
+- O acesso à aplicação e os demais perfis operacionais continuam
+  independentes da identidade técnica do Bastion.
+
+[Reinício e limites da política](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/501#issuecomment-7711229264)
+e [ensaio de rollback](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/501#issuecomment-7711716668).
+
+Para revogar acesso, remova a associação ao grupo sudo e encerre a sessão
+Bastion. Para rollback, aplique o
+[guia de implantação versionada](versioned-container-deployment.md) e confirme
+a prontidão pelo HTTPS. A interface web abaixo é uma proposta histórica
+com critérios próprios de segurança, custo e manutenção.
+
+## Registro histórico da proposta web
 
 Este runbook descreve a implantação **proposta**, ainda não executada, da Issue
 #501. A decisão e os riscos estão no
