@@ -284,6 +284,11 @@ Autorizações, caminhos protegidos, revogação, ausência de acesso direto
 ao Docker para o operador e separação entre ambientes exigem verificação
 antes da adoção.
 
+Para o backup externo (#311), o descarte após a retenção é atribuído ao serviço
+regional de Object Storage, com permissões de inspeção e exclusão restritas ao
+bucket de backup. A VM publicadora e o grupo de recuperação seguem separados do
+descarte. A aplicação dessas políticas e o ciclo precisam ser validados na OCI.
+
 ## Responsabilidades
 
 | Área                        | Responsabilidade                                                       |
