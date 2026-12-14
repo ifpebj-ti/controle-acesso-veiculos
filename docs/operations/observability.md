@@ -106,6 +106,30 @@ usa a definição Compose anterior, recria apenas o backend e verifica prontidã
 e autenticação. Se a ingestão falhar, mantenha os sinais locais, registre o
 problema e reverta o piloto durante a janela.
 
+### Coleta restrita com identidade da VM
+
+O [publicador de logs](../../infrastructure/oci/homologation/scripts/publish_sanitized_app_logs.py)
+é uma alternativa quando a configuração gerenciada do agente não consegue
+aplicar o filtro. Ele lê apenas o backend da homologação e reconstrói eventos
+de conclusão HTTP para as rotas auth/providers, access-records/open e
+operations/daily-summary. O JSON contém método, rota fixa, status, duração e
+o horário de origem. Campos extras, valores de rotas, query strings, corpos,
+cabeçalhos e demais linhas são descartados antes da chamada OCI.
+
+O serviço requer Docker e OCI CLI no host, identidade de instância restrita
+ao grupo de logs e um arquivo de ambiente root-only com CAV_APPLICATION_LOG_ID.
+Instale o publicador em /usr/local/lib/cav-ops/publish_sanitized_app_logs.py e
+use as [unidades systemd](../../infrastructure/oci/homologation/systemd).
+Execute uma vez antes de habilitar o timer e confirme a presença de um
+registro pelo OCI Logging Search. Mantenha somente um coletor para o recorte.
+Desabilitar o timer suspende a coleta sem recriar a aplicação.
+Credenciais humanas não são usadas.
+
+O checkpoint só avança se todos os lotes forem aceitos. Reinício ou falha
+permite repetir eventos, com ID estável por linha. O horizonte de recuperação
+é limitado a dez minutos e 2.000 linhas do Docker por execução. Esse fluxo
+de telemetria não é a fonte da auditoria de negócio.
+
 ## Privacidade e segurança
 
 A instrumentação automática não substitui a revisão de telemetria. Neste recorte:
