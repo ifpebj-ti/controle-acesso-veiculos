@@ -7,12 +7,16 @@ on:
       - ".gitattributes"
       - ".nvmrc"
       - ".github/workflows/ci-frontend.yml"
+      - "infrastructure/ci/assert_frontend_critical_coverage.py"
+      - "infrastructure/ci/tests/test_frontend_critical_coverage.py"
   pull_request:
     paths:
       - "src/frontend/**"
       - ".gitattributes"
       - ".nvmrc"
       - ".github/workflows/ci-frontend.yml"
+      - "infrastructure/ci/assert_frontend_critical_coverage.py"
+      - "infrastructure/ci/tests/test_frontend_critical_coverage.py"
 
 permissions:
   contents: read
@@ -48,6 +52,11 @@ jobs:
       - name: Test with coverage
         working-directory: src/frontend
         run: npm run test:coverage
+
+      - name: Verify critical frontend coverage
+        run: |
+          python3 -m unittest discover -s infrastructure/ci/tests -p test_frontend_critical_coverage.py
+          python3 infrastructure/ci/assert_frontend_critical_coverage.py src/frontend/coverage/coverage-summary.json
 
       - name: Upload coverage evidence
         if: always()

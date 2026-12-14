@@ -1,5 +1,9 @@
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
 
+\if :{?snapshot}
+SET TRANSACTION SNAPSHOT :'snapshot';
+\endif
+
 SET LOCAL statement_timeout = '30s';
 SET LOCAL TIME ZONE 'UTC';
 
