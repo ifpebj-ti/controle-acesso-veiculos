@@ -1,0 +1,40 @@
+name: cav-portainer
+
+services:
+  portainer:
+    profiles: [management]
+    image: portainer/portainer-ce:2.45.4@sha256:18616fff2998f8ca0e8ebe7f028658ae1682859cf43f212f81a849c1093ad639
+    command:
+      - --http-disabled
+      - --no-edge-compute
+      - --no-analytics
+      - --tunnel-addr=127.0.0.1
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - portainer-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: 0.25
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+    networks:
+      - management
+    restart: unless-stopped
+
+networks:
+  management:
+    internal: true
+
+volumes:
+  portainer-data:
