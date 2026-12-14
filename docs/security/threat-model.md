@@ -184,6 +184,12 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 
 ## Controles existentes verificados
 
+- operação de contêineres da homologação restrita a sessão individual do
+  OCI Bastion e a comandos sudo sem argumentos. Consulta, resumo
+  sanitizado e reinício exclusivo de frontend foram verificados. A conta
+  operacional não recebe acesso direto ao Docker ou shell privilegiado.
+  [Evidência #501](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/501#issuecomment-7711229264).
+
 - separação entre Domain, Application, Infrastructure e API;
 - EF Core restrito à Infrastructure/API;
 - migrations versionadas e sem execução automática no startup;
