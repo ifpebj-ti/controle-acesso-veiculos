@@ -7,6 +7,7 @@ import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 import type { AccessRecord } from "../types";
+import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface OpenAccessListProps {
@@ -82,6 +83,7 @@ export function OpenAccessList({
               <p className="mt-3 break-words text-sm font-semibold text-ink">
                 {record.driverName}
               </p>
+              <PaperReviewStatusBadge status={record.paperReviewStatus} />
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3 text-xs">
                 <div className="col-span-2">
                   <dt className="font-bold uppercase tracking-wider text-ink-soft">
@@ -202,6 +204,7 @@ export function OpenAccessList({
                     <span className="inline-flex rounded-full border border-success-border bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
                       {getAccessCategoryLabel(record.categoryName)}
                     </span>
+                    <PaperReviewStatusBadge status={record.paperReviewStatus} />
                   </td>
                   <td className="px-3 py-4 tabular-nums text-ink-soft">
                     {entryFormatter.format(new Date(record.entryAtUtc))}
