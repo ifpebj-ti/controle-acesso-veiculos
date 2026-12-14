@@ -572,3 +572,26 @@ adiciona um spool local de WAL e o envio ao bucket protegido pela identidade da 
 O risco residual é a dependência de código próprio para o envio e a validação.
 Ele é coberto por testes offline na esteira de backup e pelo ensaio de
 restauração periódico registrado na #312.
+
+## Observabilidade operada na homologação — #500, 14/12/2026
+
+Este registro atualiza as ameaças TM-07, TM-12 e TM-19 para a homologação. A
+coleta usa serviços gerenciados da OCI (Monitoring, Logging, APM Always Free e
+Notifications) e não cria collector nem painel na VM.
+
+- **TM-07, exposição por telemetria:** os traces chegam ao APM com valores de
+  query redigidos e sem health checks. Os logs da aplicação chegam por um
+  publicador que só aceita três rotas GET normalizadas e descarta linhas com
+  parâmetros ou campos extras. O painel e a consulta salva são acessíveis
+  somente por IAM, no compartimento da homologação.
+- **TM-12, indisponibilidade:** os alarmes de CPU (> 85%) e memória (> 90%)
+  notificam um tópico exclusivo. A entrega foi comprovada pela métrica
+  `DeliveredMessagesCount` após uma notificação de teste identificada.
+- **TM-19, destino de telemetria:** o destino é o endpoint OTLP do domínio APM
+  da própria tenancy, por HTTPS. A chave de ingestão é entregue como segredo
+  de arquivo do Compose e nunca aparece em variável de ambiente, Git ou log.
+
+Risco residual: as métricas OTLP excederam a franquia (`PAYLOAD_THROTTLED`)
+com exportação a cada 60 s. O intervalo passou a 300 s no override. Há um
+único destinatário humano para os alertas, e a tenancy tem um único titular
+(ver #311). Produção exige destinatários institucionais e revisão de retenção.
