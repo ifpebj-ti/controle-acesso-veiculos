@@ -16,6 +16,12 @@ public interface IAuthenticatedPasswordChangeStore
         AuthenticatedPasswordChangeAudit audit,
         CancellationToken cancellationToken);
 
+    Task SaveConfirmationFailureAsync(
+        int userId,
+        DateTime occurredAtUtc,
+        DateTime? pausedUntilUtc,
+        CancellationToken cancellationToken);
+
     Task<TResult> ExecuteInTransactionAsync<TResult>(
         Func<CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken);

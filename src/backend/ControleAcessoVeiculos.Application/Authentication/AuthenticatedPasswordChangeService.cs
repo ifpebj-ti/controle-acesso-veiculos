@@ -7,8 +7,13 @@ public sealed class AuthenticatedPasswordChangeService(
     IPasswordHashService passwordHashService,
     TimeProvider timeProvider)
 {
+    private const int MaximumConfirmationFailures = 5;
+    private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ConfirmationPause = TimeSpan.FromMinutes(5);
+
     public Task<AuthenticatedPasswordChangeResult> ChangeAsync(
         int userId,
+        int credentialVersion,
         string? currentPassword,
         string? newPassword,
         CancellationToken cancellationToken = default)
@@ -28,6 +33,7 @@ public sealed class AuthenticatedPasswordChangeService(
 
                 if (user is null ||
                     !user.Ativo ||
+                    user.VersaoCredencial != credentialVersion ||
                     user.MetodoAutenticacao != MetodoAutenticacao.Local ||
                     user.SenhaHash is null)
                 {
@@ -35,11 +41,33 @@ public sealed class AuthenticatedPasswordChangeService(
                     return AuthenticatedPasswordChangeResult.Unauthorized();
                 }
 
+                var now = timeProvider.GetUtcNow().UtcDateTime;
+                if (user.PausaConfirmacaoSenhaAte is DateTime pausedUntil && pausedUntil > now)
+                {
+                    return AuthenticatedPasswordChangeResult.Throttled(pausedUntil - now);
+                }
+
                 var currentVerification = passwordHashService.Verify(
                     user.SenhaHash,
                     currentPassword!);
                 if (currentVerification == PasswordHashVerificationResult.Failed)
                 {
+                    user.RegistrarFalhaConfirmacaoSenha(
+                        now,
+                        MaximumConfirmationFailures,
+                        ConfirmationWindow,
+                        ConfirmationPause);
+                    var pauseStarted = user.PausaConfirmacaoSenhaAte is DateTime until && until > now;
+                    await store.SaveConfirmationFailureAsync(
+                        userId,
+                        now,
+                        pauseStarted ? user.PausaConfirmacaoSenhaAte : null,
+                        transactionCancellationToken);
+                    if (pauseStarted)
+                    {
+                        return AuthenticatedPasswordChangeResult.Throttled(ConfirmationPause);
+                    }
+
                     return AuthenticatedPasswordChangeResult.InvalidCurrentPassword();
                 }
 
@@ -54,7 +82,6 @@ public sealed class AuthenticatedPasswordChangeService(
                         });
                 }
 
-                var now = timeProvider.GetUtcNow().UtcDateTime;
                 var previousCredentialVersion = user.VersaoCredencial;
                 user.TrocarSenhaHash(passwordHashService.Hash(newPassword!), now);
 
@@ -114,12 +141,14 @@ public enum AuthenticatedPasswordChangeStatus
     Success = 1,
     Validation = 2,
     InvalidCurrentPassword = 3,
-    Unauthorized = 4
+    Unauthorized = 4,
+    Throttled = 5
 }
 
 public sealed record AuthenticatedPasswordChangeResult(
     AuthenticatedPasswordChangeStatus Status,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    TimeSpan? RetryAfter = null)
 {
     public static AuthenticatedPasswordChangeResult Success() =>
         new(AuthenticatedPasswordChangeStatus.Success, EmptyErrors);
@@ -135,6 +164,9 @@ public sealed record AuthenticatedPasswordChangeResult(
             {
                 ["currentPassword"] = ["Não foi possível confirmar a senha atual."]
             });
+
+    public static AuthenticatedPasswordChangeResult Throttled(TimeSpan retryAfter) =>
+        new(AuthenticatedPasswordChangeStatus.Throttled, EmptyErrors, retryAfter);
 
     public static AuthenticatedPasswordChangeResult Unauthorized() =>
         new(AuthenticatedPasswordChangeStatus.Unauthorized, EmptyErrors);

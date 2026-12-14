@@ -53,6 +53,32 @@ public sealed class AuthenticatedPasswordChangeStore(
         return dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public Task SaveConfirmationFailureAsync(
+        int userId,
+        DateTime occurredAtUtc,
+        DateTime? pausedUntilUtc,
+        CancellationToken cancellationToken)
+    {
+        if (pausedUntilUtc.HasValue)
+        {
+            dbContext.Auditorias.Add(new Auditoria(
+                occurredAtUtc,
+                TipoAcaoAuditoria.Alteracao,
+                nameof(Usuario),
+                userId,
+                userId,
+                dadosAnteriores: null,
+                dadosNovos: JsonSerializer.Serialize(new
+                {
+                    outcome = "PasswordConfirmationPaused",
+                    pausedUntilUtc
+                }),
+                detalhes: "Password confirmation temporarily paused."));
+        }
+
+        return dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<TResult> ExecuteInTransactionAsync<TResult>(
         Func<CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken)

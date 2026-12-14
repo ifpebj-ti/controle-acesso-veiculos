@@ -69,6 +69,9 @@ public class Usuario
     public int TentativasFalhas { get; private set; }
     public DateTime? BloqueadoAte { get; private set; }
     public int VersaoCredencial { get; private set; }
+    public int FalhasConfirmacaoSenha { get; private set; }
+    public DateTime? PrimeiraFalhaConfirmacaoSenhaEm { get; private set; }
+    public DateTime? PausaConfirmacaoSenhaAte { get; private set; }
     public bool TrocaSenhaObrigatoria { get; private set; }
     public DateTime? CredencialTemporariaExpiraEm { get; private set; }
     public DateTime? CredencialTemporariaUtilizadaEm { get; private set; }
@@ -119,6 +122,7 @@ public class Usuario
         GoogleSubject = normalizedSubject;
         GoogleVinculadoEm = agoraUtc;
         VersaoCredencial = checked(VersaoCredencial + 1);
+        LimparFalhasConfirmacaoSenha();
         TrocaSenhaObrigatoria = false;
         CredencialTemporariaExpiraEm = null;
         CredencialTemporariaUtilizadaEm = null;
@@ -169,6 +173,39 @@ public class Usuario
         DataAlteracao = agoraUtc;
     }
 
+    public void RegistrarFalhaConfirmacaoSenha(
+        DateTime agoraUtc,
+        int limite,
+        TimeSpan janela,
+        TimeSpan pausa)
+    {
+        if (PausaConfirmacaoSenhaAte > agoraUtc)
+        {
+            return;
+        }
+
+        if (PausaConfirmacaoSenhaAte.HasValue ||
+            PrimeiraFalhaConfirmacaoSenhaEm is not DateTime inicio ||
+            agoraUtc - inicio >= janela)
+        {
+            LimparFalhasConfirmacaoSenha();
+            PrimeiraFalhaConfirmacaoSenhaEm = agoraUtc;
+        }
+
+        FalhasConfirmacaoSenha++;
+        if (FalhasConfirmacaoSenha == limite)
+        {
+            PausaConfirmacaoSenhaAte = agoraUtc.Add(pausa);
+        }
+    }
+
+    private void LimparFalhasConfirmacaoSenha()
+    {
+        FalhasConfirmacaoSenha = 0;
+        PrimeiraFalhaConfirmacaoSenhaEm = null;
+        PausaConfirmacaoSenhaAte = null;
+    }
+
     public void RegistrarAutenticacaoBemSucedida(DateTime agoraUtc)
     {
         TentativasFalhas = 0;
@@ -202,6 +239,7 @@ public class Usuario
 
         SenhaHash = senhaHash;
         VersaoCredencial = checked(VersaoCredencial + 1);
+        LimparFalhasConfirmacaoSenha();
         TentativasFalhas = 0;
         BloqueadoAte = null;
         TrocaSenhaObrigatoria = false;
@@ -230,6 +268,7 @@ public class Usuario
 
         SenhaHash = senhaHash;
         VersaoCredencial = checked(VersaoCredencial + 1);
+        LimparFalhasConfirmacaoSenha();
         TrocaSenhaObrigatoria = true;
         CredencialTemporariaExpiraEm = expiraEmUtc;
         CredencialTemporariaUtilizadaEm = null;
@@ -285,6 +324,7 @@ public class Usuario
         }
 
         VersaoCredencial = checked(VersaoCredencial + 1);
+        LimparFalhasConfirmacaoSenha();
         TentativasFalhas = 0;
         BloqueadoAte = null;
         DataAlteracao = agoraUtc;
