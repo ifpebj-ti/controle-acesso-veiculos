@@ -75,8 +75,8 @@ continuam na #509.
 
 ```text
 Namecheap (zona raiz)
-  -> delega somente a zona filha de homologação
-OCI Public DNS
+  -> delega somente _acme-challenge.dat (NS); o A do site e o callback Google ficam na Namecheap
+OCI Public DNS (zona _acme-challenge.dat.ernandescosta.me)
   <- lego cria/remove TXT ACME por instance principal
 Let's Encrypt
   -> emite certificado após DNS-01
@@ -116,6 +116,130 @@ Load Balancer + WAF
 8. O job registra somente data, serial abreviado/permitido, validade, resultado e
    correlation ID; nunca registra chave, PEM, token ou OCID.
 
+## Implementação versionada (#509)
+
+Arquivos em `infrastructure/oci/homologation/tls/`:
+
+| Arquivo                                   | Função                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `install_lego.sh`                         | Instala o lego v5.9.0 `linux_amd64` após conferir o SHA-256 oficial; idempotente.          |
+| `renew_certificate.py`                    | `check`, `renew`, `import`, `verify`, `rollback` e `versions`; somente biblioteca padrão.  |
+| `environment.example`                     | Modelo de `/etc/cav-tls-renewal/environment` (root, `0600`), sem OCIDs.                    |
+| `systemd/cav-tls-renewal.{service,timer}` | Execução diária com atraso aleatório, `ProtectSystem=strict` e estado em diretório `0700`. |
+
+SHA-256 fixado do pacote `lego_v5.9.0_linux_amd64.tar.gz`:
+`996d191bd3684e812df703d8dd72cf4f8afe8965f41c5bf49da1f2df9904a793`, conferido com
+`lego_5.9.0_checksums.txt` da release oficial em 14/12/2026. A v5.9.0 foi
+preferida às 5.10.x, publicadas em sequência de correções entre 10 e 14/12/2026.
+
+### Garantias do script
+
+- emite com `lego run --dns oraclecloud` e `OCI_AUTH_TYPE=instance_principal`,
+  com estado separado por CA (`staging/` e `production/`);
+- antes de importar, confere que a chave corresponde ao certificado, que o SAN é
+  exatamente o domínio configurado, que a cadeia corresponde ao emissor e que a
+  validade supera a da versão `CURRENT`;
+- **recusa** importar certificado de staging, ou de emissor com marcador de teste,
+  no certificado do listener; o ensaio de staging usa `--target-certificate-ocid`
+  de um certificado de laboratório;
+- envia os PEMs à OCI por `--from-json file://` em diretório temporário `0700`,
+  removido em seguida; nenhum PEM, chave, OCID ou e-mail vai para argv ou saída;
+- após importar no listener, aguarda o endpoint público apresentar o novo serial
+  e informa o comando de rollback para a versão anterior;
+- publica `days_remaining` (e `renewal_failure` em falha) no namespace
+  `cav_tls`, dimensão `domain`.
+
+| Código | Significado                                                             |
+| ------ | ----------------------------------------------------------------------- |
+| 0      | sucesso ou nada a fazer                                                 |
+| 1      | `check`: janela atingida ou endpoint diferente da versão `CURRENT`      |
+| 2      | configuração inválida                                                   |
+| 3      | certificado recusado pela validação                                     |
+| 4      | falha de lego, OCI CLI, openssl ou conexão TLS                          |
+| 5      | recusado por política (staging no listener, versão vencida no rollback) |
+
+### Permissões mínimas (IAM)
+
+Reaproveite o grupo dinâmico já usado pela VM e crie uma policy própria, no
+compartimento da homologação. Os identificadores ficam fora do Git:
+
+```text
+Allow dynamic-group <grupo-dinamico-da-vm> to use dns-records in compartment id <compartimento> where target.dns-zone.name = '_acme-challenge.dat.ernandescosta.me'
+Allow dynamic-group <grupo-dinamico-da-vm> to read dns-zones in compartment id <compartimento> where target.dns-zone.name = '_acme-challenge.dat.ernandescosta.me'
+Allow dynamic-group <grupo-dinamico-da-vm> to use certificates in compartment id <compartimento> where target.certificate.name = '<nome-do-certificado-do-listener>'
+Allow dynamic-group <grupo-dinamico-da-vm> to read certificate-authority-family in compartment id <compartimento> where target.certificate.name = '<nome-do-certificado-do-listener>'
+Allow dynamic-group <grupo-dinamico-da-vm> to use metrics in compartment id <compartimento> where target.metrics.namespace = 'cav_tls'
+```
+
+Se a OCI exigir `manage certificates` para importar uma nova versão, limite o
+verbo por `request.permission` (`CERTIFICATE_UPDATE`, `CERTIFICATE_INSPECT`,
+`CERTIFICATE_READ`) e pelo mesmo nome. Registre na #509 qual forma foi aceita.
+Para o ensaio de staging, acrescente temporariamente o nome do certificado de
+laboratório e remova-o depois.
+
+### Instalação na VM
+
+```bash
+sudo bash infrastructure/oci/homologation/tls/install_lego.sh
+sudo install -d -o root -g root -m 0755 /opt/cav-tls-renewal
+sudo install -o root -g root -m 0644 infrastructure/oci/homologation/tls/renew_certificate.py /opt/cav-tls-renewal/
+sudo install -d -o root -g root -m 0700 /etc/cav-tls-renewal
+sudo install -o root -g root -m 0600 infrastructure/oci/homologation/tls/environment.example /etc/cav-tls-renewal/environment
+sudoedit /etc/cav-tls-renewal/environment   # preencher os valores reais na VM
+sudo install -o root -g root -m 0644 infrastructure/oci/homologation/tls/systemd/cav-tls-renewal.* /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+### Ensaio em staging (obrigatório antes de produção)
+
+1. Confirme a delegação: `dig +short NS _acme-challenge.dat.ernandescosta.me`
+   retorna os servidores da OCI e o A do site não mudou.
+2. Com `CAV_TLS_ACME_SERVER=staging`, emita: `sudo python3 -I -B /opt/cav-tls-renewal/renew_certificate.py renew --force`.
+3. Importe em um certificado de laboratório, nunca no do listener:
+   `... import --target-certificate-ocid <certificado-de-laboratorio>`.
+4. Ensaie o rollback no laboratório: `... rollback --to-version 1 --target-certificate-ocid <...>`.
+5. Confirme que `... import` sem `--target-certificate-ocid` é recusado com código 5.
+
+### Promoção em produção e rollback no listener
+
+1. Mude para `CAV_TLS_ACME_SERVER=production` e emita com `renew --force`.
+2. Execute `versions` e registre a versão `CURRENT` (por exemplo, 1).
+3. Execute `import`: a nova versão vira `CURRENT` e o script aguarda o endpoint
+   público apresentar o novo serial.
+4. Execute `verify --expect-serial <serial>` e `check_public_tls.py`.
+5. Ensaie o rollback: `rollback --to-version 1`, depois `verify`. O serial
+   antigo precisa voltar.
+6. Volte à nova versão (`rollback --to-version 2`) e repita `verify`.
+7. Habilite o timer: `sudo systemctl enable --now cav-tls-renewal.timer`. Com
+   `CAV_TLS_AUTO_IMPORT=true`, a renovação dentro da janela de 30 dias importa
+   sem intervenção.
+
+### Alerta de validade
+
+```bash
+oci monitoring alarm create --compartment-id <compartimento> \
+  --display-name cav-hml-tls-days-remaining \
+  --metric-compartment-id <compartimento> --namespace cav_tls \
+  --query-text 'days_remaining[1d].min() < 20' --severity CRITICAL \
+  --destinations '["<topico-de-observabilidade>"]' --is-enabled true \
+  --pending-duration PT5M --body 'Certificado da homologação com menos de 20 dias. Ver docs/operations/tls-certificate-renewal.md.'
+oci monitoring alarm create --compartment-id <compartimento> \
+  --display-name cav-hml-tls-renewal-failure \
+  --metric-compartment-id <compartimento> --namespace cav_tls \
+  --query-text 'renewal_failure[1d].max() > 0' --severity CRITICAL \
+  --destinations '["<topico-de-observabilidade>"]' --is-enabled true
+```
+
+Com renovação aos 30 dias e alarme aos 20, sobram 10 dias de tentativas
+automáticas antes do alerta e 13 dias até a janela de sete dias da contingência.
+
+### Contingência manual
+
+Se a automação falhar a menos de 14 dias do vencimento, execute os passos de
+produção acima manualmente na VM. Se o DNS-01 estiver indisponível, emita pelo
+desafio DNS manual em uma estação autorizada, importe com o mesmo script
+(`import`) e registre a exceção na #509. Prazo limite: **10/01/2027**.
+
 ## Falha e rollback
 
 - falha de DNS/ACME: manter certificado ativo e alertar; não repetir em loop rápido;
@@ -141,9 +265,9 @@ PEMs, conta ACME, OCIDs, endereços, token, chave, configuração OCI e saída b
 
 ## Referências
 
-Este documento é a preparação acompanhada na #632. Os checklists de execução,
-aprovações, custos, emissão de staging, renovação e rollback permanecem pendentes
-na #509; a incorporação do runbook não liga um timer nem modifica DNS/IAM.
+Este documento é a preparação acompanhada na #632 e implementada na #509. A
+incorporação do código não liga o timer nem modifica DNS/IAM. A delegação, a
+policy, o ensaio de staging e a promoção no listener são registrados na #509.
 O suporte do provedor a `OCI_AUTH_TYPE=instance_principal` foi reconferido na
 documentação oficial do lego; isso não comprova a configuração da tenancy.
 
