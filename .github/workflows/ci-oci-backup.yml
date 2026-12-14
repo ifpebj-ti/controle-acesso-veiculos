@@ -70,3 +70,7 @@ jobs:
       - name: Test protected backup download and verification
         working-directory: infrastructure/oci/backup
         run: python3 -m unittest discover -s tests -p test_download_protected_backup.py
+
+      - name: Test the continuous WAL archive uploader
+        working-directory: infrastructure/oci/backup
+        run: python3 -B -m unittest discover -s tests -p test_wal_archive.py --verbose

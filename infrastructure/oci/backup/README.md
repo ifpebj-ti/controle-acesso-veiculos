@@ -167,6 +167,13 @@ Until these gates are complete, the PR must use `Refs #311`, the Issue remains
 open, and the local dump procedure remains a technical rehearsal rather than a
 production backup.
 
+## Continuous WAL archive
+
+`wal_archive.py` and the `cav-wal-*` systemd units ship PostgreSQL WAL and weekly
+physical base backups to the same protected bucket for point-in-time recovery
+(Issue #312). See the [runbook](../../../docs/operations/postgresql-wal-archive.md)
+and [ADR 0014](../../../docs/architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md).
+
 ## Authoritative references
 
 - [OCI: calling services from an instance](https://docs.oracle.com/en-us/iaas/Content/Identity/Tasks/callingservicesfrominstances.htm)

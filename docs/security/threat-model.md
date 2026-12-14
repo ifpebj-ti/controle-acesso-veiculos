@@ -542,3 +542,21 @@ positiva de pares entidade/ação. Eventos genéricos de pessoa só entram
 com origem operacional registrada pelo servidor. Eventos desconhecidos
 permanecem restritos. A trilha completa continua disponível ao
 Administrador. [Catálogo aprovado para revisão](../architecture/transport-authorization-matrix.md#catálogo-de-auditoria-operacional--candidato-857).
+
+## Arquivamento contínuo de WAL — candidato #312
+
+O [ADR 0014](../architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md)
+adiciona um spool local de WAL e o envio ao bucket protegido pela identidade da VM.
+
+| Cenário                                                                                         | Mitigação                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Arquivo falso ou truncado com nome de segmento vira objeto permanente no bucket com retenção     | `archive_command` não sobrescreve; uploader valida magic, timeline, endereço e tamanho antes do envio; `--no-overwrite`; conferência de tamanho e SHA-256 remotos antes de apagar a cópia local |
+| Credencial de longo prazo para o armazenamento é exposta na VM ou na imagem                       | Sem Customer Secret Key: somente instance principal, com política limitada a criar e inspecionar objetos do bucket; nenhum binário ou segredo novo na imagem do PostgreSQL                 |
+| Falha silenciosa do arquivamento amplia a perda de dados além do RPO                             | Métricas de atraso, falhas e heartbeat; alarmes de atraso > 1 h e de uploader silencioso por 30 minutos no tópico aprovado                                                                |
+| Spool cresce até esgotar o disco e derruba o banco                                               | Alarme de disco > 80%, métricas do spool e resposta documentada sem apagar segmentos não enviados                                                                                           |
+| WAL e base backups expõem dados pessoais fora da finalidade                                      | Mesmo bucket privado, cifrado com a chave do Vault e retenção de 35 dias do backup lógico; leitura apenas pelo grupo de recuperação                                                        |
+| Logs do uploader revelam OCIDs, IDs de requisição ou saída do OCI CLI                            | Mensagens fixas e sanitizadas; saída do CLI descartada; teste automatizado com valores-sentinela                                                                                            |
+
+O risco residual é a dependência de código próprio para o envio e a validação.
+Ele é coberto por testes offline na esteira de backup e pelo ensaio de
+restauração periódico registrado na #312.

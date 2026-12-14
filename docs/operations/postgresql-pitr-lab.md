@@ -39,6 +39,13 @@ corrompido.
 
 ## Próxima configuração candidata
 
+> **Decisão de 14/12/2026:** o arquivamento contínuo usa o `archive_command`
+> nativo com envio pela identidade da VM, conforme o
+> [ADR 0014](../architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md)
+> e o [runbook](postgresql-wal-archive.md). O pgBackRest e o WAL-G exigiriam
+> Customer Secret Key de usuário para a API compatível com S3. A tabela abaixo
+> registra a avaliação anterior.
+
 | Opção             | Adequação para a #312                                                                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL nativo | Bom para o ensaio e para isolar o comportamento do PostgreSQL. A operação remota exige resolver integridade, retenção, credenciais e alertas.              |
