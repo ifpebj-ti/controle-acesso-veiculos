@@ -1,0 +1,134 @@
+# Arquivamento contínuo de WAL na homologação
+
+Runbook da [#312](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/312).
+A decisão e as alternativas estão no
+[ADR 0014](../architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md).
+O backup lógico diário do [backup protegido](../../infrastructure/oci/backup/README.md)
+continua ativo e independente.
+
+## Metas
+
+| Meta | Valor                                                                 | Como é obtida                                                         |
+| ---- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| RPO  | até 1 hora (esperado: até 20 minutos sob escrita contínua)            | `archive_timeout=900` + timer de envio a cada 5 minutos + alarme de 1 h |
+| RTO  | até 4 horas                                                           | base backup semanal + WAL no bucket + procedimento de restauração isolada |
+
+## Componentes
+
+| Componente                                                                                  | Papel                                                                    |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`docker-compose.wal-archive.yml`](../../infrastructure/docker/docker-compose.wal-archive.yml) | Liga `archive_mode` e copia cada segmento para o volume `postgres-wal-spool` |
+| [`wal_archive.py`](../../infrastructure/oci/backup/wal_archive.py)                          | `upload`: valida, envia, confere e remove; `basebackup`: backup físico    |
+| `cav-wal-archive.timer`                                                                     | Envio a cada 5 minutos e publicação das métricas                         |
+| `cav-wal-basebackup.timer`                                                                  | Base backup físico aos domingos, 3h45 de Fortaleza                        |
+| Alarmes do [Terraform de backup](../../infrastructure/oci/backup/main.tf)                   | Atraso > 1 h, uploader silencioso por 30 min, disco > 80%, base > 8 dias  |
+
+Objetos no bucket protegido: `basebackup/base-<UTC>.tar` e
+`wal/<timeline>/<segmento>`, cada um com o metadado `sha256`. A identidade da VM
+só cria e inspeciona objetos; não lê nem apaga.
+
+## Ensaio local de 14/12/2026
+
+Executado com Docker Desktop, o mesmo digest do PostgreSQL 16, o
+`docker-compose.production.yml` real com segredos fictícios e um OCI CLI simulado
+em diretório. Nenhum recurso da OCI foi usado.
+
+| Verificação                                                         | Resultado                                                                                      |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Ativação do override sobre banco existente                          | 5,2 s até aceitar conexões; 10,2 s até `healthy`; 1000 linhas preservadas                      |
+| Base backup + envio                                                 | 6 s; base de 32 MB, dois segmentos e o rótulo de backup enviados e conferidos                  |
+| PITR até horário-alvo                                               | 3,6 s; 1000 linhas iniciais e 5 anteriores ao alvo presentes; 5 posteriores ausentes            |
+| SHA-256 dos objetos contra o metadado                               | 5 de 5 conferidos antes da restauração                                                         |
+| Conflito no spool (arquivo falso com o nome do segmento corrente)   | `archive_command` falhou 3 vezes sem sobrescrever; uploader recusou o arquivo e nada foi enviado |
+| Retomada após remover o conflito                                    | PostgreSQL arquivou o segmento real; o envio validado concluiu                                 |
+| Rollback (sem o override)                                           | 4,2 a 4,4 s até aceitar conexões; `archive_mode=off`; dados intactos                            |
+
+Um primeiro ensaio mostrou que o uploader aceitava qualquer arquivo com nome de
+segmento. A validação do cabeçalho (magic do PostgreSQL 16, timeline, endereço da
+página e tamanho) foi adicionada antes do envio, e o ensaio foi repetido do zero.
+
+## Ativação no banco compartilhado
+
+Execute em uma janela combinada, com a homologação sem demonstração em curso.
+Use a sessão administrativa individual pelo Bastion. Não cole saídas brutas em
+issues: registre apenas horários, contagens e resultados.
+
+### Pré-verificações
+
+1. Confirme que a promoção não está em andamento e que os três contêineres estão saudáveis:
+   `sudo docker ps --format '{{.Names}} {{.Status}}'`.
+2. Gere e confira um backup lógico novo antes de mudar a configuração:
+   `sudo systemctl start cav-protected-backup.service` e
+   `sudo journalctl -u cav-protected-backup.service -n 5 --no-pager` deve terminar em
+   `DAT_BACKUP_PUBLISHED`.
+3. Confirme espaço livre: `df -h /var/lib/docker` com pelo menos 2 GB disponíveis.
+4. Copie os arquivos versionados, com dono root e modo `0644`, para
+   `/opt/cav-protected-backup/wal_archive.py`,
+   `/opt/controle-acesso-veiculos/docker-compose.wal-archive.yml` e
+   `/etc/systemd/system/cav-wal-{archive,basebackup}.{service,timer}`.
+   Confira o SHA-256 de cada um contra o commit incorporado.
+
+### Ativação
+
+5. Registre o horário de início do contêiner atual:
+   `sudo docker inspect -f '{{.State.StartedAt}}' cav-hml-postgresql-1`.
+6. Recrie somente o PostgreSQL com o override (reinício de alguns segundos):
+
+   ```bash
+   cd /opt/controle-acesso-veiculos
+   sudo docker compose --project-name cav-hml \
+     -f docker-compose.production.yml -f docker-compose.wal-archive.yml \
+     up -d postgresql
+   ```
+
+   Não use `--no-deps`: o serviço `wal-spool-init` precisa ajustar o dono do spool
+   antes do PostgreSQL. Use o mesmo arquivo de ambiente e as mesmas variáveis da implantação vigente
+   ([implantação versionada](versioned-container-deployment.md)).
+7. Aguarde `healthy` e confirme `https://<domínio>/api/health/ready` com HTTP 200.
+8. Confirme a configuração com uma consulta somente leitura:
+   `SHOW archive_mode;` deve retornar `on`.
+9. Ative os timers e gere o primeiro base backup:
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now cav-wal-archive.timer cav-wal-basebackup.timer
+   sudo systemctl start cav-wal-basebackup.service
+   sudo journalctl -u cav-wal-basebackup.service -n 5 --no-pager
+   ```
+
+   A saída esperada termina com `0 falhas; spool com 0 arquivos`.
+10. Após o próximo ciclo do timer, confira no OCI Monitoring a chegada de
+    `WalUploaderHeartbeat` e `WalArchiveLagSeconds` e aplique os alarmes
+    (`terraform plan` revisado, depois `apply` limitado aos recursos
+    `oci_monitoring_alarm.wal`).
+11. Faça uma restauração isolada a partir do bucket com a identidade de recuperação,
+    seguindo o [laboratório de PITR](postgresql-pitr-lab.md), e registre RPO e RTO
+    medidos na #312.
+
+### Rollback
+
+1. Desative os timers: `sudo systemctl disable --now cav-wal-archive.timer cav-wal-basebackup.timer`.
+2. Recrie o PostgreSQL sem o override:
+
+   ```bash
+   cd /opt/controle-acesso-veiculos
+   sudo docker compose --project-name cav-hml -f docker-compose.production.yml up -d postgresql
+   ```
+
+3. Confirme `SHOW archive_mode;` igual a `off`, prontidão HTTP 200 e contagens das
+   tabelas principais iguais às anteriores.
+4. O volume `cav-hml_postgres-wal-spool` pode ser mantido até que os arquivos
+   restantes sejam enviados ou descartados conscientemente. Os objetos já enviados
+   permanecem sob a retenção do bucket.
+
+## Resposta aos alarmes
+
+| Alarme                    | Primeira ação                                                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Atraso de WAL > 1 h       | `sudo journalctl -u cav-wal-archive.service -n 20`; se houver arquivo inválido no spool, preserve uma cópia fora do volume, investigue a origem e só então remova |
+| Uploader silencioso       | `systemctl status cav-wal-archive.timer`; confira Docker, rede de saída e política da identidade da VM                                                          |
+| Disco > 80%               | Verifique `WalSpoolBytes`; se o spool cresce, trate o envio antes de liberar espaço; nunca apague segmentos não enviados                                       |
+| Base backup > 8 dias      | `sudo systemctl start cav-wal-basebackup.service` e confira a saída                                                                                             |
+
+Nunca desative o `archive_command` para "destravar" o banco sem registrar a
+decisão: segmentos não arquivados quebram a cadeia de recuperação.
