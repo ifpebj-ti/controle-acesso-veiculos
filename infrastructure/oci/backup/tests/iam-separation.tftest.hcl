@@ -72,3 +72,30 @@ run "rejects_an_unnamed_role" {
 
   expect_failures = [var.auditor_group_name]
 }
+
+run "alerts_on_wal_lag_uploader_silence_and_disk" {
+  command = plan
+
+  variables {
+    alarm_topic_ocid = "ocid1.onstopic.oc1.sa-saopaulo-1.fixture"
+  }
+
+  assert {
+    condition = (
+      length(oci_monitoring_alarm.wal) == 4 &&
+      oci_monitoring_alarm.wal["wal-archive-lag"].query == "WalArchiveLagSeconds[5m]{bucketName = \"controle-acesso-veiculos-backups\"}.max() > 3600" &&
+      oci_monitoring_alarm.wal["database-disk-usage"].query == "DataVolumeUsedPercent[5m]{bucketName = \"controle-acesso-veiculos-backups\"}.max() > 80" &&
+      oci_monitoring_alarm.wal["wal-uploader-silent"].severity == "CRITICAL"
+    )
+    error_message = "WAL archiving must alarm on one-hour lag, uploader silence and disk usage above 80%."
+  }
+}
+
+run "creates_no_wal_alarm_without_an_approved_topic" {
+  command = plan
+
+  assert {
+    condition     = length(oci_monitoring_alarm.wal) == 0
+    error_message = "WAL alarms require an approved Notifications topic."
+  }
+}
