@@ -1,0 +1,22 @@
+[Unit]
+Description=DAT weekly physical PostgreSQL base backup for PITR
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+StateDirectory=cav-wal-archive
+StateDirectoryMode=0700
+EnvironmentFile=/opt/cav-protected-backup/environment
+Environment=PATH=/opt/cav-protected-backup/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/python3 -I -B /opt/cav-protected-backup/wal_archive.py basebackup
+TimeoutStartSec=30min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/docker/volumes

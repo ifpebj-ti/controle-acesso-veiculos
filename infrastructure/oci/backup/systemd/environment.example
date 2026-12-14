@@ -1,2 +1,6 @@
 BACKUP_COMPOSE_PROJECT=cav-hml-example
 BACKUP_COMPARTMENT=ocid1.compartment.oc1..example
+# Optional for the WAL archive (Issue #312). Defaults: BACKUP_COMPOSE_PROJECT and
+# the protected bucket controle-acesso-veiculos-backups.
+# WAL_COMPOSE_PROJECT=cav-hml-example
+# WAL_BUCKET=controle-acesso-veiculos-backups
