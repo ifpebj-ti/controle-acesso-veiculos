@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -78,6 +79,14 @@ export function HistoryPage() {
   return (
     <div>
       <PageHeader
+        action={
+          <Link
+            className="ui-button ui-button--secondary"
+            to="/contingencia/transcricoes"
+          >
+            Consultar transcrições de contingência
+          </Link>
+        }
         description="Consulte os registros de entrada e saída de veículos, com possibilidade de filtros e detalhamento das informações."
         eyebrow="Operação da portaria"
         title="Histórico de acessos"
