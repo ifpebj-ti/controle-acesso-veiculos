@@ -46,6 +46,7 @@ ACME_SERVERS = {
     "production": "https://acme-v02.api.letsencrypt.org/directory",
     "staging": "https://acme-staging-v02.api.letsencrypt.org/directory",
 }
+DNS_PROPAGATION_WAIT = "120s"
 STAGING_ISSUER_MARKERS = ("staging", "fake", "(staging)", "pebble")
 DOMAIN_PATTERN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 OCID_PATTERN = re.compile(r"ocid1\.[a-z0-9]+\.[a-z0-9-]*\.[a-z0-9-]*\.[a-z0-9]+", re.IGNORECASE)
@@ -510,10 +511,11 @@ def lego_command(config: Config, force: bool) -> list[str]:
         "--key-type", config.key_type,
         "--renew-days", str(config.renew_days),
         "--no-random-sleep",
-        # The VCN resolver caches NODATA for the zone's SOA minimum (30 min), longer than the
-        # propagation timeout, so a lookup before the TXT is served poisons the check. Wait on
-        # the delegated zone's authoritative servers only: they have no cache and are what the CA queries.
-        "--dns.propagation.disable-rns",
+        # A fixed wait instead of lego's lookups. On the VM, the VCN resolver cached NODATA for the
+        # zone's SOA minimum (1800 s, not editable in OCI DNS), past the propagation timeout; and the
+        # CA's multi-perspective resolvers rejected the TXT right after the nearest authoritative
+        # node served it. Nobody queries the name early, so no negative answer gets cached.
+        "--dns.propagation.wait", DNS_PROPAGATION_WAIT,
         "--log.format", "text",
     ]
     if force:

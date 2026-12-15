@@ -136,6 +136,13 @@ preferida às 5.10.x, publicadas em sequência de correções entre 10 e 14/12/2
 
 - emite com `lego run --dns oraclecloud` e `OCI_AUTH_TYPE=instance_principal`,
   com estado separado por CA (`staging/` e `production/`);
+- espera 120 s fixos depois de criar o TXT (`--dns.propagation.wait`), sem
+  consultá-lo antes. A zona delegada tem SOA minimum de 1800 s, que a OCI não
+  permite alterar. Uma consulta antecipada fica gravada como "inexistente" no
+  resolvedor da VCN e nos resolvedores da CA por até 30 min. Depois de uma falha
+  de validação, aguarde 30 min antes de tentar de novo;
+- compara o serial público (hexadecimal) com o `serial-number` da API, que a OCI
+  devolve em decimal;
 - antes de importar, confere que a chave corresponde ao certificado, que o SAN é
   exatamente o domínio configurado, que a cadeia corresponde ao emissor e que a
   validade supera a da versão `CURRENT`;
