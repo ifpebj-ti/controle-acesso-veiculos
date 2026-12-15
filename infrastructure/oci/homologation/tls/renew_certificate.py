@@ -66,6 +66,18 @@ def normalize_serial(value: str) -> str:
     return value.replace(":", "").strip().upper().lstrip("0") or "0"
 
 
+def normalize_oci_serial(value: str) -> str:
+    """OCI Certificates returns serial-number as a decimal integer; openssl prints hex.
+
+    Octet notation (with ':' or spaces) or any hex letter is kept as hex; a plain
+    run of digits is the decimal form observed on the API and is converted.
+    """
+    text = value.strip()
+    if text.isdigit() and not any(separator in value for separator in (":", " ")):
+        return format(int(text), "X")
+    return normalize_serial(text.replace(" ", ""))
+
+
 def mask_ocid(value: str) -> str:
     return f"ocid1…{value[-6:]}" if value else ""
 
@@ -351,7 +363,7 @@ def list_versions(runner: Runner, certificate_ocid: str) -> list[OciVersion]:
                 number=int(item["version-number"]),
                 stages=tuple(item.get("stages") or ()),
                 not_after=_parse_iso(validity.get("time-of-validity-not-after")),
-                serial=normalize_serial(str(item.get("serial-number") or "")) if item.get("serial-number") else "",
+                serial=normalize_oci_serial(str(item["serial-number"])) if item.get("serial-number") else "",
             )
         )
     return sorted(versions, key=lambda version: version.number)

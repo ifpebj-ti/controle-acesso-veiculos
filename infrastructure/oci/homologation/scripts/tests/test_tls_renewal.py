@@ -197,6 +197,30 @@ class ImportPolicyTests(CertificateFixtures):
         return rc.Context(config=config, runner=runner, now=NOW, fetch_public=lambda domain: leaf_der,
                           sleep=lambda seconds: None, out=self.out.append)
 
+    def test_oci_decimal_serial_matches_public_hex(self) -> None:
+        # Regression: the OCI API returns serial-number in decimal (0x1A2B == 6699), so
+        # check always reported a different endpoint and rollback waited for a serial
+        # that could never match.
+        self.assertEqual(rc.normalize_oci_serial("6699"), "1A2B")
+        self.assertEqual(rc.normalize_oci_serial("1A:2B"), "1A2B")
+        self.assertEqual(rc.normalize_oci_serial("1a 2b"), "1A2B")
+        self.assertEqual(rc.normalize_oci_serial("461635811116424786185185891055299719546509"),
+                         "54CA02F33FBD27525D1445D646061E7468D")
+        config = make_config(self.root, "production")
+        runner = FakeRunner()
+        runner.version_answers = [version_list((1, ["CURRENT"], self.leaf_not_after.isoformat(), "6699"))]
+        rc.cmd_check(self.context(config, runner))
+        self.assertIn("serial igual ao CURRENT: sim", "\n".join(self.out))
+
+    def test_rollback_waits_for_decimal_serial_from_oci(self) -> None:
+        config = make_config(self.root, "production")
+        runner = FakeRunner()
+        runner.version_answers = [version_list(
+            (1, ["PREVIOUS"], self.leaf_not_after.isoformat(), "6699"),
+            (2, ["CURRENT", "LATEST"], self.leaf_not_after.isoformat(), "4660"))]
+        self.assertEqual(rc.cmd_rollback(self.context(config, runner), 1, None), rc.EXIT_OK)
+        self.assertIn("endpoint público apresenta a nova versão", "\n".join(self.out))
+
     def test_staging_import_into_listener_is_refused(self) -> None:
         config = make_config(self.root, "staging")
         self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
