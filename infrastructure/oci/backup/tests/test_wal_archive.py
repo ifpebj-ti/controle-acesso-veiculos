@@ -173,18 +173,56 @@ class MetricTests(SpoolTestCase):
         os.utime(path, (now - 1200, now - 1200))
         count, size, oldest = wal.spool_stats(self.spool, now)
         self.assertEqual((count, size), (1, SEGMENT_SIZE))
-        archiver = {"archived": 5, "failed": 0, "last_archived": now - 60, "last_failed": 0}
+        archiver = {"archived": 5, "failed": 0, "last_archived": now - 60, "last_failed": 0, "oldest_ready": 0}
         self.assertAlmostEqual(wal.archive_lag_seconds(oldest, archiver, now), 1200, delta=1)
 
-    def test_lag_reflects_postgres_archive_failures(self) -> None:
-        now = 10_000.0
-        archiver = {"archived": 5, "failed": 3, "last_archived": now - 4000, "last_failed": now - 30}
+    def test_repeated_failures_before_first_success_keep_growing(self) -> None:
+        # Regression: PostgreSQL bumps last_failed_time on every retry, so "now - last_failed"
+        # reported ~5 s after three hours of continuous failure and the 1 h alarm never fired.
+        start = 10_000.0
+        for elapsed in (60.0, 3600.0, 3 * 3600.0):
+            now = start + elapsed
+            archiver = {"archived": 0, "failed": int(elapsed // 60), "last_archived": 0,
+                        "last_failed": now - 5, "oldest_ready": start}
+            self.assertEqual(wal.archive_lag_seconds(0.0, archiver, now), elapsed)
+        self.assertGreater(wal.archive_lag_seconds(0.0, archiver, now), 3600)
+
+    def test_failures_after_previous_success_measure_pending_segment(self) -> None:
+        now = 100_000.0
+        archiver = {"archived": 5, "failed": 3, "last_archived": now - 9000,
+                    "last_failed": now - 30, "oldest_ready": now - 4000}
         self.assertEqual(wal.archive_lag_seconds(0.0, archiver, now), 4000)
+
+    def test_recovery_clears_lag(self) -> None:
+        now = 100_000.0
+        archiver = {"archived": 6, "failed": 180, "last_archived": now - 10,
+                    "last_failed": now - 300, "oldest_ready": 0}
+        self.assertEqual(wal.archive_lag_seconds(0.0, archiver, now), 0.0)
+
+    def test_stats_reset_does_not_hide_pending_wal(self) -> None:
+        now = 100_000.0
+        archiver = {"archived": 0, "failed": 0, "last_archived": 0, "last_failed": 0,
+                    "oldest_ready": now - 7200}
+        self.assertEqual(wal.archive_lag_seconds(0.0, archiver, now), 7200)
 
     def test_idle_database_has_no_lag(self) -> None:
         now = 10_000.0
-        archiver = {"archived": 5, "failed": 1, "last_archived": now - 9000, "last_failed": now - 9500}
+        archiver = {"archived": 5, "failed": 1, "last_archived": now - 9000,
+                    "last_failed": now - 9500, "oldest_ready": 0}
         self.assertEqual(wal.archive_lag_seconds(0.0, archiver, now), 0.0)
+
+    def test_read_archiver_parses_pending_segment_age(self) -> None:
+        fake = mock.Mock(stdout=b"7,2,1700000000,1700000100,1699999000\n")
+        with mock.patch.object(wal, "docker", return_value=fake):
+            archiver = wal.read_archiver("a" * 64)
+        self.assertEqual(archiver["oldest_ready"], 1699999000)
+        self.assertIn("pg_ls_archive_statusdir()", wal.ARCHIVER_SQL)
+
+    def test_read_archiver_rejects_old_shape(self) -> None:
+        fake = mock.Mock(stdout=b"7,2,1700000000,1700000100\n")
+        with mock.patch.object(wal, "docker", return_value=fake):
+            with self.assertRaises(wal.WalArchiveError):
+                wal.read_archiver("a" * 64)
 
     def test_metric_payload_shape(self) -> None:
         payload = wal.build_metrics("ocid1.compartment.oc1..ficticio", "bucket-ficticio", {"WalSpoolFiles": 2}, 0)

@@ -13,6 +13,15 @@ continua ativo e independente.
 | RPO  | até 1 hora (esperado: até 20 minutos sob escrita contínua) | `archive_timeout=900` + timer de envio a cada 5 minutos + alarme de 1 h   |
 | RTO  | até 4 horas                                                | base backup semanal + WAL no bucket + procedimento de restauração isolada |
 
+O valor de 20 minutos é uma estimativa derivada da configuração (`archive_timeout` + intervalo do timer), não uma medição. O exercício de 14/12/2026 mediu o RTO (18,2 s) em restauração isolada. O RPO real é acompanhado pela métrica `WalArchiveLagSeconds`.
+
+`WalArchiveLagSeconds` é a idade do WAL mais antigo que ainda não está no bucket. Ela considera o maior valor entre:
+
+- o segmento mais antigo com marcador `.ready` em `pg_wal/archive_status`, que é o caso em que o `archive_command` está falhando. Esse dado vem de `pg_ls_archive_statusdir()`;
+- o arquivo mais antigo no spool, que é o caso em que o envio ao bucket está falhando.
+
+A métrica não usa `last_failed_time`, porque o PostgreSQL atualiza esse campo a cada nova tentativa e mascararia uma falha contínua (#312). O valor continua crescendo depois de reiniciar o publicador ou o PostgreSQL e depois de `pg_stat_reset_shared('archiver')`. Ele volta a 0 quando o segmento é arquivado e enviado. Banco ocioso reporta 0.
+
 ## Componentes
 
 | Componente                                                                                     | Papel                                                                        |
