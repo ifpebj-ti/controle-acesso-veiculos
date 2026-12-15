@@ -5,6 +5,8 @@ services:
       Observability__OciApmEndpoint: ${OCI_APM_ENDPOINT:?Defina a URL HTTPS base do dominio OCI APM}
       Observability__OciApmIngestionKeyFile: /run/secrets/oci-apm-ingestion-key
       Observability__OciApmTraceSampleRatio: ${OCI_APM_TRACE_SAMPLE_RATIO:-0.05}
+      # The Always Free APM domain throttles OTLP metrics exported every 60 s (issue #500).
+      OTEL_METRIC_EXPORT_INTERVAL: ${OCI_APM_METRIC_EXPORT_INTERVAL_MS:-300000}
     secrets:
       - source: oci-apm-ingestion-key
         target: oci-apm-ingestion-key
