@@ -315,6 +315,9 @@ class WindowAndCommandTests(unittest.TestCase):
         self.assertIn(rc.ACME_SERVERS["staging"], args)
         self.assertIn("oraclecloud", args)
         self.assertNotIn("--renew-force", args)
+        # Regression: the VCN resolver cached NODATA past the propagation timeout on the VM.
+        self.assertIn("--dns.propagation.disable-rns", args)
+        self.assertNotIn("--dns.propagation.disable-ans", args)
         self.assertEqual(env["OCI_AUTH_TYPE"], "instance_principal")
         self.assertTrue(str(config.lego_state).endswith("staging"))
 

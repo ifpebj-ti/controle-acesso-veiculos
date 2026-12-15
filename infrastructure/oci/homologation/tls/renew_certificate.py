@@ -510,6 +510,10 @@ def lego_command(config: Config, force: bool) -> list[str]:
         "--key-type", config.key_type,
         "--renew-days", str(config.renew_days),
         "--no-random-sleep",
+        # The VCN resolver caches NODATA for the zone's SOA minimum (30 min), longer than the
+        # propagation timeout, so a lookup before the TXT is served poisons the check. Wait on
+        # the delegated zone's authoritative servers only: they have no cache and are what the CA queries.
+        "--dns.propagation.disable-rns",
         "--log.format", "text",
     ]
     if force:
