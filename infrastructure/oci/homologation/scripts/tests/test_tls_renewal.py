@@ -392,6 +392,9 @@ class InstallerContractTests(unittest.TestCase):
         for directive in ("NoNewPrivileges=true", "PrivateTmp=true", "ProtectSystem=strict",
                           "ReadWritePaths=/var/lib/cav-tls-renewal", "StateDirectoryMode=0700"):
             self.assertIn(directive, unit)
+        path_lines = [line for line in unit.splitlines() if line.startswith("Environment=PATH=")]
+        self.assertEqual(len(path_lines), 1, "systemd does not inherit the interactive PATH")
+        self.assertIn("/opt/cav-protected-backup/bin", path_lines[0].split("=", 2)[2].split(":"))
         timer = (TLS_DIR / "systemd" / "cav-tls-renewal.timer").read_text(encoding="utf-8")
         self.assertIn("RandomizedDelaySec=", timer)
 
