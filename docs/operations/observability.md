@@ -210,17 +210,35 @@ roteiro fictício e rótulo do serviço, sem identidade de usuário.
 
 | Sinal                       | Origem                                            | Onde consultar (OCI, compartimento da homologação)                 | Retenção             |
 | --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ | -------------------- |
-| CPU e memória da VM         | Oracle Cloud Agent (`oci_computeagent`)           | Monitoring e painel `cav-hml-sinais-operacionais`                  | 90 dias (Monitoring) |
+| CPU e memória da VM         | Oracle Cloud Agent (`oci_computeagent`)           | Monitoring e painel de sinais operacionais                         | 90 dias (Monitoring) |
 | Traces da API               | OTLP da v0.7.4 para o domínio APM Always Free     | APM › Trace Explorer; `SpanIngestions` (`oci_apm`)                 | 31 dias (APM)        |
 | Métricas HTTP e .NET da API | OTLP para o APM (`oracle_apm_monitoring`)         | Monitoring e painel                                                | 90 dias              |
 | Logs da aplicação           | publicador do #1006 (três rotas GET normalizadas) | Logging › `cav-hml-app-observability`; consulta `cav_hml_api_http` | 30 dias              |
 | Logs do WAF                 | log de serviço                                    | Logging › `cav-hml-security`                                       | 30 dias              |
 | Entrega de alertas          | Notifications (`oci_notification`)                | `DeliveredMessagesCount` por tópico                                | 90 dias              |
 
-O painel `cav-hml-sinais-operacionais`, no grupo `cav-hml-observabilidade`,
-reúne essas fontes. Ele está no OCI Console Dashboards, é acessível somente por
-IAM e não tem URL pública. O painel e as consultas não exibem corpo de
-requisição, query string, token nem identidade de usuário.
+O painel **DAT homologação - sinais operacionais** reúne essas fontes. Ele fica em
+Observability & Management › Management Dashboards, no compartimento da
+homologação, é acessível somente por IAM e não tem URL pública. Ele tem 16 gráficos
+consultados por MQL no Monitoring, em quatro linhas:
+
+1. entrada pública: requisições, erros 5xx e 4xx, tempo de resposta e backends
+   sem saúde no Load Balancer;
+2. WAF e API: requisições avaliadas pelo WAF, latência HTTP, exceções e memória
+   do processo .NET;
+3. VM e banco: CPU e memória da VM, uso do volume do PostgreSQL e atraso do
+   arquivamento WAL;
+4. continuidade: heartbeat do publicador WAL, idade do backup-base e spans
+   ingeridos pelo APM.
+
+A definição versionada está em
+[`management-dashboard.json`](../../infrastructure/oci/homologation/observability/management-dashboard.json),
+com identificadores substituídos por marcadores `TMP_*`. Para recriar o painel,
+substitua `TMP_compartment_id` e os demais marcadores por identificadores novos
+no formato OCID e use `oci management-dashboard dashboard import`, ou use a
+importação do Console, que solicita o compartimento. Os logs continuam na
+consulta salva `cav_hml_api_http` do Logging. O painel e as consultas não exibem
+corpo de requisição, query string, token nem identidade de usuário.
 
 ### Alertas
 
