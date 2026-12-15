@@ -242,11 +242,13 @@ oci monitoring alarm create --compartment-id <compartimento> \
 oci monitoring alarm create --compartment-id <compartimento> \
   --display-name cav-hml-tls-renewal-failure \
   --metric-compartment-id <compartimento> --namespace cav_tls \
-  --query-text 'renewal_failure[1d].max() > 0' --severity CRITICAL \
+  --query-text 'renewal_failure[1h].max() > 0' --severity CRITICAL \
   --destinations '["<topico-de-observabilidade>"]' --is-enabled true
 ```
 
-Com renovação aos 30 dias e alarme aos 20, sobram 10 dias de tentativas
+A janela de 1 h faz o alarme de falha disparar uma vez por execução com erro e
+voltar a OK sozinho; com 1 dia, ele permaneceria ativo depois de uma execução
+bem-sucedida. Com renovação aos 30 dias e alarme aos 20, sobram 10 dias de tentativas
 automáticas antes do alerta e 13 dias até a janela de sete dias da contingência.
 
 ### Contingência manual
