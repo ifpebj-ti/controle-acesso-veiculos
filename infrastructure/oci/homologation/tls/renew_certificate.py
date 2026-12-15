@@ -46,6 +46,16 @@ ACME_SERVERS = {
     "production": "https://acme-v02.api.letsencrypt.org/directory",
     "staging": "https://acme-staging-v02.api.letsencrypt.org/directory",
 }
+DNS_PROPAGATION_WAIT = "120s"
+# lego --key-type -> OCI Certificates key-algorithm. OCI refuses a new version whose algorithm
+# differs from the certificate's ("new key algorithm does not match the existing key algorithm").
+OCI_KEY_ALGORITHMS = {
+    "RSA2048": "RSA2048",
+    "RSA3072": "RSA3072",
+    "RSA4096": "RSA4096",
+    "EC256": "ECDSA_P256",
+    "EC384": "ECDSA_P384",
+}
 STAGING_ISSUER_MARKERS = ("staging", "fake", "(staging)", "pebble")
 DOMAIN_PATTERN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 OCID_PATTERN = re.compile(r"ocid1\.[a-z0-9]+\.[a-z0-9-]*\.[a-z0-9-]*\.[a-z0-9]+", re.IGNORECASE)
@@ -64,6 +74,18 @@ class RenewalError(Exception):
 
 def normalize_serial(value: str) -> str:
     return value.replace(":", "").strip().upper().lstrip("0") or "0"
+
+
+def normalize_oci_serial(value: str) -> str:
+    """OCI Certificates returns serial-number as a decimal integer; openssl prints hex.
+
+    Octet notation (with ':' or spaces) or any hex letter is kept as hex; a plain
+    run of digits is the decimal form observed on the API and is converted.
+    """
+    text = value.strip()
+    if text.isdigit() and not any(separator in value for separator in (":", " ")):
+        return format(int(text), "X")
+    return normalize_serial(text.replace(" ", ""))
 
 
 def mask_ocid(value: str) -> str:
@@ -351,10 +373,29 @@ def list_versions(runner: Runner, certificate_ocid: str) -> list[OciVersion]:
                 number=int(item["version-number"]),
                 stages=tuple(item.get("stages") or ()),
                 not_after=_parse_iso(validity.get("time-of-validity-not-after")),
-                serial=normalize_serial(str(item.get("serial-number") or "")) if item.get("serial-number") else "",
+                serial=normalize_oci_serial(str(item["serial-number"])) if item.get("serial-number") else "",
             )
         )
     return sorted(versions, key=lambda version: version.number)
+
+
+def target_key_algorithm(runner: Runner, certificate_ocid: str) -> str:
+    output = checked(
+        runner,
+        oci_args("certs-mgmt", "certificate", "get", "--certificate-id", certificate_ocid),
+        "Consulta do certificado de destino",
+    )
+    return str((json.loads(output or "{}").get("data") or {}).get("key-algorithm") or "")
+
+
+def enforce_key_algorithm(config: Config, target_algorithm: str) -> None:
+    expected = OCI_KEY_ALGORITHMS[config.key_type]
+    if target_algorithm and target_algorithm != expected:
+        raise RenewalError(
+            f"CAV_TLS_KEY_TYPE={config.key_type} gera {expected}, mas o certificado de destino usa "
+            f"{target_algorithm}; ajuste CAV_TLS_KEY_TYPE e emita de novo.",
+            EXIT_VALIDATION,
+        )
 
 
 def current_version(versions: list[OciVersion]) -> OciVersion:
@@ -498,6 +539,11 @@ def lego_command(config: Config, force: bool) -> list[str]:
         "--key-type", config.key_type,
         "--renew-days", str(config.renew_days),
         "--no-random-sleep",
+        # A fixed wait instead of lego's lookups. On the VM, the VCN resolver cached NODATA for the
+        # zone's SOA minimum (1800 s, not editable in OCI DNS), past the propagation timeout; and the
+        # CA's multi-perspective resolvers rejected the TXT right after the nearest authoritative
+        # node served it. Nobody queries the name early, so no negative answer gets cached.
+        "--dns.propagation.wait", DNS_PROPAGATION_WAIT,
         "--log.format", "text",
     ]
     if force:
@@ -543,6 +589,7 @@ def cmd_import(ctx: Context, target_ocid: str | None) -> int:
     bundle = issued_bundle(config)
     if not bundle.is_file():
         raise RenewalError("Nenhum certificado emitido pelo lego para importar.", EXIT_VALIDATION)
+    enforce_key_algorithm(config, target_key_algorithm(ctx.runner, target))
     versions = list_versions(ctx.runner, target)
     current = current_version(versions)
     workdir = Path(tempfile.mkdtemp(prefix="cav-tls-import-"))
@@ -558,14 +605,31 @@ def cmd_import(ctx: Context, target_ocid: str | None) -> int:
         checked(ctx.runner, import_command(payload), "Importação no OCI Certificates", timeout=900)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
-    new_versions = list_versions(ctx.runner, target)
-    new_current = current_version(new_versions)
+    new_current = wait_for_imported_version(ctx, target, current.number)
     ctx.out(f"versão anterior: {current.number}; nova versão CURRENT: {new_current.number}; vence em {leaf.not_after:%Y-%m-%d}")
     ctx.out(f"rollback: renew_certificate.py rollback --to-version {current.number}")
     if target == config.certificate_ocid:
         publish_metric(ctx.runner, config, "days_remaining", leaf.days_left(ctx.now), ctx.now)
         return wait_for_public_serial(ctx, leaf.serial)
     return EXIT_OK
+
+
+def wait_for_imported_version(ctx: Context, target: str, previous: int) -> OciVersion:
+    """OCI validates an imported version asynchronously; a rejected chain ends as FAILED."""
+    waited = 0
+    while True:
+        versions = list_versions(ctx.runner, target)
+        latest = max(versions, key=lambda version: version.number)
+        if latest.number > previous and "FAILED" in latest.stages:
+            raise RenewalError(
+                f"A OCI recusou a versão {latest.number} importada; a versão {previous} continua CURRENT.", EXIT_EXTERNAL
+            )
+        if latest.number > previous and "CURRENT" in latest.stages:
+            return latest
+        if waited >= ctx.config.activation_timeout:
+            raise RenewalError("A versão importada não se tornou CURRENT no prazo.", EXIT_EXTERNAL)
+        ctx.sleep(15)
+        waited += 15
 
 
 def wait_for_public_serial(ctx: Context, serial: str) -> int:

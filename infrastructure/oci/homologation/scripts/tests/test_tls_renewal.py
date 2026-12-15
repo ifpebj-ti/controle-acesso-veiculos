@@ -67,6 +67,7 @@ class FakeRunner(rc.Runner):
         self.fail_prefix: tuple[str, ...] | None = None
         self.payload_seen: dict | None = None
         self.payload_path: Path | None = None
+        self.key_algorithm = "RSA2048"
 
     def run(self, args, env=None, timeout=600):
         self.calls.append((list(args), env))
@@ -74,6 +75,8 @@ class FakeRunner(rc.Runner):
             return subprocess.run([OPENSSL, *args[1:]], capture_output=True, text=True, check=False)
         if self.fail_prefix and tuple(args[: len(self.fail_prefix)]) == self.fail_prefix:
             return subprocess.CompletedProcess(args, 1, "", f"ServiceError {LISTENER} operador@exemplo.invalid")
+        if args[:4] == ["oci", "certs-mgmt", "certificate", "get"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"key-algorithm": self.key_algorithm}}), "")
         if args[:4] == ["oci", "certs-mgmt", "certificate-version", "list"]:
             return subprocess.CompletedProcess(args, 0, self.version_answers.pop(0), "")
         if "update-certificate-by-importing-config-details" in args:
@@ -197,6 +200,30 @@ class ImportPolicyTests(CertificateFixtures):
         return rc.Context(config=config, runner=runner, now=NOW, fetch_public=lambda domain: leaf_der,
                           sleep=lambda seconds: None, out=self.out.append)
 
+    def test_oci_decimal_serial_matches_public_hex(self) -> None:
+        # Regression: the OCI API returns serial-number in decimal (0x1A2B == 6699), so
+        # check always reported a different endpoint and rollback waited for a serial
+        # that could never match.
+        self.assertEqual(rc.normalize_oci_serial("6699"), "1A2B")
+        self.assertEqual(rc.normalize_oci_serial("1A:2B"), "1A2B")
+        self.assertEqual(rc.normalize_oci_serial("1a 2b"), "1A2B")
+        self.assertEqual(rc.normalize_oci_serial("461635811116424786185185891055299719546509"),
+                         "54CA02F33FBD27525D1445D646061E7468D")
+        config = make_config(self.root, "production")
+        runner = FakeRunner()
+        runner.version_answers = [version_list((1, ["CURRENT"], self.leaf_not_after.isoformat(), "6699"))]
+        rc.cmd_check(self.context(config, runner))
+        self.assertIn("serial igual ao CURRENT: sim", "\n".join(self.out))
+
+    def test_rollback_waits_for_decimal_serial_from_oci(self) -> None:
+        config = make_config(self.root, "production")
+        runner = FakeRunner()
+        runner.version_answers = [version_list(
+            (1, ["PREVIOUS"], self.leaf_not_after.isoformat(), "6699"),
+            (2, ["CURRENT", "LATEST"], self.leaf_not_after.isoformat(), "4660"))]
+        self.assertEqual(rc.cmd_rollback(self.context(config, runner), 1, None), rc.EXIT_OK)
+        self.assertIn("endpoint público apresenta a nova versão", "\n".join(self.out))
+
     def test_staging_import_into_listener_is_refused(self) -> None:
         config = make_config(self.root, "staging")
         self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
@@ -255,6 +282,48 @@ class ImportPolicyTests(CertificateFixtures):
         self.assertEqual(len(runner.commands("oci monitoring metric-data post")), 1)
 
 
+    def test_import_rejected_by_oci_fails_instead_of_reporting_success(self) -> None:
+        # Regression: on the VM, OCI marked the imported version FAILED (untrusted staging chain)
+        # and the script still printed success with the old version as CURRENT.
+        config = make_config(self.root, "staging")
+        self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
+        runner = FakeRunner()
+        runner.version_answers = [
+            version_list((1, ["CURRENT", "LATEST"], "2026-01-24T00:00:00+00:00", "03:99")),
+            version_list((1, ["CURRENT"], "2026-01-24T00:00:00+00:00", "03:99"),
+                         (2, ["LATEST", "FAILED"], self.leaf_not_after.isoformat(), "1A:2B")),
+        ]
+        with self.assertRaises(rc.RenewalError) as caught:
+            rc.cmd_import(self.context(config, runner), LAB)
+        self.assertEqual(caught.exception.code, rc.EXIT_EXTERNAL)
+
+    def test_import_refuses_key_algorithm_different_from_target(self) -> None:
+        # Regression: the listener certificate is ECDSA_P256 and an RSA2048 issuance was
+        # rejected by OCI only after the import, as a FAILED version.
+        config = make_config(self.root, "production")
+        self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
+        runner = FakeRunner()
+        runner.key_algorithm = "ECDSA_P256"
+        with self.assertRaises(rc.RenewalError) as caught:
+            rc.cmd_import(self.context(config, runner), None)
+        self.assertEqual(caught.exception.code, rc.EXIT_VALIDATION)
+        self.assertIn("ECDSA_P256", str(caught.exception))
+        self.assertEqual(runner.commands("oci certs-mgmt certificate update"), [])
+
+    def test_import_waits_while_new_version_is_pending(self) -> None:
+        config = make_config(self.root, "production")
+        self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
+        runner = FakeRunner()
+        runner.version_answers = [
+            version_list((1, ["CURRENT"], "2027-01-24T00:00:00+00:00", "03:99")),
+            version_list((1, ["CURRENT"], "2027-01-24T00:00:00+00:00", "03:99"),
+                         (2, ["PENDING", "LATEST"], self.leaf_not_after.isoformat(), "1A:2B")),
+            version_list((1, ["PREVIOUS"], "2027-01-24T00:00:00+00:00", "03:99"),
+                         (2, ["CURRENT", "LATEST"], self.leaf_not_after.isoformat(), "1A:2B")),
+        ]
+        self.assertEqual(rc.cmd_import(self.context(config, runner), None), rc.EXIT_OK)
+        self.assertIn("nova versão CURRENT: 2", "\n".join(self.out))
+
 class WindowAndCommandTests(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp(prefix="cav-tls-window-"))
@@ -291,6 +360,8 @@ class WindowAndCommandTests(unittest.TestCase):
         self.assertIn(rc.ACME_SERVERS["staging"], args)
         self.assertIn("oraclecloud", args)
         self.assertNotIn("--renew-force", args)
+        # Regression: early TXT lookups cached NODATA (VCN resolver and CA) during the VM rehearsal.
+        self.assertEqual(args[args.index("--dns.propagation.wait") + 1], "120s")
         self.assertEqual(env["OCI_AUTH_TYPE"], "instance_principal")
         self.assertTrue(str(config.lego_state).endswith("staging"))
 

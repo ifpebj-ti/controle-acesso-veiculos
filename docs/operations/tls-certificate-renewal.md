@@ -136,6 +136,18 @@ preferida às 5.10.x, publicadas em sequência de correções entre 10 e 14/12/2
 
 - emite com `lego run --dns oraclecloud` e `OCI_AUTH_TYPE=instance_principal`,
   com estado separado por CA (`staging/` e `production/`);
+- espera 120 s fixos depois de criar o TXT (`--dns.propagation.wait`), sem
+  consultá-lo antes. A zona delegada tem SOA minimum de 1800 s, que a OCI não
+  permite alterar. Uma consulta antecipada fica gravada como "inexistente" no
+  resolvedor da VCN e nos resolvedores da CA por até 30 min. Depois de uma falha
+  de validação, aguarde 30 min antes de tentar de novo;
+- compara o serial público (hexadecimal) com o `serial-number` da API, que a OCI
+  devolve em decimal;
+- antes de importar, confere se o algoritmo da chave (`CAV_TLS_KEY_TYPE`) é o
+  mesmo do certificado de destino, porque a OCI recusa uma versão com algoritmo
+  ou usos de chave diferentes. O certificado da homologação usa ECDSA P-256
+  (`EC256`). Depois de importar, aguarda a OCI validar a versão e falha se ela
+  terminar como `FAILED`;
 - antes de importar, confere que a chave corresponde ao certificado, que o SAN é
   exatamente o domínio configurado, que a cadeia corresponde ao emissor e que a
   validade supera a da versão `CURRENT`;
@@ -230,11 +242,13 @@ oci monitoring alarm create --compartment-id <compartimento> \
 oci monitoring alarm create --compartment-id <compartimento> \
   --display-name cav-hml-tls-renewal-failure \
   --metric-compartment-id <compartimento> --namespace cav_tls \
-  --query-text 'renewal_failure[1d].max() > 0' --severity CRITICAL \
+  --query-text 'renewal_failure[1h].max() > 0' --severity CRITICAL \
   --destinations '["<topico-de-observabilidade>"]' --is-enabled true
 ```
 
-Com renovação aos 30 dias e alarme aos 20, sobram 10 dias de tentativas
+A janela de 1 h faz o alarme de falha disparar uma vez por execução com erro e
+voltar a OK sozinho; com 1 dia, ele permaneceria ativo depois de uma execução
+bem-sucedida. Com renovação aos 30 dias e alarme aos 20, sobram 10 dias de tentativas
 automáticas antes do alerta e 13 dias até a janela de sete dias da contingência.
 
 ### Contingência manual

@@ -10,7 +10,8 @@ CAV_TLS_CERTIFICATE_OCID=<ocid-do-certificado-do-listener>
 # Compartment of the delegated DNS zone and of the custom metrics.
 CAV_TLS_COMPARTMENT_OCID=<ocid-do-compartimento-da-homologacao>
 CAV_TLS_RENEW_DAYS=30
-CAV_TLS_KEY_TYPE=RSA2048
+# Must match the listener certificate's key algorithm (OCI refuses a different one); the homologation uses ECDSA P-256.
+CAV_TLS_KEY_TYPE=EC256
 # false keeps issuance and import as separate, reviewed steps.
 CAV_TLS_AUTO_IMPORT=false
 CAV_TLS_PUBLISH_METRIC=true
