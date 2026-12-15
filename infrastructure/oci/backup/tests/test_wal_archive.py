@@ -11,9 +11,9 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from contextlib import redirect_stderr
 from pathlib import Path
-from unittest import mock
 
 SUBJECT = Path(__file__).resolve().parents[1] / "wal_archive.py"
 _spec = importlib.util.spec_from_file_location("wal_archive", SUBJECT)
@@ -212,15 +212,15 @@ class MetricTests(SpoolTestCase):
         self.assertEqual(wal.archive_lag_seconds(0.0, archiver, now), 0.0)
 
     def test_read_archiver_parses_pending_segment_age(self) -> None:
-        fake = mock.Mock(stdout=b"7,2,1700000000,1700000100,1699999000\n")
-        with mock.patch.object(wal, "docker", return_value=fake):
+        fake = unittest.mock.Mock(stdout=b"7,2,1700000000,1700000100,1699999000\n")
+        with unittest.mock.patch.object(wal, "docker", return_value=fake):
             archiver = wal.read_archiver("a" * 64)
         self.assertEqual(archiver["oldest_ready"], 1699999000)
         self.assertIn("pg_ls_archive_statusdir()", wal.ARCHIVER_SQL)
 
     def test_read_archiver_rejects_old_shape(self) -> None:
-        fake = mock.Mock(stdout=b"7,2,1700000000,1700000100\n")
-        with mock.patch.object(wal, "docker", return_value=fake):
+        fake = unittest.mock.Mock(stdout=b"7,2,1700000000,1700000100\n")
+        with unittest.mock.patch.object(wal, "docker", return_value=fake):
             with self.assertRaises(wal.WalArchiveError):
                 wal.read_archiver("a" * 64)
 
@@ -274,22 +274,22 @@ class ConfigTests(unittest.TestCase):
 
     def test_cli_failure_does_not_leak_cli_output(self) -> None:
         secret_like = "ocid1.instance.oc1..SENTINELA opc-request-id: SENTINELA"
-        fake = mock.Mock(returncode=1, stdout="", stderr=secret_like)
+        fake = unittest.mock.Mock(returncode=1, stdout="", stderr=secret_like)
         client = wal.OciCli("bucket-ficticio")
-        with mock.patch.object(wal.subprocess, "run", return_value=fake):
+        with unittest.mock.patch.object(wal.subprocess, "run", return_value=fake):
             with self.assertRaises(wal.WalArchiveError) as raised:
                 client.head("wal/00000001/x")
         self.assertNotIn("SENTINELA", str(raised.exception))
 
     def test_cli_412_is_reported_as_existing_object(self) -> None:
-        fake = mock.Mock(returncode=1, stdout="", stderr='{"code": "IfNoneMatchFailed", "status": 412}')
-        with mock.patch.object(wal.subprocess, "run", return_value=fake):
+        fake = unittest.mock.Mock(returncode=1, stdout="", stderr='{"code": "IfNoneMatchFailed", "status": 412}')
+        with unittest.mock.patch.object(wal.subprocess, "run", return_value=fake):
             with self.assertRaises(wal.ObjectAlreadyExists):
                 wal.OciCli("bucket-ficticio").put("wal/x", Path(__file__), "0" * 64)
 
     def test_cli_always_uses_instance_principal(self) -> None:
-        fake = mock.Mock(returncode=0, stdout="{}", stderr="")
-        with mock.patch.object(wal.subprocess, "run", return_value=fake) as run:
+        fake = unittest.mock.Mock(returncode=0, stdout="{}", stderr="")
+        with unittest.mock.patch.object(wal.subprocess, "run", return_value=fake) as run:
             wal.OciCli("bucket-ficticio").head("wal/x")
         command = run.call_args.args[0]
         self.assertIn("--auth", command)
@@ -297,7 +297,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_main_prints_sanitized_error(self) -> None:
         stderr = io.StringIO()
-        with redirect_stderr(stderr), mock.patch.dict(os.environ, {"BACKUP_COMPARTMENT": "invalido"}, clear=True):
+        with redirect_stderr(stderr), unittest.mock.patch.dict(os.environ, {"BACKUP_COMPARTMENT": "invalido"}, clear=True):
             self.assertEqual(wal.main(["upload"]), 1)
         self.assertIn("Configuração", stderr.getvalue())
 

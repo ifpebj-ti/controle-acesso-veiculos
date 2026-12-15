@@ -728,8 +728,11 @@ def main(argv: list[str] | None = None) -> int:
         if error.code in (EXIT_EXTERNAL, EXIT_VALIDATION) and "ctx" in locals():
             try:
                 publish_metric(ctx.runner, ctx.config, "renewal_failure", 1, ctx.now)
-            except RenewalError:
-                pass
+            except RenewalError as metric_error:
+                print(
+                    f"aviso: métrica renewal_failure não publicada: {sanitize(str(metric_error))}",
+                    file=sys.stderr,
+                )
         return error.code
 
 
