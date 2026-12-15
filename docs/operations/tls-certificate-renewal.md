@@ -143,6 +143,11 @@ preferida às 5.10.x, publicadas em sequência de correções entre 10 e 14/12/2
   de validação, aguarde 30 min antes de tentar de novo;
 - compara o serial público (hexadecimal) com o `serial-number` da API, que a OCI
   devolve em decimal;
+- antes de importar, confere se o algoritmo da chave (`CAV_TLS_KEY_TYPE`) é o
+  mesmo do certificado de destino, porque a OCI recusa uma versão com algoritmo
+  ou usos de chave diferentes. O certificado da homologação usa ECDSA P-256
+  (`EC256`). Depois de importar, aguarda a OCI validar a versão e falha se ela
+  terminar como `FAILED`;
 - antes de importar, confere que a chave corresponde ao certificado, que o SAN é
   exatamente o domínio configurado, que a cadeia corresponde ao emissor e que a
   validade supera a da versão `CURRENT`;

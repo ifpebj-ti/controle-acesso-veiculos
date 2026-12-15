@@ -47,6 +47,15 @@ ACME_SERVERS = {
     "staging": "https://acme-staging-v02.api.letsencrypt.org/directory",
 }
 DNS_PROPAGATION_WAIT = "120s"
+# lego --key-type -> OCI Certificates key-algorithm. OCI refuses a new version whose algorithm
+# differs from the certificate's ("new key algorithm does not match the existing key algorithm").
+OCI_KEY_ALGORITHMS = {
+    "RSA2048": "RSA2048",
+    "RSA3072": "RSA3072",
+    "RSA4096": "RSA4096",
+    "EC256": "ECDSA_P256",
+    "EC384": "ECDSA_P384",
+}
 STAGING_ISSUER_MARKERS = ("staging", "fake", "(staging)", "pebble")
 DOMAIN_PATTERN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 OCID_PATTERN = re.compile(r"ocid1\.[a-z0-9]+\.[a-z0-9-]*\.[a-z0-9-]*\.[a-z0-9]+", re.IGNORECASE)
@@ -370,6 +379,25 @@ def list_versions(runner: Runner, certificate_ocid: str) -> list[OciVersion]:
     return sorted(versions, key=lambda version: version.number)
 
 
+def target_key_algorithm(runner: Runner, certificate_ocid: str) -> str:
+    output = checked(
+        runner,
+        oci_args("certs-mgmt", "certificate", "get", "--certificate-id", certificate_ocid),
+        "Consulta do certificado de destino",
+    )
+    return str((json.loads(output or "{}").get("data") or {}).get("key-algorithm") or "")
+
+
+def enforce_key_algorithm(config: Config, target_algorithm: str) -> None:
+    expected = OCI_KEY_ALGORITHMS[config.key_type]
+    if target_algorithm and target_algorithm != expected:
+        raise RenewalError(
+            f"CAV_TLS_KEY_TYPE={config.key_type} gera {expected}, mas o certificado de destino usa "
+            f"{target_algorithm}; ajuste CAV_TLS_KEY_TYPE e emita de novo.",
+            EXIT_VALIDATION,
+        )
+
+
 def current_version(versions: list[OciVersion]) -> OciVersion:
     for version in versions:
         if "CURRENT" in version.stages:
@@ -561,6 +589,7 @@ def cmd_import(ctx: Context, target_ocid: str | None) -> int:
     bundle = issued_bundle(config)
     if not bundle.is_file():
         raise RenewalError("Nenhum certificado emitido pelo lego para importar.", EXIT_VALIDATION)
+    enforce_key_algorithm(config, target_key_algorithm(ctx.runner, target))
     versions = list_versions(ctx.runner, target)
     current = current_version(versions)
     workdir = Path(tempfile.mkdtemp(prefix="cav-tls-import-"))
@@ -576,14 +605,31 @@ def cmd_import(ctx: Context, target_ocid: str | None) -> int:
         checked(ctx.runner, import_command(payload), "Importação no OCI Certificates", timeout=900)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
-    new_versions = list_versions(ctx.runner, target)
-    new_current = current_version(new_versions)
+    new_current = wait_for_imported_version(ctx, target, current.number)
     ctx.out(f"versão anterior: {current.number}; nova versão CURRENT: {new_current.number}; vence em {leaf.not_after:%Y-%m-%d}")
     ctx.out(f"rollback: renew_certificate.py rollback --to-version {current.number}")
     if target == config.certificate_ocid:
         publish_metric(ctx.runner, config, "days_remaining", leaf.days_left(ctx.now), ctx.now)
         return wait_for_public_serial(ctx, leaf.serial)
     return EXIT_OK
+
+
+def wait_for_imported_version(ctx: Context, target: str, previous: int) -> OciVersion:
+    """OCI validates an imported version asynchronously; a rejected chain ends as FAILED."""
+    waited = 0
+    while True:
+        versions = list_versions(ctx.runner, target)
+        latest = max(versions, key=lambda version: version.number)
+        if latest.number > previous and "FAILED" in latest.stages:
+            raise RenewalError(
+                f"A OCI recusou a versão {latest.number} importada; a versão {previous} continua CURRENT.", EXIT_EXTERNAL
+            )
+        if latest.number > previous and "CURRENT" in latest.stages:
+            return latest
+        if waited >= ctx.config.activation_timeout:
+            raise RenewalError("A versão importada não se tornou CURRENT no prazo.", EXIT_EXTERNAL)
+        ctx.sleep(15)
+        waited += 15
 
 
 def wait_for_public_serial(ctx: Context, serial: str) -> int:

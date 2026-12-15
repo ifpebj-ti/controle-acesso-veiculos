@@ -67,6 +67,7 @@ class FakeRunner(rc.Runner):
         self.fail_prefix: tuple[str, ...] | None = None
         self.payload_seen: dict | None = None
         self.payload_path: Path | None = None
+        self.key_algorithm = "RSA2048"
 
     def run(self, args, env=None, timeout=600):
         self.calls.append((list(args), env))
@@ -74,6 +75,8 @@ class FakeRunner(rc.Runner):
             return subprocess.run([OPENSSL, *args[1:]], capture_output=True, text=True, check=False)
         if self.fail_prefix and tuple(args[: len(self.fail_prefix)]) == self.fail_prefix:
             return subprocess.CompletedProcess(args, 1, "", f"ServiceError {LISTENER} operador@exemplo.invalid")
+        if args[:4] == ["oci", "certs-mgmt", "certificate", "get"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"key-algorithm": self.key_algorithm}}), "")
         if args[:4] == ["oci", "certs-mgmt", "certificate-version", "list"]:
             return subprocess.CompletedProcess(args, 0, self.version_answers.pop(0), "")
         if "update-certificate-by-importing-config-details" in args:
@@ -278,6 +281,48 @@ class ImportPolicyTests(CertificateFixtures):
         self.assertTrue(any("nova versão" in line for line in self.out))
         self.assertEqual(len(runner.commands("oci monitoring metric-data post")), 1)
 
+
+    def test_import_rejected_by_oci_fails_instead_of_reporting_success(self) -> None:
+        # Regression: on the VM, OCI marked the imported version FAILED (untrusted staging chain)
+        # and the script still printed success with the old version as CURRENT.
+        config = make_config(self.root, "staging")
+        self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
+        runner = FakeRunner()
+        runner.version_answers = [
+            version_list((1, ["CURRENT", "LATEST"], "2026-01-24T00:00:00+00:00", "03:99")),
+            version_list((1, ["CURRENT"], "2026-01-24T00:00:00+00:00", "03:99"),
+                         (2, ["LATEST", "FAILED"], self.leaf_not_after.isoformat(), "1A:2B")),
+        ]
+        with self.assertRaises(rc.RenewalError) as caught:
+            rc.cmd_import(self.context(config, runner), LAB)
+        self.assertEqual(caught.exception.code, rc.EXIT_EXTERNAL)
+
+    def test_import_refuses_key_algorithm_different_from_target(self) -> None:
+        # Regression: the listener certificate is ECDSA_P256 and an RSA2048 issuance was
+        # rejected by OCI only after the import, as a FAILED version.
+        config = make_config(self.root, "production")
+        self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
+        runner = FakeRunner()
+        runner.key_algorithm = "ECDSA_P256"
+        with self.assertRaises(rc.RenewalError) as caught:
+            rc.cmd_import(self.context(config, runner), None)
+        self.assertEqual(caught.exception.code, rc.EXIT_VALIDATION)
+        self.assertIn("ECDSA_P256", str(caught.exception))
+        self.assertEqual(runner.commands("oci certs-mgmt certificate update"), [])
+
+    def test_import_waits_while_new_version_is_pending(self) -> None:
+        config = make_config(self.root, "production")
+        self.stage_issued(self.root, config, self.leaf, self.ca, self.leaf_key)
+        runner = FakeRunner()
+        runner.version_answers = [
+            version_list((1, ["CURRENT"], "2027-01-24T00:00:00+00:00", "03:99")),
+            version_list((1, ["CURRENT"], "2027-01-24T00:00:00+00:00", "03:99"),
+                         (2, ["PENDING", "LATEST"], self.leaf_not_after.isoformat(), "1A:2B")),
+            version_list((1, ["PREVIOUS"], "2027-01-24T00:00:00+00:00", "03:99"),
+                         (2, ["CURRENT", "LATEST"], self.leaf_not_after.isoformat(), "1A:2B")),
+        ]
+        self.assertEqual(rc.cmd_import(self.context(config, runner), None), rc.EXIT_OK)
+        self.assertIn("nova versão CURRENT: 2", "\n".join(self.out))
 
 class WindowAndCommandTests(unittest.TestCase):
     def setUp(self) -> None:
