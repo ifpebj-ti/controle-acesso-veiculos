@@ -50,7 +50,12 @@ STATE_FILE = "wal-archive-state.json"
 ARCHIVER_SQL = (
     "select archived_count, failed_count,"
     " coalesce(extract(epoch from last_archived_time), 0)::bigint,"
-    " coalesce(extract(epoch from last_failed_time), 0)::bigint"
+    " coalesce(extract(epoch from last_failed_time), 0)::bigint,"
+    # Oldest segment still waiting for archive_command: its .ready marker is created when the
+    # segment completes and only becomes .done after a successful archive. Unlike last_failed_time,
+    # it does not move on every retry and survives uploader restarts and pg_stat_reset_shared().
+    " coalesce((select extract(epoch from min(modification))::bigint"
+    " from pg_ls_archive_statusdir() where name like '%.ready'), 0)"
     " from pg_stat_archiver"
 )
 
@@ -246,12 +251,14 @@ def spool_stats(spool: Path, now: float) -> tuple[int, int, float]:
 
 
 def archive_lag_seconds(spool_oldest_age: float, archiver: dict, now: float) -> float:
-    """Worst of: oldest file waiting in the spool, or time since PostgreSQL last archived while failing."""
-    failing = archiver["last_failed"] > archiver["last_archived"]
-    archiver_lag = (now - archiver["last_archived"]) if failing and archiver["last_archived"] else 0.0
-    if failing and not archiver["last_archived"]:
-        archiver_lag = now - archiver["last_failed"]
-    return max(spool_oldest_age, archiver_lag, 0.0)
+    """Age of the oldest WAL not yet safe in the bucket.
+
+    Two places can hold it: PostgreSQL's archive_status (archive_command keeps failing) and the
+    spool (archive_command worked, upload did not). An idle database has neither, so it reports 0.
+    """
+    oldest_ready = archiver.get("oldest_ready", 0)
+    pending_age = (now - oldest_ready) if oldest_ready else 0.0
+    return max(spool_oldest_age, pending_age, 0.0)
 
 
 def build_metrics(compartment: str, bucket: str, values: dict[str, float], now: float) -> list[dict]:
@@ -302,10 +309,16 @@ def read_archiver(container: str) -> dict:
         ARCHIVER_SQL,
     ).stdout.decode().strip()
     parts = out.split(",")
-    if len(parts) != 4 or not all(p.lstrip("-").isdigit() for p in parts):
+    if len(parts) != 5 or not all(p.lstrip("-").isdigit() for p in parts):
         raise WalArchiveError("Leitura de pg_stat_archiver inválida.")
-    archived, failed, last_archived, last_failed = (int(p) for p in parts)
-    return {"archived": archived, "failed": failed, "last_archived": last_archived, "last_failed": last_failed}
+    archived, failed, last_archived, last_failed, oldest_ready = (int(p) for p in parts)
+    return {
+        "archived": archived,
+        "failed": failed,
+        "last_archived": last_archived,
+        "last_failed": last_failed,
+        "oldest_ready": oldest_ready,
+    }
 
 
 def load_state(state_dir: Path) -> dict:
