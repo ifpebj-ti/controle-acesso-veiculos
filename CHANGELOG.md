@@ -62,6 +62,7 @@ from its first published release.
 
 ### Added
 
+- Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
 - Show operational charts on the Transportation overview (#865).
 
 ### Changed
