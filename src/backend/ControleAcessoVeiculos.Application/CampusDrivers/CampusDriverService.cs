@@ -57,9 +57,28 @@ public sealed class CampusDriverService(ICampusDriverStore store,
     public Task<IReadOnlyList<EntrySuggestion>> SuggestAsync(string query, int actorId, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorId);
-        var normalized = query.Trim();
-        var plate = new string(normalized.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
-        return store.SuggestAsync(normalized, plate.Length <= 7 ? plate : "", actorId, CurrentWindow(), ct);
+        var nameQuery = query.Trim();
+        return store.SuggestAsync(nameQuery, PlatePrefix(nameQuery), actorId, CurrentWindow(), ct);
+    }
+
+    private static string PlatePrefix(string query)
+    {
+        try
+        {
+            var prefix = Veiculo.NormalizarFiltroPlaca(query);
+            // Both plate formats start with three letters. Position five allows a letter or digit.
+            if (prefix.Length < 3 || !prefix[..3].All(char.IsAsciiLetter) ||
+                (prefix.Length >= 4 && !char.IsAsciiDigit(prefix[3])) ||
+                (prefix.Length >= 6 && !prefix[5..].All(char.IsAsciiDigit)))
+                return string.Empty;
+
+            return prefix;
+        }
+        catch (ArgumentException)
+        {
+            // A valid name may contain characters that are invalid in a plate.
+            return string.Empty;
+        }
     }
 
     public EntrySuggestionWindow CurrentWindow()
