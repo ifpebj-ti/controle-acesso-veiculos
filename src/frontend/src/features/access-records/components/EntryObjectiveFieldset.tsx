@@ -19,6 +19,7 @@ interface EntryObjectiveFieldsetProps {
   errors: FieldErrors<AccessEntryFormValues>;
   fieldRef: (element: HTMLButtonElement | null) => void;
   onBlur: () => void;
+  onEditOther: () => void;
   onSelect: (objective: AccessEntryFormValues["objective"]) => void;
   register: UseFormRegister<AccessEntryFormValues>;
   selectedObjective: AccessEntryFormValues["objective"];
@@ -29,6 +30,7 @@ export function EntryObjectiveFieldset({
   errors,
   fieldRef,
   onBlur,
+  onEditOther,
   onSelect,
   register,
   selectedObjective,
@@ -167,7 +169,7 @@ export function EntryObjectiveFieldset({
             id="objectiveOther"
             maxLength={500}
             placeholder="Informe a finalidade da entrada"
-            {...register("objectiveOther")}
+            {...register("objectiveOther", { onChange: onEditOther })}
           />
           {errors.objectiveOther?.message && (
             <p
