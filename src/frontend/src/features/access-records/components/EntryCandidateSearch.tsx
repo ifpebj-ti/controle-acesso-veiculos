@@ -15,6 +15,7 @@ interface EntryCandidateSearchProps {
   onSelect: (candidate: AccessEntryCandidate) => void;
   selectedCandidate: AccessEntryCandidate | null;
   onExpire?: () => void;
+  autoFocus?: boolean;
 }
 
 const debounceMilliseconds = 350;
@@ -33,6 +34,7 @@ export function EntryCandidateSearch({
   onExpire,
   onSelect,
   selectedCandidate,
+  autoFocus = true,
 }: EntryCandidateSearchProps) {
   const generatedId = useId().replaceAll(":", "");
   const inputId = `entry-candidate-search-${generatedId}`;
@@ -240,7 +242,7 @@ export function EntryCandidateSearch({
           aria-controls={listId}
           aria-describedby={`${guidanceId} ${statusId}`}
           aria-expanded={open && status === "ready"}
-          autoFocus
+          autoFocus={autoFocus}
           autoComplete="off"
           id={inputId}
           maxLength={80}

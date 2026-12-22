@@ -88,6 +88,7 @@ function NewAccessWorkspace() {
   const [eventSectionOpen, setEventSectionOpen] = useState(false);
   const [additionalDetailsOpen, setAdditionalDetailsOpen] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [searchGeneration, setSearchGeneration] = useState(0);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [pendingIntent, setPendingIntent] = useState<SubmitIntent | null>(null);
   const [selectedCandidate, setSelectedCandidate] =
@@ -300,6 +301,7 @@ function NewAccessWorkspace() {
       setSelectedCandidate(null);
       setEventSectionOpen(false);
       setAdditionalDetailsOpen(false);
+      setSearchGeneration((current) => current + 1);
       setSuccessNotice(
         "Entrada registrada. O formulário está pronto para o próximo veículo.",
       );
@@ -413,6 +415,8 @@ function NewAccessWorkspace() {
           </div>
           <div className="space-y-7 p-5 sm:p-7">
             <EntryCandidateSearch
+              key={searchGeneration}
+              autoFocus={searchGeneration === 0}
               onClear={useManualEntry}
               onExpire={() => {
                 reset(defaultValues);
