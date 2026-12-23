@@ -230,13 +230,6 @@ async function fillObservation(user: TestUser, value: string) {
   return field;
 }
 
-// Only debounce timeouts are controlled; jsdom animation-frame intervals stay real.
-async function advanceCandidateSearchDebounce() {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(350);
-  });
-}
-
 describe("NewAccessPage", () => {
   async function selectDailyReturn(previousObjective: string) {
     vi.mocked(searchEntrySuggestions).mockResolvedValueOnce([
@@ -722,18 +715,13 @@ describe("NewAccessPage", () => {
     });
 
     await user.click(search);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // Await the option with real timers. jsdom also schedules animation frames via setTimeout.
     fireEvent.change(search, { target: { value: "REC" } });
-    await advanceCandidateSearchDebounce();
-    vi.useRealTimers();
     await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
     expect(screen.getByText(/REC1A23 · Condutor recorrente/)).toBeVisible();
 
     await user.click(search);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     fireEvent.change(search, { target: { value: "ALT" } });
-    await advanceCandidateSearchDebounce();
-    vi.useRealTimers();
     const alternateOption = await screen.findByRole("option", {
       name: /ALT4B56/,
     });
@@ -772,10 +760,7 @@ describe("NewAccessPage", () => {
       name: "Buscar por placa ou nome do condutor",
     });
     await user.click(search);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     fireEvent.change(search, { target: { value: "SEM" } });
-    await advanceCandidateSearchDebounce();
-    vi.useRealTimers();
     await user.click(await screen.findByRole("option", { name: /SEM6C78/ }));
 
     expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
