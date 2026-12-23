@@ -149,4 +149,54 @@ describe("useCurrentEventAuthorizations", () => {
     await waitFor(() => expect(result.current.status).toBe("contract-error"));
     expect(result.current.errorMessage).toMatch(/resposta das autorizações/i);
   });
+
+  it.each(["first", "next", "failed"] as const)(
+    "keeps current authorizations when a superseded %s page completes",
+    async (outcome) => {
+      let resolve!: (value: EventAuthorizationPage) => void;
+      let reject!: (reason: unknown) => void;
+      const obsolete = new Promise<EventAuthorizationPage>(
+        (accept, decline) => {
+          resolve = accept;
+          reject = decline;
+        },
+      );
+      if (outcome === "next") {
+        vi.mocked(searchEventAuthorizations).mockResolvedValueOnce({
+          ...page([currentEvent]),
+          totalPages: 2,
+        });
+      }
+      const latest = { ...currentEvent, id: 81, name: "Evento mais recente" };
+      vi.mocked(searchEventAuthorizations)
+        .mockReturnValueOnce(obsolete)
+        .mockResolvedValueOnce(page([latest]));
+      const { result } = renderHook(() => useCurrentEventAuthorizations(true));
+      await act(async () => {});
+      expect(searchEventAuthorizations).toHaveBeenCalledTimes(
+        outcome === "next" ? 2 : 1,
+      );
+
+      await act(async () => result.current.retry());
+      await act(async () => {
+        if (outcome === "failed")
+          reject(new AxiosError("network", "ERR_NETWORK"));
+        else resolve(page([currentEvent]));
+      });
+
+      expect(result.current).toMatchObject({
+        errorMessage: null,
+        events: [latest],
+        status: "ready",
+      });
+    },
+  );
+
+  it("does not start a query if the section unmounts before its scheduled read", async () => {
+    const { unmount } = renderHook(() => useCurrentEventAuthorizations(true));
+    unmount();
+
+    await act(async () => {});
+    expect(searchEventAuthorizations).not.toHaveBeenCalled();
+  });
 });

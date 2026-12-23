@@ -51,8 +51,10 @@ jobs:
           --set ON_ERROR_STOP=1
           --command "CREATE SCHEMA dbo;
           CREATE TABLE dbo.pessoas (id integer PRIMARY KEY);
-          CREATE TABLE dbo.registros_acesso (id integer PRIMARY KEY);
-          CREATE TABLE dbo.auditorias (id integer PRIMARY KEY);"
+          CREATE TABLE dbo.registros_acesso (id integer PRIMARY KEY, data_hora_entrada timestamptz NOT NULL);
+          CREATE TABLE dbo.auditorias (id integer PRIMARY KEY, data_hora timestamptz NOT NULL);
+          INSERT INTO dbo.registros_acesso VALUES (1, '2026-12-01 12:00:00-03');
+          INSERT INTO dbo.auditorias VALUES (1, '2026-12-01 12:05:00-03');"
 
       - name: Create and verify backup
         shell: pwsh
@@ -64,7 +66,13 @@ jobs:
           if (-not $backup) {
             throw 'The backup script did not create a dump.'
           }
-          ./infrastructure/database/Test-PostgreSqlRestore.ps1 -BackupPath $backup.FullName
+          $reference = ./infrastructure/database/Test-PostgreSqlRestore.ps1 -BackupPath $backup.FullName -CaptureRecoveryReference
+          if ($reference.accessCount -ne 1 -or $reference.auditCount -ne 1 -or
+              [DateTimeOffset]$reference.lastAccessEntryAtUtc -ne [DateTimeOffset]'2026-12-01T15:00:00Z' -or
+              [DateTimeOffset]$reference.lastAuditAtUtc -ne [DateTimeOffset]'2026-12-01T15:05:00Z') {
+            throw 'The recovery reference does not match the restored fixture.'
+          }
+          Write-Output 'Recovery reference matches the restored fixture.'
 
           $bytes = [IO.File]::ReadAllBytes($backup.FullName)
           if ($bytes.Length -eq 0) {
@@ -88,6 +96,14 @@ jobs:
             throw 'The restore procedure accepted a backup that did not match its manifest.'
           }
           Write-Output 'Tampered backup rejected by SHA-256 manifest verification.'
+
+      - name: Rehearse point-in-time recovery and WAL rejection
+        run: >-
+          docker run --rm --network none --user postgres
+          --mount "type=bind,source=${{ github.workspace }}/infrastructure/database/test-postgresql-pitr.sh,target=/fixture.sh,readonly"
+          --entrypoint /bin/sh
+          postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+          /fixture.sh
 
       - name: Stop PostgreSQL
         if: always()

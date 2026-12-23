@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -150,5 +150,55 @@ describe("useInstitutionalUsageCatalogs", () => {
 
     await Promise.resolve();
     expect(describeApiError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["denied", "access-denied"],
+    ["error", "network"],
+  ] as const)(
+    "keeps partial catalog results out after a retry ends in %s",
+    async (status, kind) => {
+      vi.mocked(listInstitutionalVehicles).mockResolvedValue([]);
+      vi.mocked(listInstitutionalDrivers).mockResolvedValue([]);
+      render(<CatalogHarness />);
+      await screen.findByText("ready", { selector: "[data-testid=status]" });
+
+      vi.mocked(listInstitutionalDrivers).mockRejectedValueOnce(
+        new Error("controlled catalog failure"),
+      );
+      vi.mocked(describeApiError).mockReturnValueOnce({
+        kind,
+        message: "Motoristas indisponíveis.",
+      });
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Recarregar" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Motoristas indisponíveis.",
+      );
+      expect(screen.getByTestId("status")).toHaveTextContent(status);
+      expect(screen.getByTestId("vehicles")).toHaveTextContent("0");
+      expect(screen.getByTestId("drivers")).toHaveTextContent("0");
+      expect(listInstitutionalDrivers).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("ignores an obsolete failed retry after a newer one has succeeded", async () => {
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([]);
+    vi.mocked(listInstitutionalDrivers).mockResolvedValue([]);
+    render(<CatalogHarness />);
+    await screen.findByText("ready", { selector: "[data-testid=status]" });
+    const oldRetry = deferred<[]>();
+    vi.mocked(listInstitutionalDrivers).mockReturnValueOnce(oldRetry.promise);
+    const user = userEvent.setup();
+    const reload = screen.getByRole("button", { name: "Recarregar" });
+    await user.click(reload);
+    await user.click(reload);
+    await screen.findByText("ready", { selector: "[data-testid=status]" });
+    await act(async () => oldRetry.reject(new Error("obsolete driver query")));
+
+    expect(screen.getByTestId("status")).toHaveTextContent("ready");
+    expect(describeApiError).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

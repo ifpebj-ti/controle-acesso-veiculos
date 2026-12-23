@@ -191,6 +191,53 @@ Use somente contagens e horários na evidência publicada. Se faltar a
 referência comparável, registre a perda como indeterminada e mantenha o
 acompanhamento de recuperação pontual em [#312][312].
 
+Use a [consulta de referência](../../infrastructure/database/Get-RecoveryReference.sql)
+com o cliente PostgreSQL e a conexão aprovada da origem ou do destino. Configure
+a conexão pelo procedimento da equipe. Execute a partir da raiz do repositório:
+
+```bash
+psql -X -qAt -v ON_ERROR_STOP=1 -f infrastructure/database/Get-RecoveryReference.sql
+```
+
+A consulta retorna um JSON com horário da captura, totais e últimos horários de
+entradas e auditoria em UTC. Conjuntos vazios retornam total zero e horário nulo.
+Guarde a referência junto à identificação do dump pelo canal privado. Compare os
+quatro campos de dados entre origem e restauração antes de gravar uma fixture no
+destino. A captura é um snapshot somente leitura das duas tabelas. Ela não
+sincroniza por si só um dump feito em outra conexão. Capture com as escritas
+suspensas ou use o procedimento de snapshot coordenado para o dump.
+
+Para uma captura coordenada com escrita concorrente, abra uma sessão dedicada
+no banco de origem e mantenha a transação aberta:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot();
+```
+
+Em outro terminal, usando a mesma base, passe o identificador retornado aos
+dois comandos. Use a conexão protegida preparada para o procedimento.
+
+```bash
+psql -X -qAt -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT_ID" \
+  -f infrastructure/database/Get-RecoveryReference.sql
+pg_dump --snapshot="$SNAPSHOT_ID" --format=custom --no-owner --no-privileges \
+  --file="$BACKUP_PATH"
+```
+
+Encerre a transação exportadora com `COMMIT` após ambos concluírem. Mantenha a
+sessão aberta apenas durante a captura. Na restauração, execute a consulta sem
+`snapshot`, pois o identificador é válido somente na base de origem durante a
+transação exportadora. O campo `capturedAtUtc` indica o início da consulta de
+referência. Registre o horário da captura do snapshot e o do corte do ensaio
+para calcular a janela de perda.
+
+Ao simular perda entre backups, mantenha também a referência do ponto de
+interrupção. A diferença entre horários de entradas ou eventos é evidência sobre
+os registros observados. Use o instante de corte e o ponto recuperável confirmado
+para calcular a janela de perda; o horário do último registro também pode refletir
+um período sem movimentação.
+
 ## Registro mínimo do exercício
 
 | Campo        | Evidência a anotar                                                                           |

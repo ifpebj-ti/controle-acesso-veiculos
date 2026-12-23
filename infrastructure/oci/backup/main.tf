@@ -25,12 +25,6 @@ resource "oci_kms_key" "backup" {
     length    = 32
   }
 
-  is_auto_rotation_enabled = true
-
-  auto_key_rotation_details {
-    rotation_interval_in_days = 90
-  }
-
   lifecycle {
     prevent_destroy = true
   }
@@ -47,6 +41,8 @@ resource "oci_objectstorage_bucket" "backup" {
   storage_tier          = "Standard"
   versioning            = "Disabled"
   freeform_tags         = var.freeform_tags
+
+  depends_on = [oci_identity_policy.object_storage_key_usage]
 
   retention_rules {
     display_name = "retain-backups-for-35-days"
@@ -67,6 +63,8 @@ resource "oci_objectstorage_bucket" "backup" {
 resource "oci_objectstorage_object_lifecycle_policy" "backup" {
   namespace = data.oci_objectstorage_namespace.backup.namespace
   bucket    = oci_objectstorage_bucket.backup.name
+
+  depends_on = [oci_identity_policy.object_storage_lifecycle]
 
   rules {
     action      = "DELETE"
@@ -117,6 +115,16 @@ resource "oci_identity_policy" "object_storage_key_usage" {
   ]
 }
 
+resource "oci_identity_policy" "object_storage_lifecycle" {
+  compartment_id = var.tenancy_ocid
+  name           = "${var.resource_prefix}-object-storage-lifecycle"
+  description    = "Allows regional Object Storage to expire backups and abort incomplete uploads in the protected bucket."
+
+  statements = [
+    "Allow service objectstorage-${var.region} to manage object-family in compartment id ${var.backup_compartment_ocid} where all {target.bucket.name='${var.bucket_name}', any {request.permission='BUCKET_INSPECT', request.permission='BUCKET_READ', request.permission='OBJECT_INSPECT', request.permission='OBJECT_DELETE'}}"
+  ]
+}
+
 resource "oci_identity_policy" "backup_recovery" {
   compartment_id = var.tenancy_ocid
   name           = "${var.resource_prefix}-backup-recovery"
@@ -159,12 +167,60 @@ resource "oci_monitoring_alarm" "missing_backup" {
   metric_compartment_id = var.backup_compartment_ocid
   namespace             = "controle_acesso_veiculos"
   display_name          = "${var.resource_prefix}-missing-daily-backup"
-  body                  = "No successful protected database backup was reported within 26 hours. Follow the recovery runbook."
+  body                  = "The daily protected backup heartbeat is overdue. Follow the recovery runbook."
   destinations          = [var.alarm_topic_ocid]
   is_enabled            = true
-  query                 = "BackupSuccess[1h]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.groupBy(bucketName).absent(26h)"
+  query                 = "BackupSuccess[24h]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.groupBy(bucketName).absent(72h)"
   severity              = "CRITICAL"
-  pending_duration      = "PT1M"
-  resolution            = "1h"
+  pending_duration      = "PT1H"
+  resolution            = "1m"
+  freeform_tags         = var.freeform_tags
+}
+
+# Continuous WAL archiving alarms (Issue #312, ADR 0014). The uploader timer publishes
+# these metrics every five minutes from the homologation VM.
+locals {
+  wal_alarms = {
+    wal-archive-lag = {
+      body     = "WAL archiving is more than one hour behind; the one-hour RPO is at risk. Follow the WAL archive runbook."
+      query    = "WalArchiveLagSeconds[5m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.max() > 3600"
+      severity = "CRITICAL"
+      pending  = "PT5M"
+    }
+    wal-uploader-silent = {
+      body     = "The WAL uploader heartbeat is missing for 30 minutes. Check the cav-wal-archive timer on the VM."
+      query    = "WalUploaderHeartbeat[5m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.groupBy(bucketName).absent(30m)"
+      severity = "CRITICAL"
+      pending  = "PT5M"
+    }
+    database-disk-usage = {
+      body     = "The PostgreSQL data filesystem is above 80% usage. Free space before WAL or data writes fail."
+      query    = "DataVolumeUsedPercent[5m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.max() > 80"
+      severity = "WARNING"
+      pending  = "PT10M"
+    }
+    stale-base-backup = {
+      body     = "The latest physical base backup is older than eight days; PITR replay time and retention coverage are at risk."
+      query    = "BaseBackupAgeSeconds[30m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.max() > 691200"
+      severity = "WARNING"
+      pending  = "PT30M"
+    }
+  }
+}
+
+resource "oci_monitoring_alarm" "wal" {
+  for_each = nonsensitive(var.alarm_topic_ocid != null) ? local.wal_alarms : {}
+
+  compartment_id        = var.backup_compartment_ocid
+  metric_compartment_id = var.backup_compartment_ocid
+  namespace             = "controle_acesso_veiculos"
+  display_name          = "${var.resource_prefix}-${each.key}"
+  body                  = each.value.body
+  destinations          = [var.alarm_topic_ocid]
+  is_enabled            = true
+  query                 = each.value.query
+  severity              = each.value.severity
+  pending_duration      = each.value.pending
+  resolution            = "1m"
   freeform_tags         = var.freeform_tags
 }

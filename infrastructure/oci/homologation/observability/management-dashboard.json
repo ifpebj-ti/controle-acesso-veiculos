@@ -1,0 +1,1947 @@
+[
+  {
+    "dashboardId": "TMP_managementdashboard_01",
+    "providerId": "management-dashboard",
+    "providerName": "Management Dashboard",
+    "providerVersion": "3.0.0",
+    "tiles": [
+      {
+        "displayName": "Requisições no Load Balancer",
+        "savedSearchId": "TMP_managementsavedsearch_02",
+        "row": 0,
+        "column": 0,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Tráfego HTTP recebido pelo listener público"
+      },
+      {
+        "displayName": "Erros 5xx no Load Balancer",
+        "savedSearchId": "TMP_managementsavedsearch_03",
+        "row": 0,
+        "column": 3,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Falhas do servidor vistas pelo usuário"
+      },
+      {
+        "displayName": "Erros 4xx no Load Balancer",
+        "savedSearchId": "TMP_managementsavedsearch_04",
+        "row": 0,
+        "column": 6,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Requisições rejeitadas ou inválidas"
+      },
+      {
+        "displayName": "Tempo de resposta (LB)",
+        "savedSearchId": "TMP_managementsavedsearch_05",
+        "row": 0,
+        "column": 9,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Tempo até o primeiro cabeçalho do backend"
+      },
+      {
+        "displayName": "Backends sem saúde",
+        "savedSearchId": "TMP_managementsavedsearch_06",
+        "row": 2,
+        "column": 0,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Deve permanecer em 0"
+      },
+      {
+        "displayName": "Requisições avaliadas pelo WAF",
+        "savedSearchId": "TMP_managementsavedsearch_07",
+        "row": 2,
+        "column": 3,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Tráfego inspecionado pelo OCI WAF"
+      },
+      {
+        "displayName": "Latência da API (APM)",
+        "savedSearchId": "TMP_managementsavedsearch_08",
+        "row": 2,
+        "column": 6,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Duração média das requisições no backend .NET"
+      },
+      {
+        "displayName": "Exceções .NET",
+        "savedSearchId": "TMP_managementsavedsearch_09",
+        "row": 2,
+        "column": 9,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Exceções lançadas no processo da API"
+      },
+      {
+        "displayName": "Memória do processo da API",
+        "savedSearchId": "TMP_managementsavedsearch_10",
+        "row": 4,
+        "column": 0,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Working set do backend"
+      },
+      {
+        "displayName": "CPU da VM",
+        "savedSearchId": "TMP_managementsavedsearch_11",
+        "row": 4,
+        "column": 3,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Uso de CPU da VM da homologação"
+      },
+      {
+        "displayName": "Memória da VM",
+        "savedSearchId": "TMP_managementsavedsearch_12",
+        "row": 4,
+        "column": 6,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Uso de memória da VM"
+      },
+      {
+        "displayName": "Disco do banco",
+        "savedSearchId": "TMP_managementsavedsearch_13",
+        "row": 4,
+        "column": 9,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Uso do volume de dados do PostgreSQL"
+      },
+      {
+        "displayName": "Atraso do arquivamento WAL",
+        "savedSearchId": "TMP_managementsavedsearch_14",
+        "row": 6,
+        "column": 0,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Idade do WAL ainda fora do bucket (alarme em 1 h)"
+      },
+      {
+        "displayName": "Heartbeat do publicador WAL",
+        "savedSearchId": "TMP_managementsavedsearch_15",
+        "row": 6,
+        "column": 3,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "1 = publicador executou no intervalo"
+      },
+      {
+        "displayName": "Idade do backup-base",
+        "savedSearchId": "TMP_managementsavedsearch_16",
+        "row": 6,
+        "column": 6,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Tempo desde o último pg_basebackup"
+      },
+      {
+        "displayName": "Spans ingeridos (APM)",
+        "savedSearchId": "TMP_managementsavedsearch_17",
+        "row": 6,
+        "column": 9,
+        "height": 2,
+        "width": 3,
+        "nls": {},
+        "uiConfig": {},
+        "dataConfig": [],
+        "state": "DEFAULT",
+        "drilldownConfig": [],
+        "parametersMap": {
+          "compartmentId": "$(dashboard.params.compartmentId)",
+          "time": "$(dashboard.params.time)"
+        },
+        "description": "Traces recebidos pelo APM"
+      }
+    ],
+    "displayName": "DAT homologação - sinais operacionais",
+    "description": "Entrada (LB/WAF), API (APM), VM e backup/WAL da homologação. Issue #500.",
+    "compartmentId": "TMP_compartment_id",
+    "isOobDashboard": false,
+    "isShowInHome": false,
+    "metadataVersion": "2.0",
+    "isShowDescription": true,
+    "screenImage": "...",
+    "nls": {},
+    "uiConfig": {
+      "isFilteringEnabled": false,
+      "isTimeRangeEnabled": true,
+      "isRefreshEnabled": true
+    },
+    "dataConfig": [],
+    "type": "normal",
+    "isFavorite": false,
+    "savedSearches": [
+      {
+        "id": "TMP_managementsavedsearch_02",
+        "displayName": "DAT hml - Requisições no Load Balancer",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Tráfego HTTP recebido pelo listener público",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "requisições"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_lbaas/0"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_lbaas/0",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_lbaas",
+              "mql": "HttpRequests[5m].sum()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_03",
+        "displayName": "DAT hml - Erros 5xx no Load Balancer",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Falhas do servidor vistas pelo usuário",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "respostas"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_lbaas/1"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_lbaas/1",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_lbaas",
+              "mql": "HttpResponses5xx[5m].sum()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_04",
+        "displayName": "DAT hml - Erros 4xx no Load Balancer",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Requisições rejeitadas ou inválidas",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "respostas"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_lbaas/2"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_lbaas/2",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_lbaas",
+              "mql": "HttpResponses4xx[5m].sum()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_05",
+        "displayName": "DAT hml - Tempo de resposta (LB)",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Tempo até o primeiro cabeçalho do backend",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "ms"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_lbaas/3"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_lbaas/3",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_lbaas",
+              "mql": "ResponseTimeHttpHeader[5m].mean()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_06",
+        "displayName": "DAT hml - Backends sem saúde",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Deve permanecer em 0",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "backends"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_lbaas/4"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_lbaas/4",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_lbaas",
+              "mql": "UnHealthyBackendServers[5m].max()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_07",
+        "displayName": "DAT hml - Requisições avaliadas pelo WAF",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Tráfego inspecionado pelo OCI WAF",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "requisições"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_waf/5"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_waf/5",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_waf",
+              "mql": "NumberOfRequests[5m].sum()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_08",
+        "displayName": "DAT hml - Latência da API (APM)",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Duração média das requisições no backend .NET",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "s"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oracle_apm_monitoring/6"
+        },
+        "dataConfig": [
+          {
+            "name": "oracle_apm_monitoring/6",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oracle_apm_monitoring",
+              "mql": "http.server.request.duration[5m].mean()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_09",
+        "displayName": "DAT hml - Exceções .NET",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Exceções lançadas no processo da API",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "exceções"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oracle_apm_monitoring/7"
+        },
+        "dataConfig": [
+          {
+            "name": "oracle_apm_monitoring/7",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oracle_apm_monitoring",
+              "mql": "dotnet.exceptions[5m].sum()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_10",
+        "displayName": "DAT hml - Memória do processo da API",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Working set do backend",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "bytes"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oracle_apm_monitoring/8"
+        },
+        "dataConfig": [
+          {
+            "name": "oracle_apm_monitoring/8",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oracle_apm_monitoring",
+              "mql": "dotnet.process.memory.working_set[5m].max()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_11",
+        "displayName": "DAT hml - CPU da VM",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Uso de CPU da VM da homologação",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "%"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_computeagent/9"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_computeagent/9",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_computeagent",
+              "mql": "CpuUtilization[5m].mean()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_12",
+        "displayName": "DAT hml - Memória da VM",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Uso de memória da VM",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "%"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_computeagent/10"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_computeagent/10",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_computeagent",
+              "mql": "MemoryUtilization[5m].mean()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_13",
+        "displayName": "DAT hml - Disco do banco",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Uso do volume de dados do PostgreSQL",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "%"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "controle_acesso_veiculos/11"
+        },
+        "dataConfig": [
+          {
+            "name": "controle_acesso_veiculos/11",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "controle_acesso_veiculos",
+              "mql": "DataVolumeUsedPercent[5m].max()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_14",
+        "displayName": "DAT hml - Atraso do arquivamento WAL",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Idade do WAL ainda fora do bucket (alarme em 1 h)",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "s"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "controle_acesso_veiculos/12"
+        },
+        "dataConfig": [
+          {
+            "name": "controle_acesso_veiculos/12",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "controle_acesso_veiculos",
+              "mql": "WalArchiveLagSeconds[5m].max()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_15",
+        "displayName": "DAT hml - Heartbeat do publicador WAL",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "1 = publicador executou no intervalo",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": ""
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "controle_acesso_veiculos/13"
+        },
+        "dataConfig": [
+          {
+            "name": "controle_acesso_veiculos/13",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "controle_acesso_veiculos",
+              "mql": "WalUploaderHeartbeat[5m].max()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_16",
+        "displayName": "DAT hml - Idade do backup-base",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Tempo desde o último pg_basebackup",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "s"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "controle_acesso_veiculos/14"
+        },
+        "dataConfig": [
+          {
+            "name": "controle_acesso_veiculos/14",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "controle_acesso_veiculos",
+              "mql": "BaseBackupAgeSeconds[1h].max()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      },
+      {
+        "id": "TMP_managementsavedsearch_17",
+        "displayName": "DAT hml - Spans ingeridos (APM)",
+        "providerId": "management-dashboard",
+        "providerVersion": "3.0.0",
+        "providerName": "Management Dashboard",
+        "compartmentId": "TMP_compartment_id",
+        "isOobSavedSearch": false,
+        "description": "Traces recebidos pelo APM",
+        "nls": {},
+        "type": "WIDGET_SHOW_IN_DASHBOARD",
+        "uiConfig": {
+          "vizType": "chart",
+          "chartInfo": {
+            "jetConfig": {
+              "type": "line",
+              "timeAxisType": "enabled",
+              "xAxis": {
+                "viewportMin": "$(params.time.start)",
+                "viewportMax": "$(params.time.end)"
+              },
+              "yAxis": {
+                "title": "spans"
+              },
+              "dataCursor": "on"
+            },
+            "value": "aggregatedDatapoints.value",
+            "group": "aggregatedDatapoints.timestamp",
+            "colorBy": "_allDimensionConglomerate",
+            "series": "_allDimensionConglomerate"
+          },
+          "defaultDataSource": "oci_apm/15"
+        },
+        "dataConfig": [
+          {
+            "name": "oci_apm/15",
+            "type": "monitoringDataSource",
+            "parameters": {
+              "compartmentId": "$(params.compartmentId)",
+              "startTime": "$(params.time.start)",
+              "endTime": "$(params.time.end)",
+              "regionName": "$(params.regionName)",
+              "namespace": "oci_apm",
+              "mql": "SpanIngestions[1h].sum()"
+            }
+          }
+        ],
+        "screenImage": "...",
+        "metadataVersion": "2.0",
+        "widgetTemplate": "visualizations/chartWidgetTemplate.html",
+        "widgetVM": "visualizations/chartWidget",
+        "freeformTags": {},
+        "definedTags": {},
+        "parametersConfig": [
+          {
+            "name": "time",
+            "displayName": "$(bundle.globalSavedSearch.TIME_PARAMETER_NAME)",
+            "required": true,
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-time-selector-filter",
+                "parametersMap": {
+                  "maxDurationDays": 89
+                }
+              }
+            }
+          },
+          {
+            "name": "compartmentId",
+            "displayName": "$(bundle.globalSavedSearch.COMPARTMENT)",
+            "required": true,
+            "defaultFilterIds": [
+              "OOBSS-management-dashboard-compartment-filter"
+            ],
+            "editUi": {
+              "inputType": "compartmentSelect"
+            }
+          },
+          {
+            "name": "regionName",
+            "displayName": "$(bundle.globalSavedSearch.REGION)",
+            "required": false,
+            "defaultFilterIds": ["OOBSS-management-dashboard-region-filter"],
+            "editUi": {
+              "inputType": "savedSearch",
+              "filterTile": {
+                "filterId": "OOBSS-management-dashboard-region-filter"
+              }
+            }
+          }
+        ],
+        "featuresConfig": {
+          "crossService": {
+            "shared": true
+          },
+          "dependencies": []
+        },
+        "drilldownConfig": []
+      }
+    ],
+    "parametersConfig": [
+      {
+        "savedSearchId": "OOBSS-management-dashboard-compartment-filter",
+        "displayName": "Compartment",
+        "width": 3,
+        "state": "DEFAULT",
+        "parametersMap": {
+          "isStoreInLocalStorage": false,
+          "isActiveCompartment": "true"
+        },
+        "name": "compartmentId",
+        "localStorageKey": "compartmentId"
+      },
+      {
+        "name": "time",
+        "displayName": "$(bundle.globalSavedSearch.TIME)",
+        "src": "$(context.time)"
+      }
+    ],
+    "featuresConfig": {
+      "crossService": {
+        "shared": true
+      }
+    },
+    "drilldownConfig": [],
+    "freeformTags": {
+      "issue": "500",
+      "created-by": "cli"
+    },
+    "definedTags": {}
+  }
+]
