@@ -12,6 +12,9 @@ Sem retornos no período, o valor é nulo. Retornos de duração zero entram na
 média. O banco impede um retorno anterior à saída. As políticas existentes do
 resumo seguem em vigor, e o campo retorna apenas um agregado.
 
-Esta entrega prepara o contrato da #422. Os cartões da tela da frota ainda
-precisam ser integrados e validados, incluindo a apresentação de estados
-vazios e de falha.
+A tela de utilizações exibe o indicador junto com saídas e retornos do
+dia. Ela arredonda os segundos ao minuto mais próximo para exibição,
+mantém o valor nulo como ausência de retornos e diferencia um backend
+anterior sem o campo. Atualiza o resumo após cada saída ou retorno
+confirmado, ao mudar o dia institucional e pelo comando de atualização.
+Uma falha remove os números anteriores e não impede o fluxo de registro.
