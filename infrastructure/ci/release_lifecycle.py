@@ -38,6 +38,19 @@ def notes(text, version):
     return body + "\n"
 
 
+def advance_comparisons(text, old, version):
+    links = list(re.finditer(r"(?im)^\[Unreleased\]:.*$", text))
+    if len(links) != 1 or re.search(r"(?m)^\[" + re.escape(version) + r"\]:", text):
+        raise ValueError("Expected one Unreleased link and no link for the new version")
+    link = links[0]
+    root = f"https://github.com/{repo_name()}/compare/v"
+    if link.group() != f"[Unreleased]: {root}{old}...HEAD":
+        raise ValueError("Unreleased comparison does not match the previous version")
+    replacement = (f"[Unreleased]: {root}{version}...HEAD\n"
+                   f"[{version}]: {root}{old}...v{version}")
+    return text[:link.start()] + replacement + text[link.end():]
+
+
 def prepare(text, bump, issue, on_date):
     if bump not in ("patch", "minor") or not re.fullmatch(r"[1-9][0-9]*", str(issue)):
         raise ValueError("Expected patch/minor and a preparation issue number")
@@ -63,6 +76,7 @@ def prepare(text, bump, issue, on_date):
     if not re.search(r"(?m)^- ", body):
         raise ValueError("No incorporated release changes to prepare")
     updated = text[:start] + f"\n\n## [{version}] - {on_date}\n\n" + body + "\n\n" + text[end:]
+    updated = advance_comparisons(updated, old, version)
     return updated, {"version": version, "issue": int(issue),
                      "branch": f"chore/issue-{issue}-release-v{version}"}
 
