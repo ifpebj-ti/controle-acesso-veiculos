@@ -65,7 +65,7 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
             TestPlate.From($"E{suffix}"),
             $"OLD{suffix[..12]}",
             $"expired-{suffix}@example.test",
-            relationshipEnd: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1));
+            relationshipEnd: InstitutionalToday().AddDays(-1));
 
         var formattedPlate = $"{eligible.Plate[..3]}-{eligible.Plate[3..]}".ToLowerInvariant();
         var plateResponse = await client.GetAsync($"/access-records/entry-candidates?query={formattedPlate}", TestContext.Current.CancellationToken);
@@ -266,6 +266,13 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
         return email;
     }
 
+    private DateOnly InstitutionalToday()
+    {
+        var clock = factory.Services.GetRequiredService<TimeProvider>();
+        var zone = factory.Services.GetRequiredService<TimeZoneInfo>();
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
+    }
+
     private async Task<CandidateSeed> CreateCandidateAsync(
         string driverName,
         string plate,
@@ -297,7 +304,7 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
             person.Id,
             vehicle.Id,
             "Condutor",
-            relationshipStart ?? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-30),
+            relationshipStart ?? InstitutionalToday().AddDays(-30),
             relationshipEnd));
         await dbContext.SaveChangesAsync();
 
