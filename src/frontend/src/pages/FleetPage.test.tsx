@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+﻿import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -404,5 +404,211 @@ describe("FleetPage", () => {
     await screen.findByText("DEM1A23");
 
     await expectNoSeriousAccessibilityViolations(container);
+  });
+
+  it.each(["success", "failure"] as const)(
+    "ignores an obsolete initial catalog %s after unmount",
+    async (outcome) => {
+      let resolveList!: (items: InstitutionalVehicle[]) => void;
+      let rejectList!: (error: unknown) => void;
+      vi.mocked(listInstitutionalVehicles).mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          resolveList = resolve;
+          rejectList = reject;
+        }),
+      );
+      const page = renderPage();
+      page.unmount();
+      await act(async () => {
+        if (outcome === "success") resolveList([vehicle]);
+        else rejectList(new Error("obsolete query"));
+      });
+
+      expect(screen.queryByText(vehicle.plate!)).not.toBeInTheDocument();
+      expect(describeApiError).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reports a denied retry without showing old results or a misleading empty catalog", async () => {
+    vi.mocked(listInstitutionalVehicles)
+      .mockRejectedValueOnce(new Error("initial network failure"))
+      .mockRejectedValueOnce(new Error("denied retry"));
+    vi.mocked(describeApiError)
+      .mockReturnValueOnce({
+        kind: "network",
+        message: "Catálogo indisponível.",
+      })
+      .mockReturnValueOnce({
+        kind: "access-denied",
+        message: "Catálogo restrito.",
+        status: 403,
+      });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Tentar novamente" }),
+    );
+    expect(await screen.findByText("Catálogo restrito.")).toBeVisible();
+    expect(
+      screen.queryByText("Nenhum veículo ativo cadastrado"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Novo veículo" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an edit conflict on the form and keeps the original vehicle data", async () => {
+    vi.mocked(updateInstitutionalVehicle).mockRejectedValueOnce(
+      new Error("controlled conflict"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "conflict",
+      message: "Conflito.",
+      status: 409,
+    });
+    vi.mocked(getApiValidationErrors).mockReturnValue({
+      vehicle: " O veículo está em utilização. ",
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    expect(
+      await screen.findByText("O veículo está em utilização."),
+    ).toBeVisible();
+    expect(screen.getByLabelText("Identificação institucional")).toHaveValue(
+      vehicle.identification,
+    );
+    expect(
+      screen.queryByText("Dados do veículo atualizados com sucesso."),
+    ).not.toBeInTheDocument();
+    expect(updateInstitutionalVehicle).toHaveBeenCalledOnce();
+  });
+
+  it("closes protected maintenance after a denied edit", async () => {
+    vi.mocked(updateInstitutionalVehicle).mockRejectedValueOnce(
+      new Error("denied edit"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      message: "Edição restrita.",
+      status: 403,
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    expect(await screen.findByText("Edição restrita.")).toBeVisible();
+    expect(screen.queryByText(vehicle.plate!)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Salvar alterações" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("uses institutional identification when asking to deactivate a vehicle without a plate", async () => {
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([
+      { ...vehicle, plate: null },
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Desativar" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("VEICULO 04");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Manter como está" }),
+    );
+
+    expect(deactivateInstitutionalVehicle).not.toHaveBeenCalled();
+    expect(screen.getByText("VEICULO 04")).toBeVisible();
+  });
+
+  it.each([
+    ["access-denied", 403, "Veículo restrito."],
+    ["unexpected", 503, "Falha na desativação."],
+  ] as const)(
+    "does not repeat deactivation after a %s response",
+    async (kind, status, message) => {
+      vi.mocked(deactivateInstitutionalVehicle).mockRejectedValueOnce(
+        new Error("controlled deactivation failure"),
+      );
+      vi.mocked(describeApiError).mockReturnValue({ kind, message, status });
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(
+        await screen.findByRole("button", { name: "Desativar" }),
+      );
+      const dialog = screen.getByRole("alertdialog");
+      await user.click(
+        within(dialog).getByRole("button", { name: "Desativar veículo" }),
+      );
+
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(deactivateInstitutionalVehicle).toHaveBeenCalledExactlyOnceWith(
+        vehicle.id,
+      );
+      expect(
+        screen.queryByText("Veículo DEM1A23 desativado com sucesso."),
+      ).not.toBeInTheDocument();
+      if (kind === "access-denied")
+        expect(screen.queryByText(vehicle.plate!)).not.toBeInTheDocument();
+      else expect(screen.getByText(vehicle.plate!)).toBeVisible();
+    },
+  );
+
+  it("searches case-insensitively without treating nullable vehicle fields as text", async () => {
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([
+      vehicle,
+      {
+        ...vehicle,
+        id: 10,
+        brand: null,
+        color: null,
+        identification: "FROTA NORTE",
+        model: null,
+        plate: null,
+        year: null,
+      },
+    ]);
+    const user = userEvent.setup();
+    renderPage("Porteiro");
+    const search = await screen.findByRole("searchbox", {
+      name: "Buscar na frota",
+    });
+
+    await user.type(search, "  froTa norte  ");
+    expect(screen.getByText("FROTA NORTE")).toBeVisible();
+    expect(screen.queryByText("DEM1A23")).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, "sem correspondência");
+    expect(
+      screen.getByText("Nenhum veículo corresponde à busca"),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("Nenhum veículo ativo cadastrado"),
+    ).not.toBeInTheDocument();
+    expect(listInstitutionalVehicles).toHaveBeenCalledOnce();
+  });
+
+  it("explains an empty catalogue to an operator without offering management", async () => {
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([]);
+    renderPage("Porteiro");
+    expect(
+      await screen.findByText("Nenhum veículo ativo cadastrado"),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "O setor responsável ainda não disponibilizou veículos ativos.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Novo veículo" }),
+    ).not.toBeInTheDocument();
   });
 });

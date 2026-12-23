@@ -1,6 +1,6 @@
 # ADR 0010 — Gestão protegida dos contêineres da homologação
 
-- Estado: proposto
+- Estado: decisão operacional aplicada na homologação em 14/12/2026
 - Data: 2026-10-26
 - Issue: #501
 - Preparação documental: #633; implantação e aceitação do risco permanecem na #501.
@@ -41,7 +41,21 @@ a escolha deve ser revista antes da implantação, com custo e privilégios
 explícitos. Na proposta atual, o público é somente o mantenedor já autorizado
 a administrar o host; nunca os quatro perfis funcionais da aplicação.
 
-## Decisão proposta
+## Decisão aplicada em homologação
+
+A homologação usa SSH individual pelo OCI Bastion e comandos restritos por
+sudo. O leitor consulta estado e resumo sanitizado. O operador pode também
+reiniciar exclusivamente o frontend. A conta de operação não pertence ao
+grupo Docker e não recebe shell privilegiado nem acesso ao socket.
+
+Essa alternativa reaproveita o agente e o Bastion existentes. Ela não
+instala um painel, contêiner ou serviço residente adicional e não expõe
+porta administrativa. A gestão do ciclo de releases continua no GitHub e
+no Compose versionado, com imagens por digest. A proposta de console
+visual abaixo permanece como histórico de avaliação. O aceite acadêmico
+da equivalência é distinto do controle técnico comprovado.
+
+## Proposta histórica de Portainer
 
 Adotar **Portainer Community Edition LTS**, inicialmente limitada aos
 desenvolvedores responsáveis pela infraestrutura, nas seguintes condições:

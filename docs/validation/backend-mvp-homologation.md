@@ -1,6 +1,6 @@
 # Homologação integrada do MVP
 
-**Status:** direção funcional do MVP aceita; validação observada com os quatro perfis ainda pendente<br>
+**Status:** roteiros individuais dos quatro perfis relatados em HTTPS. Aceite operacional acompanhado pendente.<br>
 **Escopo:** frontend, backend, PostgreSQL, infraestrutura local, UX e QA<br>
 **Rastreabilidade:** Issues #88, #108, #112, #162, #167, #175, #176, #177, #178 e #180; PRs #164, #168, #170, #183, #184, #185, #186 e #187
 
@@ -451,8 +451,9 @@ concede entrada, saída ou encerramento excepcional. Somente objetivo, categoria
 e observação podem ser alterados, sempre com justificativa. Placa, condutor,
 horários, situação e autoria original permanecem imutáveis.
 
-O encerramento excepcional de uma saída esquecida também é restrito a Porteiro,
-Vigilante e Administrador. Ele exige motivo e observação, mantém o horário de
+O encerramento excepcional de uma saída esquecida é permitido pela API a
+Porteiro, Vigilante, Setor de Transporte e Administrador. Ele exige motivo e
+observação, mantém o horário de
 saída vazio quando desconhecido e apresenta separadamente o momento em que a
 regularização foi feita. Confirme na interface que a ação exige confirmação
 acessível, não repete a requisição e permanece visualmente distinta da saída
@@ -528,12 +529,12 @@ automaticamente nem cria um bloqueio fixo às 23h.
 
 ### Cenário 6 — resumo operacional diário
 
-| Campo    | Valor                                                                                                                              |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Perfil   | os quatro perfis                                                                                                                   |
-| Ação     | consultar a data local da demonstração                                                                                             |
+| Campo    | Valor                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Perfil   | os quatro perfis                                                                                                                                                                                                                                                   |
+| Ação     | consultar a data local da demonstração                                                                                                                                                                                                                             |
 | Esperado | totais gerais, institucionais e de evento; `openAtStart` e `openAtEnd`; fluxo por hora, categorias e tipos de veículo da data consultada; série de entradas e saídas dos 14 dias encerrados nessa data; nenhuma pessoa, documento, placa, itinerário ou observação |
-| Pergunta | os totais ajudam a troca de turno e a conferência? Os nomes dos campos são compreensíveis?                                         |
+| Pergunta | os totais ajudam a troca de turno e a conferência? Os nomes dos campos são compreensíveis?                                                                                                                                                                         |
 
 O resumo não classifica atraso ou irregularidade e não representa assinatura de
 fechamento. Essas possibilidades só entram no backlog se forem solicitadas e
@@ -619,6 +620,27 @@ O roteiro completo e o registro das decisões ficam no
 
 ## 6. Checklist por perfil
 
+### Evidência individual em HTTPS — 07/12/2026
+
+Raíssa registrou os quatro roteiros individuais na v0.6.1 (`2d2cd0b`), com
+recarga e logout. Porteiro e Vigilante percorreram entrada, saída e histórico
+com dados fictícios. Transporte consultou acessos em aberto, registrou uma
+saída e encontrou bloqueio da rota direta de entrada geral. Administrador
+entrou pelo login local e consultou Usuários e permissões.
+
+O fluxo do Porteiro também foi conferido por teclado no Brave do notebook.
+A conferência de menu, navegação e detalhes do histórico em largura estreita
+usou emulação de celular no mesmo computador.
+
+[Porteiro, Transporte e Administrador][https-profiles] ·
+[Vigilante][https-guard] · [Teclado e largura estreita][https-keyboard].
+
+Para o aceite acompanhado, ainda é preciso observar a sequência de pico, a
+passagem entre turnos e o ciclo de frota com os responsáveis e registrar suas
+decisões. A evidência técnica de passagem de turno foi obtida em ambiente local.
+Use as caixas abaixo para registrar o aceite de cada tarefa na
+[Issue #162][homologation].
+
 ### Porteiro
 
 - [ ] Consegue autenticar com conta individual.
@@ -646,9 +668,10 @@ O roteiro completo e o registro das decisões ficam no
 - [ ] Corrige somente objetivo, categoria e observação, com justificativa e
       auditoria.
 - [ ] Mantém frota e autorizações de motoristas.
-- [ ] Consulta autorizações de eventos sem executar sua manutenção.
+- [ ] Consulta e mantém autorizações de eventos.
 - [ ] Consulta acessos em aberto e registra saída pela operação normal.
-- [ ] Não registra entrada geral nem realiza encerramento excepcional.
+- [ ] O registro de entrada geral é negado.
+- [ ] Distingue o encerramento excepcional da saída normal e confere sua auditoria.
 - [ ] Avalia se o resumo reduz a conferência manual.
 - [ ] Define quais decisões precisam de relatório ou exportação futura.
 
@@ -668,7 +691,7 @@ suficiente:
 | Campo                    | Valor observado                                 |
 | ------------------------ | ----------------------------------------------- |
 | Data e horário           | AAAA-MM-DD HH:mm                                |
-| Commit demonstrado       | SHA completo de `main`                          |
+| Versão e fonte           | Release e SHA completo do candidato demonstrado |
 | Ambiente                 | Local ou homologação isolada                    |
 | Navegador e sistema      | Nome e versão observados                        |
 | Larguras verificadas     | Aproximadamente 390 px e 1440 px                |
@@ -725,3 +748,8 @@ A homologação técnica está pronta para ser registrada quando:
 Depois da reunião, publique na Wiki apenas decisões consolidadas. Anotações
 brutas, credenciais, tokens, documentos e dados pessoais não devem ser
 versionados.
+
+[homologation]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162
+[https-profiles]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495083935
+[https-guard]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495155666
+[https-keyboard]: https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/162#issuecomment-7495483706

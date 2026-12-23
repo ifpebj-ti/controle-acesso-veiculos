@@ -302,6 +302,8 @@ describe("AccessCorrectionDialog", () => {
     });
     expect(pendingButton).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(pendingButton);
     expect(correctAccessRecord).toHaveBeenCalledTimes(1);
 
@@ -309,6 +311,21 @@ describe("AccessCorrectionDialog", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Entrega corrigida",
     );
+  });
+
+  it("wraps keyboard focus inside the correction dialog", async () => {
+    const user = userEvent.setup();
+    render(<DialogHarness />);
+    await openDialog(user);
+
+    const closeButton = screen.getByRole("button", { name: "Fechar correção" });
+    const saveButton = screen.getByRole("button", { name: "Salvar correção" });
+    closeButton.focus();
+    await user.tab({ shift: true });
+    expect(saveButton).toHaveFocus();
+    await user.tab();
+    expect(closeButton).toHaveFocus();
+    expect(correctAccessRecord).not.toHaveBeenCalled();
   });
 
   it("has no serious accessibility violations", async () => {

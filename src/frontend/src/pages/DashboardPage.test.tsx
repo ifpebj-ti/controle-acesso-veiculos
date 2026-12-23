@@ -139,11 +139,11 @@ describe("DashboardPage", () => {
       expect(
         await screen.findByRole("heading", { name: "Acessos gerais" }),
       ).toBeInTheDocument();
-      expect(getDailyOperationalSummary).toHaveBeenCalledWith();
+      expect(getDailyOperationalSummary).toHaveBeenCalledWith(undefined);
       expect(
         screen.queryByRole("heading", { name: "Fluxo de acessos" }),
       ).not.toBeInTheDocument();
-      expect(screen.getByText(/10 de junho de 2030/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Data do resumo")).toHaveValue("10/06/2030");
     },
   );
 
@@ -256,7 +256,7 @@ describe("DashboardPage", () => {
     fireEvent.click(screen.getByText("Como ler o resumo"));
 
     expect(
-      screen.getByText(/Segunda-feira, 10 de junho de 2030/i),
+      screen.getByText("10/06/2030", { selector: "header p" }),
     ).toBeVisible();
     expect(screen.getByText("22:30:00")).toBeVisible();
     expect(
@@ -306,7 +306,6 @@ describe("DashboardPage", () => {
         generalAccess: { ...summary.generalAccess, entries: 12 },
         localDate: "2030-06-11",
       });
-    const user = userEvent.setup();
     renderPage("SetorTransporte");
     expect(
       screen.getByRole("heading", { name: "Painel do Setor de Transporte" }),
@@ -314,11 +313,12 @@ describe("DashboardPage", () => {
     await screen.findByRole("heading", { name: "Fluxo de acessos" });
 
     fireEvent.change(screen.getByLabelText("Data do resumo"), {
-      target: { value: "2030-06-11" },
+      target: { value: "11/06/2030" },
     });
-    await user.click(screen.getByRole("button", { name: "Atualizar resumo" }));
 
-    expect(await screen.findByText(/11 de junho de 2030/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("11/06/2030", { selector: "p" }),
+    ).toBeInTheDocument();
     expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
     expect(
       screen.getByText("Total de acessos").nextElementSibling,
@@ -352,16 +352,12 @@ describe("DashboardPage", () => {
       vi.mocked(getDailyOperationalSummary)
         .mockResolvedValueOnce(summary)
         .mockResolvedValueOnce(nextSummary);
-      const user = userEvent.setup();
       renderPage(profile);
       await screen.findByText("6 (75%)");
 
       fireEvent.change(screen.getByLabelText("Data do resumo"), {
-        target: { value: "2030-06-11" },
+        target: { value: "11/06/2030" },
       });
-      await user.click(
-        screen.getByRole("button", { name: "Atualizar resumo" }),
-      );
 
       expect(await screen.findByText("Evento")).toBeInTheDocument();
       expect(screen.getByText("Van")).toBeInTheDocument();
@@ -385,11 +381,8 @@ describe("DashboardPage", () => {
       await screen.findByRole("heading", { name: "Fluxo de acessos" });
 
       fireEvent.change(screen.getByLabelText("Data do resumo"), {
-        target: { value: "2030-06-11" },
+        target: { value: "11/06/2030" },
       });
-      await user.click(
-        screen.getByRole("button", { name: "Atualizar resumo" }),
-      );
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Não foi possível consultar o resumo operacional.",
@@ -406,6 +399,61 @@ describe("DashboardPage", () => {
       expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
     },
   );
+
+  it("waits for a valid date and applies keyboard input without moving focus", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const date = screen.getByRole("textbox", { name: "Data do resumo" });
+    await waitFor(() => expect(date).toHaveValue("10/06/2030"));
+
+    await user.clear(date);
+    await user.type(date, "31022030");
+    expect(date).toHaveValue("31/02/2030");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Informe uma data válida",
+    );
+    expect(getDailyOperationalSummary).toHaveBeenCalledTimes(1);
+
+    await user.clear(date);
+    await user.type(date, "1106203");
+    expect(getDailyOperationalSummary).toHaveBeenCalledTimes(1);
+    vi.mocked(getDailyOperationalSummary).mockResolvedValueOnce({
+      ...summary,
+      localDate: "2030-06-11",
+    });
+    await user.type(date, "0");
+    expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
+    expect(date).toHaveFocus();
+    expect(date).toHaveValue("11/06/2030");
+  });
+
+  it("keeps the newest selection when an earlier request resolves late", async () => {
+    let resolveEarlier!: (value: DailyOperationalSummary) => void;
+    const earlier = new Promise<DailyOperationalSummary>((resolve) => {
+      resolveEarlier = resolve;
+    });
+    vi.mocked(getDailyOperationalSummary)
+      .mockResolvedValueOnce(summary)
+      .mockReturnValueOnce(earlier)
+      .mockResolvedValueOnce({ ...summary, localDate: "2030-06-12" });
+    renderPage();
+    const date = screen.getByRole("textbox", { name: "Data do resumo" });
+    await waitFor(() => expect(date).toHaveValue("10/06/2030"));
+
+    fireEvent.change(date, { target: { value: "11/06/2030" } });
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando");
+    fireEvent.change(date, { target: { value: "12/06/2030" } });
+    expect(
+      await screen.findByText("12/06/2030", { selector: "p" }),
+    ).toBeVisible();
+    await act(async () => {
+      resolveEarlier({ ...summary, localDate: "2030-06-11" });
+    });
+    expect(
+      screen.queryByText("11/06/2030", { selector: "p" }),
+    ).not.toBeInTheDocument();
+    expect(date).toHaveValue("12/06/2030");
+  });
 
   it("shows an explicit access barrier for a forbidden response", async () => {
     vi.mocked(getDailyOperationalSummary).mockRejectedValue(

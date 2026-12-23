@@ -1,0 +1,107 @@
+# Read-only container management panel for the OCI homologation VM (Issue #501).
+#
+# - Separate Compose project: it never recreates, updates or restarts the
+#   application stack.
+# - Dockhand only reaches Docker through the socket proxy, which allows GET on
+#   inventory, logs and stats, and denies POST, exec, attach and any file copy.
+# - The panel listens on the VM loopback only. Operators reach it through an
+#   individual SSH session on the OCI Bastion with local port forwarding.
+# - The only write action remains /usr/local/sbin/cav-container-restart-frontend
+#   (restricted CLI, ADR 0010).
+#
+# Usage on the VM (as the host administrator):
+#   docker compose -p cav-mgmt -f docker-compose.management.yml up -d
+name: cav-mgmt
+
+services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy@sha256:411fc62cb99f22a1f50d65d8afee6d8c45de5924fa716d1897bcadb5b8bbe19f
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      LOG_LEVEL: warning
+      # 1 = deny container inspect (Config.Env). Set 0 only after the environment audit in
+      # docs/operations/container-management-panel.md passes for every running container.
+      DENY_INSPECT: "${CAV_MGMT_DENY_INSPECT:-1}"
+      POST: "0"
+      EXEC: "0"
+      AUTH: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      CONFIGS: "0"
+      DISTRIBUTION: "0"
+      GRPC: "0"
+      NODES: "0"
+      PLUGINS: "0"
+      SECRETS: "0"
+      SERVICES: "0"
+      SESSION: "0"
+      SWARM: "0"
+      SYSTEM: "0"
+      TASKS: "0"
+      ALLOW_RESTARTS: "0"
+      ALLOW_START: "0"
+      ALLOW_STOP: "0"
+      ALLOW_PAUSE: "0"
+      ALLOW_UNPAUSE: "0"
+      CONTAINERS: "1"
+      EVENTS: "1"
+      IMAGES: "1"
+      INFO: "1"
+      NETWORKS: "1"
+      PING: "1"
+      VERSION: "1"
+      VOLUMES: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./socket-proxy.haproxy.cfg.template:/usr/local/etc/haproxy/haproxy.cfg.template:ro
+    networks:
+      - management-internal
+    mem_limit: 64m
+    pids_limit: 64
+
+  dockhand:
+    image: fnsys/dockhand@sha256:c6ea8aaa6e07625af5eedc4ccabd69527ae7e76e13c6afe25e38c4819cd96f80
+    restart: unless-stopped
+    user: "1001:1001"
+    depends_on:
+      - docker-socket-proxy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      DISABLE_WHATS_NEW: "true"
+      EXPORT_METRICS: "false"
+      FEAT_API_DOCS: "false"
+      FEAT_BACKUPS_ENABLED: "false"
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:3900:3000"
+    volumes:
+      - dockhand-data:/app/data
+    networks:
+      - management-internal
+      - management-loopback
+    mem_limit: 384m
+    pids_limit: 256
+
+networks:
+  management-internal:
+    internal: true
+  management-loopback: {}
+
+volumes:
+  dockhand-data: {}
