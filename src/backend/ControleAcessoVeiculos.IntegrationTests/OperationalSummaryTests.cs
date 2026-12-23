@@ -42,6 +42,10 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         var response = await client.GetAsync("/operations/daily-summary?date=2099-01-15", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var summary = await response.Content.ReadFromJsonAsync<DailySummaryResponse>(
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(summary);
+        Assert.Null(summary.InstitutionalUsages.AverageCompletedUsageSeconds);
     }
 
     [Fact]
@@ -91,7 +95,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         Assert.Equal(periodStartUtc, summary.PeriodStartUtc);
         Assert.Equal(periodEndUtc, summary.PeriodEndUtcExclusive);
         Assert.Equal(new DailyTotals(3, 2, 1, 3, 3), summary.GeneralAccess);
-        Assert.Equal(new InstitutionalTotals(2, 2, 2, 2), summary.InstitutionalUsages);
+        Assert.Equal(new InstitutionalTotals(2, 2, 2, 2, 10_800.5), summary.InstitutionalUsages);
         Assert.Equal(new EventTotals(3, 2), summary.EventAccess);
         Assert.Equal(24, summary.HourlyAccess.Count);
         Assert.Equal(new HourlyTotals(1, 1, 0), summary.HourlyAccess[1]);
@@ -251,7 +255,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
             institutionalVehicles[1],
             periodStartUtc.AddHours(1));
         institutionalDayClosed.RegistrarRetorno(
-            periodStartUtc.AddHours(4),
+            periodStartUtc.AddHours(4).AddSeconds(1),
             101,
             actorUserId);
         var institutionalDayOpen = Usage(
@@ -376,7 +380,8 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         int Departures,
         int Returns,
         int OpenAtStart,
-        int OpenAtEnd);
+        int OpenAtEnd,
+        double? AverageCompletedUsageSeconds);
 
     private sealed record EventTotals(int Entries, int EventsWithEntries);
 

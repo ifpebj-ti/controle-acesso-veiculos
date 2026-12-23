@@ -16,7 +16,8 @@ public sealed record InstitutionalUsageDailyTotals(
     int Departures,
     int Returns,
     int OpenAtStart,
-    int OpenAtEnd);
+    int OpenAtEnd,
+    double? AverageCompletedUsageSeconds = null);
 
 public sealed record EventAccessDailyTotals(
     int Entries,
