@@ -33,6 +33,12 @@ updates:
 
   - package-ecosystem: docker
     directory: /infrastructure/docker/backend
+    # A major migration must update SDK, target framework, runtime, and OS packages together.
+    ignore:
+      - dependency-name: "dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet/sdk"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
       day: monday
