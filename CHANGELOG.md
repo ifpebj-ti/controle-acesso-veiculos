@@ -8,6 +8,38 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-14
+
+### Operations
+
+- Add opt-in OCI APM export with a file-backed ingestion key (#951).
+- Provide restricted host commands for container status, sanitized backend log
+  summaries and frontend-only restart (#955).
+- Version the protected daily PostgreSQL backup timer and check remote object
+  size using the OCI HEAD response (#995, #997).
+
+## [0.7.3] - 2026-12-10
+
+### Security
+
+- Update the backend runtime, authentication packages and transitive
+  cryptography dependency for CVE-2026-128145 (#948).
+
+## [0.7.2] - 2026-12-09
+
+### Fixed
+
+- Clear stale open-access results after an authorization denial (#915).
+- Serialize institutional fleet departure and return actions, and discard
+  protected results when the API rejects a mutation (#918).
+- Keep the last accepted fleet history filters when paginating after a
+  validation failure (#920).
+
+### Security
+
+- Require Ubuntu's fixed glibc runtime packages in the backend image for
+  CVE-2026-136270 (#923).
+
 ## [0.7.1] - 2026-12-08
 
 ### Security

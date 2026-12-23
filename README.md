@@ -10,6 +10,8 @@ IFPE — Campus Belo Jardim.
 [![Backend coverage-branches](https://raw.githubusercontent.com/ifpebj-ti/controle-acesso-veiculos/coverage-badges/coverage-branches.svg)](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-backend.yml)
 [![CI Frontend](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-frontend.yml/badge.svg)](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-frontend.yml)
 [![CI Containers](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-containers.yml/badge.svg)](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/ci-containers.yml)
+[![Code Quality](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/dynamic/github-code-quality/codeql/badge.svg?branch=main)](https://github.com/ifpebj-ti/controle-acesso-veiculos/security/quality)
+[![Code Scanning](https://github.com/ifpebj-ti/controle-acesso-veiculos/actions/workflows/dynamic/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/ifpebj-ti/controle-acesso-veiculos/security/code-scanning)
 [![Release](https://img.shields.io/github/v/release/ifpebj-ti/controle-acesso-veiculos?display_name=tag)](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
@@ -17,7 +19,11 @@ IFPE — Campus Belo Jardim.
 [Executar com Docker](#início-rápido-com-docker) ·
 [Releases](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/latest) ·
 [Evidências acadêmicas](docs/validation/academic-delivery-index.md) ·
-[Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki)
+[Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki) ·
+[Equipe](#equipe-do-projeto)
+
+<img src="src/frontend/public/brand/campus-gatehouse.jpg" alt="Entrada do IFPE Campus Belo Jardim" width="800">
+
 </div>
 
 > [!IMPORTANT]
@@ -25,33 +31,38 @@ IFPE — Campus Belo Jardim.
 > dados fictícios. O aceite institucional e a liberação para operação no campus
 > continuam pendentes.
 
+Os badges de Code Quality e Code Scanning mostram o resultado da última
+execução na `main`. Os painéis registram a classificação e os alertas;
+os alertas de dependências ficam no [Dependabot](https://github.com/ifpebj-ti/controle-acesso-veiculos/security/dependabot).
+
 ## Visão geral
 
 O projeto substitui formulários repetitivos e consultas manuais por um fluxo
 rastreável de entrada e saída de veículos. O MVP atende quatro perfis:
 
-| Perfil              | Responsabilidade atual                                        |
-| ------------------- | ------------------------------------------------------------- |
-| Porteiro            | opera entradas, saídas e consultas necessárias à portaria     |
-| Vigilante           | assume o mesmo fluxo do Porteiro durante a substituição       |
-| Setor de Transporte | opera acessos e mantém cadastros, frota, motoristas e eventos |
-| Administrador       | reúne as funções de negócio e gerencia contas e permissões    |
+| Perfil              | Responsabilidade atual                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| Porteiro            | opera entradas, saídas e consultas necessárias à portaria                                       |
+| Vigilante           | assume o mesmo fluxo do Porteiro durante a substituição                                         |
+| Setor de Transporte | consulta e encerra acessos gerais e gerencia cadastros, frota, motoristas, eventos e relatórios |
+| Administrador       | reúne as funções de negócio e gerencia contas e permissões                                      |
 
-O sistema inclui acesso geral, acessos em aberto, histórico e correção auditada,
-frota institucional, motoristas autorizados, utilizações, eventos, resumo diário,
-contas e consulta restrita da auditoria. Câmeras, leitura automática de placas,
-cancelas e fluxo de pedestres não pertencem ao MVP atual.
+O sistema reúne acessos gerais, histórico, frota institucional, motoristas
+autorizados, eventos, resumo diário, gestão de contas, relatórios e auditoria
+com escopo por perfil. A evolução da revisão de correções e da contingência
+em papel é acompanhada nas issues [#610](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/610)
+e [#712](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/712).
 
 O estado confirmado, as hipóteses e as pendências estão na página
 [Status do Projeto](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Status-do-Projeto).
 
 ## Código, release e homologação
 
-| Etapa             | Referência                                                                                                                                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) reúne as alterações incorporadas, incluindo o alerta de permanência de mototáxi (#821).                                                                |
-| Release publicada | A [v0.7.0](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.0), fonte `005021b`, oferece imagens AMD64 e ARM64. Consulte a [pré-verificação da promoção](docs/validation/release-070-promotion-preflight.md). |
-| Homologação       | A última implantação identificada na VM é a v0.6.1, fonte `2d2cd0b`. Veja o [guia rápido da versão](docs/validation/homologation-v061-quick-guide.md).                                                                               |
+| Etapa             | Referência                                                                                                                                                                                                                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Código integrado  | A [main](https://github.com/ifpebj-ti/controle-acesso-veiculos/commits/main/) inclui a referência de recuperação (#929) e novos testes do cadastro de condutores (#930), incorporados após a v0.7.2.                                                                                            |
+| Release publicada | A [v0.7.2](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.2), fonte `29043cf`, é a release mais recente verificada. Consulte as [notas da versão](docs/releases/0.7.2.md) e o [histórico de releases](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases). |
+| Homologação       | A última implantação identificada na VM é a v0.6.1, fonte `2d2cd0b`. Veja o [guia rápido da versão](docs/validation/homologation-v061-quick-guide.md).                                                                                                                                          |
 
 A atualização da VM segue um [processo de implantação explícito](docs/operations/versioned-container-deployment.md).
 O [índice acadêmico](docs/validation/academic-delivery-index.md) reúne as
@@ -174,28 +185,27 @@ docker compose down
 
 ## Imagens versionadas
 
-A release técnica publicada é `v0.6.0`. Os comandos para consumo humano
-e para o Compose de implantação são:
+Para obter as imagens da [última release publicada](https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.7.2):
 
 ```bash
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.6.0
-docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.6.0
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.7.2
+docker pull ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.7.2
 ```
 
-As duas tags foram verificadas como manifestos para `linux/amd64` e
-`linux/arm64`. Elas representam a release publicada em 5 de dezembro de 2026,
-a partir de `5eadc7c`. Alterações posteriores da `main` aguardam outra release.
+Os dois manifests incluem `linux/amd64` e `linux/arm64` e correspondem
+à fonte `29043cf`. A release inclui a correção da glibc do backend (#923). O deploy segue o [runbook](docs/operations/versioned-container-deployment.md)
+e as verificações da versão que será efetivamente implantada.
 
-| Componente | Digest verificado da release `0.6.0`                                      |
+| Componente | Digest verificado da release `0.7.2`                                      |
 | ---------- | ------------------------------------------------------------------------- |
-| Backend    | `sha256:67de8d9059ec66f12cdddb09cf8476ae5a6c11de2fd0c3eee20e9f6e2e99c236` |
-| Frontend   | `sha256:abbcfd36b4162b0f2f1e93dc18538168ab067d91e44262fabde52c6e016b4de9` |
+| Backend    | `sha256:60148026261b2aac632d9b46443bb7ac633023f4c6f014838dcbdc3da1c4e671` |
+| Frontend   | `sha256:3c287966d645b82ed5a325b085e15e1287427e9fc4709a81a2a94e6604882dce` |
 
 ### Qual referência usar
 
 | Referência       | Uso                                 | Exemplo            |
 | ---------------- | ----------------------------------- | ------------------ |
-| versão semântica | implantação de uma release revisada | `:0.6.0`           |
+| versão semântica | implantação de uma release revisada | `:0.7.2`           |
 | commit           | rastreabilidade técnica da CI       | `:sha-<commit>`    |
 | digest           | fixação criptográfica exata         | `@sha256:<digest>` |
 
@@ -353,9 +363,9 @@ Containers:
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml config --quiet
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.6.0
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.7.2
 docker buildx imagetools inspect \
-  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.6.0
+  ghcr.io/ifpebj-ti/controle-acesso-veiculos-frontend:0.7.2
 ```
 
 ## Estrutura do repositório
@@ -418,10 +428,12 @@ Materiais acadêmicos complementares:
 5. Abra um Pull Request com evidências, riscos e vínculo à Issue.
 6. Aguarde revisão e checks obrigatórios antes do merge.
 
-| Responsável                                         | Área principal                   | Apoio                       |
-| --------------------------------------------------- | -------------------------------- | --------------------------- |
-| [Raíssa Beatriz](https://github.com/Raissa-Beatriz) | frontend, UX/UI e acessibilidade | DevOps, infraestrutura e QA |
-| [José Ernandes](https://github.com/ErnandesCosta)   | backend e banco de dados         | DevOps, infraestrutura e QA |
+## Equipe do projeto
+
+| Responsável                                                            | Área principal                   | Apoio                       |
+| ---------------------------------------------------------------------- | -------------------------------- | --------------------------- |
+| [Raíssa Beatriz Marinho dos Santos](https://github.com/Raissa-Beatriz) | frontend, UX/UI e acessibilidade | DevOps, infraestrutura e QA |
+| [José Ernandes Gonçalves Costa](https://github.com/ErnandesCosta)      | backend e banco de dados         | DevOps, infraestrutura e QA |
 
 ## Licença
 
