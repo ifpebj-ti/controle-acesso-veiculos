@@ -1,6 +1,31 @@
 # Operação protegida da plataforma de contêineres
 
-## Estado
+## Operação implantada em 14/12/2026
+
+Na homologação, use uma sessão SSH individual e temporária pelo Bastion
+com a identidade restrita provisionada pelo administrador. O acesso direto por uma conta sem senha interativa foi conferido em 14/12. A política
+separa leitor de operador e barra argumentos, shell privilegiado e
+Docker direto. O acesso não usa porta de gestão pública.
+
+- Os três serviços foram consultados e o resumo de logs foi conferido.
+- O operador reiniciou o frontend real. A prontidão pública voltou em
+  seis segundos, com os horários de início do backend e do PostgreSQL
+  preservados.
+- A promoção e o rollback de frontend foram ensaiados em rede isolada
+  da mesma VM, com a sequência v0.7.2, v0.7.3, v0.7.2 por digest.
+- O acesso à aplicação e os demais perfis operacionais continuam
+  independentes da identidade técnica do Bastion.
+
+[Reinício e limites da política](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/501#issuecomment-7711229264)
+e [ensaio de rollback](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/501#issuecomment-7711716668).
+
+Para revogar acesso, remova a associação ao grupo sudo e encerre a sessão
+Bastion. Para rollback, aplique o
+[guia de implantação versionada](versioned-container-deployment.md) e confirme
+a prontidão pelo HTTPS. A interface web abaixo é uma proposta histórica
+com critérios próprios de segurança, custo e manutenção.
+
+## Registro histórico da proposta web
 
 Este runbook descreve a implantação **proposta**, ainda não executada, da Issue
 #501. A decisão e os riscos estão no
@@ -13,6 +38,88 @@ Os papéis granulares da edição Business não devem ser atribuídos à CE; reg
 procedimentais não substituem uma barreira de autorização técnica.
 Não copie comandos genéricos da internet para a VM: a versão e o digest devem
 ser revisados no PR de implantação.
+
+## Alternativa em avaliação — operações limitadas pelo Bastion
+
+O [candidato de comandos fixos](../../infrastructure/oci/container-operations/cav-container-operation.sh)
+oferece três ações sem criar um painel ou listener na VM. O administrador do
+host instala o mesmo arquivo, como cópia regular, com proprietário root e modo
+`0755` em cada um dos três caminhos abaixo. O projeto Compose é definido pelo
+administrador em uma única linha de `/etc/cav-container-ops/project`, por exemplo
+`cav-hml` após confirmar a etiqueta da instalação. O diretório
+`/etc/cav-container-ops/docker-config` fica vazio. Ambos os caminhos e seus
+ancestrais precisam estar sob controle do root.
+
+| Comando                                          | Resultado                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `/usr/local/sbin/cav-container-status`           | Estado e saúde de `frontend`, `backend` e `postgresql`.                  |
+| `/usr/local/sbin/cav-container-log-summary`      | Contagens das últimas 100 linhas do backend, incluindo `warn:` e falhas. |
+| `/usr/local/sbin/cav-container-restart-frontend` | Reinicia a única instância em execução do frontend identificado.         |
+
+Os comandos aceitam zero argumentos. A seleção usa o projeto e os serviços
+fixos pelas etiquetas do Compose, exclui contêineres avulsos e exige um ID
+completo e único. A ação de reinício chama o Docker pelo ID da instância
+existente, sem atualizar imagens, recriar a stack ou reiniciar dependências.
+O resumo omite linhas, identificadores e parâmetros de requisição. As contagens
+de níveis reconhecem a saída padrão do backend e servem para triagem. O acesso
+a logs técnicos detalhados continua pelo canal operacional já aprovado.
+
+Antes de disponibilizar, valide em uma VM descartável o acesso de uma segunda
+identidade individual por Bastion. A eventual regra de sudo deve ser revisada
+separadamente pelo administrador do host com `visudo`, restringida aos três
+caminhos exatos, sem parâmetros, com ambiente filtrado e sem conceder execução
+do Docker, shell privilegiado, `SETENV`, grupo Docker ou acesso ao socket.
+Confira que a conta também não herda essas permissões por outro grupo. O
+console Run Command permite enviar scripts livres ao usuário do agente e não
+restringe sua operação a esses três comandos. Preserve o registro da sessão
+Bastion e dos comandos autorizados, sem incluir suas saídas brutas.
+
+O [exemplo de sudoers](../../infrastructure/oci/container-operations/cav-container-ops.sudoers.example)
+separa dois grupos locais dedicados. Leitores consultam estado e resumo. Operadores
+também podem reiniciar o frontend. Uma identidade sem grupo não recebe acesso.
+Os grupos e suas associações dependem da revisão do administrador do host.
+
+Ensaie consulta e resumo, uma operação fora da lista negada, o reinício de
+somente um frontend fictício, prontidão e a preservação dos horários de início
+do backend e do banco. Rejeite a execução durante deploy ou recuperação.
+Se o frontend não voltar, o mantenedor usa o procedimento versionado de rollback
+da release anterior. Para revogar, retire a permissão e encerre a sessão.
+
+O [teste local](../../infrastructure/oci/container-operations/test-container-operation.sh)
+é executado somente dentro de contêiner descartável, sem rede, sem socket e
+com o diretório de teste montado como leitura. Ele substitui o cliente Docker
+por uma fixture que confirma as operações, a filtragem de ambiente e saída e
+as rejeições. O ensaio presencial com duas identidades e a aceitação da
+alternativa como equivalente acadêmico ainda fazem parte da #501.
+
+Para repetir a fixture em Linux a partir da raiz do repositório, use uma imagem
+do backend já disponível localmente. A fixture precisa de Bash, ferramentas
+GNU básicas e nenhum cliente ou socket Docker no contêiner:
+
+```bash
+docker run --rm --pull never --network none \
+  --cap-drop ALL --cap-add SETUID --cap-add SETGID \
+  --security-opt no-new-privileges:true --user 0:0 \
+  --mount "type=bind,src=$PWD/infrastructure/oci/container-operations,dst=/fixture,readonly" \
+  --entrypoint /bin/bash ghcr.io/ifpebj-ti/controle-acesso-veiculos-backend:0.6.1 \
+  /fixture/test-container-operation.sh
+```
+
+Para repetir o [ensaio da política com sudo real](../../infrastructure/oci/container-operations/test-container-sudo-policy.sh),
+use uma imagem Linux local que também tenha `sudo`, `visudo`, `runuser`,
+`groupadd` e `useradd`. O ensaio instala a política dentro do contêiner descartável
+e usa o mesmo cliente Docker fictício. Ele verifica consulta, resumo, reinício
+limitado e nega argumentos, preservação de ambiente, shell e uso direto do
+Docker. O contêiner precisa permitir a elevação pelo binário `sudo`.
+
+```bash
+docker run --rm --pull never --network none --user 0:0 \
+  --hostname cav-sudo-fixture --add-host cav-sudo-fixture:127.0.0.1 \
+  --mount "type=bind,src=$PWD/infrastructure/oci/container-operations,dst=/fixture,readonly" \
+  --entrypoint /bin/bash \
+  mcr.microsoft.com/vscode/devcontainers/base@sha256:d1fc409bd576f7b6f81c5cfd7399ac8b26d0fd80ba0d2eb269b1e6e1f151d22b \
+  /fixture/test-container-sudo-policy.sh
+```
 
 ## Arquitetura de acesso
 

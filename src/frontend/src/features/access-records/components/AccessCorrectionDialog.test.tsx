@@ -259,6 +259,38 @@ describe("correction proposal dialog", () => {
       expect(submitCorrectionRequest).toHaveBeenCalledTimes(1);
     },
   );
+  it("keeps a sending proposal locked across Escape and reopening without submitting twice", async () => {
+    let complete!: (request: CorrectionRequest) => void;
+    vi.mocked(submitCorrectionRequest).mockReturnValue(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Abrir solicitação" });
+    await user.click(trigger);
+    await fill(user);
+    const submit = { name: "Enviar solicitação" };
+    await user.dblClick(screen.getByRole("button", submit));
+    expect(submitCorrectionRequest).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Objetivo")).toBeDisabled();
+    expect(screen.queryByRole("button", submit)).not.toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(trigger);
+    expect(await screen.findByLabelText("Objetivo")).toHaveValue(
+      pendingCorrection.proposed.objective,
+    );
+    expect(screen.getByLabelText("Objetivo")).toBeDisabled();
+    expect(screen.queryByRole("button", submit)).not.toBeInTheDocument();
+    expect(crypto.randomUUID).toHaveBeenCalledTimes(1);
+    complete(pendingCorrection);
+    expect(await screen.findByText("Pedido #31: Pendente")).toBeInTheDocument();
+    expect(submitCorrectionRequest).toHaveBeenCalledTimes(1);
+  });
   it("contains keyboard focus, supports Escape, returns focus and has accessible fields", async () => {
     const user = userEvent.setup();
     const { container } = render(<Harness />);
@@ -276,6 +308,15 @@ describe("correction proposal dialog", () => {
     expect(
       within(dialog).getByRole("button", { name: "Fechar janela de correção" }),
     ).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(
+      within(dialog).getByRole("button", { name: "Enviar solicitação" }),
+    ).toHaveFocus();
+    await user.tab();
+    expect(
+      within(dialog).getByRole("button", { name: "Fechar janela de correção" }),
+    ).toHaveFocus();
+    expect(submitCorrectionRequest).not.toHaveBeenCalled();
     await expectNoSeriousAccessibilityViolations(container);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(trigger).toHaveFocus());

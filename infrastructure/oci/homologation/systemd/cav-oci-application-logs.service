@@ -1,0 +1,18 @@
+[Unit]
+Description=Publish normalized DAT HTTP logs to OCI Logging
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /usr/local/lib/cav-ops/publish_sanitized_app_logs.py
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/opt/cav-protected-backup/bin:/opt/oci-cli/bin
+EnvironmentFile=/etc/controle-acesso-veiculos/oci-app-logging.env
+StateDirectory=cav-oci-application-logs
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+TimeoutStartSec=110

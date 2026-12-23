@@ -73,8 +73,8 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
   const requestId = useRef(0);
   const [draft, setDraft] =
     useState<InstitutionalUsageHistoryFilters>(firstFilters);
-  const [applied, setApplied] =
-    useState<InstitutionalUsageHistoryFilters>(firstFilters);
+  const acceptedFilters = useRef(firstFilters);
+  const requestedFilters = useRef(firstFilters);
   const [page, setPage] = useState<InstitutionalVehicleUsagePage | null>(null);
   const [status, setStatus] = useState<
     "idle" | "loading" | "ready" | "error" | "denied"
@@ -88,6 +88,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     async (filters: InstitutionalUsageHistoryFilters) => {
       if (!enabled) return;
       const currentRequest = ++requestId.current;
+      requestedFilters.current = filters;
       setStatus("loading");
       setErrorMessage(null);
       setServerFilterErrors({});
@@ -96,6 +97,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
           asRequestFilters(filters),
         );
         if (requestId.current !== currentRequest) return;
+        acceptedFilters.current = filters;
         setPage(result);
         setServerFilterErrors({});
         setStatus("ready");
@@ -179,7 +181,6 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     setFilterError(null);
     setServerFilterErrors({});
     setDraft(next);
-    setApplied(next);
     void load(next);
   }
 
@@ -188,13 +189,11 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     setFilterError(null);
     setServerFilterErrors({});
     setDraft(next);
-    setApplied(next);
     void load(next);
   }
 
   function goToPage(nextPage: number) {
-    const next = { ...applied, page: nextPage };
-    setApplied(next);
+    const next = { ...acceptedFilters.current, page: nextPage };
     setDraft((current) => ({ ...current, page: nextPage }));
     void load(next);
   }
@@ -207,7 +206,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     filterError,
     goToPage,
     page,
-    retry: () => void load(applied),
+    retry: () => void load(requestedFilters.current),
     serverFilterErrors,
     setDraft: updateDraft,
     status,

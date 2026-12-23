@@ -41,6 +41,17 @@ cat >"$mock_directory/oci" <<'EOF'
 set -Eeuo pipefail
 printf '%s\n' "$*" >>"$OCI_CALL_LOG"
 if [[ "$*" == "os object head "* ]]; then
+  until [[ "${1:-}" == --query ]]; do
+    if (($# == 0)); then
+      echo "Object head must select the content-length header." >&2
+      exit 1
+    fi
+    shift
+  done
+  if [[ "${2:-}" != '"content-length"' ]]; then
+    echo "Object head returns content-length at the top level." >&2
+    exit 1
+  fi
   printf '%s\n' "$EXPECTED_BACKUP_SIZE"
 fi
 EOF
