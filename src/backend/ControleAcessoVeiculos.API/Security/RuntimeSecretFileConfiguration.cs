@@ -14,7 +14,10 @@ public static class RuntimeSecretFileConfiguration
             "Authentication:Jwt:SigningKey"),
         (
             "Authentication:Google:ClientSecretFile",
-            "Authentication:Google:ClientSecret")
+            "Authentication:Google:ClientSecret"),
+        (
+            "Observability:OciApmIngestionKeyFile",
+            "Observability:OciApmIngestionKey")
     ];
 
     public static IConfigurationManager AddRuntimeSecretFiles(

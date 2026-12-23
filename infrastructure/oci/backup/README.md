@@ -16,6 +16,13 @@ be reviewed in the target tenancy.
 - Objects are protected for 35 days. Lifecycle deletion begins after 36 days to
   avoid attempting deletion on the retention boundary, which OCI evaluates in
   UTC and processes asynchronously.
+- The regional Object Storage service receives the inspect and delete
+  permissions required for lifecycle execution, scoped to the backup bucket.
+- The default OCI Vault uses manual rotation for the HSM-protected backup key.
+  The designated key custodian creates a new key version every 90 days and
+  records the date and the result of a subsequent restore. Keep older versions
+  available while protected backups still depend on them. OCI automatic
+  rotation is available only in virtual private vaults.
 - The retention rule is initially **unlocked**. Set `retention_lock_time` only
   after a successful homologation upload, expiry test, isolated restore, and
   review by two authorized people. A locked rule cannot be shortened or removed.
@@ -24,6 +31,8 @@ be reviewed in the target tenancy.
   direct OCI permissions must remain equally restricted.
 - The backup VM receives only object creation/inspection and metric publication.
   It cannot read, delete, or administer the protected copies.
+- Terraform requires three distinct group names for recovery, custody and audit.
+  Review individual memberships separately before applying the plan.
 - Recovery, key custody, and audit use existing, separate human groups. Human
   accounts must be individual and protected by MFA.
 - The Terraform state contains OCI identifiers and must use an approved remote
@@ -43,6 +52,11 @@ be reviewed in the target tenancy.
    uses instance principal.
 6. An OCI Notifications topic with approved recipients before enabling the
    absence alarm.
+
+The alarm evaluates the daily heartbeat every minute. It triggers when a
+24-hour window without a success persists for one hour. The 72-hour OCI
+absence-detection period controls how long an absent stream is evaluated.
+Publish and confirm a first successful heartbeat before relying on the alarm.
 
 ## Prepare and review
 
@@ -66,6 +80,8 @@ The plan must show:
 - `NoPublicAccess`, customer-managed KMS encryption, and no versioning;
 - exactly one 35-day retention rule without a lock time;
 - deletion after 36 days and abortion of incomplete multipart uploads;
+- the lifecycle service policy scoped to the backup bucket, and the regional
+  Object Storage permission to use the backup key before bucket creation;
 - the dynamic group matching only the approved VM OCID;
 - upload-only runtime permissions and separate human responsibilities;
 - no unexpected destroy or replacement action.
@@ -75,6 +91,10 @@ Apply only after a second authorized person approves the plan:
 ```bash
 terraform apply tfplan
 ```
+
+If OCI has not propagated a newly created IAM policy yet, verify that the
+policy is present and effective before reviewing a fresh plan. Keep the
+bucket private and its customer-managed key assigned.
 
 ## Publish a verified backup from the OCI VM
 
@@ -101,6 +121,32 @@ Do not enable a scheduler until the VM service account, protected local staging
 directory, log redaction, Notifications recipients, and isolated restore
 procedure have been reviewed in homologation.
 
+## Download and verify with the recovery identity
+
+Use an isolated Linux recovery host with Python 3.11+, PostgreSQL 16 client
+tools and an existing OCI CLI security-token profile for the individual
+recovery operator. Prefer encrypted local storage. Prepare a private output
+parent owned by the operator and an unused destination name.
+
+```bash
+mkdir -m 700 "$HOME/cav-recovery"
+python3 download_protected_backup.py \
+  --bucket "$BACKUP_BUCKET" \
+  --profile "$OCI_RECOVERY_PROFILE" \
+  --prefix "$BACKUP_OBJECT_PREFIX" \
+  --file "$BACKUP_FILE_NAME" \
+  --destination "$HOME/cav-recovery/verified-run"
+```
+
+Use the exact prefix printed by the publisher and its dump basename. The
+command verifies the manifest before downloading the dump, then checks
+size, SHA-256 and the archive table of contents with `pg_restore --list`.
+A failure removes the partial copy. Keep the archive and its manifest in
+the private destination and continue with an
+[isolated restoration](../../../docs/operations/homologation-recovery-exercise.md).
+Capture comparison fields before performing any verification writes. This
+command uses read-only object requests and does not restore into a database.
+
 ## Homologation gates
 
 The infrastructure is not production-ready merely because `terraform apply`
@@ -120,6 +166,13 @@ OCIDs, credentials, dump contents, or personal data:
 Until these gates are complete, the PR must use `Refs #311`, the Issue remains
 open, and the local dump procedure remains a technical rehearsal rather than a
 production backup.
+
+## Continuous WAL archive
+
+`wal_archive.py` and the `cav-wal-*` systemd units ship PostgreSQL WAL and weekly
+physical base backups to the same protected bucket for point-in-time recovery
+(Issue #312). See the [runbook](../../../docs/operations/postgresql-wal-archive.md)
+and [ADR 0014](../../../docs/architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md).
 
 ## Authoritative references
 

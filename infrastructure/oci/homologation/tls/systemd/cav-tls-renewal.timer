@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule the daily DAT homologation TLS renewal check
+
+[Timer]
+OnCalendar=*-*-* 04:40:00 America/Fortaleza
+RandomizedDelaySec=45min
+Persistent=true
+Unit=cav-tls-renewal.service
+
+[Install]
+WantedBy=timers.target

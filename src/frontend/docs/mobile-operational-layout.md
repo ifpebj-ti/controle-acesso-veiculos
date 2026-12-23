@@ -75,7 +75,7 @@ Conferir no celular original e, como regressão, em tablet físico:
 1. Confirmar o banner da prévia e registrar aparelho, navegador, orientação,
    tamanho/zoom e snapshot. Usar exclusivamente dados fictícios.
 2. Na Visão geral, rolar até o resumo; a saudação não deve encobrir o formulário.
-   Abrir Data do resumo e conferir alinhamento, seletor nativo e Atualizar resumo.
+   Editar Data do resumo e conferir alinhamento, seletor nativo quando disponível e atualização após uma data válida.
 3. No Histórico, conferir Data inicial/final, aplicar e limpar filtros, leitura
    dos resultados e ausência de corte nas bordas.
 4. No Registro de entrada, conferir título/descrição/ação de evento; preencher
