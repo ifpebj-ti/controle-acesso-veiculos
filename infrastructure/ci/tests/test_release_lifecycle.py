@@ -9,10 +9,38 @@ import unittest.mock
 spec = importlib.util.spec_from_file_location('release_lifecycle', Path(__file__).resolve().parents[1] / 'release_lifecycle.py')
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
+COMPARE = f"https://github.com/{release.repo_name()}/compare/v"
 SAMPLE = "# Changelog\n\n## [Unreleased]\n\nNot published.\n\n### Fixed\n\n- Correct a fictitious defect.\n\n## [0.4.0] - 2026-10-22\n\n### Added\n\n- Previous release.\n"
+SAMPLE += f"\n## Release process\n\n[Unreleased]: {COMPARE}0.4.0...HEAD\n"
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_successive_releases_keep_independent_comparisons_and_notes(self):
+        patch, _ = release.prepare(SAMPLE, 'patch', '686', '2026-11-12')
+        self.assertIn(f'[Unreleased]: {COMPARE}0.4.1...HEAD', patch.splitlines())
+        pending = patch.replace('## [Unreleased]', '## [Unreleased]\n\n### Added\n\n- New feature.')
+        minor, _ = release.prepare(pending, 'minor', '687', '2026-11-13')
+        self.assertIn(f'[Unreleased]: {COMPARE}0.5.0...HEAD', minor.splitlines())
+        self.assertIn(f'[0.5.0]: {COMPARE}0.4.1...v0.5.0', minor.splitlines())
+        self.assertIn(f'[0.4.1]: {COMPARE}0.4.0...v0.4.1', minor.splitlines())
+        self.assertEqual(release.notes(minor, '0.5.0'), '### Added\n\n- New feature.\n')
+        self.assertEqual(release.notes(minor, '0.4.1'), release.notes(patch, '0.4.1'))
+
+    def test_rejects_stale_missing_or_ambiguous_comparisons(self):
+        link = f'[Unreleased]: {COMPARE}0.4.0...HEAD'
+        for replacement in ('', link.replace('0.4.0', '0.3.0'), link + '\n' + link,
+                            link + f'\n[0.4.1]: {COMPARE}0.4.0...v0.4.1'):
+            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                release.prepare(SAMPLE.replace(link, replacement), 'patch', '686', '2026-11-12')
+
+    def test_repository_links_match_the_two_latest_sections(self):
+        text = (Path(__file__).resolve().parents[3] / 'CHANGELOG.md').read_text(encoding='utf-8')
+        versions = [line.split(']')[0][4:] for line in text.splitlines()
+                    if line.startswith('## [') and '] - ' in line]
+        latest, previous = versions[:2]
+        self.assertIn(f'[Unreleased]: {COMPARE}{latest}...HEAD', text.splitlines())
+        self.assertIn(f'[{latest}]: {COMPARE}{previous}...v{latest}', text.splitlines())
+
     def test_patch_proposal_preserves_baseline_and_is_extractable(self):
         text, plan = release.prepare(SAMPLE, 'patch', '686', '2026-11-12')
         self.assertEqual(plan['version'], '0.4.1')
