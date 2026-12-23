@@ -8,6 +8,16 @@ from its first published release.
 
 ## [Unreleased]
 
+### Operations
+
+- Publish allowlisted application logs to OCI and version the management
+  dashboard for the pilot (#1006, #1010, #1013).
+- Provide a read-only Dockhand panel behind a restricted socket proxy (#1007).
+- Archive PostgreSQL WAL to OCI and measure lag from the oldest pending
+  segment, with alarms for lag, uploader silence and disk usage (#1009, #1011).
+- Automate DNS-01 certificate renewal, verify the key algorithm and import
+  status, and normalize certificate serials for rollback (#1008, #1012, #1014).
+
 ## [0.7.4] - 2026-12-14
 
 ### Operations
@@ -492,13 +502,22 @@ Before publishing a release:
 2. move those entries to a new `MAJOR.MINOR.PATCH` section with the release date;
 3. keep only user-facing, security, operational, and compatibility-relevant changes;
 4. create the Git tag and GitHub Release from the reviewed commit on `main`;
-5. open a new empty `Unreleased` section for subsequent work.
+5. open a new empty `Unreleased` section and advance its comparison link.
+
+The tag identifies the reviewed source. Record published container digests in
+the GitHub Release. Confirm the running version separately on the host after
+deployment. Neither a tag nor a published image proves promotion.
 
 Changes merged before this changelog was introduced remain traceable through the
 Git history, Pull Requests, Issues, and project Wiki. They must not be
 retroactively presented as a published release without an evidence-based review.
 
-[Unreleased]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.3...v0.7.4
+[0.7.3]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.6.0
 [0.5.1]: https://github.com/ifpebj-ti/controle-acesso-veiculos/releases/tag/v0.5.1
