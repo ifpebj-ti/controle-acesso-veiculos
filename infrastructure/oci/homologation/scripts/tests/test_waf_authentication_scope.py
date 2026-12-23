@@ -9,17 +9,17 @@ import re
 import unittest
 
 import jmespath
-from jmespath import functions
+import jmespath.functions
 
 
-class OracleFunctions(functions.Functions):
-    @functions.signature({"types": ["array", "string"]}, {"types": ["string"]})
+class OracleFunctions(jmespath.functions.Functions):
+    @jmespath.functions.signature({"types": ["array", "string"]}, {"types": ["string"]})
     def _func_i_contains(self, subject, search):
         if isinstance(subject, str):
             return search.lower() in subject.lower()
         return any(isinstance(item, str) and item.lower() == search.lower() for item in subject)
 
-    @functions.signature({"types": ["string"]}, {"types": ["string"]})
+    @jmespath.functions.signature({"types": ["string"]}, {"types": ["string"]})
     def _func_i_equals(self, left, right):
         return left.lower() == right.lower()
 

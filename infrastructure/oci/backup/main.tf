@@ -176,3 +176,51 @@ resource "oci_monitoring_alarm" "missing_backup" {
   resolution            = "1m"
   freeform_tags         = var.freeform_tags
 }
+
+# Continuous WAL archiving alarms (Issue #312, ADR 0014). The uploader timer publishes
+# these metrics every five minutes from the homologation VM.
+locals {
+  wal_alarms = {
+    wal-archive-lag = {
+      body     = "WAL archiving is more than one hour behind; the one-hour RPO is at risk. Follow the WAL archive runbook."
+      query    = "WalArchiveLagSeconds[5m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.max() > 3600"
+      severity = "CRITICAL"
+      pending  = "PT5M"
+    }
+    wal-uploader-silent = {
+      body     = "The WAL uploader heartbeat is missing for 30 minutes. Check the cav-wal-archive timer on the VM."
+      query    = "WalUploaderHeartbeat[5m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.groupBy(bucketName).absent(30m)"
+      severity = "CRITICAL"
+      pending  = "PT5M"
+    }
+    database-disk-usage = {
+      body     = "The PostgreSQL data filesystem is above 80% usage. Free space before WAL or data writes fail."
+      query    = "DataVolumeUsedPercent[5m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.max() > 80"
+      severity = "WARNING"
+      pending  = "PT10M"
+    }
+    stale-base-backup = {
+      body     = "The latest physical base backup is older than eight days; PITR replay time and retention coverage are at risk."
+      query    = "BaseBackupAgeSeconds[30m]{bucketName = \"${oci_objectstorage_bucket.backup.name}\"}.max() > 691200"
+      severity = "WARNING"
+      pending  = "PT30M"
+    }
+  }
+}
+
+resource "oci_monitoring_alarm" "wal" {
+  for_each = nonsensitive(var.alarm_topic_ocid != null) ? local.wal_alarms : {}
+
+  compartment_id        = var.backup_compartment_ocid
+  metric_compartment_id = var.backup_compartment_ocid
+  namespace             = "controle_acesso_veiculos"
+  display_name          = "${var.resource_prefix}-${each.key}"
+  body                  = each.value.body
+  destinations          = [var.alarm_topic_ocid]
+  is_enabled            = true
+  query                 = each.value.query
+  severity              = each.value.severity
+  pending_duration      = each.value.pending
+  resolution            = "1m"
+  freeform_tags         = var.freeform_tags
+}

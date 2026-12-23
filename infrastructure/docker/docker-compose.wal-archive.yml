@@ -1,0 +1,59 @@
+# Continuous WAL archiving for point-in-time recovery (Issue #312, ADR 0014).
+#
+# Apply on top of docker-compose.production.yml:
+#   docker compose --project-name cav-hml \
+#     -f docker-compose.production.yml -f docker-compose.wal-archive.yml up -d postgresql
+#
+# PostgreSQL copies each completed WAL segment into a dedicated local spool
+# volume. The host timer cav-wal-archive (infrastructure/oci/backup) uploads the
+# spool to the protected Object Storage bucket with the VM instance principal and
+# removes a local file only after the remote size and SHA-256 are confirmed.
+#
+# archive_command never overwrites an existing segment: if a file with the same
+# name is already in the spool it fails, PostgreSQL keeps the segment and retries,
+# and the failure becomes visible in pg_stat_archiver and in the lag alarm.
+# Rollback: start the service again without this file (archive_mode returns to off).
+services:
+  wal-spool-init:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -euc
+      - chown 70:70 /wal-spool && chmod 0700 /wal-spool
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+    volumes:
+      - postgres-wal-spool:/wal-spool
+    restart: "no"
+
+  postgresql:
+    depends_on:
+      wal-spool-init:
+        condition: service_completed_successfully
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=900
+      - -c
+      - >-
+        archive_command=test ! -f /var/lib/postgresql/wal-spool/%f
+        && cp %p /var/lib/postgresql/wal-spool/.%f.partial
+        && sync /var/lib/postgresql/wal-spool/.%f.partial
+        && mv /var/lib/postgresql/wal-spool/.%f.partial /var/lib/postgresql/wal-spool/%f
+        && sync /var/lib/postgresql/wal-spool
+    volumes:
+      - postgres-wal-spool:/var/lib/postgresql/wal-spool
+
+volumes:
+  postgres-wal-spool:

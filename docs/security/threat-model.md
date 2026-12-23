@@ -184,6 +184,12 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 
 ## Controles existentes verificados
 
+- operação de contêineres da homologação restrita a sessão individual do
+  OCI Bastion e a comandos sudo sem argumentos. Consulta, resumo
+  sanitizado e reinício exclusivo de frontend foram verificados. A conta
+  operacional não recebe acesso direto ao Docker ou shell privilegiado.
+  [Evidência #501](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/501#issuecomment-7711229264).
+
 - separação entre Domain, Application, Infrastructure e API;
 - EF Core restrito à Infrastructure/API;
 - migrations versionadas e sem execução automática no startup;
@@ -241,6 +247,10 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 - logs HTTP estruturados com método projetado por lista permitida e template de
   rota, sem valores livres da URL, query string, corpo ou cabeçalho de autorização;
 - métricas HTTP/runtime e traces ASP.NET Core exportáveis por OTLP somente quando habilitados, sem instrumentação de corpo, credenciais, SQL ou logs, com valores de query obrigatoriamente redigidos e health checks excluídos dos traces;
+- no piloto #500, a saída opcional de traces e métricas usa HTTPS para o domínio
+  OCI APM de São Paulo, com chave de ingestão montada como segredo do backend
+  e amostragem configurável de traces; controle IAM, egress, retenção e ensaio
+  operacional continuam condicionados ao aceite do ambiente;
 - exceções inesperadas retornam `ProblemDetails` sem mensagem interna ou stack trace;
   o campo legado `traceId` referencia a correlação pública, sem expor o identificador do trace interno;
 - limite global de 1 MiB para corpos de requisição;
@@ -277,6 +287,24 @@ o domínio institucional definitivo. A base OTLP não substitui collector proteg
 resposta operacional. O ensaio local de backup não comprova Object Storage, Vault,
 PITR, RPO de uma hora, RTO de quatro horas ou contingência institucional. Portanto,
 a homologação técnica não deve ser tratada como produção nem receber dados reais.
+
+A alternativa em avaliação na #501 limita os comandos privilegiados sob
+Bastion a estado da stack, resumo agregado do log e reinício do frontend.
+Autorizações, caminhos protegidos, revogação, ausência de acesso direto
+ao Docker para o operador e separação entre ambientes exigem verificação
+antes da adoção.
+
+O painel visual da #501 ([ADR 0013](../architecture/decisions/0013-read-only-container-panel.md))
+introduz três ameaças. A primeira é o uso do painel para controlar o host: o
+proxy aceita somente GET e nega `exec`, `attach` e as ações de ciclo de vida. A
+segunda é a leitura de segredos: o proxy nega `archive`, `export`, `..`,
+`/images/get` e, por padrão, a inspeção de contêiner. O ensaio de 14/12/2026
+comprovou a cópia de um segredo fictício por `GET /archive` antes da regra e o
+bloqueio depois dela. A terceira é a exposição de rede: o painel escuta só no
+loopback e é alcançado por túnel SSH com identidade individual no Bastion. A
+auditoria de ambiente encontrou `POSTGRES_PASSWORD` literal no PostgreSQL em
+execução. A inspeção permanece negada até a recriação desse contêiner apenas com
+`_FILE`, e a rotação dessa senha é recomendada nessa janela.
 
 Para o backup externo (#311), o descarte após a retenção é atribuído ao serviço
 regional de Object Storage, com permissões de inspeção e exclusão restritas ao
@@ -526,3 +554,44 @@ positiva de pares entidade/ação. Eventos genéricos de pessoa só entram
 com origem operacional registrada pelo servidor. Eventos desconhecidos
 permanecem restritos. A trilha completa continua disponível ao
 Administrador. [Catálogo aprovado para revisão](../architecture/transport-authorization-matrix.md#catálogo-de-auditoria-operacional--candidato-857).
+
+## Arquivamento contínuo de WAL — candidato #312
+
+O [ADR 0014](../architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md)
+adiciona um spool local de WAL e o envio ao bucket protegido pela identidade da VM.
+
+| Cenário                                                                                         | Mitigação                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Arquivo falso ou truncado com nome de segmento vira objeto permanente no bucket com retenção     | `archive_command` não sobrescreve; uploader valida magic, timeline, endereço e tamanho antes do envio; `--no-overwrite`; conferência de tamanho e SHA-256 remotos antes de apagar a cópia local |
+| Credencial de longo prazo para o armazenamento é exposta na VM ou na imagem                       | Sem Customer Secret Key: somente instance principal, com política limitada a criar e inspecionar objetos do bucket; nenhum binário ou segredo novo na imagem do PostgreSQL                 |
+| Falha silenciosa do arquivamento amplia a perda de dados além do RPO                             | Métricas de atraso, falhas e heartbeat; alarmes de atraso > 1 h e de uploader silencioso por 30 minutos no tópico aprovado                                                                |
+| Spool cresce até esgotar o disco e derruba o banco                                               | Alarme de disco > 80%, métricas do spool e resposta documentada sem apagar segmentos não enviados                                                                                           |
+| WAL e base backups expõem dados pessoais fora da finalidade                                      | Mesmo bucket privado, cifrado com a chave do Vault e retenção de 35 dias do backup lógico; leitura apenas pelo grupo de recuperação                                                        |
+| Logs do uploader revelam OCIDs, IDs de requisição ou saída do OCI CLI                            | Mensagens fixas e sanitizadas; saída do CLI descartada; teste automatizado com valores-sentinela                                                                                            |
+
+O risco residual é a dependência de código próprio para o envio e a validação.
+Ele é coberto por testes offline na esteira de backup e pelo ensaio de
+restauração periódico registrado na #312.
+
+## Observabilidade operada na homologação — #500, 14/12/2026
+
+Este registro atualiza as ameaças TM-07, TM-12 e TM-19 para a homologação. A
+coleta usa serviços gerenciados da OCI (Monitoring, Logging, APM Always Free e
+Notifications) e não cria collector nem painel na VM.
+
+- **TM-07, exposição por telemetria:** os traces chegam ao APM com valores de
+  query redigidos e sem health checks. Os logs da aplicação chegam por um
+  publicador que só aceita três rotas GET normalizadas e descarta linhas com
+  parâmetros ou campos extras. O painel e a consulta salva são acessíveis
+  somente por IAM, no compartimento da homologação.
+- **TM-12, indisponibilidade:** os alarmes de CPU (> 85%) e memória (> 90%)
+  notificam um tópico exclusivo. A entrega foi comprovada pela métrica
+  `DeliveredMessagesCount` após uma notificação de teste identificada.
+- **TM-19, destino de telemetria:** o destino é o endpoint OTLP do domínio APM
+  da própria tenancy, por HTTPS. A chave de ingestão é entregue como segredo
+  de arquivo do Compose e nunca aparece em variável de ambiente, Git ou log.
+
+Risco residual: as métricas OTLP excederam a franquia (`PAYLOAD_THROTTLED`)
+com exportação a cada 60 s. O intervalo passou a 300 s no override. Há um
+único destinatário humano para os alertas, e a tenancy tem um único titular
+(ver #311). Produção exige destinatários institucionais e revisão de retenção.

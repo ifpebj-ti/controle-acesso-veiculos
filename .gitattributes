@@ -16,6 +16,8 @@
 *.html text eol=lf
 Dockerfile text eol=lf
 .dockerignore text eol=lf
+infrastructure/oci/container-operations/*.sh text eol=lf
+infrastructure/oci/container-operations/*.sudoers.example text eol=lf
 .editorconfig text eol=lf
 
 # Preserve generated security evidence byte-for-byte without treating the
@@ -31,3 +33,5 @@ docs/security/evidence/zap-baseline-2026-09-16/zap-report.* -whitespace
 infrastructure/database/test-postgresql-pitr.sh text eol=lf
 infrastructure/oci/backup/**/*.sh text eol=lf
 infrastructure/oci/backup/systemd/* text eol=lf
+infrastructure/oci/homologation/scripts/publish_sanitized_app_logs.py text eol=lf
+infrastructure/oci/homologation/systemd/* text eol=lf
