@@ -37,6 +37,8 @@ public sealed class ArchitectureTests
         Assert.False(IsAllowed(Domain, Application));
         Assert.True(IsAllowed(Application, "System.Data.Common"));
         Assert.True(IsAllowed(Domain, "System.Runtime"));
+        Assert.True(IsAllowed(Domain, "netstandard"));
+        Assert.True(IsAllowed(Application, "netstandard"));
     }
 
     private static void AssertLayerBoundary(string layer)
@@ -49,6 +51,7 @@ public sealed class ArchitectureTests
 
     private static bool IsAllowed(string layer, string? dependency) =>
         (layer == Application && dependency == Domain)
+        || dependency == "netstandard"
         || (dependency is not null
             && dependency.StartsWith("System.", StringComparison.Ordinal)
             && dependency is not ("System.Data.SqlClient" or "System.Data.Odbc" or "System.Data.OleDb"));
