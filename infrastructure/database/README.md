@@ -51,6 +51,12 @@ O script:
 
 Ele não aceita um banco de destino e nunca substitui o banco operacional.
 
+Use `-CaptureRecoveryReference` para receber o objeto com os totais e os horários
+da restauração antes da limpeza do banco temporário. Compare com a referência
+da origem conforme o [roteiro do ensaio](../../docs/operations/homologation-recovery-exercise.md).
+A opção exige as colunas de horário da aplicação. Em caso de falha da consulta,
+o script informa erro e ainda limpa o destino temporário.
+
 ## Limites de segurança
 
 O dump pode conter dados pessoais e históricos. Estar fora do Git não equivale a

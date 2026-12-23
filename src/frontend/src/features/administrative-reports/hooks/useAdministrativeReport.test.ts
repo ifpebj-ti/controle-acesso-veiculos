@@ -248,6 +248,32 @@ describe("useAdministrativeReport filter ownership", () => {
     expect(searchVehicleMovementReport).toHaveBeenCalledTimes(3);
   });
 
+  it("clears the previous page when access to the report is denied", async () => {
+    const hook = await setup();
+    expect(hook.result.current.page).toBe(emptyPage);
+
+    const denial = new Error("controlled access denial");
+    vi.mocked(searchVehicleMovementReport).mockRejectedValueOnce(denial);
+    vi.mocked(describeApiError).mockReturnValueOnce({
+      kind: "access-denied",
+      message: "Acesso negado.",
+    });
+
+    hook.edit({ ...period, plate: "ABC" });
+    act(() => {
+      expect(hook.result.current.applyFilters()).toBe(true);
+    });
+
+    await waitFor(() => {
+      expect(hook.result.current.status).toBe("denied");
+      expect(hook.result.current.page).toBeNull();
+      expect(hook.result.current.errorMessage).toBe("Acesso negado.");
+    });
+    expect(describeApiError).toHaveBeenCalledWith(denial);
+    expect(searchVehicleMovementReport).toHaveBeenCalledTimes(2);
+    expect(searchInstitutionalFleetReport).not.toHaveBeenCalled();
+  });
+
   it.each(["success", "failure"])(
     "ignores a late %s from the previous report",
     async (outcome) => {

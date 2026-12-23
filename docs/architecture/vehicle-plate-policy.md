@@ -40,22 +40,21 @@ são usados para persistir ou autorizar um novo registro.
 
 ## Auditoria dos dados existentes
 
-Antes de qualquer futura restrição no banco, execute uma consulta somente leitura
-e revise os resultados com Transporte. Nenhum histórico deve ser corrigido ou
-apagado automaticamente.
+Use o [inventário agregado](../../infrastructure/database/Get-VehiclePlateInventory.sql)
+em uma restauração isolada e autorizada, com um papel de banco somente leitura:
 
-```sql
-SELECT 'veiculos' AS origem, id, placa
-FROM dbo.veiculos
-WHERE placa IS NOT NULL
-  AND placa !~ '^[A-Z]{3}([0-9]{4}|[0-9][A-Z][0-9]{2})$'
-UNION ALL
-SELECT 'autorizacoes_veiculos_eventos' AS origem, id, placa
-FROM dbo.autorizacoes_veiculos_eventos
-WHERE placa IS NOT NULL
-  AND placa !~ '^[A-Z]{3}([0-9]{4}|[0-9][A-Z][0-9]{2})$'
-ORDER BY origem, id;
+```bash
+psql -X --set ON_ERROR_STOP=1 --dbname "$DAT_AUDIT_DATABASE" \
+  --file infrastructure/database/Get-VehiclePlateInventory.sql
 ```
+
+Informe em `DAT_AUDIT_DATABASE` apenas o nome da base isolada. Use a
+configuração local de conexão para autenticar sem expor credenciais. A consulta
+retorna, por origem, o total, a quantidade sem placa e os formatos compatíveis
+e incompatíveis. Ela compara o valor persistido sem normalizar, inclui tabelas
+vazias e omite identificadores e placas. Campo ausente é contado separadamente;
+o enquadramento na exceção depende da regra de cada cadastro. Compartilhe
+somente os totais e a data da cópia.
 
 Registros incompatíveis permanecem como evidência histórica. A correção, quando
 necessária e autorizada, deve preservar valor anterior, responsável, motivo e
