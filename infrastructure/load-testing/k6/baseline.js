@@ -44,6 +44,16 @@ const openAccessDuration = new Trend("open_access_duration", true);
 const summaryDuration = new Trend("daily_summary_duration", true);
 
 export const options = {
+  summaryTrendStats: [
+    "avg",
+    "min",
+    "med",
+    "max",
+    "p(50)",
+    "p(90)",
+    "p(95)",
+    "p(99)",
+  ],
   scenarios: {
     read_only_pilot: {
       executor: "ramping-vus",

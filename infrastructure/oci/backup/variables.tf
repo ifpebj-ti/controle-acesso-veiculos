@@ -46,16 +46,30 @@ variable "resource_prefix" {
 variable "recovery_group_name" {
   description = "Existing OCI IAM group allowed to read protected backup objects for approved recovery."
   type        = string
+  nullable    = false
 }
 
 variable "key_custodian_group_name" {
   description = "Existing OCI IAM group responsible for Vault key governance."
   type        = string
+  nullable    = false
 }
 
 variable "auditor_group_name" {
   description = "Existing OCI IAM group allowed to inspect configuration, alarms, and audit events."
   type        = string
+  nullable    = false
+  validation {
+    condition = alltrue([
+      for group in [var.recovery_group_name, var.key_custodian_group_name, var.auditor_group_name] :
+      length(group) > 0 && group == trimspace(group)
+      ]) && length(toset([
+        lower(var.recovery_group_name),
+        lower(var.key_custodian_group_name),
+        lower(var.auditor_group_name),
+    ])) == 3
+    error_message = "Recovery, key custody, and audit require three different, non-empty IAM group names without surrounding whitespace."
+  }
 }
 
 variable "retention_lock_time" {

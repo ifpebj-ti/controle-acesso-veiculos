@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule the weekly DAT physical base backup
+
+[Timer]
+OnCalendar=Sun *-*-* 03:45:00 America/Fortaleza
+Persistent=true
+Unit=cav-wal-basebackup.service
+
+[Install]
+WantedBy=timers.target

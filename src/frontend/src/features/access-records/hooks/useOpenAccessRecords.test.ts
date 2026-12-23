@@ -2,8 +2,15 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { describeApiError } from "../../../services/api-errors";
-import { listOpenAccessRecords } from "../services/accessRecordsService";
-import type { AccessRecord } from "../types";
+import {
+  closeAccessRecord,
+  exceptionallyCloseAccessRecord,
+  listOpenAccessRecords,
+} from "../services/accessRecordsService";
+import type {
+  AccessRecord,
+  ExceptionallyCloseAccessRecordInput,
+} from "../types";
 import { useOpenAccessRecords } from "./useOpenAccessRecords";
 
 vi.mock("../../../services/api-errors", () => ({ describeApiError: vi.fn() }));
@@ -27,6 +34,12 @@ const record: AccessRecord = {
   createdById: 4,
   updatedById: null,
   observation: null,
+};
+
+const exceptionalInput: ExceptionallyCloseAccessRecordInput = {
+  reason: "RegistroDeSaidaOmitido",
+  observation: "Saída de teste conferida depois do expediente.",
+  observedExitAtUtc: null,
 };
 
 describe("useOpenAccessRecords recovery", () => {
@@ -95,5 +108,103 @@ describe("useOpenAccessRecords recovery", () => {
     expect(result.current.records).toEqual([]);
     expect(result.current.queryError).toBeNull();
     expect(result.current.isRefreshing).toBe(false);
+  });
+
+  it("allows only one pending closure, including across closure types", async () => {
+    let resolveClosure!: (closed: AccessRecord) => void;
+    vi.mocked(closeAccessRecord).mockReturnValueOnce(
+      new Promise<AccessRecord>((resolve) => {
+        resolveClosure = resolve;
+      }),
+    );
+    const closed: AccessRecord = {
+      ...record,
+      status: "Encerrado",
+      exitAtUtc: "2026-12-08T13:00:00Z",
+    };
+    const { result } = renderHook(useOpenAccessRecords);
+    await waitFor(() => expect(result.current.records).toEqual([record]));
+
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = result.current.closeRecord(record);
+    });
+    expect(result.current.closingId).toBe(record.id);
+    expect(await result.current.closeRecord(record)).toBe(false);
+    await expect(
+      result.current.exceptionallyCloseRecord(record, exceptionalInput),
+    ).rejects.toThrow("An access closure is already pending.");
+    expect(closeAccessRecord).toHaveBeenCalledTimes(1);
+    expect(exceptionallyCloseAccessRecord).not.toHaveBeenCalled();
+
+    vi.mocked(listOpenAccessRecords).mockResolvedValueOnce([]);
+    await act(async () => {
+      resolveClosure(closed);
+      expect(await pending).toBe(true);
+    });
+    expect(result.current.closingId).toBeNull();
+    expect(result.current.records).toEqual([]);
+  });
+
+  it("reports forbidden closures without refreshing or repeating the mutation", async () => {
+    const denied = new Error("forbidden");
+    vi.mocked(closeAccessRecord).mockRejectedValueOnce(denied);
+    vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValueOnce(denied);
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      status: 403,
+      message: "Operação não autorizada.",
+    });
+    const { result } = renderHook(useOpenAccessRecords);
+    await waitFor(() => expect(result.current.records).toEqual([record]));
+
+    await act(async () =>
+      expect(await result.current.closeRecord(record)).toBe(false),
+    );
+    expect(result.current.status).toBe("denied");
+    expect(result.current.operationError).toBe("Operação não autorizada.");
+    expect(result.current.closingOperation).toBeNull();
+
+    await act(async () => result.current.refresh());
+    expect(result.current.status).toBe("ready");
+
+    await act(async () => {
+      await expect(
+        result.current.exceptionallyCloseRecord(record, exceptionalInput),
+      ).rejects.toBe(denied);
+    });
+    expect(result.current.status).toBe("denied");
+    expect(result.current.closingId).toBeNull();
+    expect(closeAccessRecord).toHaveBeenCalledTimes(1);
+    expect(exceptionallyCloseAccessRecord).toHaveBeenCalledTimes(1);
+    expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a confirmed exceptional closure separately from a failed refresh", async () => {
+    const closed: AccessRecord = { ...record, status: "Encerrado" };
+    vi.mocked(exceptionallyCloseAccessRecord).mockResolvedValueOnce(closed);
+    vi.mocked(listOpenAccessRecords)
+      .mockResolvedValueOnce([record])
+      .mockRejectedValueOnce(new Error("network"));
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "network",
+      message: "Consulta indisponível.",
+    });
+    const { result } = renderHook(useOpenAccessRecords);
+    await waitFor(() => expect(result.current.records).toEqual([record]));
+
+    await act(async () => {
+      expect(
+        await result.current.exceptionallyCloseRecord(record, exceptionalInput),
+      ).toEqual(closed);
+    });
+
+    expect(result.current.records).toEqual([]);
+    expect(result.current.queryError).toMatch(/DEM1A23 foi regularizada/);
+    expect(result.current.operationError).toBeNull();
+    expect(exceptionallyCloseAccessRecord).toHaveBeenCalledExactlyOnceWith(
+      record.id,
+      exceptionalInput,
+    );
   });
 });
