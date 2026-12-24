@@ -1,0 +1,103 @@
+{
+  "started_utc": "2026-12-23T00:27:40.989912+00:00",
+  "pilot_only": true,
+  "crossref": {
+    "R1": [
+      {
+        "doi": "10.1016/j.measurement.2015.03.039",
+        "first_author": "Neto",
+        "year": 2015,
+        "title": "Brazilian vehicle identification using a new embedded plate recognition system"
+      },
+      {
+        "doi": "10.1109/IJCNN.2018.8489629",
+        "first_author": "Laroca",
+        "year": 2018,
+        "title": "A Robust Real-Time Automatic License Plate Recognition Based on the YOLO Detector"
+      },
+      {
+        "doi": "10.5220/0010846800003124",
+        "first_author": "Laroca",
+        "year": 2022,
+        "title": "On the Cross-dataset Generalization in License Plate Recognition"
+      },
+      {
+        "doi": "10.1038/s41598-026-47210-5",
+        "first_author": "Advaith",
+        "year": 2026,
+        "title": "Automated vehicle access control system using license plate recognition"
+      }
+    ],
+    "R2": [
+      {
+        "doi": "10.1016/j.acra.2004.05.012",
+        "first_author": "Alberdi",
+        "year": 2004,
+        "title": "Effects of incorrect computer-aided detection (CAD) output on human decision-making in mammography"
+      },
+      {
+        "doi": "10.1148/radiol.222176",
+        "first_author": "Dratsch",
+        "year": 2023,
+        "title": "Automation Bias in Mammography: The Impact of Artificial Intelligence                     BI-RADS Suggestions on Reader Performance"
+      },
+      {
+        "doi": "10.1145/3449287",
+        "first_author": "Buçinca",
+        "year": 2021,
+        "title": "To Trust or to Think"
+      },
+      {
+        "doi": "10.1145/3579605",
+        "first_author": "Vasconcelos",
+        "year": 2023,
+        "title": "Explanations Can Reduce Overreliance on AI Systems During Decision-Making"
+      }
+    ]
+  },
+  "duplicate_control_dois": 0,
+  "doi_diagnostics": {
+    "10.1145/3449287": {
+      "phrasesnotfound": [
+        "3449287"
+      ],
+      "fieldsnotfound": []
+    },
+    "10.1145/3579605": {
+      "phrasesnotfound": [
+        "3579605"
+      ],
+      "fieldsnotfound": []
+    }
+  },
+  "pubmed_doi_matches": {
+    "10.1016/j.acra.2004.05.012": [
+      "15354301"
+    ],
+    "10.1148/radiol.222176": [
+      "37129490"
+    ],
+    "10.1145/3449287": [],
+    "10.1145/3579605": []
+  },
+  "pubmed_r2": [
+    {
+      "query": "(\"automation bias\"[Title/Abstract] OR \"incorrect advice\"[Title/Abstract]) AND (performance[Title/Abstract] OR mammography[Title/Abstract])",
+      "translated": "(\"automation bias\"[Title/Abstract] OR \"incorrect advice\"[Title/Abstract]) AND (\"performance\"[Title/Abstract] OR \"mammography\"[Title/Abstract])",
+      "total": 164,
+      "control_hits": {
+        "10.1016/j.acra.2004.05.012": true,
+        "10.1148/radiol.222176": true
+      }
+    },
+    {
+      "query": "((\"automation bias\"[Title/Abstract] OR \"incorrect advice\"[Title/Abstract]) AND (performance[Title/Abstract] OR mammography[Title/Abstract])) OR (\"computer-aided detection\"[Title/Abstract] AND incorrect[Title/Abstract] AND mammography[Title/Abstract])",
+      "translated": "((\"automation bias\"[Title/Abstract] OR \"incorrect advice\"[Title/Abstract]) AND (\"performance\"[Title/Abstract] OR \"mammography\"[Title/Abstract])) OR (\"computer-aided detection\"[Title/Abstract] AND \"incorrect\"[Title/Abstract] AND \"mammography\"[Title/Abstract])",
+      "total": 165,
+      "control_hits": {
+        "10.1016/j.acra.2004.05.012": true,
+        "10.1148/radiol.222176": true
+      }
+    }
+  ]
+}
