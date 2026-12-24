@@ -112,6 +112,8 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   },
   "/acessos/novo": {
     allowedProfiles: [...portariaProfiles, "Administrador"],
+    // The gatekeeper starts typing at once, so the title must not take focus.
+    focusSelector: "#entry-search",
     navigation: {
       icon: "plus",
       label: "Registrar entrada",

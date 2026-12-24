@@ -49,7 +49,7 @@ export function FullscreenShortcut({
     <FullscreenControl
       compact
       fullscreen={fullscreen}
-      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-20"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-20 max-lg:hidden"
     />
   );
 }

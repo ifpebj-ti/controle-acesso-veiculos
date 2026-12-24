@@ -301,7 +301,7 @@ describe("NewAccessPage", () => {
       expect(meeting).toBeChecked();
       if (field === "manual")
         await user.click(
-          screen.getByRole("button", { name: "Usar preenchimento manual" }),
+          screen.getByRole("button", { name: "Limpar seleção" }),
         );
       else
         await user.clear(
@@ -319,9 +319,7 @@ describe("NewAccessPage", () => {
     const other = screen.getByLabelText(/Outro objetivo/);
     await user.clear(other);
     await user.type(other, "Visita manual");
-    await user.click(
-      screen.getByRole("button", { name: "Usar preenchimento manual" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Limpar seleção" }));
     expect(screen.getByLabelText(/Outro objetivo/)).toHaveValue(
       "Visita manual",
     );
@@ -590,27 +588,41 @@ describe("NewAccessPage", () => {
     },
   );
 
-  it("does not reuse a name or overwrite a manually entered plate", async () => {
+  it("reuses a typed name with Enter and never overwrites filled fields", async () => {
     const user = userEvent.setup();
     renderPage();
-    const search = screen.getByRole("combobox", {
-      name: "Buscar por placa ou nome do condutor",
-    });
-    await user.type(search, "Pessoa");
-    await screen.findAllByText(/Nenhum resultado encontrado/);
-    expect(
-      screen.queryByRole("button", { name: /Usar placa/ }),
-    ).not.toBeInTheDocument();
+    const search = candidateSearch();
+    await user.type(search, "Pessoa fictícia");
+    await screen.findByRole("button", { name: "Usar nome Pessoa fictícia" });
+    await user.keyboard("{Enter}");
+    const driver = screen.getByLabelText(/Nome do condutor/);
     const plate = screen.getByLabelText(/Placa do veículo/);
+    expect(driver).toHaveValue("Pessoa fictícia");
+    expect(plate).toHaveFocus();
     await user.type(plate, "DEM1A23");
-    await user.clear(search);
-    await user.type(search, "ALT4B56");
+
+    for (const typed of ["ALT4B56", "Outra pessoa"]) {
+      await user.clear(search);
+      await user.type(search, typed);
+      await screen.findAllByText(/Nenhum resultado encontrado/);
+      expect(
+        screen.queryByRole("button", { name: /Usar (placa|nome)/ }),
+      ).not.toBeInTheDocument();
+      await user.keyboard("{Enter}");
+    }
+    expect(plate).toHaveValue("DEM1A23");
+    expect(driver).toHaveValue("Pessoa fictícia");
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
+  it("does not offer a malformed plate as a name", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(candidateSearch(), "DEM1A2");
     await screen.findAllByText(/Nenhum resultado encontrado/);
     expect(
-      screen.queryByRole("button", { name: /Usar placa/ }),
+      screen.queryByRole("button", { name: /Usar (placa|nome)/ }),
     ).not.toBeInTheDocument();
-    expect(plate).toHaveValue("DEM1A23");
-    expect(registerAccessEntry).not.toHaveBeenCalled();
   });
 
   it("fills and submits both canonical candidate identifiers together", async () => {
@@ -658,10 +670,10 @@ describe("NewAccessPage", () => {
       vehicleId: 33,
       vehicleType: "Automóvel",
     });
-    await waitFor(() =>
-      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
-    );
-    expect(screen.queryByText(/Dados recuperados/)).not.toBeInTheDocument();
+    await waitFor(() => expect(candidateSearch()).toHaveFocus());
+    expect(
+      screen.queryByRole("button", { name: "Limpar seleção" }),
+    ).not.toBeInTheDocument();
   });
 
   it("invalidates candidate identifiers after a manual plate edit", async () => {
@@ -684,7 +696,9 @@ describe("NewAccessPage", () => {
     expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
       "Não informado",
     );
-    expect(screen.queryByText(/Dados recuperados/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Limpar seleção" }),
+    ).not.toBeInTheDocument();
     await user.type(
       screen.getByLabelText(/Nome do condutor/),
       "Nova pessoa fictícia",
@@ -738,9 +752,7 @@ describe("NewAccessPage", () => {
       "REC",
     );
     await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
-    await user.click(
-      screen.getByRole("button", { name: "Usar preenchimento manual" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Limpar seleção" }));
 
     expect(screen.getByLabelText(/Categoria do acesso/)).toHaveTextContent(
       "Entrega",
@@ -755,10 +767,10 @@ describe("NewAccessPage", () => {
     expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
       "Não informado",
     );
-    await waitFor(() =>
-      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
-    );
-    expect(screen.queryByText(/Dados recuperados/)).not.toBeInTheDocument();
+    await waitFor(() => expect(candidateSearch()).toHaveFocus());
+    expect(
+      screen.queryByRole("button", { name: "Limpar seleção" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the current candidate while searching and replaces it only after selection", async () => {
@@ -886,28 +898,17 @@ describe("NewAccessPage", () => {
       "não está mais disponível",
     );
     expect(registerAccessEntry).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Dados recuperados/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Limpar seleção" }),
+    ).toBeVisible();
     expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("REC1A23");
   });
 
-  it("uses semantic surfaces in the quick-check guidance", () => {
+  it("links campus vehicles to their own page", () => {
     renderPage();
-
-    const quickCheck = screen
-      .getByText("Conferência rápida")
-      .closest("section");
-
-    expect(quickCheck).toHaveClass(
-      "border-success-border",
-      "bg-success-surface",
-      "text-text",
-    );
     expect(
       screen.getByRole("link", { name: "Utilizações da frota" }),
     ).toHaveAttribute("href", "/utilizacoes-institucionais");
-    expect(
-      screen.getByRole("link", { name: "Utilizações da frota" }),
-    ).toHaveClass("font-bold", "text-ink");
   });
 
   it("submits documented fields once and opens accesses when requested", async () => {
@@ -1170,7 +1171,7 @@ describe("NewAccessPage", () => {
       await select();
       if (field === "manual")
         await user.click(
-          screen.getByRole("button", { name: "Usar preenchimento manual" }),
+          screen.getByRole("button", { name: "Limpar seleção" }),
         );
       else
         await user.clear(
@@ -1192,6 +1193,7 @@ describe("NewAccessPage", () => {
     await user.clear(driver);
     await user.type(driver, "Outra pessoa fictícia");
     expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("REC1A23");
+    expect(screen.getByText(/a placa foi mantida/)).toBeVisible();
     expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
       "Automóvel",
     );
@@ -1212,7 +1214,7 @@ describe("NewAccessPage", () => {
     });
   });
 
-  it("clears search results after success, keeping the plate focused", async () => {
+  it("clears search results after success, keeping the search focused", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
     vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
     const user = userEvent.setup();
@@ -1225,9 +1227,7 @@ describe("NewAccessPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Registrar e continuar" }),
     );
-    await waitFor(() =>
-      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
-    );
+    await waitFor(() => expect(candidateSearch()).toHaveFocus());
     expect(candidateSearch()).toHaveValue("");
     await user.click(candidateSearch());
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
@@ -1258,9 +1258,7 @@ describe("NewAccessPage", () => {
     await waitFor(() => expect(signal?.aborted).toBe(true));
     await act(async () => finish([recurringCandidate]));
     expect(candidateSearch()).toHaveValue("");
-    await waitFor(() =>
-      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
-    );
+    await waitFor(() => expect(candidateSearch()).toHaveFocus());
     await user.click(candidateSearch());
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(registerAccessEntry).toHaveBeenCalledOnce();
@@ -1287,7 +1285,7 @@ describe("NewAccessPage", () => {
     expect(registerAccessEntry).toHaveBeenCalledOnce();
   });
 
-  it("resets the completed entry and restores plate focus for the next vehicle", async () => {
+  it("resets the completed entry and restores search focus for the next vehicle", async () => {
     vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
     const user = userEvent.setup();
     renderPage();
@@ -1316,7 +1314,7 @@ describe("NewAccessPage", () => {
     expect(plateField).toHaveValue("");
     expect(driverField).toHaveValue("");
     expect(objectiveField).not.toBeChecked();
-    await waitFor(() => expect(plateField).toHaveFocus());
+    await waitFor(() => expect(candidateSearch()).toHaveFocus());
     expect(
       screen.getByRole("heading", { name: "Registrar entrada" }),
     ).toBeInTheDocument();
@@ -1389,7 +1387,7 @@ describe("NewAccessPage", () => {
         '[role="status"]',
       ),
     ).toBeInTheDocument();
-    await waitFor(() => expect(plateField).toHaveFocus());
+    await waitFor(() => expect(candidateSearch()).toHaveFocus());
     expect(
       screen.getByRole("heading", { name: "Registrar entrada" }),
     ).toBeInTheDocument();
@@ -1956,6 +1954,70 @@ describe("NewAccessPage", () => {
     expect(activity).toHaveFocus();
     await user.keyboard("{ArrowDown}");
     expect(previous).toBeChecked();
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
+  it("registers a known person from the search without leaving the keyboard", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    let finish!: (record: AccessRecord) => void;
+    vi.mocked(registerAccessEntry).mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const search = screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+    await user.type(search, "REC");
+    await screen.findByRole("option", { name: /REC1A23/ });
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: /Confirmei/ })).toHaveFocus(),
+    );
+    await user.keyboard(" ");
+    const objective = screen.getByRole("radio", {
+      name: "Atendimento em setor",
+    });
+    for (let step = 0; step < 6 && document.activeElement !== objective; step++)
+      await user.tab();
+    expect(objective).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(objective).toBeChecked();
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+    await user.keyboard("{Enter}{Enter}");
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
+
+    await act(async () => finish(createdRecord));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", {
+          name: "Buscar por placa ou nome do condutor",
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("does not register from the objective before the driver is confirmed", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(
+      screen.getByRole("combobox", {
+        name: "Buscar por placa ou nome do condutor",
+      }),
+      "REC",
+    );
+    await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
+    const objective = screen.getByRole("radio", { name: "Reunião" });
+    await user.click(objective);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Confirme quem está dirigindo/,
+    );
     expect(registerAccessEntry).not.toHaveBeenCalled();
   });
 
