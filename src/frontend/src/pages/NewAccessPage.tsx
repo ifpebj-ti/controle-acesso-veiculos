@@ -84,6 +84,7 @@ export function NewAccessPage() {
 function NewAccessWorkspace() {
   const navigate = useNavigate();
   const [manualObjective, setManualObjective] = useState(false);
+  const [manualCategory, setManualCategory] = useState(false);
   const [driverConfirmed, setDriverConfirmed] = useState(false);
   const [objectiveConfirmed, setObjectiveConfirmed] = useState(false);
   const [eventSectionOpen, setEventSectionOpen] = useState(false);
@@ -121,12 +122,31 @@ function NewAccessWorkspace() {
     (event) => String(event.id) === selectedEventAuthorizationId,
   );
 
+  const categorySuggested =
+    !manualCategory && Boolean(selectedCandidate?.affiliation);
+
   function clearSuggestedObjective() {
     setObjectiveConfirmed(false);
     if (manualObjective || !selectedCandidate?.previousObjective) return;
     setValue("objective", "");
     setValue("objectiveOther", "");
     clearErrors(["objective", "objectiveOther"]);
+  }
+
+  // The affiliation only suggests a category. The operator's choice always wins.
+  function suggestCategory(affiliation: AccessEntryCandidate["affiliation"]) {
+    if (manualCategory) return;
+    setValue("categoryName", affiliation ?? defaultValues.categoryName, {
+      shouldValidate: true,
+    });
+  }
+
+  function resetEntry() {
+    reset(defaultValues);
+    setManualObjective(false);
+    setManualCategory(false);
+    setSelectedCandidate(null);
+    setEventSectionOpen(false);
   }
 
   function markManualObjective() {
@@ -139,8 +159,11 @@ function NewAccessWorkspace() {
   ) {
     if (!selectedCandidate) return;
     clearSuggestedObjective();
+    suggestCategory(null);
     setSelectedCandidate(null);
-    setValue(editedField === "plate" ? "driverName" : "plate", "", {
+    // Another driver may be using the same vehicle. Keep its plate and type.
+    if (editedField === "driverName") return;
+    setValue("driverName", "", {
       shouldDirty: true,
       shouldValidate: false,
     });
@@ -156,6 +179,7 @@ function NewAccessWorkspace() {
 
   function useManualEntry() {
     clearSuggestedObjective();
+    suggestCategory(null);
     setSelectedCandidate(null);
     setValue("plate", "", { shouldDirty: true, shouldValidate: false });
     setValue("driverName", "", { shouldDirty: true, shouldValidate: false });
@@ -175,6 +199,7 @@ function NewAccessWorkspace() {
 
   function selectCandidate(candidate: AccessEntryCandidate) {
     clearSuggestedObjective();
+    suggestCategory(candidate.affiliation);
     setSelectedCandidate(candidate);
     setDriverConfirmed(false);
     setValue("eventAuthorizationId", "", {
@@ -250,9 +275,7 @@ function NewAccessWorkspace() {
           : values.objective;
       const expired = !isEntrySuggestionCurrent(selectedCandidate);
       if (expired) {
-        setSelectedCandidate(null);
-        reset(defaultValues);
-        setManualObjective(false);
+        resetEntry();
         setRequestError("A sugestão diária expirou. Faça uma nova busca.");
         return;
       }
@@ -315,10 +338,7 @@ function NewAccessWorkspace() {
         return;
       }
 
-      reset(defaultValues);
-      setManualObjective(false);
-      setSelectedCandidate(null);
-      setEventSectionOpen(false);
+      resetEntry();
       setAdditionalDetailsOpen(false);
       setSearchGeneration((current) => current + 1);
       setSuccessNotice(
@@ -448,12 +468,7 @@ function NewAccessWorkspace() {
                       setFocus("driverName");
                     }
               }
-              onExpire={() => {
-                reset(defaultValues);
-                setManualObjective(false);
-                setSelectedCandidate(null);
-                setEventSectionOpen(false);
-              }}
+              onExpire={resetEntry}
               onSelect={selectCandidate}
               selectedCandidate={selectedCandidate}
             />
@@ -589,20 +604,35 @@ function NewAccessWorkspace() {
                   render={({ field }) => (
                     <SelectField
                       aria-describedby={
-                        errors.categoryName ? "categoryName-error" : undefined
+                        errors.categoryName
+                          ? "categoryName-error"
+                          : categorySuggested
+                            ? "categoryName-origin"
+                            : undefined
                       }
                       aria-invalid={Boolean(errors.categoryName)}
                       className="mt-2"
                       id="categoryName"
                       name={field.name}
                       onBlur={field.onBlur}
-                      onValueChange={field.onChange}
+                      onValueChange={(value) => {
+                        setManualCategory(true);
+                        field.onChange(value);
+                      }}
                       options={generalAccessCategoryOptions}
                       required
                       value={field.value}
                     />
                   )}
                 />
+                {categorySuggested && (
+                  <p
+                    className="mt-1.5 text-xs text-ink-soft"
+                    id="categoryName-origin"
+                  >
+                    Sugerida pelo pré-cadastro. Altere se for outro acesso.
+                  </p>
+                )}
                 <FieldError
                   id="categoryName-error"
                   message={errors.categoryName?.message}
