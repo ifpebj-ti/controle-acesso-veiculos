@@ -1,8 +1,9 @@
 # Revisão auditada de correções de acesso
 
 **Rastreabilidade:** #451 / PR #607, ADR 0007. Backend incorporado à main pelo #607.
-Interface #613, validação integrada e implantação pendentes. O fluxo de papel
-tem processo próprio.
+Interface implementada pelo #613. O ensaio autenticado em HTTPS com duas contas
+distintas e a implantação permanecem pendentes. O fluxo de papel tem processo
+próprio.
 
 ## Regra operacional
 
