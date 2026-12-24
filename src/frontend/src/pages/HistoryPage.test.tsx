@@ -434,13 +434,6 @@ describe("HistoryPage", () => {
     renderPage();
     await screen.findByText("Nenhum registro encontrado");
 
-    expect(screen.getByText("Operação da portaria")).toHaveClass(
-      "uppercase",
-      "text-primary",
-    );
-    expect(
-      screen.getByRole("heading", { name: "Histórico de acessos", level: 1 }),
-    ).toHaveClass("sm:text-4xl");
     expect(
       screen.getByRole("heading", { name: "Histórico de acessos", level: 1 }),
     ).not.toHaveClass("font-display");

@@ -88,9 +88,7 @@ export function PreregistrationView({
           ) : undefined
         }
         description="Cadastre condutores vinculados ao campus e associe seus veículos para agilizar o atendimento."
-        eyebrow="Organização e atendimento"
         title="Pré-cadastro de condutores"
-        variant="prominent"
       />
       {status === "denied" ? (
         <div className="mt-6">

@@ -111,9 +111,7 @@ function HistoryContent() {
           </Link>
         }
         description="Consulte os registros de entrada e saída de veículos, com possibilidade de filtros e detalhamento das informações."
-        eyebrow="Operação da portaria"
         title="Histórico de acessos"
-        variant="prominent"
       />
 
       <CorrectionQueue

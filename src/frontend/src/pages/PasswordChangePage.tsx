@@ -31,9 +31,7 @@ export function PasswordChangePage() {
             ? "Substitua a credencial temporária por uma senha permanente antes de acessar o sistema."
             : "Confirme sua senha atual e escolha uma nova senha para proteger sua conta."
         }
-        eyebrow={isMandatory ? "Primeiro acesso" : "Segurança da conta"}
         title={isMandatory ? "Crie sua senha permanente" : "Alterar senha"}
-        variant="prominent"
       />
 
       <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,0.75fr)]">

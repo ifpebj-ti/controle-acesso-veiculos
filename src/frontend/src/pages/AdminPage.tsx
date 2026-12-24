@@ -69,9 +69,7 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
           </Button>
         }
         description="Gerencie contas individuais, perfis e credenciais de acesso ao sistema."
-        eyebrow="Administração integrada"
         title="Usuários e permissões"
-        variant="prominent"
       />
 
       {accounts.notice && (

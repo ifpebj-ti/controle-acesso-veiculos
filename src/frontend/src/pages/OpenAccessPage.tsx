@@ -163,9 +163,7 @@ export function OpenAccessPage() {
           ) : undefined
         }
         description="Localize veículos que ainda não registraram saída e encerre o acesso após a conferência manual."
-        eyebrow="Operação da portaria"
         title="Acessos em aberto"
-        variant="prominent"
       />
 
       {notice && (

@@ -256,15 +256,11 @@ export function FleetPage() {
             ? "Mantenha os dados dos veículos ativos usados pelo campus. Motoristas e movimentações pertencem a fluxos separados."
             : "Consulte a identificação já cadastrada antes da movimentação; a manutenção é feita pelo setor responsável."
         }
-        eyebrow={
-          canManageFleet ? "Setor de Transporte" : "Consulta operacional"
-        }
         title={
           canManageFleet
             ? "Frota institucional"
             : "Conferir frota institucional"
         }
-        variant="prominent"
       />
 
       {notice && (
