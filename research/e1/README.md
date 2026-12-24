@@ -1,34 +1,69 @@
-# E1 • Agregação de métricas de leitura
+# E1 • Leitura de placas em CPU
 
-Execute em `research/e1` com Python 3, usando somente a biblioteca padrão.
+Esta pasta tem duas partes. `benchmark.py` calcula métricas a partir de
+observações já registradas. `generate_plates.py` e `run_ocr.py` produzem um
+ensaio com placas fictícias desenhadas por programa. O resultado desse
+ensaio está em [RESULTS.md](RESULTS.md).
+
+## Conferir os cálculos
+
+Execute em `research/e1` com Python 3.11. Os testes do gerador precisam do
+Pillow e são ignorados quando ele não está instalado. Os leitores de OCR não
+são necessários.
 
 ```sh
 python -m unittest
 python benchmark.py synthetic.jsonl
 ```
 
-Cada linha corresponde a uma tentativa de um único candidato. Use um arquivo
-por modelo e configuração. Informe a fonte, a condição, a placa canônica
-esperada, a sequência alfanumérica de OCR, o estado e a latência em
-milissegundos. Canonicalize a saída do adaptador sem corrigir caracteres
-errados. Registre saída vazia como abstenção e falha técnica separadamente,
-ambas com previsão nula. Uma linha de erro não deve ser descartada pelo
-adaptador. Use o tempo até o retorno ou até a falha, conforme a ocorrência.
-A ferramenta recebe observações locais e emite somente agregados por fonte,
-formato e condição.
+O arquivo `synthetic.jsonl` tem cinco observações inventadas, com latências
+atribuídas. Ele verifica o cálculo e não mede nenhum leitor.
 
-O acerto integral usa todas as tentativas no denominador. Para a distância
-normalizada, some todas as inserções, remoções e substituições e divida pelo
-total de caracteres do gabarito. Abstenção e falha contam como ausência de
-todos os caracteres. A latência usa mediana e percentil 95 pelo posto mais
-próximo, incluindo tentativas malsucedidas. Relate o número de tentativas de
-cada grupo ao comparar resultados.
+## Repetir o ensaio sintético
 
-O arquivo de exemplo tem cinco observações inventadas e latências
-atribuídas. Ele verifica o cálculo e não mede a qualidade ou a velocidade
-de nenhum leitor. Antes de medir em CPU, registre equipamento, aquecimento,
-versão e configuração do código e pesos, protocolo e tempo limite. Compare
-pipeline completo e OCR de recorte em ensaios separados. Mantenha registros
-com placas reais fora do repositório e cumpra os termos das bases. O
-catálogo de confusões vem só do conjunto de desenvolvimento. Coleta de
-predições, licença de pesos e avaliação comparativa continuam na #1033.
+Crie o ambiente virtual, os modelos e as observações fora do repositório. O
+código funciona sem rede depois que os modelos são baixados.
+
+```sh
+python -m venv ../../../venv-ocr
+# Ative o ambiente antes de continuar.
+python -m pip install -r requirements.txt
+python run_ocr.py develop --models-dir PASTA_MODELOS --out development-novo.json
+python run_ocr.py test --frozen development-novo.json --models-dir PASTA_MODELOS \
+  --observations-dir PASTA_OBSERVACOES --out test-novo.json
+```
+
+Para usar a configuração já congelada, passe
+`--frozen results/development.json`. O programa não substitui um resultado
+existente, exige as mesmas versões de pacotes e confere o SHA-256 de cada
+modelo. Para ver as imagens, use
+`python generate_plates.py --seed 7 --out PASTA_IMAGENS`. Não versione as
+imagens.
+
+## Formato das observações
+
+Cada linha é uma tentativa de um único leitor. Use um arquivo por leitor e
+configuração, com fonte, condição, placa esperada, texto lido, estado e
+latência em milissegundos.
+
+- Remova apenas separadores do texto lido, sem corrigir caracteres errados.
+  Um caractere fora de A–Z e 0–9 vira `?` e continua contando como erro.
+- Saída vazia ou abaixo do limiar é abstenção. Falha técnica é outro estado.
+  Nos dois casos a previsão é nula, e a linha permanece no arquivo.
+- A latência vai até o retorno ou até a falha.
+
+## Métricas
+
+- O acerto integral divide as placas lidas sem nenhum erro por todas as
+  tentativas. O intervalo de 95% usa o método de Wilson.
+- A distância de edição soma inserções, remoções e trocas e divide pelo total
+  de caracteres esperados. Abstenção e falha contam como sete caracteres
+  perdidos. O valor pode passar de 1 se o leitor inserir muitos caracteres.
+- A latência usa mediana e percentil 95 pelo posto mais próximo, incluindo
+  as tentativas malsucedidas.
+
+O programa emite somente agregados por fonte, formato e condição. Mantenha
+registros com placas reais fora do repositório e cumpra os
+[termos das bases](../../docs/research/alpr-data-provenance.md). Compare
+leitura de recorte e sistema completo em ensaios separados. O catálogo de
+confusões vem só do conjunto de desenvolvimento.
