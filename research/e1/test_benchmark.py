@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from benchmark import Observation, edit_distance, summarize
+from benchmark import Observation, edit_distance, summarize, wilson
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -25,9 +25,18 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(result["exact_rate"], 0.25)
         self.assertEqual(result["abstained"], 1)
         self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["wrong_reads"], 1)
         self.assertEqual(result["edits_per_reference_character"], 15 / 28)
         self.assertEqual(result["median_ms"], 25)
         self.assertEqual(result["p95_ms"], 40)
+
+    def test_wilson_interval_matches_known_values_and_stays_in_range(self):
+        low, high = wilson(8, 10)
+        self.assertAlmostEqual(low, 0.4902, places=4)
+        self.assertAlmostEqual(high, 0.9433, places=4)
+        self.assertAlmostEqual(wilson(0, 10)[0], 0)
+        self.assertAlmostEqual(wilson(10, 10)[1], 1)
+        self.assertGreater(wilson(0, 10)[1], 0.2)
 
     def test_grouping_and_nearest_rank_percentile(self):
         rows = [Observation("synthetic", "normal", "DEM1234", "DEM1234", "read", i)

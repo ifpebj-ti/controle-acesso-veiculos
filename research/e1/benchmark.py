@@ -30,9 +30,10 @@ class Observation:
             raise ValueError("Expected plate must be canonical.")
         if self.status not in {"read", "abstained", "failed"}:
             raise ValueError("Unknown observation status.")
+        # "?" stands for a character the reader produced outside A-Z and 0-9.
         if self.status == "read":
-            if not self.prediction or not re.fullmatch(r"[A-Z0-9]{1,32}", self.prediction):
-                raise ValueError("A read requires canonical alphanumeric OCR output.")
+            if not self.prediction or not re.fullmatch(r"[A-Z0-9?]{1,32}", self.prediction):
+                raise ValueError("A read requires canonical OCR output.")
         elif self.prediction is not None:
             raise ValueError("Only a read can carry a prediction.")
         if not math.isfinite(self.latency_ms) or self.latency_ms < 0:
@@ -54,33 +55,46 @@ def edit_distance(expected, prediction):
     return previous[-1]
 
 
+def wilson(successes, count, z=1.959963984540054):
+    """Two-sided 95% Wilson score interval for a proportion."""
+    rate = successes / count
+    scale = 1 + z * z / count
+    center = (rate + z * z / (2 * count)) / scale
+    margin = z * math.sqrt(rate * (1 - rate) / count + z * z / (4 * count * count)) / scale
+    return [max(0.0, center - margin), min(1.0, center + margin)]
+
+
+def metrics(group):
+    """Aggregate one non-empty group. Every attempt stays in the denominator."""
+    latencies = sorted(row.latency_ms for row in group)
+    count = len(group)
+    exact = sum(row.expected == row.prediction for row in group)
+    edits = sum(edit_distance(row.expected, row.prediction or "") for row in group)
+    characters = sum(len(row.expected) for row in group)
+    read = sum(row.status == "read" for row in group)
+    return {
+        "attempts": count,
+        "exact": exact,
+        "exact_rate": exact / count,
+        "exact_ci95": wilson(exact, count),
+        "wrong_reads": read - exact,
+        "abstained": sum(row.status == "abstained" for row in group),
+        "failed": sum(row.status == "failed" for row in group),
+        "edits_per_reference_character": edits / characters,
+        "median_ms": median(latencies),
+        "p95_ms": latencies[math.ceil(count * 0.95) - 1],
+    }
+
+
 def summarize(rows):
     groups = defaultdict(list)
     for row in rows:
         groups[row.source, row.plate_format, row.condition].append(row)
     if not groups:
         raise ValueError("At least one observation is required.")
-    summary = []
-    for (source, plate_format, condition), group in sorted(groups.items()):
-        latencies = sorted(row.latency_ms for row in group)
-        count = len(group)
-        exact = sum(row.expected == row.prediction for row in group)
-        edits = sum(edit_distance(row.expected, row.prediction or "") for row in group)
-        characters = sum(len(row.expected) for row in group)
-        summary.append({
-            "source": source,
-            "format": plate_format,
-            "condition": condition,
-            "attempts": count,
-            "exact": exact,
-            "exact_rate": exact / count,
-            "abstained": sum(row.status == "abstained" for row in group),
-            "failed": sum(row.status == "failed" for row in group),
-            "edits_per_reference_character": edits / characters,
-            "median_ms": median(latencies),
-            "p95_ms": latencies[math.ceil(count * 0.95) - 1],
-        })
-    return summary
+    return [{"source": source, "format": plate_format, "condition": condition,
+             **metrics(group)}
+            for (source, plate_format, condition), group in sorted(groups.items())]
 
 
 def main():
