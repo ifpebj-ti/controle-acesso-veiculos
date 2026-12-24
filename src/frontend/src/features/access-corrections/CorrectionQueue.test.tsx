@@ -90,6 +90,30 @@ describe("correction queue and authorized review", () => {
     expect(approved).toHaveBeenCalledOnce();
     expect(decideCorrectionRequest).toHaveBeenCalledTimes(1);
   });
+  it("renders the review dialog and the notice outside the queue card stacking context", async () => {
+    vi.mocked(decideCorrectionRequest).mockResolvedValue(
+      terminalCorrection("Rejeitada"),
+    );
+    const user = userEvent.setup();
+    mount();
+    const card = screen.getByRole("region", { name: "Pedidos de correção" });
+    await open(user);
+    expect(card).not.toContainElement(
+      screen.getByRole("dialog", { name: "Solicitação #31" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Rejeitar" }));
+    await user.type(
+      screen.getByLabelText("Motivo — Rejeitar"),
+      "Conferência fictícia realizada.",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Confirmar rejeitar" }),
+    );
+    expect(card).not.toContainElement(
+      await screen.findByText(/O registro efetivo foi preservado/),
+    );
+  });
   it("loads only on demand and preserves real status filters and pagination", async () => {
     const user = userEvent.setup();
     mount();

@@ -72,18 +72,185 @@ export function CorrectionQueue({
   const unfinished = Object.values(snapshot.proposals).filter(
     (intent) => intent.phase !== "submitted",
   );
+  // The dialog and the floating notice stay outside the card, whose isolated
+  // stacking context would place the following page sections above them.
   return (
-    <section
-      className="institutional-catalog my-5 rounded-2xl border border-border bg-surface p-4 sm:p-6"
-      aria-labelledby="correction-queue-title"
-    >
-      <h2 id="correction-queue-title" className="text-xl font-bold text-text">
-        Pedidos de correção
-      </h2>
-      <p className="my-3 text-sm text-text-muted">
-        Consulte seus pedidos. Transporte e Administrador também conferem a fila
-        autorizada, sem autoaprovação.
-      </p>
+    <>
+      <section
+        className="institutional-catalog my-5 rounded-2xl border border-border bg-surface p-4 sm:p-6"
+        aria-labelledby="correction-queue-title"
+      >
+        <h2 id="correction-queue-title" className="text-xl font-bold text-text">
+          Pedidos de correção
+        </h2>
+        <p className="my-3 text-sm text-text-muted">
+          Consulte seus pedidos. Transporte e Administrador também conferem a
+          fila autorizada, sem autoaprovação.
+        </p>
+        {unfinished.length > 0 && (
+          <div
+            className="mb-4 space-y-2"
+            aria-label="Rascunhos e envios em conferência nesta sessão"
+          >
+            {unfinished.map((intent) => (
+              <div
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 text-sm text-text"
+                key={intent.record.id}
+              >
+                <span>
+                  Registro #{intent.record.id}:{" "}
+                  {intent.phase === "draft"
+                    ? "rascunho"
+                    : "envio aguardando conferência"}
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={(event) =>
+                    onResume(intent.record, event.currentTarget)
+                  }
+                >
+                  Retomar pedido do registro #{intent.record.id}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+        <Button
+          variant="secondary"
+          aria-expanded={open}
+          aria-controls="correction-queue-results"
+          onClick={() => {
+            setOpen(!open);
+            if (!open) setStatus("loading");
+          }}
+        >
+          {open ? "Recolher pedidos" : "Consultar pedidos"}
+        </Button>
+        {open && (
+          <div
+            id="correction-queue-results"
+            className="mt-4"
+            aria-busy={status === "loading"}
+          >
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setStatus("loading");
+                setQuery((value) => ({
+                  status: draftStatus,
+                  page: 1,
+                  revision: value.revision + 1,
+                }));
+              }}
+            >
+              <div className="w-full sm:max-w-xs">
+                <label
+                  htmlFor="correction-status"
+                  className="block font-semibold text-text"
+                >
+                  Estado do pedido
+                </label>
+                <SelectField
+                  id="correction-status"
+                  value={draftStatus || "all"}
+                  options={[
+                    { label: "Todos", value: "all" },
+                    ...correctionStatuses.map((value) => ({
+                      label: value,
+                      value,
+                    })),
+                  ]}
+                  onValueChange={(value) =>
+                    setDraftStatus(
+                      value === "all" ? "" : (value as CorrectionStatus),
+                    )
+                  }
+                />
+              </div>
+              <Button type="submit">Aplicar filtro de pedidos</Button>
+              <Button variant="secondary" onClick={refresh}>
+                Atualizar pedidos
+              </Button>
+            </form>
+            {status === "loading" && (
+              <p className="mt-4 text-text" role="status">
+                Consultando pedidos…
+              </p>
+            )}
+            {status === "error" && (
+              <ActionFeedback message={error} tone="error" focusOnChange />
+            )}
+            {status === "ready" && result && (
+              <>
+                <p className="mt-4 text-sm text-text" role="status">
+                  {result.totalCount} pedido(s). Página {result.page} de{" "}
+                  {Math.max(1, result.totalPages)}.
+                </p>
+                {result.items.length === 0 ? (
+                  <p className="my-4 text-text">
+                    Nenhum pedido encontrado neste filtro.
+                  </p>
+                ) : (
+                  <ul className="my-4 space-y-3">
+                    {result.items.map((request) => (
+                      <li
+                        key={request.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4 text-text"
+                      >
+                        <div className="min-w-0 [overflow-wrap:anywhere]">
+                          <p className="font-semibold">
+                            Solicitação #{request.id} · {request.status}
+                          </p>
+                          <p className="text-sm">
+                            Registro #{request.accessRecordId} ·{" "}
+                            {request.driverName}
+                          </p>
+                          <p className="text-sm">
+                            {request.plate
+                              ? `Placa: ${request.plate}`
+                              : `Identificação do veículo: ${request.vehicleIdentification || "não informada"}`}
+                          </p>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          onClick={(event) =>
+                            setActive({ request, trigger: event.currentTarget })
+                          }
+                        >
+                          Conferir solicitação #{request.id}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    variant="secondary"
+                    disabled={result.page <= 1}
+                    onClick={() => {
+                      setStatus("loading");
+                      setQuery((value) => ({ ...value, page: value.page - 1 }));
+                    }}
+                  >
+                    Anterior nos pedidos
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={result.page >= result.totalPages}
+                    onClick={() => {
+                      setStatus("loading");
+                      setQuery((value) => ({ ...value, page: value.page + 1 }));
+                    }}
+                  >
+                    Próxima nos pedidos
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </section>
       <ActionFeedback
         message={notice}
         tone="success"
@@ -91,169 +258,6 @@ export function CorrectionQueue({
         focusOnChange
         onDismiss={() => setNotice(null)}
       />
-      {unfinished.length > 0 && (
-        <div
-          className="mb-4 space-y-2"
-          aria-label="Rascunhos e envios em conferência nesta sessão"
-        >
-          {unfinished.map((intent) => (
-            <div
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 text-sm text-text"
-              key={intent.record.id}
-            >
-              <span>
-                Registro #{intent.record.id}:{" "}
-                {intent.phase === "draft"
-                  ? "rascunho"
-                  : "envio aguardando conferência"}
-              </span>
-              <Button
-                variant="secondary"
-                onClick={(event) =>
-                  onResume(intent.record, event.currentTarget)
-                }
-              >
-                Retomar pedido do registro #{intent.record.id}
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
-      <Button
-        variant="secondary"
-        aria-expanded={open}
-        aria-controls="correction-queue-results"
-        onClick={() => {
-          setOpen(!open);
-          if (!open) setStatus("loading");
-        }}
-      >
-        {open ? "Recolher pedidos" : "Consultar pedidos"}
-      </Button>
-      {open && (
-        <div
-          id="correction-queue-results"
-          className="mt-4"
-          aria-busy={status === "loading"}
-        >
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setStatus("loading");
-              setQuery((value) => ({
-                status: draftStatus,
-                page: 1,
-                revision: value.revision + 1,
-              }));
-            }}
-          >
-            <div className="w-full sm:max-w-xs">
-              <label
-                htmlFor="correction-status"
-                className="block font-semibold text-text"
-              >
-                Estado do pedido
-              </label>
-              <SelectField
-                id="correction-status"
-                value={draftStatus || "all"}
-                options={[
-                  { label: "Todos", value: "all" },
-                  ...correctionStatuses.map((value) => ({
-                    label: value,
-                    value,
-                  })),
-                ]}
-                onValueChange={(value) =>
-                  setDraftStatus(
-                    value === "all" ? "" : (value as CorrectionStatus),
-                  )
-                }
-              />
-            </div>
-            <Button type="submit">Aplicar filtro de pedidos</Button>
-            <Button variant="secondary" onClick={refresh}>
-              Atualizar pedidos
-            </Button>
-          </form>
-          {status === "loading" && (
-            <p className="mt-4 text-text" role="status">
-              Consultando pedidos…
-            </p>
-          )}
-          {status === "error" && (
-            <ActionFeedback message={error} tone="error" focusOnChange />
-          )}
-          {status === "ready" && result && (
-            <>
-              <p className="mt-4 text-sm text-text" role="status">
-                {result.totalCount} pedido(s). Página {result.page} de{" "}
-                {Math.max(1, result.totalPages)}.
-              </p>
-              {result.items.length === 0 ? (
-                <p className="my-4 text-text">
-                  Nenhum pedido encontrado neste filtro.
-                </p>
-              ) : (
-                <ul className="my-4 space-y-3">
-                  {result.items.map((request) => (
-                    <li
-                      key={request.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4 text-text"
-                    >
-                      <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <p className="font-semibold">
-                          Solicitação #{request.id} · {request.status}
-                        </p>
-                        <p className="text-sm">
-                          Registro #{request.accessRecordId} ·{" "}
-                          {request.driverName}
-                        </p>
-                        <p className="text-sm">
-                          {request.plate
-                            ? `Placa: ${request.plate}`
-                            : `Identificação do veículo: ${request.vehicleIdentification || "não informada"}`}
-                        </p>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        onClick={(event) =>
-                          setActive({ request, trigger: event.currentTarget })
-                        }
-                      >
-                        Conferir solicitação #{request.id}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="secondary"
-                  disabled={result.page <= 1}
-                  onClick={() => {
-                    setStatus("loading");
-                    setQuery((value) => ({ ...value, page: value.page - 1 }));
-                  }}
-                >
-                  Anterior nos pedidos
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={result.page >= result.totalPages}
-                  onClick={() => {
-                    setStatus("loading");
-                    setQuery((value) => ({ ...value, page: value.page + 1 }));
-                  }}
-                >
-                  Próxima nos pedidos
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
       {active && (
         <CorrectionRequestDialog
           request={active.request}
@@ -274,6 +278,6 @@ export function CorrectionQueue({
           }}
         />
       )}
-    </section>
+    </>
   );
 }
