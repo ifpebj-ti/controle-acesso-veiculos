@@ -13,7 +13,10 @@ da tela, limpar sugestões já exibidas nesses eventos e pedir aceitação
 explícita antes de escrever o campo. O servidor continua aplicando
 autorização e regras de negócio no momento da gravação.
 
-O recorte é um contrato local com dublês. A integração futura depende do
+O recorte é um contrato local com dublês. Os testes simulam um campo em
+memória para mostrar que respostas atrasadas de uma tentativa antiga não
+trocam o texto digitado nem chegam à visita seguinte. Ainda não há tela
+nem leitor ligados a ele. A integração futura depende do
 E1, do adaptador, da interface de confirmação e da revisão do modelo de
 ameaças da nova fronteira. O contrato não transporta imagens e não emite
 telemetria. O adaptador e a interface devem excluir quadros e placas de

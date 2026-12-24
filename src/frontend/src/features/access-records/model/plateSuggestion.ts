@@ -69,7 +69,8 @@ export function createPlateSuggestion(
           ? { kind: "read", plate }
           : { kind: "abstained" };
       }
-      return result;
+      // Drop anything else an adapter attached, such as a frame or raw text.
+      return { kind: result.kind };
     } catch {
       return {
         kind: active === current ? "unavailable" : "superseded",

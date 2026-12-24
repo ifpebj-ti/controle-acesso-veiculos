@@ -73,6 +73,48 @@ describe("local plate suggestion", () => {
     );
   });
 
+  it("keeps typed text when late replies reach an old visit", async () => {
+    vi.useFakeTimers();
+    try {
+      const replies = [deferredRead(), deferredRead(), deferredRead()];
+      const reader = vi.fn<LocalPlateReader>();
+      replies.forEach((reply) => reader.mockReturnValueOnce(reply.promise));
+      const suggest = createPlateSuggestion(reader, 500);
+      // Stand-in for a careless screen that writes every usable suggestion.
+      const field = { value: "" };
+      const offer = async () => {
+        const result = await suggest.request();
+        if (result.kind === "read") field.value = result.plate;
+      };
+
+      const edited = offer();
+      await Promise.resolve();
+      suggest.invalidate();
+      field.value = "DEM9";
+      const expired = offer();
+      await vi.advanceTimersByTimeAsync(500);
+      const nextVisit = offer();
+      await Promise.resolve();
+      replies[0].resolve({ kind: "read", plate: "DEM1A23" });
+      replies[1].resolve({ kind: "read", plate: "DEM1A23" });
+      await Promise.all([edited, expired]);
+      expect(field.value).toBe("DEM9");
+
+      replies[2].resolve({ kind: "read", plate: "DEM2B34" });
+      await nextVisit;
+      expect(field.value).toBe("DEM2B34");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not forward extra data attached by an adapter", async () => {
+    const abstention = { kind: "abstained" as const, frame: "raw-image" };
+    expect(
+      await createPlateSuggestion(async () => abstention, 500).request(),
+    ).toEqual({ kind: "abstained" });
+  });
+
   it("times out even when the reader ignores cancellation", async () => {
     vi.useFakeTimers();
     try {
