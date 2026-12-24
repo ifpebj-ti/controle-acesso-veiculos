@@ -71,6 +71,36 @@ describe("operationalSummaryService", () => {
     });
   });
 
+  it.each([null, 0, 10_800.5])(
+    "preserves a fleet duration of %s",
+    async (value) => {
+      const data = {
+        ...summary,
+        institutionalUsages: {
+          ...summary.institutionalUsages,
+          averageCompletedUsageSeconds: value,
+        },
+      };
+      vi.mocked(api.get).mockResolvedValue({ data });
+      await expect(getDailyOperationalSummary()).resolves.toEqual(data);
+    },
+  );
+
+  it("rejects a negative fleet duration", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        ...summary,
+        institutionalUsages: {
+          ...summary.institutionalUsages,
+          averageCompletedUsageSeconds: -1,
+        },
+      },
+    });
+    await expect(getDailyOperationalSummary()).rejects.toMatchObject({
+      name: "OperationalSummaryContractError",
+    });
+  });
+
   it("rejects an invalid external contract", async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: { ...summary, generalAccess: { entries: -1 } },

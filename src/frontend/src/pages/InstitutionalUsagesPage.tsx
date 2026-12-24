@@ -13,6 +13,7 @@ import {
   useInstitutionalUsageHistory,
   useInstitutionalUsageOperations,
 } from "../features/institutional-usages";
+import { FleetDailyIndicators } from "../features/institutional-usages/components/FleetDailyIndicators";
 import { profileHasCapability } from "../routes/routeMetadata";
 
 export function InstitutionalUsagesPage() {
@@ -132,6 +133,13 @@ export function InstitutionalUsagesPage() {
           onSubmit={operations.saveDeparture}
           serverErrors={operations.serverErrors}
           vehicles={catalogs.vehicles}
+        />
+      )}
+
+      {(canOperate || canReview) && (
+        <FleetDailyIndicators
+          key={`${user.id}:${user.profileName}`}
+          movementRevision={operations.movementRevision}
         />
       )}
 
