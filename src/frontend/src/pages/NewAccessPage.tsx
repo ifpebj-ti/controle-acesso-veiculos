@@ -113,6 +113,7 @@ function NewAccessWorkspace() {
     control,
     name: "eventAuthorizationId",
   });
+  const currentPlate = useWatch({ control, name: "plate" });
   const selectedVehicleType = useWatch({ control, name: "vehicleType" });
   const selectedEvent = eventAuthorizations.events.find(
     (event) => String(event.id) === selectedEventAuthorizationId,
@@ -414,6 +415,17 @@ function NewAccessWorkspace() {
           <div className="space-y-7 p-5 sm:p-7">
             <EntryCandidateSearch
               onClear={useManualEntry}
+              onReusePlate={
+                currentPlate || isSubmitting
+                  ? undefined
+                  : (plate) => {
+                      setValue("plate", plate, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setFocus("driverName");
+                    }
+              }
               onExpire={() => {
                 reset(defaultValues);
                 setSelectedCandidate(null);

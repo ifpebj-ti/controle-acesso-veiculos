@@ -1,6 +1,10 @@
 import { isEntrySuggestionCurrent as unexpired } from "../../person-preregistration/model/entrySuggestionExpiry";
 import { useEffect, useId, useRef, useState } from "react";
 
+import {
+  formatVehiclePlateInput,
+  isValidVehiclePlate,
+} from "../../vehicle-plates/vehiclePlate";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { TextField } from "../../../components/ui/TextField";
@@ -14,6 +18,7 @@ interface EntryCandidateSearchProps {
   onClear: () => void;
   onSelect: (candidate: AccessEntryCandidate) => void;
   selectedCandidate: AccessEntryCandidate | null;
+  onReusePlate?: (plate: string) => void;
   onExpire?: () => void;
 }
 
@@ -30,6 +35,7 @@ function sourceLabel(candidate: AccessEntryCandidate) {
 
 export function EntryCandidateSearch({
   onClear,
+  onReusePlate,
   onExpire,
   onSelect,
   selectedCandidate,
@@ -329,6 +335,24 @@ export function EntryCandidateSearch({
           tente outra vez.
         </div>
       )}
+
+      {onReusePlate &&
+        !selectedCandidate &&
+        (status === "empty" || status === "error") &&
+        isValidVehiclePlate(normalizedQuery) && (
+          <Button
+            className="mt-3"
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              onReusePlate(formatVehiclePlateInput(normalizedQuery));
+              handleQueryChange("");
+              setOpen(false);
+            }}
+          >
+            Usar placa {formatVehiclePlateInput(normalizedQuery)}
+          </Button>
+        )}
 
       {selectedCandidate && (
         <div className="mt-4 rounded-xl border border-border-strong bg-surface p-4">

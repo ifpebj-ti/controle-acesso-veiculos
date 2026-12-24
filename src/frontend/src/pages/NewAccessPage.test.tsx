@@ -443,6 +443,63 @@ describe("NewAccessPage", () => {
     },
   );
 
+  it.each([
+    ["abc1234", "ABC-1234", false],
+    ["dem1a23", "DEM1A23", true],
+  ] as const)(
+    "offers explicit manual reuse of %s with keyboard",
+    async (query, expected, unavailable) => {
+      if (unavailable)
+        vi.mocked(searchEntrySuggestions).mockRejectedValueOnce(
+          new Error("offline"),
+        );
+      const user = userEvent.setup();
+      renderPage();
+      const search = screen.getByRole("combobox", {
+        name: "Buscar por placa ou nome do condutor",
+      });
+      await user.type(search, query);
+      const reuse = await screen.findByRole("button", {
+        name: "Usar placa " + expected,
+      });
+      const plate = screen.getByLabelText(/Placa do veículo/);
+      expect(plate).toHaveValue("");
+      await user.tab();
+      expect(reuse).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(plate).toHaveValue(expected);
+      expect(search).toHaveValue("");
+      const driver = screen.getByLabelText(/Nome do condutor/);
+      expect(driver).toHaveValue("");
+      expect(driver).toHaveFocus();
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+      expect(searchEntrySuggestions).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("does not reuse a name or overwrite a manually entered plate", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const search = screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+    await user.type(search, "Pessoa");
+    await screen.findAllByText(/Nenhum resultado encontrado/);
+    expect(
+      screen.queryByRole("button", { name: /Usar placa/ }),
+    ).not.toBeInTheDocument();
+    const plate = screen.getByLabelText(/Placa do veículo/);
+    await user.type(plate, "DEM1A23");
+    await user.clear(search);
+    await user.type(search, "ALT4B56");
+    await screen.findAllByText(/Nenhum resultado encontrado/);
+    expect(
+      screen.queryByRole("button", { name: /Usar placa/ }),
+    ).not.toBeInTheDocument();
+    expect(plate).toHaveValue("DEM1A23");
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("fills and submits both canonical candidate identifiers together", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
     vi.mocked(registerAccessEntry).mockResolvedValue({
