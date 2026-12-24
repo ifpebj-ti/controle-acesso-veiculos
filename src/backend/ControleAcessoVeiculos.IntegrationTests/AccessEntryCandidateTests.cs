@@ -65,7 +65,7 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
             TestPlate.From($"E{suffix}"),
             $"OLD{suffix[..12]}",
             $"expired-{suffix}@example.test",
-            relationshipEnd: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1));
+            relationshipEnd: InstitutionalToday().AddDays(-1));
 
         var formattedPlate = $"{eligible.Plate[..3]}-{eligible.Plate[3..]}".ToLowerInvariant();
         var plateResponse = await client.GetAsync($"/access-records/entry-candidates?query={formattedPlate}", TestContext.Current.CancellationToken);
@@ -195,6 +195,47 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
                 item.DataHoraSaida == null, cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData(2, 59, false)]
+    [InlineData(3, 0, true)]
+    public async Task SearchUsesLocalMidnightForBirthdayAndRelationshipDates(
+        int utcHour, int minute, bool afterMidnight)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 8, 28, utcHour, minute, 0, TimeSpan.Zero);
+        var birthday = new DateOnly(2026, 8, 28);
+        var marker = Guid.NewGuid().ToString("N");
+        async Task<CandidateSeed> Seed(DateOnly? birth = null, DateOnly? start = null, DateOnly? end = null)
+        {
+            var suffix = Guid.NewGuid().ToString("N");
+            return await CreateCandidateAsync($"QA {marker}", TestPlate.From(suffix), $"DOC{suffix[..12]}", null,
+                relationshipStart: start ?? birthday.AddDays(-30), relationshipEnd: end, birthDate: birth);
+        }
+
+        var turningEighteen = await Seed(birth: birthday.AddYears(-18));
+        var underage = await Seed(birth: birthday.AddYears(-18).AddDays(1));
+        var legacy = await Seed();
+        var starting = await Seed(start: birthday);
+        var ending = await Seed(end: birthday.AddDays(-1));
+
+        using var scope = factory.Services.CreateScope();
+        var service = new VehicleAccessService(scope.ServiceProvider.GetRequiredService<IVehicleAccessStore>(),
+            new FixedClock(now), TimeZoneInfo.FindSystemTimeZoneById("America/Recife"));
+        var result = await service.SearchEntryCandidatesAsync(new(marker), ct);
+        var ids = result.Items.Select(x => x.PersonId).ToHashSet();
+
+        Assert.Contains(legacy.PersonId, ids);
+        Assert.DoesNotContain(underage.PersonId, ids);
+        Assert.Equal(afterMidnight, ids.Contains(turningEighteen.PersonId));
+        Assert.Equal(afterMidnight, ids.Contains(starting.PersonId));
+        Assert.Equal(!afterMidnight, ids.Contains(ending.PersonId));
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private async Task<string> CreateUserAsync(string profileName)
     {
         using var scope = factory.Services.CreateScope();
@@ -225,13 +266,22 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
         return email;
     }
 
+    private DateOnly InstitutionalToday()
+    {
+        var clock = factory.Services.GetRequiredService<TimeProvider>();
+        var zone = factory.Services.GetRequiredService<TimeZoneInfo>();
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
+    }
+
     private async Task<CandidateSeed> CreateCandidateAsync(
         string driverName,
         string plate,
         string documentNumber,
         string? email,
         bool isInstitutional = false,
-        DateOnly? relationshipEnd = null)
+        DateOnly? relationshipEnd = null,
+        DateOnly? relationshipStart = null,
+        DateOnly? birthDate = null)
     {
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -245,12 +295,16 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
             modelo: "Modelo fictício",
             cor: "Prata");
         dbContext.AddRange(person, vehicle);
+        if (birthDate.HasValue)
+        {
+            dbContext.Entry(person).Property(x => x.DataNascimento).CurrentValue = birthDate;
+        }
         await dbContext.SaveChangesAsync();
         dbContext.PessoasVeiculos.Add(new PessoaVeiculo(
             person.Id,
             vehicle.Id,
             "Condutor",
-            DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-30),
+            relationshipStart ?? InstitutionalToday().AddDays(-30),
             relationshipEnd));
         await dbContext.SaveChangesAsync();
 

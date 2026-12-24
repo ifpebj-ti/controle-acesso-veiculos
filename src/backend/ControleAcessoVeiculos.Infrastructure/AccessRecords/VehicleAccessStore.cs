@@ -295,6 +295,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 !vehicle.EhInstitucional &&
                 vehicle.Placa != null &&
                 person.Ativo && (person.CadastroCampusConferidoEm == null || person.CadastroCampusAtivo) &&
+                (!person.DataNascimento.HasValue || person.DataNascimento <= criteria.ActiveOn.AddYears(-18)) &&
                 ((criteria.PlatePrefix != string.Empty &&
                     vehicle.Placa.StartsWith(criteria.PlatePrefix)) ||
                     EF.Functions.ILike(person.Nome, namePattern, "\\"))

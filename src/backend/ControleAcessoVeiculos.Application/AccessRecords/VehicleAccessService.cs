@@ -5,7 +5,8 @@ namespace ControleAcessoVeiculos.Application.AccessRecords;
 
 public sealed class VehicleAccessService(
     IVehicleAccessStore vehicleAccessStore,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    TimeZoneInfo institutionalTimeZone)
 {
     private const int CandidateSearchLimit = 10;
 
@@ -90,7 +91,7 @@ public sealed class VehicleAccessService(
             new AccessEntryCandidateSearchCriteria(
                 query,
                 platePrefix,
-                DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime),
+                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), institutionalTimeZone).DateTime),
                 CandidateSearchLimit),
             cancellationToken);
 
