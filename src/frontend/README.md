@@ -18,6 +18,20 @@ O aviso orienta a conferência da portaria. A saída continua sendo registrada
 pela operação normal. A regra de dez minutos aguarda validação com a portaria
 no ensaio da #162.
 
+## Guia rápido na Visão geral
+
+O guia da #819 apresenta tarefas por perfil com os nomes e destinos do menu
+existente. Abre sob demanda na própria página, seguindo o padrão de
+[conteúdo expansível da WAI](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+e a orientação do [GOV.UK Design System](https://design-system.service.gov.uk/components/details/)
+para ajuda que aparece quando a pessoa precisa. Consulte também o
+[Manual de Uso](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Manual-de-Uso)
+para orientações completas.
+
+O navegador guarda somente a preferência visual de abertura por perfil.
+Em um dispositivo compartilhado, o destaque inicial pode já ter sido visto
+por outra pessoa do mesmo perfil. O guia permanece disponível.
+
 ## Versão da aplicação (Refs #782)
 
 Na área autenticada, a versão aparece após a navegação lateral em desktop e
