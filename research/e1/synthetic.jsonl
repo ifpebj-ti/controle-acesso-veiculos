@@ -1,0 +1,5 @@
+{"source":"synthetic","condition":"normal","expected":"DEM1A23","prediction":"DEM1A23","status":"read","latency_ms":10}
+{"source":"synthetic","condition":"normal","expected":"DEM1A23","prediction":"DEM1A2","status":"read","latency_ms":20}
+{"source":"synthetic","condition":"normal","expected":"DEM1A23","prediction":null,"status":"abstained","latency_ms":30}
+{"source":"synthetic","condition":"normal","expected":"DEM1A23","prediction":null,"status":"failed","latency_ms":40}
+{"source":"synthetic","condition":"angled","expected":"DEM1234","prediction":"DEM1234","status":"read","latency_ms":23}
