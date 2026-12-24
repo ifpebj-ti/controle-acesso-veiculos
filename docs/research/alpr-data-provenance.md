@@ -11,8 +11,10 @@ local privado. A tabela abaixo registra a origem pública das condições.
 | [UFPR-ALPR](https://github.com/raysonlaroca/ufpr-alpr-dataset)       | Base complementar, somente placas do padrão antigo  | Solicitar por e-mail institucional, conforme o [termo do laboratório](https://github.com/raysonlaroca/ufpr-alpr-dataset/blob/master/license-agreement.md). Uso acadêmico não comercial.              |
 | Cenas sintéticas próprias                                            | Verificação inicial e condições pouco representadas | Gerar placas fictícias. Registrar gerador, versão, parâmetros e sementes. Relatar esses resultados separadamente.                                                                                    |
 
-Não redistribua as bases ou as versões derivadas. Se o termo restringir
-uma transformação persistida, confirme a permissão antes de fazê-la.
+Os termos das duas bases proíbem redistribuir e também modificar o
+conjunto, no todo ou em parte, sem permissão expressa dos autores. Peça
+essa permissão antes de salvar recortes, imagens escurecidas ou qualquer
+outra transformação. Não redistribua as bases nem versões derivadas.
 Publique métricas agregadas. Mantenha imagens do campus e dados
 operacionais fora do E1. O E2 usa apenas cenas sintéticas e padrões
 agregados de confusão, sem reproduzir uma placa real.
@@ -43,5 +45,26 @@ agregados de confusão, sem reproduzir uma placa real.
 
 A metodologia de separação deve considerar o efeito das quase duplicatas
 discutido por [Laroca et al. (2023)](https://doi.org/10.1109/IJCNN54540.2023.10191584).
-As autorizações, a inspeção das bases e a verificação de pesos específicos
-permanecem pendentes.
+
+## Licenças verificadas em 24/12/2026
+
+Verificação feita para os componentes usados no
+[ensaio sintético em CPU](../../research/e1/RESULTS.md).
+
+| Componente | Licença do código | Licença dos pesos | Dados de treinamento declarados |
+| --- | --- | --- | --- |
+| FastPlateOCR 1.1.0, modelos `cct-s-v2` e `cct-xs-v2` | [MIT](https://github.com/ankandrew/fast-plate-ocr/blob/master/LICENSE) | MIT, segundo o autor em issues do projeto ([#97](https://github.com/ankandrew/fast-plate-ocr/issues/97), [#98](https://github.com/ankandrew/fast-plate-ocr/issues/98), [#99](https://github.com/ankandrew/fast-plate-ocr/issues/99)). O README e a página de download ainda não dizem isso. O autor prometeu incluir ([#109](https://github.com/ankandrew/fast-plate-ocr/issues/109)). | Coleção privada de cerca de 600 mil placas com rótulos gerados por modelo ([#104](https://github.com/ankandrew/fast-plate-ocr/issues/104)), além de dados sintéticos ([#89](https://github.com/ankandrew/fast-plate-ocr/issues/89)). Perguntado sobre a origem das imagens, o autor não a informou ([#108](https://github.com/ankandrew/fast-plate-ocr/issues/108)). |
+| RapidOCR 3.10.1, modelos PP-OCRv6 small | [Apache-2.0](https://github.com/RapidAI/RapidOCR/blob/main/LICENSE) | [Apache-2.0](https://github.com/RapidAI/RapidOCR/blob/main/python/MODEL_LICENSES.md), confirmada nos cartões da PaddlePaddle para [reconhecimento](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx) e [detecção](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx) | O cartão do modelo não lista as bases de treinamento. |
+| Fonte Aileron, embutida no Pillow | [MIT-CMU](https://github.com/python-pillow/Pillow/blob/main/LICENSE) para o Pillow | [CC0](https://dotcolon.net/fonts/aileron) para a fonte | Não se aplica. |
+
+Como a origem das imagens da FastPlateOCR é desconhecida, não dá para
+descartar que placas da RodoSol-ALPR ou da UFPR-ALPR tenham entrado no
+treinamento. O autor afirma que não usou bases existentes (#108). Registre
+essa limitação em qualquer comparação com essas bases.
+
+Os pacotes OpenCV e Shapely distribuem bibliotecas LGPL (FFmpeg e GEOS) em
+arquivos separados. Nenhum componente AGPL foi usado. Os detectores YOLOv9
+da FastALPR ficaram fora do ensaio.
+
+As autorizações de uso e a inspeção das duas bases reais permanecem
+pendentes.
