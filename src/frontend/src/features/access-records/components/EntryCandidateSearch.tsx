@@ -148,7 +148,11 @@ export function EntryCandidateSearch({
           selectionFocus === focusSequence.current &&
           document.activeElement === document.getElementById(inputId)
         ) {
-          document.getElementById("plate")?.focus();
+          // The confirmation is the next required action. The plate is filled.
+          (
+            document.getElementById("current-driver-confirmation") ??
+            document.getElementById("plate")
+          )?.focus();
         }
       }),
     );

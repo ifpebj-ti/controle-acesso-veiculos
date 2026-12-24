@@ -1135,6 +1135,23 @@ describe("NewAccessPage", () => {
     },
   );
 
+  it("moves from the selected suggestion to the driver confirmation by keyboard", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(candidateSearch(), "REC");
+    await screen.findByRole("option", { name: /REC1A23/ });
+    await user.keyboard("{ArrowDown}{Enter}");
+    const confirmation = screen.getByRole("checkbox", {
+      name: "Confirmei quem está dirigindo agora.",
+    });
+    await waitFor(() => expect(confirmation).toHaveFocus());
+    expect(confirmation).not.toBeChecked();
+    await user.keyboard(" ");
+    expect(confirmation).toBeChecked();
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("never replaces a category chosen by the operator", async () => {
     const { user, select } = await selectRecurringDriver();
     const category = screen.getByLabelText(/Categoria do acesso/);
