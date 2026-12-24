@@ -9,6 +9,20 @@ export const auditActionLabels = {
   Logout: "Logout",
 } as const;
 
+const entityLabels: Record<string, string> = {
+  AdministrativeReport: "Relatório administrativo",
+  EventoAcesso: "Autorização de evento",
+  IncidenteContingencia: "Incidente de contingência",
+  MotoristaInstitucional: "Motorista institucional",
+  Pessoa: "Pessoa",
+  ReconciliacaoContingencia: "Transcrição de contingência",
+  RegistroAcesso: "Registro de acesso",
+  SolicitacaoCorrecaoAcesso: "Pedido de correção",
+  UsoVeiculoInstitucional: "Utilização da frota",
+  Usuario: "Conta de acesso",
+  Veiculo: "Veículo",
+};
+
 const outcomeLabels: Record<string, string> = {
   LoginSucceeded: "Autenticação concluída",
   LogoutSucceeded: "Saída da conta concluída",
@@ -44,9 +58,7 @@ function asObject(value: JsonValue | null) {
 }
 
 export function auditEntityLabel(entity: string) {
-  if (entity === "Usuario") return "Conta de acesso";
-  if (entity === "AdministrativeReport") return "Relatório administrativo";
-  return "Registro de auditoria";
+  return lookup(entityLabels, entity) ?? "Registro de auditoria";
 }
 
 export function auditSummary(entry: AuditEntry) {

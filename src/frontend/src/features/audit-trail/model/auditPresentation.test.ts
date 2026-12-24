@@ -21,6 +21,20 @@ const entry: AuditEntry = {
 };
 
 describe("audit presentation", () => {
+  it.each([
+    ["EventoAcesso", "Autorização de evento"],
+    ["IncidenteContingencia", "Incidente de contingência"],
+    ["MotoristaInstitucional", "Motorista institucional"],
+    ["Pessoa", "Pessoa"],
+    ["ReconciliacaoContingencia", "Transcrição de contingência"],
+    ["RegistroAcesso", "Registro de acesso"],
+    ["SolicitacaoCorrecaoAcesso", "Pedido de correção"],
+    ["UsoVeiculoInstitucional", "Utilização da frota"],
+    ["Veiculo", "Veículo"],
+  ])("distinguishes the operational entity %s", (entity, label) => {
+    expect(auditEntityLabel(entity)).toBe(label);
+  });
+
   it("uses canonical state transitions, not the free description", () => {
     expect(auditSummary(entry)).toBe("Alteração de perfil registrada.");
     expect(
