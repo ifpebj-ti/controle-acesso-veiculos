@@ -231,6 +231,119 @@ async function fillObservation(user: TestUser, value: string) {
 }
 
 describe("NewAccessPage", () => {
+  async function selectDailyReturn(previousObjective: string) {
+    vi.mocked(searchEntrySuggestions).mockResolvedValueOnce([
+      {
+        ...recurringCandidate,
+        source: "SameDayVisit",
+        affiliation: null,
+        previousObjective,
+        expiresAtUtc: new Date(Date.now() + 60000).toISOString(),
+      },
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    const search = screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+    await user.type(search, "REC");
+    await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
+    return { user, search };
+  }
+
+  it.each(["Reunião", "Visita fictícia"])(
+    "discards the suggested objective %s before registering another driver",
+    async (objective) => {
+      const { user, search } = await selectDailyReturn(objective);
+      await confirmCurrentDriverIfPresent(user);
+      await user.click(
+        screen.getByRole("checkbox", { name: /Conferi o objetivo anterior/ }),
+      );
+      vi.mocked(searchEntrySuggestions).mockResolvedValueOnce([
+        alternateCandidate,
+      ]);
+      await user.type(search, "ALT");
+      await user.click(await screen.findByRole("option", { name: /ALT4B56/ }));
+      expect(
+        screen.queryByRole("radio", { checked: true }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("checkbox", { name: /Confirmei quem/ }),
+      ).not.toBeChecked();
+      const save = screen.getByRole("button", {
+        name: "Registrar e continuar",
+      });
+      await user.click(save);
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+      await confirmCurrentDriverIfPresent(user);
+      await user.click(screen.getByRole("radio", { name: "Outro" }));
+      const other = screen.getByLabelText(/Outro objetivo/);
+      expect(other).toHaveValue("");
+      await user.type(other, "Visita nova");
+      vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+      await user.click(save);
+      await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+      expect(registerAccessEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personId: 44,
+          vehicleId: 55,
+          objective: "Visita nova",
+        }),
+      );
+    },
+  );
+
+  it.each(["plate", "driverName", "manual"])(
+    "removes an inherited objective on %s change",
+    async (field) => {
+      const { user } = await selectDailyReturn("Reunião");
+      const meeting = screen.getByRole("radio", { name: "Reunião" });
+      expect(meeting).toBeChecked();
+      if (field === "manual")
+        await user.click(
+          screen.getByRole("button", { name: "Usar preenchimento manual" }),
+        );
+      else
+        await user.clear(
+          screen.getByLabelText(
+            field === "plate" ? /Placa do veículo/ : /Nome do condutor/,
+          ),
+        );
+      expect(meeting).not.toBeChecked();
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves an explicitly edited objective when switching to manual entry", async () => {
+    const { user } = await selectDailyReturn("Visita fictícia");
+    const other = screen.getByLabelText(/Outro objetivo/);
+    await user.clear(other);
+    await user.type(other, "Visita manual");
+    await user.click(
+      screen.getByRole("button", { name: "Usar preenchimento manual" }),
+    );
+    expect(screen.getByLabelText(/Outro objetivo/)).toHaveValue(
+      "Visita manual",
+    );
+  });
+
+  it("removes a daily objective on expiry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-06-11T12:00:00Z"));
+    const { user } = await selectDailyReturn("Visita fictícia");
+    expect(screen.getByLabelText(/Outro objetivo/)).toHaveValue(
+      "Visita fictícia",
+    );
+    vi.setSystemTime(new Date("2030-06-11T12:01:01Z"));
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/Outro objetivo/)).not.toBeInTheDocument(),
+    );
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("requires confirmation of the current driver and review of the previous objective before a single entry request", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([
       { ...recurringCandidate, previousObjective: "Reunião" },

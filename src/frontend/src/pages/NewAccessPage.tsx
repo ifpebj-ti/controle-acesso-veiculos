@@ -83,6 +83,7 @@ export function NewAccessPage() {
 
 function NewAccessWorkspace() {
   const navigate = useNavigate();
+  const [manualObjective, setManualObjective] = useState(false);
   const [driverConfirmed, setDriverConfirmed] = useState(false);
   const [objectiveConfirmed, setObjectiveConfirmed] = useState(false);
   const [eventSectionOpen, setEventSectionOpen] = useState(false);
@@ -119,10 +120,24 @@ function NewAccessWorkspace() {
     (event) => String(event.id) === selectedEventAuthorizationId,
   );
 
+  function clearSuggestedObjective() {
+    setObjectiveConfirmed(false);
+    if (manualObjective || !selectedCandidate?.previousObjective) return;
+    setValue("objective", "");
+    setValue("objectiveOther", "");
+    clearErrors(["objective", "objectiveOther"]);
+  }
+
+  function markManualObjective() {
+    setManualObjective(true);
+    setObjectiveConfirmed(false);
+  }
+
   function clearSelectedCandidateAfterEdit(
     editedField: "plate" | "driverName",
   ) {
     if (!selectedCandidate) return;
+    clearSuggestedObjective();
     setSelectedCandidate(null);
     setValue(editedField === "plate" ? "driverName" : "plate", "", {
       shouldDirty: true,
@@ -139,6 +154,7 @@ function NewAccessWorkspace() {
   }
 
   function useManualEntry() {
+    clearSuggestedObjective();
     setSelectedCandidate(null);
     setValue("plate", "", { shouldDirty: true, shouldValidate: false });
     setValue("driverName", "", { shouldDirty: true, shouldValidate: false });
@@ -157,15 +173,15 @@ function NewAccessWorkspace() {
   }
 
   function selectCandidate(candidate: AccessEntryCandidate) {
+    clearSuggestedObjective();
     setSelectedCandidate(candidate);
     setDriverConfirmed(false);
-    setObjectiveConfirmed(false);
     setValue("eventAuthorizationId", "", {
       shouldDirty: true,
       shouldValidate: false,
     });
     setEventSectionOpen(false);
-    if (candidate.previousObjective) {
+    if (candidate.previousObjective && !manualObjective) {
       const known = quickAccessObjectives.find(
         (item) => item === candidate.previousObjective,
       );
@@ -235,6 +251,7 @@ function NewAccessWorkspace() {
       if (expired) {
         setSelectedCandidate(null);
         reset(defaultValues);
+        setManualObjective(false);
         setRequestError("A sugestão diária expirou. Faça uma nova busca.");
         return;
       }
@@ -298,6 +315,7 @@ function NewAccessWorkspace() {
       }
 
       reset(defaultValues);
+      setManualObjective(false);
       setSelectedCandidate(null);
       setEventSectionOpen(false);
       setAdditionalDetailsOpen(false);
@@ -428,6 +446,7 @@ function NewAccessWorkspace() {
               }
               onExpire={() => {
                 reset(defaultValues);
+                setManualObjective(false);
                 setSelectedCandidate(null);
                 setEventSectionOpen(false);
               }}
@@ -604,7 +623,14 @@ function NewAccessWorkspace() {
                     errors={errors}
                     fieldRef={field.ref}
                     onBlur={field.onBlur}
-                    onSelect={field.onChange}
+                    onSelect={(objective) => {
+                      if (objective !== customEntryOption) {
+                        clearSuggestedObjective();
+                        markManualObjective();
+                      }
+                      field.onChange(objective);
+                    }}
+                    onEditOther={markManualObjective}
                     register={register}
                     selectedObjective={field.value}
                   />
