@@ -22,7 +22,7 @@ agregados de confusão, sem reproduzir uma placa real.
 ## Separação e prevenção de vazamento
 
 1. Registre a versão das bases e os identificadores internos de imagens em
-   um manifesto restrito. Deduplicate arquivos exatos e agrupe sequências
+   um manifesto restrito. Remova arquivos idênticos e agrupe sequências
    e quase duplicatas pelo veículo ou pela mesma placa.
 2. Preserve divisões oficiais se esses grupos permanecerem inteiros.
    Registre sobreposições e qualquer nova divisão, com semente e contagens
