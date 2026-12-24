@@ -1,3 +1,4 @@
+import { getAccessCategoryLabel } from "../access-records/model/accessCategories";
 import type { CorrectionValues } from "./schemas";
 
 export function CorrectionComparison({
@@ -24,7 +25,7 @@ export function CorrectionComparison({
           <dl className="mt-3 space-y-2 text-text">
             <div>
               <dt className="font-semibold">Categoria</dt>
-              <dd>{values.categoryName}</dd>
+              <dd>{getAccessCategoryLabel(values.categoryName)}</dd>
             </div>
             <div>
               <dt className="font-semibold">Objetivo</dt>
