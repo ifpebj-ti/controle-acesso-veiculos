@@ -649,7 +649,7 @@ describe("NewAccessPage", () => {
 
     await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledTimes(1));
     expect(registerAccessEntry).toHaveBeenCalledWith({
-      categoryName: "Visitante",
+      categoryName: "Aluno",
       driverName: recurringCandidate.driverName,
       objective: "Atendimento em setor",
       observation: undefined,
@@ -1101,6 +1101,99 @@ describe("NewAccessPage", () => {
       name: "Buscar por placa ou nome do condutor",
     });
   }
+
+  async function selectRecurringDriver(
+    affiliation: "Aluno" | "Terceirizado" | "Federal" = "Aluno",
+  ) {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([
+      { ...recurringCandidate, affiliation },
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    return {
+      user,
+      select: async () => {
+        await user.type(candidateSearch(), "REC");
+        await user.click(
+          await screen.findByRole("option", { name: /REC1A23/ }),
+        );
+      },
+    };
+  }
+
+  it.each(["Aluno", "Terceirizado", "Federal"] as const)(
+    "suggests the %s category from the registered affiliation",
+    async (affiliation) => {
+      const { select } = await selectRecurringDriver(affiliation);
+      const category = screen.getByLabelText(/Categoria do acesso/);
+      expect(category).toHaveTextContent("Visitante");
+      await select();
+      expect(category).toHaveTextContent(getAccessCategoryLabel(affiliation));
+      expect(category).toHaveAccessibleDescription(
+        /Sugerida pelo pré-cadastro/,
+      );
+    },
+  );
+
+  it("never replaces a category chosen by the operator", async () => {
+    const { user, select } = await selectRecurringDriver();
+    const category = screen.getByLabelText(/Categoria do acesso/);
+    await selectFieldOption(user, category, "Treino ou jogo");
+    await select();
+    expect(category).toHaveTextContent("Treino ou jogo");
+    expect(category).not.toHaveAccessibleDescription();
+    await user.clear(screen.getByLabelText(/Placa do veículo/));
+    expect(category).toHaveTextContent("Treino ou jogo");
+  });
+
+  it.each(["plate", "driverName", "manual"])(
+    "removes a suggested category on %s change",
+    async (field) => {
+      const { user, select } = await selectRecurringDriver();
+      await select();
+      if (field === "manual")
+        await user.click(
+          screen.getByRole("button", { name: "Usar preenchimento manual" }),
+        );
+      else
+        await user.clear(
+          screen.getByLabelText(
+            field === "plate" ? /Placa do veículo/ : /Nome do condutor/,
+          ),
+        );
+      const category = screen.getByLabelText(/Categoria do acesso/);
+      expect(category).toHaveTextContent("Visitante");
+      expect(category).not.toHaveAccessibleDescription();
+    },
+  );
+
+  it("keeps the vehicle when only the driver changes and drops the previous identity", async () => {
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const { user, select } = await selectRecurringDriver();
+    await select();
+    const driver = screen.getByLabelText(/Nome do condutor/);
+    await user.clear(driver);
+    await user.type(driver, "Outra pessoa fictícia");
+    expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("REC1A23");
+    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
+      "Automóvel",
+    );
+    await user.click(
+      screen.getByRole("radio", { name: "Atendimento em setor" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+    expect(registerAccessEntry).toHaveBeenCalledWith({
+      categoryName: "Visitante",
+      driverName: "Outra pessoa fictícia",
+      objective: "Atendimento em setor",
+      observation: undefined,
+      plate: "REC1A23",
+      vehicleType: "Automóvel",
+    });
+  });
 
   it("clears search results after success, keeping the plate focused", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
