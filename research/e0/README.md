@@ -1,6 +1,6 @@
 # E0 • Piloto técnico de recuperação dos controles
 
-A rodada de 22/12/2026 em Fortaleza corresponde a 23/12 em UTC. O arquivo `pilot.json` registra a consulta do protocolo v0.6 (Quadro 5 e fragmento de PubMed), uma variação exploratória e os retornos de metadados públicos. Nenhum PDF acompanha o piloto.
+A rodada ocorreu na noite de 22/12/2026 (UTC−3), já 23/12 em UTC. O arquivo `pilot.json` registra a consulta do protocolo v0.6 (Quadro 5 e fragmento de PubMed), uma variação exploratória e os retornos de metadados públicos. Nenhum PDF acompanha o piloto.
 
 ## Como repetir
 
