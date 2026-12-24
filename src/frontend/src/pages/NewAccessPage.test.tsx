@@ -1096,6 +1096,87 @@ describe("NewAccessPage", () => {
     ).toBeEnabled();
   });
 
+  function candidateSearch() {
+    return screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+  }
+
+  it("clears search results after success, keeping the plate focused", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.type(candidateSearch(), "REC");
+    expect(
+      await screen.findByRole("option", { name: /REC1A23/ }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
+    );
+    expect(candidateSearch()).toHaveValue("");
+    await user.click(candidateSearch());
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
+  });
+
+  it("aborts pending suggestions and ignores late results between entries", async () => {
+    let finish!: (
+      results: Awaited<ReturnType<typeof searchEntrySuggestions>>,
+    ) => void;
+    vi.mocked(searchEntrySuggestions).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.type(candidateSearch(), "REC");
+    await waitFor(() => expect(searchEntrySuggestions).toHaveBeenCalledOnce());
+    const signal = vi.mocked(searchEntrySuggestions).mock.calls[0][1];
+    expect(signal?.aborted).toBe(false);
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+    await act(async () => finish([recurringCandidate]));
+    expect(candidateSearch()).toHaveValue("");
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
+    );
+    await user.click(candidateSearch());
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
+  });
+
+  it("retains a search and manual fields on failed registration without retrying", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    vi.mocked(registerAccessEntry).mockRejectedValue(
+      apiError(409, { errors: { accessRecord: ["Conflito fictício"] } }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.type(candidateSearch(), "REC");
+    await screen.findByRole("option", { name: /REC1A23/ });
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await screen.findByText("Conflito fictício");
+    expect(candidateSearch()).toHaveValue("REC");
+    expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("DEM1A23");
+    await user.click(candidateSearch());
+    expect(screen.getByRole("option", { name: /REC1A23/ })).toBeVisible();
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
+  });
+
   it("resets the completed entry and restores plate focus for the next vehicle", async () => {
     vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
     const user = userEvent.setup();
