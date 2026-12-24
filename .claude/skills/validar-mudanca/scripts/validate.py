@@ -77,6 +77,13 @@ def plan(selected):
     return setup, tasks
 
 
+def phases(tasks):
+    """Keep the stacks apart: CPU contention makes the UI tests exceed their timeout."""
+    backend = [name for name in tasks if name.startswith("backend")]
+    others = [name for name in tasks if name not in backend]
+    return [phase for phase in (others, backend) if phase]
+
+
 def git(root, *arguments):
     return subprocess.run(["git", "-C", str(root), *arguments], check=True,
                           capture_output=True, text=True, encoding="utf-8").stdout
@@ -121,8 +128,10 @@ def main():
     print(f"Logs: {logs}")
     if not all([run(root, logs, *item) for item in setup.items()]):
         return 1
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda item: run(root, logs, *item), tasks.items()))
+    results = []
+    for phase in phases(tasks):
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results += pool.map(lambda name: run(root, logs, name, tasks[name]), phase)
     return 0 if all(results) else 1
 
 

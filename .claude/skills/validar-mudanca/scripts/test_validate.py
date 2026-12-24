@@ -1,6 +1,6 @@
 import unittest
 
-from validate import SHARDS, areas, plan, shard_filters
+from validate import SHARDS, areas, phases, plan, shard_filters
 
 
 class ValidateTest(unittest.TestCase):
@@ -27,6 +27,13 @@ class ValidateTest(unittest.TestCase):
         setup, tasks = plan({"backend"})
         self.assertEqual(list(setup), ["backend build"])
         self.assertEqual(sum("integration" in name for name in tasks), len(SHARDS) + 1)
+
+    def test_frontend_and_backend_never_compete_for_the_processor(self):
+        _, tasks = plan({"frontend", "backend"})
+        first, second = phases(tasks)
+        self.assertTrue(all(name.startswith("frontend") for name in first))
+        self.assertTrue(all(name.startswith("backend") for name in second))
+        self.assertEqual(len(first) + len(second), len(tasks))
 
 
 if __name__ == "__main__":
