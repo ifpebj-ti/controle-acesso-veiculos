@@ -18,6 +18,20 @@ O aviso orienta a conferência da portaria. A saída continua sendo registrada
 pela operação normal. A regra de dez minutos aguarda validação com a portaria
 no ensaio da #162.
 
+## Guia rápido na Visão geral
+
+O guia da #819 apresenta tarefas por perfil com os nomes e destinos do menu
+existente. Abre sob demanda na própria página, seguindo o padrão de
+[conteúdo expansível da WAI](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+e a orientação do [GOV.UK Design System](https://design-system.service.gov.uk/components/details/)
+para ajuda que aparece quando a pessoa precisa. Consulte também o
+[Manual de Uso](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Manual-de-Uso)
+para orientações completas.
+
+O navegador guarda somente a preferência visual de abertura por perfil.
+Em um dispositivo compartilhado, o destaque inicial pode já ter sido visto
+por outra pessoa do mesmo perfil. O guia permanece disponível.
+
 ## Versão da aplicação (Refs #782)
 
 Na área autenticada, a versão aparece após a navegação lateral em desktop e
@@ -94,6 +108,12 @@ institucional fica reservado principalmente às ações. Lógica de sessão, coo
 API, capacidades e armazenamento permanecem inalterados. A ativação de temas e a
 migração das páginas operacionais e administrativas continuam nas etapas seguintes.
 
+## Responsividade operacional móvel
+
+Os ajustes móveis das telas operacionais e seus limites de validação estão em
+[`docs/mobile-operational-layout.md`](docs/mobile-operational-layout.md) (Issue #762).
+O recorte preserva os controles nativos e os fluxos existentes; não inclui o login.
+
 ## Tela cheia opcional (candidato #620)
 
 A melhoria #622 acrescenta um convite não bloqueante na Visão geral, depois da
@@ -140,7 +160,7 @@ sem inventar zero. O contrato atual exige uma leitura de contagem por categoria
 (doze neste candidato), em lotes
 de até três, além da consulta de resultados. Trocar somente a categoria ou a
 página pelos atalhos reaproveita os totais. “Aplicar filtros”, nova tentativa e
-correção salva atualizam as contagens, mesmo sem mudar o período, a placa,
+aprovação confirmada atualizam as contagens, mesmo sem mudar o período, a placa,
 o condutor ou a situação. Isso não cria um endpoint agregado nem mede
 desempenho em produção.
 
@@ -206,6 +226,22 @@ Na branch da #703, a Trilha de auditoria possui uma única entrada no menu later
 na rota `/auditoria`, para Administrador e Transporte. Usuários e permissões
 permanece dedicado às contas, sem aba de auditoria ou consulta a seus eventos.
 Esse recorte do candidato não significa implantação na URL pública.
+
+Na trilha, resumos em português usam somente a ação, a entidade e os estados
+estruturados de `GET /audits`. Uma ação de login não comprova sucesso: o resultado
+é apresentado somente quando o estado contém um código reconhecido. Mensagens
+livres, inclusive descrições JSON de relatórios, não são interpretadas como novos
+contratos ou traduzidas por comparação de texto. Quando faltam dados suficientes,
+o resumo permanece genérico.
+
+“Estado anterior” e “Novo estado” apresentam campos conhecidos de contas com
+rótulos legíveis, preservando nomes, justificativas e valores livres. Campos,
+formatos e entidades não reconhecidos permanecem conferíveis em “Dados originais”.
+“Detalhes técnicos originais” mantém a entidade e a descrição recebidas, como
+texto, sem HTML executável. Essas expansões não alteram filtros, paginação,
+autoria ou autorização. Um resumo específico de exportação, por exemplo, depende
+de um discriminador estruturado estável do backend; a interface não deduz seu
+resultado da descrição livre. Refs #638.
 
 Fluxo sugerido para validação local:
 
@@ -307,16 +343,18 @@ bloqueia o fluxo geral; conflitos retornados ao registrar preservam o formulári
 para conferência. O histórico identifica pelo nome somente os acessos que foram
 associados a uma autorização.
 
-No histórico geral, os quatro perfis podem abrir uma correção auditada para
-alterar somente objetivo, categoria e observação, sempre com uma justificativa
-obrigatória. Para o Setor de Transporte, essa capacidade permanece limitada à
-correção descritiva supervisionada e não concede entrada, saída ou encerramento
-excepcional. Placa, condutor, horários, situação, autoria original e eventual
-associação com evento permanecem como contexto textual imutável. A interface
-usa a resposta canônica de `PUT /access-records/{id}/correction` e revalida o
-histórico com os filtros efetivamente aplicados. A página atual é preservada
+No histórico geral, os quatro perfis podem solicitar uma correção de objetivo,
+categoria e observação, com original canônico, proposta e justificativa. O pedido
+pendente não modifica o acesso nem bloqueia a saída normal. Administrador ou
+Transporte distinto do solicitante decide com justificativa; o solicitante pode
+cancelar o próprio pedido pendente. Placa, condutor, horários, situação, autoria
+original e eventual associação com evento permanecem imutáveis neste fluxo.
+Após aprovação confirmada, a interface reconsulta o histórico e as contagens das
+categorias com os filtros efetivamente aplicados. A página atual é preservada
 enquanto continuar válida; caso deixe de existir, a última página válida é
-carregada. A autorização efetiva permanece sob responsabilidade do backend.
+carregada. Não há fallback para o PUT direto bloqueado pelo backend candidato.
+A autorização efetiva permanece sob responsabilidade do servidor, inclusive as
+demais operações de Transporte previstas na matriz vigente.
 
 Após uma resposta bem-sucedida, o operador pode continuar na mesma tela para
 registrar o próximo veículo ou abrir a lista de acessos. A continuidade limpa os
@@ -786,6 +824,14 @@ permanecem inalterados. Trata-se de candidato local; sua existência não compro
 incorporação, implantação ou homologação autenticada.
 
 ## Validação
+
+### Pedidos de correção do histórico (candidato #610)
+
+O formulário prepara um pedido pendente com original/proposta e justificativa;
+somente aprovação por revisor distinto altera o registro efetivo. A integração
+depende da promoção coordenada do backend #607. O fluxo, a reconciliação somente
+por leitura e os ensaios ainda pendentes estão em
+[docs/access-correction-review.md](docs/access-correction-review.md).
 
 Na pasta `src/frontend`:
 

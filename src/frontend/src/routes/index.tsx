@@ -56,6 +56,10 @@ const loadOpenAccessPage = () =>
   import("../pages/OpenAccessPage").then(({ OpenAccessPage }) => ({
     Component: OpenAccessPage,
   }));
+const loadPaperImportsPage = () =>
+  import("../pages/PaperImportsPage").then(({ PaperImportsPage }) => ({
+    Component: PaperImportsPage,
+  }));
 const loadPasswordChangePage = () =>
   import("../pages/PasswordChangePage").then(({ PasswordChangePage }) => ({
     Component: PasswordChangePage,
@@ -94,6 +98,10 @@ export const router = createBrowserRouter([
                   {
                     path: "/utilizacoes-institucionais",
                     lazy: loadInstitutionalUsagesPage,
+                  },
+                  {
+                    path: "/contingencia/transcricoes",
+                    lazy: loadPaperImportsPage,
                   },
                   { path: "/frota", lazy: loadFleetPage },
                   {

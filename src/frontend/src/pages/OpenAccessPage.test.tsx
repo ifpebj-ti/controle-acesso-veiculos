@@ -1,3 +1,4 @@
+import { accessRecordSchema } from "../features/access-records/schemas/accessRecordSchemas";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -141,6 +142,37 @@ describe("OpenAccessPage", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  it.each([
+    ["Pendente", "Aguardando conferência do papel"],
+    ["Conferida", "Papel conferido"],
+    ["Recusada", "Conferência do papel recusada"],
+    ["NovoEstado", "Situação da conferência indisponível"],
+  ])(
+    "shows paper review state %s without blocking normal exit",
+    async (status, label) => {
+      const paperRecord = accessRecordSchema.parse({
+        ...record,
+        paperReviewStatus: status,
+      });
+      const ordinaryRecord = accessRecordSchema.parse({
+        ...secondRecord,
+        paperReviewStatus: null,
+      });
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([
+        paperRecord,
+        ordinaryRecord,
+      ]);
+
+      renderPage();
+
+      const table = await screen.findByTestId("open-access-table");
+      expect(within(table).getAllByText(label)).toHaveLength(1);
+      expect(within(mobileList()).getAllByText(label)).toHaveLength(1);
+      expect(exitButton(paperRecord)).toBeEnabled();
+      expect(exitButton(ordinaryRecord)).toBeEnabled();
+    },
+  );
 
   it("renders compact desktop rows and mobile cards with the operational fields", async () => {
     vi.mocked(listOpenAccessRecords).mockResolvedValue([record, secondRecord]);

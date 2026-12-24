@@ -8,6 +8,22 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
+- Add a read-only queue of paper transcriptions and show the paper review status
+  on open accesses (Refs #712).
+
+### Changed
+
+- Replace the direct access correction form, which the API already rejects by
+  default, with an audited request and review flow (Refs #610).
+- Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
+
+### Fixed
+
+- Keep the mobile overview, native date controls and event action usable on narrow screens while preserving existing form behavior (Refs #762).
+
 ### Operations
 
 - Publish allowlisted application logs to OCI and version the management

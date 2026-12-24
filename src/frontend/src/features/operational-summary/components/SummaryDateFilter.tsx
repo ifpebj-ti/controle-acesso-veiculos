@@ -24,7 +24,7 @@ export function SummaryDateFilter({
     typeof HTMLInputElement.prototype.showPicker === "function";
 
   return (
-    <div className="w-full sm:w-auto">
+    <div className="min-w-0 w-full max-w-full sm:w-auto">
       <label
         className="block text-xs font-bold text-ink-soft"
         htmlFor="summary-date"
