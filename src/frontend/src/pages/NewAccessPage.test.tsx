@@ -231,6 +231,119 @@ async function fillObservation(user: TestUser, value: string) {
 }
 
 describe("NewAccessPage", () => {
+  async function selectDailyReturn(previousObjective: string) {
+    vi.mocked(searchEntrySuggestions).mockResolvedValueOnce([
+      {
+        ...recurringCandidate,
+        source: "SameDayVisit",
+        affiliation: null,
+        previousObjective,
+        expiresAtUtc: new Date(Date.now() + 60000).toISOString(),
+      },
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    const search = screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+    await user.type(search, "REC");
+    await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
+    return { user, search };
+  }
+
+  it.each(["Reunião", "Visita fictícia"])(
+    "discards the suggested objective %s before registering another driver",
+    async (objective) => {
+      const { user, search } = await selectDailyReturn(objective);
+      await confirmCurrentDriverIfPresent(user);
+      await user.click(
+        screen.getByRole("checkbox", { name: /Conferi o objetivo anterior/ }),
+      );
+      vi.mocked(searchEntrySuggestions).mockResolvedValueOnce([
+        alternateCandidate,
+      ]);
+      await user.type(search, "ALT");
+      await user.click(await screen.findByRole("option", { name: /ALT4B56/ }));
+      expect(
+        screen.queryByRole("radio", { checked: true }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("checkbox", { name: /Confirmei quem/ }),
+      ).not.toBeChecked();
+      const save = screen.getByRole("button", {
+        name: "Registrar e continuar",
+      });
+      await user.click(save);
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+      await confirmCurrentDriverIfPresent(user);
+      await user.click(screen.getByRole("radio", { name: "Outro" }));
+      const other = screen.getByLabelText(/Outro objetivo/);
+      expect(other).toHaveValue("");
+      await user.type(other, "Visita nova");
+      vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+      await user.click(save);
+      await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+      expect(registerAccessEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personId: 44,
+          vehicleId: 55,
+          objective: "Visita nova",
+        }),
+      );
+    },
+  );
+
+  it.each(["plate", "driverName", "manual"])(
+    "removes an inherited objective on %s change",
+    async (field) => {
+      const { user } = await selectDailyReturn("Reunião");
+      const meeting = screen.getByRole("radio", { name: "Reunião" });
+      expect(meeting).toBeChecked();
+      if (field === "manual")
+        await user.click(
+          screen.getByRole("button", { name: "Usar preenchimento manual" }),
+        );
+      else
+        await user.clear(
+          screen.getByLabelText(
+            field === "plate" ? /Placa do veículo/ : /Nome do condutor/,
+          ),
+        );
+      expect(meeting).not.toBeChecked();
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves an explicitly edited objective when switching to manual entry", async () => {
+    const { user } = await selectDailyReturn("Visita fictícia");
+    const other = screen.getByLabelText(/Outro objetivo/);
+    await user.clear(other);
+    await user.type(other, "Visita manual");
+    await user.click(
+      screen.getByRole("button", { name: "Usar preenchimento manual" }),
+    );
+    expect(screen.getByLabelText(/Outro objetivo/)).toHaveValue(
+      "Visita manual",
+    );
+  });
+
+  it("removes a daily objective on expiry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-06-11T12:00:00Z"));
+    const { user } = await selectDailyReturn("Visita fictícia");
+    expect(screen.getByLabelText(/Outro objetivo/)).toHaveValue(
+      "Visita fictícia",
+    );
+    vi.setSystemTime(new Date("2030-06-11T12:01:01Z"));
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/Outro objetivo/)).not.toBeInTheDocument(),
+    );
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("requires confirmation of the current driver and review of the previous objective before a single entry request", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([
       { ...recurringCandidate, previousObjective: "Reunião" },
@@ -443,6 +556,63 @@ describe("NewAccessPage", () => {
     },
   );
 
+  it.each([
+    ["abc1234", "ABC-1234", false],
+    ["dem1a23", "DEM1A23", true],
+  ] as const)(
+    "offers explicit manual reuse of %s with keyboard",
+    async (query, expected, unavailable) => {
+      if (unavailable)
+        vi.mocked(searchEntrySuggestions).mockRejectedValueOnce(
+          new Error("offline"),
+        );
+      const user = userEvent.setup();
+      renderPage();
+      const search = screen.getByRole("combobox", {
+        name: "Buscar por placa ou nome do condutor",
+      });
+      await user.type(search, query);
+      const reuse = await screen.findByRole("button", {
+        name: "Usar placa " + expected,
+      });
+      const plate = screen.getByLabelText(/Placa do veículo/);
+      expect(plate).toHaveValue("");
+      await user.tab();
+      expect(reuse).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(plate).toHaveValue(expected);
+      expect(search).toHaveValue("");
+      const driver = screen.getByLabelText(/Nome do condutor/);
+      expect(driver).toHaveValue("");
+      expect(driver).toHaveFocus();
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+      expect(searchEntrySuggestions).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("does not reuse a name or overwrite a manually entered plate", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const search = screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+    await user.type(search, "Pessoa");
+    await screen.findAllByText(/Nenhum resultado encontrado/);
+    expect(
+      screen.queryByRole("button", { name: /Usar placa/ }),
+    ).not.toBeInTheDocument();
+    const plate = screen.getByLabelText(/Placa do veículo/);
+    await user.type(plate, "DEM1A23");
+    await user.clear(search);
+    await user.type(search, "ALT4B56");
+    await screen.findAllByText(/Nenhum resultado encontrado/);
+    expect(
+      screen.queryByRole("button", { name: /Usar placa/ }),
+    ).not.toBeInTheDocument();
+    expect(plate).toHaveValue("DEM1A23");
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("fills and submits both canonical candidate identifiers together", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
     vi.mocked(registerAccessEntry).mockResolvedValue({
@@ -479,7 +649,7 @@ describe("NewAccessPage", () => {
 
     await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledTimes(1));
     expect(registerAccessEntry).toHaveBeenCalledWith({
-      categoryName: "Visitante",
+      categoryName: "Aluno",
       driverName: recurringCandidate.driverName,
       objective: "Atendimento em setor",
       observation: undefined,
@@ -924,6 +1094,197 @@ describe("NewAccessPage", () => {
     expect(
       screen.getByRole("button", { name: "Registrar e continuar" }),
     ).toBeEnabled();
+  });
+
+  function candidateSearch() {
+    return screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+  }
+
+  async function selectRecurringDriver(
+    affiliation: "Aluno" | "Terceirizado" | "Federal" = "Aluno",
+  ) {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([
+      { ...recurringCandidate, affiliation },
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    return {
+      user,
+      select: async () => {
+        await user.type(candidateSearch(), "REC");
+        await user.click(
+          await screen.findByRole("option", { name: /REC1A23/ }),
+        );
+      },
+    };
+  }
+
+  it.each(["Aluno", "Terceirizado", "Federal"] as const)(
+    "suggests the %s category from the registered affiliation",
+    async (affiliation) => {
+      const { select } = await selectRecurringDriver(affiliation);
+      const category = screen.getByLabelText(/Categoria do acesso/);
+      expect(category).toHaveTextContent("Visitante");
+      await select();
+      expect(category).toHaveTextContent(getAccessCategoryLabel(affiliation));
+      expect(category).toHaveAccessibleDescription(
+        /Sugerida pelo pré-cadastro/,
+      );
+    },
+  );
+
+  it("moves from the selected suggestion to the driver confirmation by keyboard", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(candidateSearch(), "REC");
+    await screen.findByRole("option", { name: /REC1A23/ });
+    await user.keyboard("{ArrowDown}{Enter}");
+    const confirmation = screen.getByRole("checkbox", {
+      name: "Confirmei quem está dirigindo agora.",
+    });
+    await waitFor(() => expect(confirmation).toHaveFocus());
+    expect(confirmation).not.toBeChecked();
+    await user.keyboard(" ");
+    expect(confirmation).toBeChecked();
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
+  it("never replaces a category chosen by the operator", async () => {
+    const { user, select } = await selectRecurringDriver();
+    const category = screen.getByLabelText(/Categoria do acesso/);
+    await selectFieldOption(user, category, "Treino ou jogo");
+    await select();
+    expect(category).toHaveTextContent("Treino ou jogo");
+    expect(category).not.toHaveAccessibleDescription();
+    await user.clear(screen.getByLabelText(/Placa do veículo/));
+    expect(category).toHaveTextContent("Treino ou jogo");
+  });
+
+  it.each(["plate", "driverName", "manual"])(
+    "removes a suggested category on %s change",
+    async (field) => {
+      const { user, select } = await selectRecurringDriver();
+      await select();
+      if (field === "manual")
+        await user.click(
+          screen.getByRole("button", { name: "Usar preenchimento manual" }),
+        );
+      else
+        await user.clear(
+          screen.getByLabelText(
+            field === "plate" ? /Placa do veículo/ : /Nome do condutor/,
+          ),
+        );
+      const category = screen.getByLabelText(/Categoria do acesso/);
+      expect(category).toHaveTextContent("Visitante");
+      expect(category).not.toHaveAccessibleDescription();
+    },
+  );
+
+  it("keeps the vehicle when only the driver changes and drops the previous identity", async () => {
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const { user, select } = await selectRecurringDriver();
+    await select();
+    const driver = screen.getByLabelText(/Nome do condutor/);
+    await user.clear(driver);
+    await user.type(driver, "Outra pessoa fictícia");
+    expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("REC1A23");
+    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
+      "Automóvel",
+    );
+    await user.click(
+      screen.getByRole("radio", { name: "Atendimento em setor" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+    expect(registerAccessEntry).toHaveBeenCalledWith({
+      categoryName: "Visitante",
+      driverName: "Outra pessoa fictícia",
+      objective: "Atendimento em setor",
+      observation: undefined,
+      plate: "REC1A23",
+      vehicleType: "Automóvel",
+    });
+  });
+
+  it("clears search results after success, keeping the plate focused", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.type(candidateSearch(), "REC");
+    expect(
+      await screen.findByRole("option", { name: /REC1A23/ }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
+    );
+    expect(candidateSearch()).toHaveValue("");
+    await user.click(candidateSearch());
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
+  });
+
+  it("aborts pending suggestions and ignores late results between entries", async () => {
+    let finish!: (
+      results: Awaited<ReturnType<typeof searchEntrySuggestions>>,
+    ) => void;
+    vi.mocked(searchEntrySuggestions).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.type(candidateSearch(), "REC");
+    await waitFor(() => expect(searchEntrySuggestions).toHaveBeenCalledOnce());
+    const signal = vi.mocked(searchEntrySuggestions).mock.calls[0][1];
+    expect(signal?.aborted).toBe(false);
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+    await act(async () => finish([recurringCandidate]));
+    expect(candidateSearch()).toHaveValue("");
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Placa do veículo/)).toHaveFocus(),
+    );
+    await user.click(candidateSearch());
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
+  });
+
+  it("retains a search and manual fields on failed registration without retrying", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    vi.mocked(registerAccessEntry).mockRejectedValue(
+      apiError(409, { errors: { accessRecord: ["Conflito fictício"] } }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.type(candidateSearch(), "REC");
+    await screen.findByRole("option", { name: /REC1A23/ });
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    await screen.findByText("Conflito fictício");
+    expect(candidateSearch()).toHaveValue("REC");
+    expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("DEM1A23");
+    await user.click(candidateSearch());
+    expect(screen.getByRole("option", { name: /REC1A23/ })).toBeVisible();
+    expect(registerAccessEntry).toHaveBeenCalledOnce();
   });
 
   it("resets the completed entry and restores plate focus for the next vehicle", async () => {

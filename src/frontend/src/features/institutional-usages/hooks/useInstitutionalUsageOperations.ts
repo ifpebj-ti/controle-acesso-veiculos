@@ -26,6 +26,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     "idle" | "loading" | "ready" | "error" | "denied"
   >(enabled ? "loading" : "idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [movementRevision, setMovementRevision] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [departureOpen, setDepartureOpen] = useState(false);
   const [returningUsage, setReturningUsage] =
@@ -133,6 +134,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     resetFormMessages();
     try {
       await registerInstitutionalDeparture(input);
+      setMovementRevision((revision) => revision + 1);
       setDepartureOpen(false);
       const refreshed = await load(
         false,
@@ -180,6 +182,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
       setErrorMessage(null);
       resetFormMessages();
       await registerInstitutionalReturn(usage.id, input);
+      setMovementRevision((revision) => revision + 1);
       setReturningUsage(null);
       const refreshed = await load(
         false,
@@ -212,6 +215,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     errorMessage,
     formError,
     load,
+    movementRevision,
     notice,
     openDeparture,
     openReturn,

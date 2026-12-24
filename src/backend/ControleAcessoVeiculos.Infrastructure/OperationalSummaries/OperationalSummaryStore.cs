@@ -53,7 +53,13 @@ public sealed class OperationalSummaryStore(
                 usages.Count(usage =>
                     usage.DataHoraSaida < criteria.PeriodEndUtcExclusive &&
                     (usage.DataHoraEntrada == null ||
-                        usage.DataHoraEntrada > criteria.PeriodEndUtcExclusive))))
+                        usage.DataHoraEntrada > criteria.PeriodEndUtcExclusive)),
+                usages
+                    .Where(usage =>
+                        usage.DataHoraEntrada >= criteria.PeriodStartUtc &&
+                        usage.DataHoraEntrada < criteria.PeriodEndUtcExclusive)
+                    .Average(usage =>
+                        (double?)(usage.DataHoraEntrada!.Value - usage.DataHoraSaida).TotalSeconds)))
             .SingleOrDefaultAsync(cancellationToken) ?? new(0, 0, 0, 0);
 
         var linkedEntries =

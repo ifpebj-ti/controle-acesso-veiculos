@@ -251,6 +251,8 @@ describe("EntryCandidateSearch", () => {
         "Buscando veículos e condutores",
       ),
     );
+    expect(screen.getByRole("combobox")).toHaveValue("REC");
+    expect(screen.getByRole("status")).not.toHaveClass("sr-only");
     request.resolve([]);
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
@@ -269,6 +271,9 @@ describe("EntryCandidateSearch", () => {
 
     await user.type(search, "REC");
     await screen.findByRole("option", { name: /REC1A23/ });
+    expect(
+      screen.getByText("Selecione o condutor para conferir os dados."),
+    ).toBeVisible();
     await user.keyboard("{ArrowDown}{Enter}");
 
     const selectionAnnouncement = screen.getByText(
@@ -337,6 +342,7 @@ describe("EntryCandidateSearch", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Continue preenchendo manualmente",
     );
+    expect(screen.getByRole("combobox")).toHaveValue("REC");
   });
 
   it("aborts an obsolete request and ignores its late response", async () => {

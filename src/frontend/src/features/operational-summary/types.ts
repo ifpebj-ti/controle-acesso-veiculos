@@ -6,6 +6,7 @@ export interface GeneralAccessDailyTotals {
 }
 
 export interface InstitutionalUsageDailyTotals {
+  averageCompletedUsageSeconds?: number | null;
   departures: number;
   returns: number;
   openAtStart: number;

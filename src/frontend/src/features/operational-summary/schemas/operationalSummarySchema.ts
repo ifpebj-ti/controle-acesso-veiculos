@@ -37,6 +37,11 @@ export const dailyOperationalSummarySchema = z.object({
     exits: nonnegativeInteger,
   }),
   institutionalUsages: movementTotalsSchema.extend({
+    averageCompletedUsageSeconds: z
+      .number()
+      .nonnegative()
+      .nullable()
+      .optional(),
     departures: nonnegativeInteger,
     returns: nonnegativeInteger,
   }),

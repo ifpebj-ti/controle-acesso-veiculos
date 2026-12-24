@@ -146,6 +146,32 @@ public sealed class CampusDriverTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task AccentedNameDoesNotBecomePlatePrefixAndSharedPlateReturnsBothDrivers()
+    {
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Administrator);
+        var marker = Guid.NewGuid().ToString("N");
+        var first = Request() with { Name = $"José {marker}", Plate = "JOS1A23" };
+        var second = first with { Name = $"Outro {marker}" };
+        foreach (var request in new[] { first, second })
+        {
+            var response = await client.PostAsJsonAsync("/campus-drivers", request, Ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        async Task<List<EntrySuggestion>> Search(string term) =>
+            (await client.GetFromJsonAsync<List<EntrySuggestion>>(
+                "/access-records/entry-suggestions?query=" + Uri.EscapeDataString(term), Ct))!;
+
+        var byName = await Search("José");
+        Assert.Contains(byName, item => item.DriverName == first.Name);
+        Assert.DoesNotContain(byName, item => item.DriverName == second.Name);
+        var byPlate = await Search("jos-1a 23");
+        Assert.Contains(byPlate, item => item.DriverName == first.Name);
+        Assert.Contains(byPlate, item => item.DriverName == second.Name);
+    }
+
+    [Fact]
     public async Task AuditFailureRollsBackPersonVehicleAndRelationship()
     {
         using var client = factory.CreateClient();
