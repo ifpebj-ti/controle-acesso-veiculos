@@ -1,4 +1,4 @@
-﻿import { render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -72,7 +72,7 @@ describe("AccessDetailsDialog", () => {
       ).toBeVisible();
       expect(dialog.queryByText("Evento")).not.toBeInTheDocument();
       expect(
-        dialog.queryByRole("button", { name: "Corrigir registro" }),
+        dialog.queryByRole("button", { name: "Solicitar correção" }),
       ).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -161,7 +161,7 @@ describe("AccessDetailsDialog", () => {
     const close = dialog.getByRole("button", {
       name: "Fechar detalhes do registro",
     });
-    const correct = dialog.getByRole("button", { name: "Corrigir registro" });
+    const correct = dialog.getByRole("button", { name: "Solicitar correção" });
 
     expect(close).toHaveFocus();
     await user.tab({ shift: true });
