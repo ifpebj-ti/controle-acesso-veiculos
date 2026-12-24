@@ -22,14 +22,19 @@ iniciam um novo lote.
 
 Use as [cartelas de bancada](camera-bench-targets.html), com os dois formatos
 aceitos pelo DAT e o controle sem placa. As cartelas medem 200 mm de largura
-e são alvos didáticos. A, B e C identificam os três casos no registro do
+e são alvos didáticos. Elas têm metade da largura de uma placa real
+(400 mm), outra proporção e fonte genérica. Por isso, a distância no
+ensaio não equivale à distância de um veículo. As sequências foram
+inventadas para o ensaio, sem consulta a registros de veículos. A, B e C identificam os três casos no registro do
 ensaio. O gabarito canônico é QAI0180 em A, QAI1B08 em B e ausência de placa
 em C. Confirme o comprimento da régua após imprimir, posicione apenas o alvo
 no quadro e registre a largura projetada em pixels na configuração de teste. Registre dez
 tentativas por condição como piloto técnico. Meça com relógio monotônico
 do início da tentativa até sugestão, abstenção ou falha. Publique p50 e
 p95 com as respectivas contagens, usando a mesma configuração para comparar
-candidatos. O objetivo inicial é p95 de até 1 segundo na referência,
+candidatos. Com dez tentativas, o p95 pelo posto mais próximo é apenas o
+maior tempo observado. Use-o para triagem e aumente a amostra antes de
+comparar leitores. O objetivo inicial é p95 de até 1 segundo na referência,
 com limite de 2 segundos por tentativa. Revise os valores e a amostra após
 o piloto, antes da comparação. Preserve o tempo e os estados de falha na
 amostra.
