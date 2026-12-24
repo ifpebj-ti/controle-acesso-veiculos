@@ -398,7 +398,7 @@ export function EntryCandidateSearch({
       )}
 
       {selectedCandidate && (
-        <div className="mt-4 rounded-xl border border-border-strong bg-surface-subtle p-4">
+        <div className="reveal mt-4 rounded-xl border border-border-strong bg-surface-subtle p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
               <p className="font-bold text-ink">

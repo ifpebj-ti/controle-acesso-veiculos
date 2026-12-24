@@ -34,7 +34,7 @@ export function EntryAdditionalDetails({
           size={20}
         />
       </button>
-      <div className="mt-3" hidden={!open} id="additional-entry-details">
+      <div className="reveal mt-3" hidden={!open} id="additional-entry-details">
         <label className="text-sm font-semibold text-ink" htmlFor="observation">
           Observação
         </label>

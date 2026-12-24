@@ -32,12 +32,13 @@ interface DistributionItem extends NamedOperationalCount {
 }
 
 const chartColors = [
+  // Neighbors must differ clearly, so the similar greens stay apart.
   "var(--ui-data-1)",
-  "var(--ui-data-2)",
+  "var(--ui-data-5)",
   "var(--ui-data-3)",
   "var(--ui-data-4)",
-  "var(--ui-data-5)",
   "var(--ui-data-6)",
+  "var(--ui-data-2)",
 ];
 
 const percentageFormatter = new Intl.NumberFormat("pt-BR", {
@@ -340,7 +341,7 @@ function DailyAccessChart({ values }: { values: DailyAccessTotals[] }) {
       <div className="overflow-x-auto pb-1">
         <div
           aria-hidden="true"
-          className="flex h-52 min-w-[40rem] items-end gap-2"
+          className="flex h-52 min-w-[27rem] items-end gap-1"
         >
           {values.map((item) => (
             <div
@@ -435,7 +436,7 @@ export function AdministrativeSummaryPanel({
 
   return (
     <div className="administrative-summary mt-5">
-      <div className="institutional-metric-grid grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+      <div className="institutional-metric-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metricCards.map((metric) => (
           <MetricCard key={metric.label} {...metric} />
         ))}

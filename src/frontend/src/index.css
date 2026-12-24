@@ -1318,183 +1318,211 @@ button:disabled {
   padding-left: 3.25rem;
 }
 
-.summary-primary-metric {
-  border: 1px solid
-    color-mix(
-      in srgb,
-      var(--summary-accent, var(--ui-primary)) 16%,
-      var(--ui-border)
-    );
-  border-radius: 0.95rem;
-  color: var(--ui-text);
-  background:
-    radial-gradient(
-      circle at 0 0,
-      color-mix(
-        in srgb,
-        var(--summary-accent, var(--ui-primary)) 7%,
-        transparent
-      ),
-      transparent 48%
-    ),
-    var(--ui-surface);
-  box-shadow: 0 0.2rem 0.7rem
-    color-mix(in srgb, var(--ui-shadow) 24%, transparent);
-}
-
-.summary-primary-metric__icon {
-  display: inline-flex;
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid
-    color-mix(
-      in srgb,
-      var(--summary-accent, var(--ui-primary)) 14%,
-      transparent
-    );
-  border-radius: 999px;
-}
-
-.summary-primary-metric[data-tone="green"] {
-  --summary-accent: var(--ui-success-text);
-}
-
-.summary-primary-metric[data-tone="green"] .summary-primary-metric__icon {
-  color: var(--ui-success-text);
-  background: var(--ui-success-surface);
-}
-
-.summary-primary-metric[data-tone="blue"] {
-  --summary-accent: var(--ui-data-3);
-}
-
-.summary-primary-metric[data-tone="blue"] .summary-primary-metric__icon {
-  color: var(--ui-text);
-  background: color-mix(in srgb, var(--ui-data-3) 18%, var(--ui-surface));
-}
-
-.summary-primary-metric[data-tone="yellow"] {
-  --summary-accent: var(--ui-warning-text);
-}
-
-.summary-primary-metric[data-tone="yellow"] .summary-primary-metric__icon {
-  color: var(--ui-warning-text);
-  background: var(--ui-warning-surface);
-}
-
-.summary-primary-metric[data-tone="purple"] {
-  --summary-accent: var(--ui-data-4);
-}
-
-.summary-primary-metric[data-tone="purple"] .summary-primary-metric__icon {
-  color: var(--ui-text);
-  background: color-mix(in srgb, var(--ui-data-4) 18%, var(--ui-surface));
-}
-
-.operational-breakdown-panel {
-  border-color: color-mix(in srgb, var(--ui-border) 46%, transparent);
-  box-shadow: 0 0.25rem 0.85rem
-    color-mix(in srgb, var(--ui-shadow) 18%, transparent);
-}
-
-.operational-panel-header {
-  border-color: color-mix(in srgb, var(--ui-border) 32%, transparent);
-  background: color-mix(
-    in srgb,
-    var(--ui-surface-subtle) 24%,
-    var(--ui-surface)
-  );
-}
-
-.operational-panel-header__icon {
-  color: var(--ui-primary);
-  background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface));
-}
-
-.movement-summary-item {
-  position: relative;
+/* The boom barrier of the gatehouse closes the panel that opens the day. */
+.dashboard-hero {
   overflow: hidden;
-  padding: 0.9rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--ui-border) 28%, transparent);
-  border-radius: 0.8rem;
-  background: color-mix(
-    in srgb,
-    var(--ui-surface-subtle) 46%,
-    var(--ui-surface)
-  );
+  border-radius: 1.25rem;
+  color: var(--palette-white);
+  background: var(--palette-ifpe-green-800);
 }
 
-.movement-summary-item::before {
+.dashboard-hero::after {
   position: absolute;
-  inset-block: 0.7rem;
-  left: 0;
-  width: 0.14rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--ui-data-1);
+  inset: auto 0 0;
+  height: 0.5rem;
+  background: repeating-linear-gradient(
+    -55deg,
+    var(--palette-ifpe-green-soft) 0 1.25rem,
+    var(--palette-ifpe-green-500) 1.25rem 2.5rem
+  );
   content: "";
 }
 
-.movement-summary-grid .movement-summary-item:nth-child(2)::before {
-  background: var(--ui-data-3);
+.dashboard-hero__primary {
+  color: var(--palette-ifpe-green-800);
+  background: var(--palette-white);
 }
 
-.movement-summary-grid .movement-summary-item:nth-child(3)::before {
-  background: var(--ui-data-4);
+.dashboard-hero__primary:hover {
+  background: var(--palette-cream-50);
 }
 
-.movement-summary-grid .movement-summary-item:nth-child(4)::before {
-  background: var(--ui-data-2);
+.dashboard-hero__secondary {
+  border-color: var(--palette-white);
+  color: var(--palette-white);
 }
 
-.movement-summary-item[data-empty="true"]::before {
-  background: color-mix(in srgb, var(--ui-border) 42%, transparent);
+.dashboard-hero__secondary:hover {
+  background: var(--palette-ifpe-green-700);
 }
 
-.movement-summary-item--event {
-  background: color-mix(
-    in srgb,
-    var(--ui-success-surface) 44%,
-    var(--ui-surface)
-  );
+.dashboard-hero :focus-visible {
+  outline-color: var(--palette-white);
 }
 
-.dashboard-hero {
-  isolation: isolate;
+/*
+ * Motion answers an action or opens a page. It stays short, never delays input
+ * and is absent when the device asks for reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  #conteudo-principal > div > * {
+    animation: page-enter 180ms ease-out;
+  }
+
+  .reveal {
+    animation: reveal 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dashboard-hero::after {
+    animation: barrier-close 700ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1)
+      backwards;
+  }
+
+  .ui-button {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 100ms ease;
+  }
+
+  .ui-button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}
+
+@keyframes barrier-close {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Real plates keep their own colors in both themes. */
+.vehicle-plate {
+  position: relative;
+  display: inline-block;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
-  border-radius: 1.75rem;
-  background: linear-gradient(
-    112deg,
-    color-mix(in srgb, var(--ui-surface) 94%, var(--ui-primary)) 0%,
-    var(--ui-surface) 58%,
-    color-mix(in srgb, var(--ui-primary) 9%, var(--ui-surface)) 100%
-  );
-  box-shadow: 0 0.75rem 2rem
-    color-mix(in srgb, var(--ui-shadow) 48%, transparent);
+  padding: 0.6rem 0.6rem 0.25rem;
+  border: 2px solid #1b1f23;
+  border-radius: 0.4rem;
+  color: #1b1f23;
+  background: #ffffff;
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.institutional-accent__soft {
-  fill: color-mix(in srgb, var(--palette-ifpe-green-soft) 38%, transparent);
+.vehicle-plate::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.4rem;
+  background: #003399;
+  content: "";
 }
 
-.institutional-accent__middle {
-  fill: color-mix(in srgb, var(--ui-primary) 15%, transparent);
+.vehicle-plate[data-format="previous"] {
+  padding-block: 0.4rem;
+  background: #d9dcdf;
 }
 
-.institutional-accent__deep {
-  fill: color-mix(in srgb, var(--palette-ifpe-teal-900) 9%, transparent);
+.vehicle-plate[data-format="previous"]::before {
+  content: none;
 }
 
-.institutional-accent__route {
-  fill: none;
-  stroke: color-mix(in srgb, var(--ui-primary) 55%, transparent);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 8 10;
-  vector-effect: non-scaling-stroke;
+.day-movement {
+  display: grid;
+  padding: 0.5rem 1.25rem 1rem;
+}
+
+.day-movement__step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3rem;
+}
+
+.day-movement__step + .day-movement__step {
+  border-top: 1px solid color-mix(in srgb, var(--ui-border) 35%, transparent);
+}
+
+.day-movement dt {
+  color: var(--ui-text-muted);
+  font-size: 0.9375rem;
+}
+
+.day-movement dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.day-movement[data-highlight-last] .day-movement__step:last-child {
+  margin: 0.25rem -0.5rem 0;
+  padding-inline: 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--ui-success-surface);
+}
+
+.day-movement[data-highlight-last] .day-movement__step:last-child * {
+  color: var(--ui-success-text);
+  font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .day-movement {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 0.75rem 1.25rem 1.25rem;
+  }
+
+  .day-movement .day-movement__step {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+  }
+
+  .day-movement .day-movement__step:first-child {
+    padding-left: 0;
+  }
+
+  .day-movement .day-movement__step + .day-movement__step {
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--ui-border) 35%, transparent);
+  }
+
+  .day-movement[data-highlight-last] .day-movement__step:last-child {
+    border: 0;
+  }
+
+  .day-movement dd {
+    font-size: 2.25rem;
+  }
 }
 
 .institutional-metric-grid {
@@ -1516,19 +1544,7 @@ button:disabled {
       var(--ui-border)
     );
   border-radius: 0.95rem;
-  background:
-    radial-gradient(
-      circle at 0 0,
-      color-mix(
-        in srgb,
-        var(--metric-accent, var(--ui-primary)) 7%,
-        transparent
-      ),
-      transparent 48%
-    ),
-    var(--ui-surface);
-  box-shadow: 0 0.2rem 0.7rem
-    color-mix(in srgb, var(--ui-shadow) 22%, transparent);
+  background: var(--ui-surface);
 }
 
 .institutional-metric__icon {
@@ -1556,42 +1572,6 @@ button:disabled {
   letter-spacing: -0.01em;
 }
 
-.institutional-metric[data-tone="forest"] {
-  --metric-accent: var(--ui-primary);
-  --metric-icon-surface: color-mix(
-    in srgb,
-    var(--palette-ifpe-green-500) 15%,
-    var(--ui-surface)
-  );
-}
-
-.institutional-metric[data-tone="leaf"] {
-  --metric-accent: var(--ui-primary);
-  --metric-icon-surface: color-mix(
-    in srgb,
-    var(--palette-ifpe-green-soft) 36%,
-    var(--ui-surface)
-  );
-}
-
-.institutional-metric[data-tone="sage"] {
-  --metric-accent: var(--ui-primary);
-  --metric-icon-surface: color-mix(
-    in srgb,
-    var(--palette-ifpe-green-soft) 48%,
-    var(--ui-surface)
-  );
-}
-
-.institutional-metric[data-tone="teal"] {
-  --metric-accent: var(--ui-primary);
-  --metric-icon-surface: color-mix(
-    in srgb,
-    var(--palette-ifpe-teal-700) 13%,
-    var(--ui-surface)
-  );
-}
-
 .institutional-metric[data-tone="amber"] {
   --metric-accent: var(--ui-warning-text);
   --metric-icon-surface: color-mix(
@@ -1611,10 +1591,7 @@ button:disabled {
 }
 
 .institutional-catalog {
-  position: relative;
-  isolation: isolate;
-  box-shadow: 0 0.75rem 2rem
-    color-mix(in srgb, var(--ui-shadow) 36%, transparent) !important;
+  box-shadow: none !important;
 }
 
 /* Keep a focused field clear of the pinned actions. */
@@ -1625,63 +1602,6 @@ button:disabled {
 /* Also keep the confirmation of the previous entry below the top bar. */
 .entry-form #entry-search {
   scroll-margin-top: 14rem;
-}
-
-.open-access-section-heading {
-  padding-bottom: 1rem;
-  border-bottom: 1px dashed
-    color-mix(in srgb, var(--ui-primary) 30%, var(--ui-border));
-}
-
-.open-access-counter {
-  position: relative;
-  overflow: hidden;
-}
-
-.open-access-filter-strip {
-  background: color-mix(
-    in srgb,
-    var(--ui-surface-subtle) 48%,
-    var(--ui-surface)
-  );
-}
-
-.open-access-record-card {
-  position: relative;
-  overflow: hidden;
-  transition:
-    border-color 160ms ease,
-    transform 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.open-access-record-card::before {
-  position: absolute;
-  inset-block: 0.8rem;
-  left: 0;
-  width: 0.2rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--ui-primary);
-  content: "";
-}
-
-.open-access-record-card:hover {
-  border-color: color-mix(in srgb, var(--ui-primary) 36%, var(--ui-border));
-  box-shadow: 0 0.65rem 1.3rem
-    color-mix(in srgb, var(--ui-shadow) 35%, transparent);
-  transform: translateY(-1px);
-}
-
-.open-access-table-shell {
-  box-shadow: inset 0 0.2rem 0 var(--palette-ifpe-green-soft);
-}
-
-.open-access-table-heading {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)) 0%,
-    var(--ui-surface-subtle) 72%
-  );
 }
 
 .open-access-table-row {
@@ -1697,7 +1617,6 @@ button:disabled {
   .fleet-vehicle-card,
   .history-record-card,
   .history-table-row,
-  .open-access-record-card,
   .open-access-table-row,
   .usage-active-card,
   .usage-history-card,
@@ -1711,7 +1630,6 @@ button:disabled {
   .driver-authorization-card:hover,
   .event-authorization-card:hover,
   .fleet-vehicle-card:hover,
-  .open-access-record-card:hover,
   .usage-active-card:hover,
   .usage-history-card:hover {
     transform: none;
@@ -1725,8 +1643,6 @@ button:disabled {
   border: 1px solid var(--ui-border);
   border-radius: 1.25rem;
   background: var(--ui-surface);
-  box-shadow: 0 0.55rem 1.5rem
-    color-mix(in srgb, var(--ui-shadow) 30%, transparent);
 }
 
 .institutional-panel__header {
@@ -1760,17 +1676,21 @@ button:disabled {
   min-width: 0;
 }
 
+/* Shorter charts stay centered beside a taller neighbor. */
+.administrative-summary .institutional-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.administrative-summary .institutional-panel__body {
+  display: grid;
+  flex: 1;
+  align-content: center;
+}
+
 .administrative-summary .institutional-panel {
   border-color: color-mix(in srgb, var(--ui-border) 42%, transparent);
   border-radius: 1rem;
-  box-shadow: 0 0.25rem 0.85rem
-    color-mix(in srgb, var(--ui-shadow) 20%, transparent);
-}
-
-.administrative-summary .institutional-panel::before {
-  width: 5rem;
-  height: 0.12rem;
-  opacity: 0.72;
 }
 
 .administrative-summary .institutional-panel__header {

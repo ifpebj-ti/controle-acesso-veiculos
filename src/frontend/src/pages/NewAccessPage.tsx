@@ -706,7 +706,7 @@ function NewAccessWorkspace() {
             )}
 
             {eventSectionOpen && (
-              <div className="mt-4" id="event-authorization-options">
+              <div className="reveal mt-4" id="event-authorization-options">
                 <EventAuthorizationSelector
                   errorMessage={eventAuthorizations.errorMessage}
                   events={eventAuthorizations.events}
