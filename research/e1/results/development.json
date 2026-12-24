@@ -1,0 +1,265 @@
+{
+  "environment": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "logical_cpus": 16,
+    "system": "Windows",
+    "python": "3.11.8",
+    "packages": {
+      "fast-plate-ocr": "1.1.0",
+      "rapidocr": "3.10.1",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.4.6",
+      "opencv-python-headless": "5.1.0.95",
+      "pillow": "13.0.0"
+    },
+    "execution_provider": "CPUExecutionProvider",
+    "batch_size": 1,
+    "processes": 1,
+    "intra_op_threads": 1,
+    "inter_op_threads": 1,
+    "opencv_threads": 1,
+    "warmup_images": 24
+  },
+  "development_set": {
+    "source": "synthetic",
+    "seed": 1033,
+    "per_format_and_condition": 50,
+    "images": 400,
+    "sha256": "5a9b5f9ad874a1435bf228c219dc8be7199032cd9b0626a45ba3cd9c7145719e"
+  },
+  "candidates": {
+    "fast-plate-ocr/cct-s-v2": {
+      "package": "fast-plate-ocr",
+      "threshold": 0.59,
+      "score": 286,
+      "models": {
+        "cct_s_v2_global.onnx": "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b",
+        "cct_s_v2_global_plate_config.yaml": "0335c74a305173bb6f393efed0fde03cadeaa0b649ed8e19f431016d8232d0a6"
+      },
+      "without_threshold": {
+        "attempts": 400,
+        "exact": 339,
+        "exact_rate": 0.8475,
+        "exact_ci95": [
+          0.8089761434535727,
+          0.8794128119840912
+        ],
+        "wrong_reads": 61,
+        "abstained": 0,
+        "failed": 0,
+        "edits_per_reference_character": 0.023928571428571428,
+        "median_ms": 35.750249999999994,
+        "p95_ms": 39.7584
+      },
+      "with_threshold": {
+        "attempts": 400,
+        "exact": 336,
+        "exact_rate": 0.84,
+        "exact_ci95": [
+          0.8008643954521164,
+          0.8726672444005619
+        ],
+        "wrong_reads": 50,
+        "abstained": 14,
+        "failed": 0,
+        "edits_per_reference_character": 0.054285714285714284,
+        "median_ms": 35.750249999999994,
+        "p95_ms": 39.7584
+      },
+      "confusions": {
+        "6>8": 23,
+        "0>O": 10,
+        "O>0": 6,
+        "Q>0": 6,
+        "I>1": 4,
+        "C>G": 3,
+        "5>6": 2,
+        "M>I": 2,
+        "2>9": 1,
+        "5>7": 1,
+        "8>2": 1,
+        "9>0": 1,
+        "9>8": 1,
+        "C>3": 1,
+        "C>O": 1,
+        "G>Q": 1,
+        "O>Q": 1,
+        "W>I": 1
+      }
+    },
+    "fast-plate-ocr/cct-xs-v2": {
+      "package": "fast-plate-ocr",
+      "threshold": 0.62,
+      "score": 284,
+      "models": {
+        "cct_xs_v2_global.onnx": "8031afb5fdc6b4d80462c9d542f1284ebd2cfddf5dbacd62609848d7e2855f44",
+        "cct_xs_v2_global_plate_config.yaml": "0335c74a305173bb6f393efed0fde03cadeaa0b649ed8e19f431016d8232d0a6"
+      },
+      "without_threshold": {
+        "attempts": 400,
+        "exact": 337,
+        "exact_rate": 0.8425,
+        "exact_ci95": [
+          0.8035652075632727,
+          0.8749188708177342
+        ],
+        "wrong_reads": 63,
+        "abstained": 0,
+        "failed": 0,
+        "edits_per_reference_character": 0.024642857142857143,
+        "median_ms": 5.19175,
+        "p95_ms": 5.8719
+      },
+      "with_threshold": {
+        "attempts": 400,
+        "exact": 329,
+        "exact_rate": 0.8225,
+        "exact_ci95": [
+          0.782040489241534,
+          0.8568240809128447
+        ],
+        "wrong_reads": 45,
+        "abstained": 26,
+        "failed": 0,
+        "edits_per_reference_character": 0.08214285714285714,
+        "median_ms": 5.19175,
+        "p95_ms": 5.8719
+      },
+      "confusions": {
+        "6>8": 26,
+        "O>0": 8,
+        "0>O": 6,
+        "Q>0": 6,
+        "I>1": 4,
+        "9>8": 2,
+        "M>I": 2,
+        "W>N": 2,
+        "W>V": 2,
+        "3>8": 1,
+        "5>6": 1,
+        "9>4": 1,
+        "C>G": 1,
+        "C>O": 1,
+        "M>0": 1,
+        "N>I": 1,
+        "P>F": 1,
+        "W>M": 1,
+        "X>K": 1,
+        "X>S": 1
+      }
+    },
+    "rapidocr/ppocrv6-small-rec": {
+      "package": "rapidocr",
+      "threshold": 0.89,
+      "score": 246,
+      "models": {
+        "PP-OCRv6_rec_small.onnx": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+      },
+      "without_threshold": {
+        "attempts": 400,
+        "exact": 317,
+        "exact_rate": 0.7925,
+        "exact_ci95": [
+          0.7500694660392275,
+          0.829365841775209
+        ],
+        "wrong_reads": 83,
+        "abstained": 0,
+        "failed": 0,
+        "edits_per_reference_character": 0.03357142857142857,
+        "median_ms": 30.39665,
+        "p95_ms": 34.3783
+      },
+      "with_threshold": {
+        "attempts": 400,
+        "exact": 314,
+        "exact_rate": 0.785,
+        "exact_ci95": [
+          0.7421294764669898,
+          0.8224485157624611
+        ],
+        "wrong_reads": 68,
+        "abstained": 18,
+        "failed": 0,
+        "edits_per_reference_character": 0.07285714285714286,
+        "median_ms": 30.39665,
+        "p95_ms": 34.3783
+      },
+      "confusions": {
+        "O>0": 35,
+        "I>1": 17,
+        "Q>0": 17,
+        "0>O": 8,
+        "Q>O": 3,
+        "W>N": 2,
+        "5>6": 1,
+        "6>G": 1,
+        "G>6": 1,
+        "I>T": 1,
+        "M>N": 1,
+        "O>D": 1,
+        "V>N": 1
+      }
+    },
+    "rapidocr/ppocrv6-small-det-rec": {
+      "package": "rapidocr",
+      "threshold": 0.94,
+      "score": 179,
+      "models": {
+        "PP-OCRv6_rec_small.onnx": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+        "PP-OCRv6_det_small.onnx": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+      },
+      "without_threshold": {
+        "attempts": 400,
+        "exact": 209,
+        "exact_rate": 0.5225,
+        "exact_ci95": [
+          0.4735694074890401,
+          0.5710025392659165
+        ],
+        "wrong_reads": 35,
+        "abstained": 156,
+        "failed": 0,
+        "edits_per_reference_character": 0.40714285714285714,
+        "median_ms": 680.8883000000001,
+        "p95_ms": 1120.8173
+      },
+      "with_threshold": {
+        "attempts": 400,
+        "exact": 206,
+        "exact_rate": 0.515,
+        "exact_ci95": [
+          0.46611356033171036,
+          0.5636010708382608
+        ],
+        "wrong_reads": 27,
+        "abstained": 167,
+        "failed": 0,
+        "edits_per_reference_character": 0.4307142857142857,
+        "median_ms": 680.8883000000001,
+        "p95_ms": 1120.8173
+      },
+      "confusions": {
+        "O>0": 20,
+        "I>1": 8,
+        "Q>0": 3,
+        "0>O": 2
+      }
+    }
+  },
+  "frozen": {
+    "fast-plate-ocr/cct-s-v2": {
+      "threshold": 0.59,
+      "models": {
+        "cct_s_v2_global.onnx": "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b",
+        "cct_s_v2_global_plate_config.yaml": "0335c74a305173bb6f393efed0fde03cadeaa0b649ed8e19f431016d8232d0a6"
+      }
+    },
+    "rapidocr/ppocrv6-small-rec": {
+      "threshold": 0.89,
+      "models": {
+        "PP-OCRv6_rec_small.onnx": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+      }
+    }
+  }
+}
