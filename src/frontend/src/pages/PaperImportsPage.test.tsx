@@ -127,6 +127,15 @@ describe("PaperImportsPage", () => {
     expect(vi.mocked(searchPaperImports).mock.calls[0][2].aborted).toBe(true);
   });
 
+  it("uses the singular form for a single transcription", async () => {
+    vi.mocked(searchPaperImports).mockResolvedValueOnce({
+      ...page,
+      totalCount: 1,
+    });
+    render(<PaperImportsPage />);
+    expect(await screen.findByText("Página 1 · 1 registro")).toBeVisible();
+  });
+
   it("allows retrying the current page after a failure", async () => {
     vi.mocked(searchPaperImports)
       .mockRejectedValueOnce(new Error("offline"))

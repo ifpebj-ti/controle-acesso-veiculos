@@ -169,7 +169,8 @@ function PaperImports() {
               Anterior
             </Button>
             <p role="status">
-              Página {page} · {result.data.totalCount} registros
+              Página {page} · {result.data.totalCount}{" "}
+              {result.data.totalCount === 1 ? "registro" : "registros"}
             </p>
             <Button
               variant="secondary"
