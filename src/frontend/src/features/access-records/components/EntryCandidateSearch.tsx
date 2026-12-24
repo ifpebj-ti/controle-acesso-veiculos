@@ -6,7 +6,6 @@ import {
   isValidVehiclePlate,
 } from "../../vehicle-plates/vehiclePlate";
 import { Button } from "../../../components/ui/Button";
-import { Icon } from "../../../components/ui/Icon";
 import { TextField } from "../../../components/ui/TextField";
 import { searchEntrySuggestions } from "../../person-preregistration/services/campusDriversService";
 import { affiliationLabel } from "../../person-preregistration/model/preregistrationPresentation";
@@ -219,31 +218,20 @@ export function EntryCandidateSearch({
   return (
     <section
       aria-labelledby={`${inputId}-title`}
-      className="rounded-xl border border-success-border bg-success-surface p-4 sm:p-5"
+      className="rounded-xl border border-border bg-surface-subtle p-4 sm:p-5"
     >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-primary"
-        >
-          <Icon name="search" size={23} />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-lg font-bold text-text" id={`${inputId}-title`}>
-            Buscar cadastro anterior
-          </h3>
-          <p className="mt-1 text-sm leading-6 text-ink-soft" id={guidanceId}>
-            Digite ao menos 3 caracteres da placa ou do nome. Se não encontrar,
-            preencha os campos normalmente.
-          </p>
-        </div>
-      </div>
-      <label className="sr-only" htmlFor={inputId}>
-        Buscar por placa ou nome do condutor
-      </label>
-      <div className="relative mt-4 sm:ml-14">
+      <h3 className="text-lg font-bold text-ink" id={`${inputId}-title`}>
+        <label htmlFor={inputId}>Placa ou nome</label>
+      </h3>
+      <p className="mt-1 text-sm text-ink-soft" id={guidanceId}>
+        {open && status === "ready"
+          ? "Selecione o condutor para conferir os dados."
+          : "A busca começa com 3 caracteres."}
+      </p>
+      <div className="relative mt-3">
         <TextField
           aria-activedescendant={activeOptionId}
+          aria-label="Buscar por placa ou nome do condutor"
           aria-autocomplete="list"
           aria-controls={listId}
           aria-describedby={`${guidanceId} ${statusId}`}
@@ -262,7 +250,7 @@ export function EntryCandidateSearch({
             focusSequence.current += 1;
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Ex.: DEM-1A23 ou Pessoa de demonstração"
+          placeholder="Ex.: DEM1A23"
           role="combobox"
           type="search"
           value={query}
@@ -291,11 +279,11 @@ export function EntryCandidateSearch({
                   onMouseDown={(event) => event.preventDefault()}
                   role="option"
                 >
-                  <span className="flex flex-wrap items-baseline gap-x-2 text-ink">
+                  <span className="flex flex-wrap items-baseline gap-x-2 text-ink [overflow-wrap:anywhere]">
                     <strong>{candidate.plate}</strong>
                     <span>{candidate.driverName}</span>
                   </span>
-                  <span className="mt-1 block text-sm text-ink-soft">
+                  <span className="mt-1 block text-sm text-ink-soft [overflow-wrap:anywhere]">
                     {describeVehicle(candidate)} · {sourceLabel(candidate)}
                     {candidate.hasOpenAccess && " · Acesso já em aberto"}
                   </span>
@@ -306,7 +294,16 @@ export function EntryCandidateSearch({
         )}
       </div>
 
-      <p aria-live="polite" className="sr-only" id={statusId} role="status">
+      <p
+        aria-live="polite"
+        className={
+          status === "loading" || status === "empty"
+            ? "mt-3 text-sm text-ink-soft"
+            : "sr-only"
+        }
+        id={statusId}
+        role="status"
+      >
         {statusMessage}
       </p>
 
@@ -324,9 +321,6 @@ export function EntryCandidateSearch({
         <p className="mt-3 text-sm text-text-muted" role="status">
           {expiryNotice}
         </p>
-      )}
-      {status === "empty" && (
-        <p className="mt-3 text-sm text-ink-soft">{statusMessage}</p>
       )}
       {status === "error" && (
         <div
