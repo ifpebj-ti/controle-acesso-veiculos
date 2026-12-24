@@ -615,6 +615,35 @@ describe("NewAccessPage", () => {
     expect(registerAccessEntry).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["DEM1A23", /Nome do condutor/, "Pessoa fictícia", /Placa do veículo/],
+    ["Pessoa fictícia", /Placa do veículo/, "DEM1A23", /Nome do condutor/],
+  ])(
+    "stops at the category after reusing %s with the other field filled",
+    async (typed, filledField, filledValue, reusedField) => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.type(screen.getByLabelText(filledField), filledValue);
+      await user.click(screen.getByRole("radio", { name: "Reunião" }));
+      await user.type(candidateSearch(), typed);
+      await user.click(
+        await screen.findByRole("button", { name: /Usar (placa|nome)/ }),
+      );
+      expect(screen.getByLabelText(reusedField)).toHaveValue(typed);
+      expect(screen.getByLabelText(/Categoria do acesso/)).toHaveFocus();
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not submit while Enter is held down", () => {
+    renderPage();
+    const plate = screen.getByLabelText(/Placa do veículo/);
+    expect(fireEvent.keyDown(plate, { key: "Enter", repeat: true })).toBe(
+      false,
+    );
+    expect(fireEvent.keyDown(plate, { key: "Enter" })).toBe(true);
+  });
+
   it("does not offer a malformed plate as a name", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -1999,6 +2028,11 @@ describe("NewAccessPage", () => {
         }),
       ).toHaveFocus(),
     );
+    await screen.findByText(/formulário está pronto/);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(
+      screen.queryByText("Selecione o objetivo do acesso."),
+    ).not.toBeInTheDocument();
   });
 
   it("does not register from the objective before the driver is confirmed", async () => {

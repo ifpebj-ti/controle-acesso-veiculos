@@ -1622,6 +1622,11 @@ button:disabled {
   scroll-margin-block: 6rem;
 }
 
+/* Also keep the confirmation of the previous entry below the top bar. */
+.entry-form #entry-search {
+  scroll-margin-top: 14rem;
+}
+
 .open-access-section-heading {
   padding-bottom: 1rem;
   border-bottom: 1px dashed
@@ -1861,9 +1866,6 @@ button:disabled {
 
 .password-change-guidance__body {
   border-color: color-mix(in srgb, var(--ui-border) 28%, transparent);
-}
-
-@media (max-width: 639px) {
 }
 
 ::selection {

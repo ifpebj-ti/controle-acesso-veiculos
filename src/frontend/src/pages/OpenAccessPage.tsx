@@ -158,7 +158,7 @@ export function OpenAccessPage() {
         action={
           canProfileAccessRoute(user.profileName, "/acessos/novo") ? (
             <Link className="ui-button ui-button--primary" to="/acessos/novo">
-              <Icon name="plus" size={18} /> Nova entrada
+              <Icon name="plus" size={18} /> Registrar entrada
             </Link>
           ) : undefined
         }

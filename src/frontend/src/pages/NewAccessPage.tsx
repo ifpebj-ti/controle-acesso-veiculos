@@ -185,8 +185,11 @@ function NewAccessWorkspace() {
   // Everything typed before an empty search is kept, never asked again.
   function reuseSearchText(field: "plate" | "driverName", value: string) {
     setValue(field, value, { shouldDirty: true, shouldValidate: true });
-    const next = field === "plate" ? "driverName" : "plate";
-    setFocus(next === "driverName" && currentDriver ? "categoryName" : next);
+    const other = field === "plate" ? "driverName" : "plate";
+    // With both filled, stop at a control where Enter does not submit.
+    if (field === "plate" ? currentDriver : currentPlate)
+      document.getElementById("categoryName")?.focus();
+    else setFocus(other);
   }
 
   function clearSelection() {
@@ -351,6 +354,9 @@ function NewAccessWorkspace() {
         return;
       }
 
+      // Leave the field while its value is valid. Its blur validation would
+      // otherwise show an error on the cleared form.
+      document.getElementById("entry-search")?.focus();
       resetEntry();
       setAdditionalDetailsOpen(false);
       setSearchGeneration((current) => current + 1);
@@ -406,6 +412,33 @@ function NewAccessWorkspace() {
     handleInvalidSubmission,
   );
 
+  // A known person only needs the objective, so it comes before filled fields.
+  const objectiveField = (
+    <Controller
+      key="objective"
+      control={control}
+      name="objective"
+      render={({ field }) => (
+        <EntryObjectiveFieldset
+          clearErrors={clearErrors}
+          errors={errors}
+          fieldRef={field.ref}
+          onBlur={field.onBlur}
+          onSelect={(objective) => {
+            if (objective !== customEntryOption) {
+              clearSuggestedObjective();
+              markManualObjective();
+            }
+            field.onChange(objective);
+          }}
+          onEditOther={markManualObjective}
+          register={register}
+          selectedObjective={field.value}
+        />
+      )}
+    />
+  );
+
   return (
     <div>
       <PageHeader
@@ -415,26 +448,20 @@ function NewAccessWorkspace() {
 
       {successNotice && (
         <ActionFeedback
-          className="mt-6 font-semibold"
-          floating
+          className="mt-4 font-semibold"
           message={successNotice}
           tone="success"
         />
       )}
 
-      {requestError && (
-        <ActionFeedback
-          className="mt-6"
-          floating
-          message={requestError}
-          tone="error"
-        />
-      )}
-
       <form
         aria-label="Dados do acesso"
-        className="entry-form mt-6 max-w-5xl rounded-2xl border border-border bg-surface p-4 sm:p-6"
+        className="entry-form mt-6 rounded-2xl border border-border bg-surface p-4 sm:p-6"
         noValidate
+        onKeyDown={(event) => {
+          // A key held down must never submit or run through the steps.
+          if (event.key === "Enter" && event.repeat) event.preventDefault();
+        }}
         onSubmit={submitAndContinue}
       >
         <div className="space-y-6">
@@ -452,17 +479,25 @@ function NewAccessWorkspace() {
           >
             {selectedCandidate && (
               <div className="mt-4 grid gap-3 border-t border-border pt-4 text-sm leading-6">
-                <label className="flex items-start gap-3">
+                <label className="flex items-start gap-3 text-base font-semibold text-text">
                   <input
+                    aria-required
                     checked={driverConfirmed}
-                    className="mt-1 size-5 shrink-0 accent-primary"
+                    className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     id="current-driver-confirmation"
-                    onChange={(event) =>
-                      setDriverConfirmed(event.target.checked)
-                    }
+                    onChange={(event) => {
+                      setDriverConfirmed(event.target.checked);
+                      setRequestError(null);
+                    }}
                     type="checkbox"
                   />
-                  Confirmei quem está dirigindo agora.
+                  <span>
+                    Confirmei quem está dirigindo agora.
+                    <span aria-hidden="true" className="text-danger-text">
+                      {" "}
+                      *
+                    </span>
+                  </span>
                 </label>
                 {selectedCandidate.previousObjective && (
                   <label className="flex items-start gap-3">
@@ -500,7 +535,8 @@ function NewAccessWorkspace() {
               <span className="font-bold text-danger-text">*</span> Campo
               obrigatório
             </p>
-            <div>
+            {selectedCandidate && objectiveField}
+            <div key="plate">
               <label
                 className="block text-sm font-semibold text-ink"
                 htmlFor="plate"
@@ -618,29 +654,7 @@ function NewAccessWorkspace() {
               />
             </div>
 
-            <Controller
-              control={control}
-              name="objective"
-              render={({ field }) => (
-                <EntryObjectiveFieldset
-                  clearErrors={clearErrors}
-                  errors={errors}
-                  fieldRef={field.ref}
-                  onBlur={field.onBlur}
-                  onSelect={(objective) => {
-                    if (objective !== customEntryOption) {
-                      clearSuggestedObjective();
-                      markManualObjective();
-                    }
-                    field.onChange(objective);
-                  }}
-                  onEditOther={markManualObjective}
-                  register={register}
-                  selectedObjective={field.value}
-                />
-              )}
-            />
-
+            {!selectedCandidate && objectiveField}
             <EntryVehicleTypeField
               clearErrors={clearErrors}
               control={control}
@@ -712,8 +726,19 @@ function NewAccessWorkspace() {
 
           {/* On phones only the main action stays pinned to the screen. */}
           <div className="contents sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:flex sm:flex-wrap sm:gap-3 sm:rounded-b-2xl sm:border-t sm:border-border sm:bg-surface sm:px-6 sm:py-4">
-            <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface px-4 py-3 sm:static sm:m-0 sm:border-0 sm:p-0">
-              <Button className="w-full" disabled={isSubmitting} type="submit">
+            <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface px-4 py-3 sm:contents">
+              {requestError && (
+                <ActionFeedback
+                  className="mb-3 sm:mb-0 sm:basis-full"
+                  message={requestError}
+                  tone="error"
+                />
+              )}
+              <Button
+                className="w-full sm:w-auto"
+                disabled={isSubmitting}
+                type="submit"
+              >
                 {isSubmitting && pendingIntent === "continue"
                   ? "Registrando…"
                   : "Registrar e continuar"}
