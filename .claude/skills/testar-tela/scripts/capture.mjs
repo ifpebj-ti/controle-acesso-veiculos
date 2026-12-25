@@ -17,6 +17,7 @@ import { respond, sessionHeaders } from "./fixtures.mjs";
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    frames: { type: "string", default: "" },
     keys: { type: "string", default: "" },
     only: { type: "string", default: "" },
     profile: { type: "string", default: "Porteiro" },
@@ -35,7 +36,7 @@ const screens = (name ?? "").split(",").map((item) => {
 let { profile, route } = screens[0];
 if (screens.some((screen) => !/^\/[\w/-]+$/.test(screen.route)) || !output) {
   console.error(
-    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark]",
+    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500]",
   );
   process.exit(2);
 }
@@ -272,6 +273,7 @@ async function main() {
     [720, 450, "light"],
     [768, 1024, "light"],
     [844, 390, "light"],
+    [1024, 768, "light"],
     [1440, 900, "light"],
     [1440, 900, "dark"],
   ].filter(
@@ -300,6 +302,16 @@ async function main() {
       for (const item of steps) {
         await press(item);
         await wait(item in codes || item === "Shift+Tab" ? 250 : 1000);
+      }
+      // Frames of a short animation, in milliseconds after the last key.
+      const start = Date.now();
+      for (const time of values.frames.split(",").filter(Boolean)) {
+        await wait(Math.max(0, Number(time) - (Date.now() - start)));
+        const frame = await send("Page.captureScreenshot", { format: "png" });
+        writeFileSync(
+          join(folder, `${width}-${theme}-${time}ms.png`),
+          Buffer.from(frame.data, "base64"),
+        );
       }
       const state = JSON.parse(
         await evaluate(`JSON.stringify({

@@ -6,40 +6,53 @@ const day = (offset = 0) =>
 const people = [
   ["REC1A23", "Condutora Fictícia Um", "Aluno", 22, 33],
   ["REC2B34", "Condutor Fictício Dois", "Federal", 23, 34],
-  ["REC-3456", "Pessoa Fictícia com Nome Bem Mais Comprido Três", "Visitante", 24, 35],
+  [
+    "REC-3456",
+    "Pessoa Fictícia com Nome Bem Mais Comprido Três",
+    "Visitante",
+    24,
+    35,
+  ],
 ];
 
 const openAccesses = () =>
-  people.map(([plate, driverName, categoryName, personId, vehicleId], index) => ({
-    id: index + 1,
-    vehicleId,
-    plate,
-    personId,
-    driverName,
-    categoryName,
-    objective: ["Reunião", "Atendimento em setor", "Serviço ou manutenção"][index],
-    vehicleType: ["Automóvel", "Caminhonete", "Retroescavadeira"][index],
-    entryAtUtc: minutes(-45 * (index + 1)),
-    exitAtUtc: null,
-    status: "Aberto",
-    createdById: 1,
-    updatedById: null,
-    observation: null,
-  }));
+  people.map(
+    ([plate, driverName, categoryName, personId, vehicleId], index) => ({
+      id: index + 1,
+      vehicleId,
+      plate,
+      personId,
+      driverName,
+      categoryName,
+      objective: ["Reunião", "Atendimento em setor", "Serviço ou manutenção"][
+        index
+      ],
+      vehicleType: ["Automóvel", "Caminhonete", "Retroescavadeira"][index],
+      entryAtUtc: minutes(-45 * (index + 1)),
+      exitAtUtc: null,
+      status: "Aberto",
+      createdById: 1,
+      updatedById: null,
+      observation: null,
+    }),
+  );
 
 const vehicles = () =>
-  [["OFI1A11", "Van"], ["OFI-2222", "Ônibus"], ["OFI3C33", "Caminhonete"]].map(
-    ([plate, vehicleType], index) => ({
-      id: index + 1,
-      plate,
-      identification: `Frota ${index + 1}`,
-      vehicleType,
-      brand: "Marca fictícia",
-      model: "Modelo fictício",
-      color: "Branco",
-      year: 2022,
-      createdAtUtc: minutes(-60_000 * (index + 1)),
-    }));
+  [
+    ["OFI1A11", "Van"],
+    ["OFI-2222", "Ônibus"],
+    ["OFI3C33", "Caminhonete"],
+  ].map(([plate, vehicleType], index) => ({
+    id: index + 1,
+    plate,
+    identification: `Frota ${index + 1}`,
+    vehicleType,
+    brand: "Marca fictícia",
+    model: "Modelo fictício",
+    color: "Branco",
+    year: 2022,
+    createdAtUtc: minutes(-60_000 * (index + 1)),
+  }));
 const drivers = () =>
   ["Motorista Fictício Um", "Motorista Fictícia Dois"].map((name, index) => ({
     id: index + 1,
@@ -67,31 +80,48 @@ const usage = (returned) => ({
   updatedById: null,
 });
 const pageOf = (items) => ({
-  items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1,
+  items,
+  page: 1,
+  pageSize: 20,
+  totalCount: items.length,
+  totalPages: 1,
 });
 
-const actor = { userId: 1, name: "Pessoa Fictícia da Portaria", profile: "Porteiro" };
+const actor = {
+  userId: 1,
+  name: "Pessoa Fictícia da Portaria",
+  profile: "Porteiro",
+};
 const events = () =>
-  ["Semana fictícia de ciência", "Encontro fictício de egressos"].map((name, index) => ({
-    id: index + 1,
-    name,
-    responsible: "Responsável Fictício",
-    responsibleContact: "contato@example.test",
-    startsAtUtc: minutes(index ? 4_000 : -60),
-    endsAtUtc: minutes(index ? 4_300 : 300),
-    area: "Auditório",
-    overnightAllowed: false,
-    parkingLocation: "Interno",
-    notes: null,
-    active: true,
-    createdById: 1,
-    createdAtUtc: minutes(-9_000),
-    updatedById: null,
-    updatedAtUtc: null,
-    vehicleRules: [
-      { id: index + 1, vehicleType: "Ônibus", quantity: 3, plate: null, consumedQuantity: 1, remainingQuantity: 2 },
-    ],
-  }));
+  ["Semana fictícia de ciência", "Encontro fictício de egressos"].map(
+    (name, index) => ({
+      id: index + 1,
+      name,
+      responsible: "Responsável Fictício",
+      responsibleContact: "contato@example.test",
+      startsAtUtc: minutes(index ? 4_000 : -60),
+      endsAtUtc: minutes(index ? 4_300 : 300),
+      area: "Auditório",
+      overnightAllowed: false,
+      parkingLocation: "Interno",
+      notes: null,
+      active: true,
+      createdById: 1,
+      createdAtUtc: minutes(-9_000),
+      updatedById: null,
+      updatedAtUtc: null,
+      vehicleRules: [
+        {
+          id: index + 1,
+          vehicleType: "Ônibus",
+          quantity: 3,
+          plate: null,
+          consumedQuantity: 1,
+          remainingQuantity: 2,
+        },
+      ],
+    }),
+  );
 const campusDrivers = () =>
   people.slice(0, 2).map(([plate, name, affiliation, personId, vehicleId]) => ({
     personId,
@@ -104,20 +134,22 @@ const campusDrivers = () =>
     verifiedAtUtc: minutes(-20_000),
   }));
 const accounts = () =>
-  ["Administrador", "Porteiro", "SetorTransporte"].map((profileName, index) => ({
-    active: index !== 1,
-    authenticationMethod: index ? "Google" : "Local",
-    externalIdentityLinked: index === 2,
-    createdAtUtc: minutes(-50_000),
-    email: `conta${index + 1}@example.test`,
-    id: index + 1,
-    lockedUntilUtc: null,
-    name: `Conta Fictícia ${index + 1}`,
-    profileName,
-    requiresPasswordChange: false,
-    temporaryCredentialExpiresAtUtc: null,
-    updatedAtUtc: null,
-  }));
+  ["Administrador", "Porteiro", "SetorTransporte"].map(
+    (profileName, index) => ({
+      active: index !== 1,
+      authenticationMethod: index ? "Google" : "Local",
+      externalIdentityLinked: index === 2,
+      createdAtUtc: minutes(-50_000),
+      email: `conta${index + 1}@example.test`,
+      id: index + 1,
+      lockedUntilUtc: null,
+      name: `Conta Fictícia ${index + 1}`,
+      profileName,
+      requiresPasswordChange: false,
+      temporaryCredentialExpiresAtUtc: null,
+      updatedAtUtc: null,
+    }),
+  );
 const audits = () =>
   ["Login", "Alteracao", "Exclusao"].map((action, index) => ({
     action,
@@ -191,6 +223,12 @@ export function respond(method, url, profileName) {
     },
   });
   const routes = {
+    "POST /access-records/1/exit": () => ({
+      ...openAccesses()[0],
+      exitAtUtc: minutes(0),
+      status: "Encerrado",
+      updatedById: 1,
+    }),
     "POST /auth/login": session,
     "POST /auth/refresh": session,
     "GET /auth/csrf": () => ({ requestToken: "fictitious" }),
@@ -198,7 +236,9 @@ export function respond(method, url, profileName) {
     "GET /access-records/entry-suggestions": () => {
       const query = (url.searchParams.get("query") ?? "").toLowerCase();
       return people
-        .filter(([plate, name]) => `${plate} ${name}`.toLowerCase().includes(query))
+        .filter(([plate, name]) =>
+          `${plate} ${name}`.toLowerCase().includes(query),
+        )
         .map(([plate, driverName, affiliation, personId, vehicleId]) => ({
           vehicleId,
           personId,
@@ -231,7 +271,10 @@ export function respond(method, url, profileName) {
     "GET /institutional-vehicle-usages/history": () => pageOf([usage(true)]),
     "GET /event-authorizations": () => pageOf(events()),
     "GET /campus-drivers": () => ({
-      items: campusDrivers(), page: 1, pageSize: 20, totalCount: 2,
+      items: campusDrivers(),
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
     }),
     "GET /users": () => pageOf(accounts()),
     "GET /audits": () => pageOf(audits()),
@@ -252,7 +295,9 @@ export function respond(method, url, profileName) {
         plate: people[index][0],
         driverName: people[index][1],
       })),
-      page: 1, pageSize: 25, totalCount: 2,
+      page: 1,
+      pageSize: 25,
+      totalCount: 2,
     }),
     "GET /access-correction-requests": () => pageOf([]),
     "GET /operations/daily-summary": () => ({
@@ -260,7 +305,7 @@ export function respond(method, url, profileName) {
       timeZoneId: "America/Recife",
       periodStartUtc: `${day()}T03:00:00Z`,
       periodEndUtcExclusive: `${day(1)}T03:00:00Z`,
-      generalAccess: { entries: 12, exits: 8, openAtStart: 1, openAtEnd: 5 },
+      generalAccess: { entries: 12, exits: 10, openAtStart: 1, openAtEnd: 3 },
       institutionalUsages: {
         departures: 3,
         returns: 2,
@@ -279,8 +324,14 @@ export function respond(method, url, profileName) {
         entries: 10 + index,
         exits: 9 + index,
       })),
-      accessCategories: [{ label: "Aluno", count: 7 }, { label: "Visitante", count: 5 }],
-      vehicleTypes: [{ label: "Automóvel", count: 9 }, { label: "Motocicleta", count: 3 }],
+      accessCategories: [
+        { label: "Aluno", count: 7 },
+        { label: "Visitante", count: 5 },
+      ],
+      vehicleTypes: [
+        { label: "Automóvel", count: 9 },
+        { label: "Motocicleta", count: 3 },
+      ],
     }),
   };
   return routes[`${method} ${url.pathname.replace(/^\/api/, "")}`]?.();
