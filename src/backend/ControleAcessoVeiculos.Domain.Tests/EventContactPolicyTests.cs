@@ -33,6 +33,43 @@ public sealed class EventContactPolicyTests
     public void NormalizePhone_ShouldRejectOtherValues(string? value) =>
         Assert.Null(EventContactPolicy.NormalizePhone(value));
 
+    [Theory]
+    [InlineData("+5581999990000", true)]
+    [InlineData("+558137261234", true)]
+    [InlineData("+5581999990000\n", false)]
+    [InlineData("+5581999990000 ", false)]
+    [InlineData("+55819999900001", false)]
+    [InlineData("+558199999000", false)]
+    [InlineData("+558169999000", false)]
+    [InlineData("+558137", false)]
+    [InlineData("+5581", false)]
+    [InlineData("+5580999990000", false)]
+    [InlineData("+5501999990000", false)]
+    [InlineData("+5481999990000", false)]
+    [InlineData("5581999990000", false)]
+    [InlineData("+", false)]
+    [InlineData("", false)]
+    public void IsStoredPhone_ShouldAcceptOnlyTheStoredFormat(string value, bool expected) =>
+        Assert.Equal(expected, EventContactPolicy.IsStoredPhone(value));
+
+    [Theory]
+    [InlineData("(")]
+    [InlineData("(+")]
+    [InlineData("+")]
+    [InlineData("81 99999-0000\t1")]
+    [InlineData("0")]
+    public void NormalizePhone_ShouldRejectIncompleteOrMalformedInput(string value) =>
+        Assert.Null(EventContactPolicy.NormalizePhone(value));
+
+    [Fact]
+    public void DefineContact_ShouldRejectAnEmailLongerThanTheColumn()
+    {
+        var email = new string('a', EventContactPolicy.MaximumEmailLength) + "@example.test";
+
+        Assert.False(EventContactPolicy.IsEmail(email));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CreateEvent().DefinirContato(email, null));
+    }
+
     [Fact]
     public void DefineContact_ShouldKeepTheSingleContactForOlderClients()
     {

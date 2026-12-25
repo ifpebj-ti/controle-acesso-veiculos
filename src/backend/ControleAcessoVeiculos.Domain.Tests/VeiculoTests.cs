@@ -37,6 +37,29 @@ public class VeiculoTests
     }
 
     [Fact]
+    public void Constructor_ShouldTrimTheOptionalDescription()
+    {
+        var veiculo = new Veiculo("ABC1D23", " Van ", null, false, " Marca ", " Modelo ", " Branca ", 2020);
+
+        Assert.Equal(
+            ("Van", "Marca", "Modelo", "Branca", 2020),
+            (veiculo.Tipo, veiculo.Marca, veiculo.Modelo, veiculo.Cor, veiculo.Ano));
+    }
+
+    [Fact]
+    public void YearAndIdentificationRules_ShouldApplyOnCreationAndUpdate()
+    {
+        var veiculo = new Veiculo("ABC1D23", null, null, false);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Veiculo("ABC1D23", null, null, false, ano: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            veiculo.AtualizarDados("ABC1D23", null, null, null, null, null, 0, DateTime.UtcNow));
+        Assert.Throws<ArgumentException>(() =>
+            veiculo.AtualizarDados(" ", null, null, null, null, null, null, DateTime.UtcNow));
+        Assert.Equal("ABC1D23", veiculo.Placa);
+    }
+
+    [Fact]
     public void Constructor_ShouldRejectPlateWithoutLettersOrNumbers()
     {
         Assert.Throws<ArgumentException>(() =>
