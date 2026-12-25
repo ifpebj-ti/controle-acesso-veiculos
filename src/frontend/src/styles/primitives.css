@@ -49,6 +49,17 @@
   background: var(--ui-danger-text);
 }
 
+/* Repeated in lists. The filled danger button is kept for the confirmation. */
+.ui-button--danger-quiet {
+  color: var(--ui-danger-text);
+  background: var(--ui-surface);
+  border-color: var(--ui-danger-border);
+}
+
+.ui-button--danger-quiet:hover:not(:disabled) {
+  background: var(--ui-danger-surface);
+}
+
 .ui-button--danger:hover:not(:disabled),
 .ui-button:active:not(:disabled) {
   text-decoration: underline;

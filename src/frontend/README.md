@@ -315,9 +315,17 @@ edição manual da placa ou do condutor remove esse vínculo antes do envio. A
 seleção reduz digitação, mas não autoriza a entrada: o backend revalida o par e
 usa os dados canônicos. A utilidade e a linguagem desse atalho ainda dependem da
 homologação institucional da Issue #162. Iniciar outra pesquisa mantém o
-candidato atual até que outro resultado seja escolhido. O retorno explícito ao
-preenchimento manual limpa placa, condutor e tipo derivados, preservando
-categoria, objetivo, evento e observação.
+candidato atual até que outro resultado seja escolhido. "Limpar seleção"
+apaga placa, condutor e tipo derivados, preservando categoria, objetivo, evento
+e observação.
+
+A tela pode ser usada só com o teclado. O cursor começa na busca e volta a ela
+depois de cada registro. Enter escolhe o único resultado ou destaca o primeiro
+de vários. Sem resultado, Enter leva a placa ou o nome digitado ao campo vazio
+correspondente, sem substituir campos preenchidos. Enter em um objetivo já
+marcado registra a entrada, desde que o condutor esteja confirmado quando houver
+seleção. Tecla mantida pressionada não avança etapas. Esse atalho ainda precisa
+ser validado com porteiros.
 
 A lista de acessos em aberto usa linhas compactas no desktop e cartões compactos
 no mobile. O tempo transcorrido é somente informativo e permanece separado do

@@ -113,7 +113,7 @@ function AuditEntryCard({ entry }: { entry: AuditEntry }) {
           />
         </span>
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-dark">
+          <p className="text-xs font-bold text-brand-dark">
             {auditEntityLabel(entry.entity)} · registro #{entry.recordId}
           </p>
           <h3

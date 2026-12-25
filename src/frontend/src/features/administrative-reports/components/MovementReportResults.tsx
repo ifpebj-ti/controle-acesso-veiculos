@@ -33,7 +33,7 @@ export function MovementReportResults({
             key={item.id}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle px-4 py-3 sm:px-5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+              <p className="text-xs font-semibold text-text-muted">
                 Movimentação #{item.id}
               </p>
               <StatusBadge label={item.status} tone={statusTone(item.status)} />
@@ -184,7 +184,7 @@ function ReportHeading({
 }) {
   return (
     <th
-      className={`border-b border-r border-border px-4 py-3 font-bold uppercase tracking-wide last:border-r-0 ${className}`}
+      className={`border-b border-r border-border px-4 py-3 font-bold last:border-r-0 ${className}`}
       scope="col"
     >
       {children}

@@ -263,7 +263,7 @@ export function EventVehicleRulesFields({
                 <Button
                   disabled={disabled || fields.length === 1}
                   onClick={() => remove(index)}
-                  variant="danger"
+                  variant="danger-quiet"
                 >
                   <Icon name="x" size={16} />
                   Remover

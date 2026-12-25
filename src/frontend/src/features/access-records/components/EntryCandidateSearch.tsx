@@ -1,11 +1,12 @@
 import { isEntrySuggestionCurrent as unexpired } from "../../person-preregistration/model/entrySuggestionExpiry";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import {
   formatVehiclePlateInput,
   isValidVehiclePlate,
 } from "../../vehicle-plates/vehiclePlate";
 import { Button } from "../../../components/ui/Button";
+import { Icon } from "../../../components/ui/Icon";
 import { TextField } from "../../../components/ui/TextField";
 import { searchEntrySuggestions } from "../../person-preregistration/services/campusDriversService";
 import { affiliationLabel } from "../../person-preregistration/model/preregistrationPresentation";
@@ -13,13 +14,20 @@ import type { EntrySuggestion as AccessEntryCandidate } from "../../person-prere
 
 type SearchStatus = "idle" | "loading" | "ready" | "empty" | "error";
 
+// Stable so the route and the next entry can place the cursor here.
+const inputId = "entry-search";
+
+type ReusableField = "plate" | "driverName";
+
 interface EntryCandidateSearchProps {
+  /** Confirmations shown with the selected person. */
+  children?: ReactNode;
   onClear: () => void;
   onSelect: (candidate: AccessEntryCandidate) => void;
   selectedCandidate: AccessEntryCandidate | null;
-  onReusePlate?: (plate: string) => void;
+  onReuse?: (field: ReusableField, value: string) => void;
+  reusableFields?: readonly ReusableField[];
   onExpire?: () => void;
-  autoFocus?: boolean;
 }
 
 const debounceMilliseconds = 350;
@@ -35,14 +43,14 @@ function sourceLabel(candidate: AccessEntryCandidate) {
 
 export function EntryCandidateSearch({
   onClear,
-  onReusePlate,
+  onReuse,
+  reusableFields = ["plate", "driverName"],
   onExpire,
   onSelect,
   selectedCandidate,
-  autoFocus = true,
+  children,
 }: EntryCandidateSearchProps) {
   const generatedId = useId().replaceAll(":", "");
-  const inputId = `entry-candidate-search-${generatedId}`;
   const listId = `entry-candidate-results-${generatedId}`;
   const guidanceId = `entry-candidate-guidance-${generatedId}`;
   const statusId = `entry-candidate-status-${generatedId}`;
@@ -158,6 +166,35 @@ export function EntryCandidateSearch({
     );
   }
 
+  const reusable = (() => {
+    if (!onReuse || selectedCandidate) return null;
+    if (status !== "empty" && status !== "error") return null;
+    if (isValidVehiclePlate(normalizedQuery)) {
+      return reusableFields.includes("plate")
+        ? {
+            field: "plate" as const,
+            label: "Usar placa",
+            value: formatVehiclePlateInput(normalizedQuery),
+          }
+        : null;
+    }
+    return reusableFields.includes("driverName") &&
+      /^\p{L}[\p{L}\p{M}\s'.-]*$/u.test(normalizedQuery)
+      ? {
+          field: "driverName" as const,
+          label: "Usar nome",
+          value: normalizedQuery,
+        }
+      : null;
+  })();
+
+  function reuseQuery() {
+    if (!reusable) return;
+    onReuse?.(reusable.field, reusable.value);
+    handleQueryChange("");
+    setOpen(false);
+  }
+
   function handleQueryChange(value: string) {
     focusSequence.current += 1;
     requestId.current++;
@@ -178,9 +215,16 @@ export function EntryCandidateSearch({
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
-      if (status === "ready" && open && activeIndex >= 0) {
-        selectCandidate(results[activeIndex]);
-      }
+      // A key held down must not run through the next steps.
+      if (event.repeat) return;
+      if (status === "ready" && open) {
+        // Typed data is only replaced after the result was highlighted.
+        const onlyResult = results.length === 1 && reusableFields.length === 2;
+        const candidate =
+          results[activeIndex] ?? (onlyResult ? results[0] : null);
+        if (candidate) selectCandidate(candidate);
+        else setActiveIndex(0);
+      } else reuseQuery();
       return;
     }
 
@@ -210,7 +254,9 @@ export function EntryCandidateSearch({
     status === "loading"
       ? "Buscando veículos e condutores…"
       : status === "empty"
-        ? "Nenhum resultado encontrado. Continue preenchendo manualmente."
+        ? reusable
+          ? "Nenhum resultado encontrado. Aproveite o que você digitou:"
+          : "Nenhum resultado encontrado. Continue preenchendo manualmente."
         : status === "error"
           ? ""
           : status === "ready"
@@ -220,19 +266,21 @@ export function EntryCandidateSearch({
               : "";
 
   return (
-    <section
-      aria-labelledby={`${inputId}-title`}
-      className="rounded-xl border border-border bg-surface-subtle p-4 sm:p-5"
-    >
-      <h3 className="text-lg font-bold text-ink" id={`${inputId}-title`}>
-        <label htmlFor={inputId}>Placa ou nome</label>
-      </h3>
-      <p className="mt-1 text-sm text-ink-soft" id={guidanceId}>
+    <section aria-labelledby={`${inputId}-title`}>
+      <h2 className="text-lg font-bold text-ink" id={`${inputId}-title`}>
+        <label htmlFor={inputId}>Buscar por placa ou nome</label>
+      </h2>
+      <p className="sr-only" id={guidanceId}>
         {open && status === "ready"
           ? "Selecione o condutor para conferir os dados."
           : "A busca começa com 3 caracteres."}
       </p>
-      <div className="relative mt-3">
+      <div className="relative mt-2">
+        <Icon
+          className="pointer-events-none absolute left-4 top-6 z-10 -translate-y-1/2 text-ink-soft"
+          name="search"
+          size={20}
+        />
         <TextField
           aria-activedescendant={activeOptionId}
           aria-label="Buscar por placa ou nome do condutor"
@@ -240,8 +288,10 @@ export function EntryCandidateSearch({
           aria-controls={listId}
           aria-describedby={`${guidanceId} ${statusId}`}
           aria-expanded={open && status === "ready"}
-          autoFocus={autoFocus}
+          autoFocus
           autoComplete="off"
+          className="pl-12!"
+          enterKeyHint="search"
           id={inputId}
           maxLength={80}
           onBlur={() => setOpen(false)}
@@ -336,48 +386,43 @@ export function EntryCandidateSearch({
         </div>
       )}
 
-      {onReusePlate &&
-        !selectedCandidate &&
-        (status === "empty" || status === "error") &&
-        isValidVehiclePlate(normalizedQuery) && (
-          <Button
-            className="mt-3"
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              onReusePlate(formatVehiclePlateInput(normalizedQuery));
-              handleQueryChange("");
-              setOpen(false);
-            }}
-          >
-            Usar placa {formatVehiclePlateInput(normalizedQuery)}
-          </Button>
-        )}
+      {reusable && (
+        <Button
+          className="mt-3 max-w-full [overflow-wrap:anywhere]"
+          type="button"
+          variant="secondary"
+          onClick={reuseQuery}
+        >
+          {reusable.label} {reusable.value}
+        </Button>
+      )}
 
       {selectedCandidate && (
-        <div className="mt-4 rounded-xl border border-border-strong bg-surface p-4">
+        <div className="reveal mt-4 rounded-xl border border-border-strong bg-surface-subtle p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
               <p className="font-bold text-ink">
                 {selectedCandidate.plate} · {selectedCandidate.driverName}
               </p>
-              <p className="mt-1 text-sm text-ink-soft">
+              <p className="mt-0.5 text-sm text-ink-soft">
                 {sourceLabel(selectedCandidate)}
               </p>
               {selectedCandidate.previousObjective && (
-                <p className="mt-1 text-sm text-text-muted">
+                <p className="mt-0.5 text-sm text-text-muted">
                   Objetivo anterior: {selectedCandidate.previousObjective}
                 </p>
               )}
-              <p className="mt-1 text-sm text-ink-soft">
-                Dados recuperados para conferência. A seleção não autoriza a
-                entrada automaticamente.
-              </p>
             </div>
-            <Button onClick={onClear} type="button" variant="secondary">
-              Usar preenchimento manual
+            <Button
+              className="shrink-0"
+              onClick={onClear}
+              type="button"
+              variant="secondary"
+            >
+              Limpar seleção
             </Button>
           </div>
+          {children}
         </div>
       )}
     </section>

@@ -202,6 +202,45 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("Como ler o resumo")).not.toBeInTheDocument();
   });
 
+  it.each<[ProfileName, boolean]>([
+    ["Porteiro", true],
+    ["Vigilante", true],
+    ["SetorTransporte", false],
+    ["Administrador", false],
+  ])("offers the gatehouse actions to %s: %s", async (profile, offered) => {
+    renderPage(profile);
+    await screen.findByRole("textbox", { name: "Data do resumo" });
+    const entry = screen.queryByRole("link", { name: "Registrar entrada" });
+    const exit = screen.queryByRole("link", { name: "Registrar saída" });
+    if (offered) {
+      expect(entry).toHaveAttribute("href", "/acessos/novo");
+      expect(exit).toHaveAttribute("href", "/acessos/abertos");
+    } else {
+      expect(entry).not.toBeInTheDocument();
+      expect(exit).not.toBeInTheDocument();
+    }
+  });
+
+  it("shows each total of the day only once", async () => {
+    vi.mocked(getDailyOperationalSummary).mockResolvedValue({
+      ...summary,
+      generalAccess: { entries: 41, exits: 37, openAtEnd: 9, openAtStart: 5 },
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: "Acessos gerais" });
+    for (const [label, value] of [
+      ["Já estavam no campus", "5"],
+      ["Entradas", "41"],
+      ["Saídas", "37"],
+      ["Ainda estavam no campus", "9"],
+    ])
+      expect(
+        screen.getAllByText(label)[0].nextElementSibling,
+      ).toHaveTextContent(value);
+    expect(screen.getAllByText("41")).toHaveLength(1);
+    expect(screen.getAllByText("37")).toHaveLength(1);
+  });
+
   it("renders the general, institutional and event totals", async () => {
     renderPage();
 
@@ -318,7 +357,7 @@ describe("DashboardPage", () => {
     });
 
     expect(
-      await screen.findByText("11/06/2030", { selector: "p" }),
+      await screen.findByText("Entradas e saídas por hora em 11/06/2030"),
     ).toBeInTheDocument();
     expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
     expect(
@@ -436,7 +475,11 @@ describe("DashboardPage", () => {
     vi.mocked(getDailyOperationalSummary)
       .mockResolvedValueOnce(summary)
       .mockReturnValueOnce(earlier)
-      .mockResolvedValueOnce({ ...summary, localDate: "2030-06-12" });
+      .mockResolvedValueOnce({
+        ...summary,
+        generalAccess: { ...summary.generalAccess, entries: 412 },
+        localDate: "2030-06-12",
+      });
     renderPage();
     const date = screen.getByRole("textbox", { name: "Data do resumo" });
     await waitFor(() => expect(date).toHaveValue("10/06/2030"));
@@ -444,15 +487,16 @@ describe("DashboardPage", () => {
     fireEvent.change(date, { target: { value: "11/06/2030" } });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     fireEvent.change(date, { target: { value: "12/06/2030" } });
-    expect(
-      await screen.findByText("12/06/2030", { selector: "p" }),
-    ).toBeVisible();
+    expect(await screen.findByText("412")).toBeVisible();
     await act(async () => {
-      resolveEarlier({ ...summary, localDate: "2030-06-11" });
+      resolveEarlier({
+        ...summary,
+        generalAccess: { ...summary.generalAccess, entries: 411 },
+        localDate: "2030-06-11",
+      });
     });
-    expect(
-      screen.queryByText("11/06/2030", { selector: "p" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("411")).not.toBeInTheDocument();
+    expect(screen.getByText("412")).toBeVisible();
     expect(date).toHaveValue("12/06/2030");
   });
 

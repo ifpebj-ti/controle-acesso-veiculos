@@ -71,9 +71,7 @@ export function InstitutionalUsagesPage() {
               ? "Registre saídas e retornos usando veículos e motoristas previamente autorizados."
               : "Consulte o histórico da frota sem executar movimentações operacionais."
         }
-        eyebrow={canOperate ? "Operação da portaria" : "Supervisão"}
         title="Utilizações da frota"
-        variant="prominent"
       />
 
       {catalogs.status === "error" && catalogs.errorMessage && (
@@ -254,7 +252,7 @@ function InstitutionalUsageSummary({
   return (
     <section
       aria-label="Resumo das utilizações da frota"
-      className="institutional-metric-grid mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      className={`institutional-metric-grid mt-3 grid gap-3 sm:grid-cols-2 ${metrics.length === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
     >
       {metrics.map((metric) => (
         <MetricCard

@@ -199,9 +199,7 @@ export function InstitutionalDriversPage() {
             ? "Mantenha as autorizações ativas usadas nas movimentações da frota. Dados de documento não aparecem no catálogo."
             : "Consulte os motoristas autorizados; a manutenção é feita pelo setor responsável."
         }
-        eyebrow={canManage ? "Setor de Transporte" : "Consulta operacional"}
         title={canManage ? "Motoristas autorizados" : "Conferir motoristas"}
-        variant="prominent"
       />
 
       {notice && (

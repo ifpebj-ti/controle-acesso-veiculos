@@ -216,7 +216,7 @@ export function EventAuthorizationCatalog({
                         className="flex-1"
                         disabled={pendingAction !== null}
                         onClick={() => onCancel(event)}
-                        variant="danger"
+                        variant="danger-quiet"
                       >
                         {pendingAction === `cancel-${event.id}`
                           ? "Cancelando…"

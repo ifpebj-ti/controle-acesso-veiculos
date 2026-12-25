@@ -194,6 +194,16 @@ describe("semantic design tokens", () => {
           `${foreground} on ${background}`,
         ).toBeGreaterThanOrEqual(3);
       }
+
+      for (const index of [1, 2, 3, 4, 5, 6]) {
+        expect(
+          contrast(
+            resolveColor(`data-${index}`, declarations),
+            resolveColor("surface", declarations),
+          ),
+          `data-${index} on surface`,
+        ).toBeGreaterThanOrEqual(3);
+      }
     },
   );
 });

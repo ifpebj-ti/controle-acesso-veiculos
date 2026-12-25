@@ -54,9 +54,7 @@ function BusinessReports({ canExport }: { canExport: boolean }) {
           </Button>
         }
         description="Consulte as movimentações por período e exporte uma cópia em PDF."
-        eyebrow="Administração"
         title="Relatórios"
-        variant="prominent"
       />
 
       {!canExport && (

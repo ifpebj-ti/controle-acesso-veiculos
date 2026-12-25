@@ -7,7 +7,6 @@ import type {
 } from "react-hook-form";
 
 import { TextField } from "../../../components/ui/TextField";
-import { Icon } from "../../../components/ui/Icon";
 import type { AccessEntryFormValues } from "../schemas/accessRecordSchemas";
 import {
   customEntryOption,
@@ -67,6 +66,19 @@ export function EntryObjectiveFieldset({
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) {
+    if (event.key === "Enter") {
+      // Like a native radio: Enter on the chosen option submits the form.
+      // The button is used so that a pending submission still blocks a repeat.
+      if (event.repeat) event.preventDefault();
+      else if (selectedObjective === quickAccessObjectives[index]) {
+        event.preventDefault();
+        event.currentTarget.form
+          ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.click();
+      }
+      return;
+    }
+
     let nextIndex: number | null = null;
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       nextIndex = (index + 1) % quickAccessObjectives.length;
@@ -88,23 +100,14 @@ export function EntryObjectiveFieldset({
   return (
     <fieldset
       aria-describedby={objectiveError ? "objective-error" : undefined}
-      className="md:col-span-2"
+      className="md:col-span-2 lg:col-span-3"
     >
       <legend className="text-sm font-semibold text-ink" id="objective-label">
-        <span className="inline-flex items-center gap-2">
-          <Icon name="dashboard" size={18} />
-          <span>
-            Objetivo do acesso <span className="text-danger-text">*</span>
-          </span>
-        </span>
+        Objetivo do acesso <span className="text-danger-text">*</span>
       </legend>
-      <p className="mt-1 text-sm text-ink-soft" id="objective-help">
-        Escolha a opção que melhor resume a finalidade da entrada.
-      </p>
-
       <div
         aria-labelledby="objective-label"
-        className="mt-3 flex flex-wrap gap-2"
+        className="mt-2 flex flex-wrap gap-2"
         role="radiogroup"
       >
         {quickAccessObjectives.map((option, index) => {
@@ -112,11 +115,7 @@ export function EntryObjectiveFieldset({
           return (
             <button
               aria-checked={selected}
-              aria-describedby={
-                objectiveError
-                  ? "objective-help objective-error"
-                  : "objective-help"
-              }
+              aria-describedby={objectiveError ? "objective-error" : undefined}
               aria-invalid={Boolean(objectiveError)}
               className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold transition focus:outline-3 focus:outline-offset-2 focus:outline-focus ${
                 selected

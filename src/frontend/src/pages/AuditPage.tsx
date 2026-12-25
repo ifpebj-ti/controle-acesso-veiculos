@@ -13,9 +13,7 @@ export function AuditPage() {
     <>
       <PageHeader
         description="Consulte as ações registradas e preserve a autoria e o histórico das operações."
-        eyebrow="Supervisão"
         title="Trilha de auditoria"
-        variant="prominent"
       />
       <AuditTrailPanel enabled key={`${user.id}:${user.profileName}`} />
     </>

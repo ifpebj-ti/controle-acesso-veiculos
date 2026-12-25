@@ -211,11 +211,11 @@ export function EventAuthorizationForm({
       className="event-form-shell mt-6 overflow-hidden rounded-2xl border border-border bg-surface"
     >
       <div className="event-form-heading border-b border-border bg-success-surface/60 px-5 py-5 sm:px-7">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+        <p className="text-xs font-bold text-brand-dark">
           Autorização antecipada
         </p>
         <h2
-          className="mt-3 font-display text-2xl text-ink"
+          className="mt-3 font-bold text-2xl text-ink"
           id="event-form-title"
           ref={titleRef}
           tabIndex={-1}

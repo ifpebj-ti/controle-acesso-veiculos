@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
@@ -216,7 +217,11 @@ export function OpenInstitutionalUsages({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="break-words font-mono text-lg font-bold text-ink">
-                        {vehicleLabel(usage)}
+                        {usage.plate ? (
+                          <PlateBadge plate={usage.plate} />
+                        ) : (
+                          vehicleLabel(usage)
+                        )}
                       </h3>
                       <span className="rounded-full border border-success-border bg-success-surface px-3 py-1 text-xs font-bold text-success-text">
                         Em uso

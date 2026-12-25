@@ -10,9 +10,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "../components/ui/Button";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
-import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
-import { SectionPanel } from "../components/ui/SectionPanel";
 import { SelectField } from "../components/ui/SelectField";
 import { TextField } from "../components/ui/TextField";
 import {
@@ -90,6 +88,7 @@ function NewAccessWorkspace() {
   const [eventSectionOpen, setEventSectionOpen] = useState(false);
   const [additionalDetailsOpen, setAdditionalDetailsOpen] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [keptVehicle, setKeptVehicle] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [pendingIntent, setPendingIntent] = useState<SubmitIntent | null>(null);
@@ -117,6 +116,7 @@ function NewAccessWorkspace() {
     name: "eventAuthorizationId",
   });
   const currentPlate = useWatch({ control, name: "plate" });
+  const currentDriver = useWatch({ control, name: "driverName" });
   const selectedVehicleType = useWatch({ control, name: "vehicleType" });
   const selectedEvent = eventAuthorizations.events.find(
     (event) => String(event.id) === selectedEventAuthorizationId,
@@ -146,6 +146,7 @@ function NewAccessWorkspace() {
     setManualObjective(false);
     setManualCategory(false);
     setSelectedCandidate(null);
+    setKeptVehicle(false);
     setEventSectionOpen(false);
   }
 
@@ -157,12 +158,16 @@ function NewAccessWorkspace() {
   function clearSelectedCandidateAfterEdit(
     editedField: "plate" | "driverName",
   ) {
+    if (editedField === "plate") setKeptVehicle(false);
     if (!selectedCandidate) return;
     clearSuggestedObjective();
     suggestCategory(null);
     setSelectedCandidate(null);
     // Another driver may be using the same vehicle. Keep its plate and type.
-    if (editedField === "driverName") return;
+    if (editedField === "driverName") {
+      setKeptVehicle(true);
+      return;
+    }
     setValue("driverName", "", {
       shouldDirty: true,
       shouldValidate: false,
@@ -177,7 +182,17 @@ function NewAccessWorkspace() {
     });
   }
 
-  function useManualEntry() {
+  // Everything typed before an empty search is kept, never asked again.
+  function reuseSearchText(field: "plate" | "driverName", value: string) {
+    setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    const other = field === "plate" ? "driverName" : "plate";
+    // With both filled, stop at a control where Enter does not submit.
+    if (field === "plate" ? currentDriver : currentPlate)
+      document.getElementById("categoryName")?.focus();
+    else setFocus(other);
+  }
+
+  function clearSelection() {
     clearSuggestedObjective();
     suggestCategory(null);
     setSelectedCandidate(null);
@@ -193,7 +208,7 @@ function NewAccessWorkspace() {
     });
     clearErrors(["plate", "driverName", "vehicleType", "vehicleTypeOther"]);
     window.requestAnimationFrame(() =>
-      document.getElementById("plate")?.focus(),
+      document.getElementById("entry-search")?.focus(),
     );
   }
 
@@ -201,6 +216,7 @@ function NewAccessWorkspace() {
     clearSuggestedObjective();
     suggestCategory(candidate.affiliation);
     setSelectedCandidate(candidate);
+    setKeptVehicle(false);
     setDriverConfirmed(false);
     setValue("eventAuthorizationId", "", {
       shouldDirty: true,
@@ -338,14 +354,14 @@ function NewAccessWorkspace() {
         return;
       }
 
+      // Leave the field while its value is valid. Its blur validation would
+      // otherwise show an error on the cleared form.
+      document.getElementById("entry-search")?.focus();
       resetEntry();
       setAdditionalDetailsOpen(false);
       setSearchGeneration((current) => current + 1);
       setSuccessNotice(
         "Entrada registrada. O formulário está pronto para o próximo veículo.",
-      );
-      window.requestAnimationFrame(() =>
-        document.getElementById("plate")?.focus(),
       );
     } catch (error) {
       const validationErrors = getApiValidationErrors(error);
@@ -396,95 +412,97 @@ function NewAccessWorkspace() {
     handleInvalidSubmission,
   );
 
+  // A known person only needs the objective, so it comes before filled fields.
+  const objectiveField = (
+    <Controller
+      key="objective"
+      control={control}
+      name="objective"
+      render={({ field }) => (
+        <EntryObjectiveFieldset
+          clearErrors={clearErrors}
+          errors={errors}
+          fieldRef={field.ref}
+          onBlur={field.onBlur}
+          onSelect={(objective) => {
+            if (objective !== customEntryOption) {
+              clearSuggestedObjective();
+              markManualObjective();
+            }
+            field.onChange(objective);
+          }}
+          onEditOther={markManualObjective}
+          register={register}
+          selectedObjective={field.value}
+        />
+      )}
+    />
+  );
+
   return (
     <div>
       <PageHeader
-        description="Registre o veículo, o condutor e a finalidade do acesso geral. O horário oficial é definido pelo servidor."
-        eyebrow="Operação da portaria"
+        description="Busque quem já veio ou preencha os dados abaixo."
         title="Registrar entrada"
-        variant="prominent"
       />
 
       {successNotice && (
         <ActionFeedback
-          className="mt-6 font-semibold"
-          floating
+          className="mt-4 font-semibold"
           message={successNotice}
           tone="success"
         />
       )}
 
-      {requestError && (
-        <ActionFeedback
-          className="mt-6"
-          floating
-          message={requestError}
-          tone="error"
-        />
-      )}
-
       <form
-        className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]"
+        aria-label="Dados do acesso"
+        className="entry-form mt-6 rounded-2xl border border-border bg-surface p-4 sm:p-6"
         noValidate
+        onKeyDown={(event) => {
+          // A key held down must never submit or run through the steps.
+          if (
+            event.key === "Enter" &&
+            event.repeat &&
+            !(event.target instanceof HTMLTextAreaElement)
+          )
+            event.preventDefault();
+        }}
         onSubmit={submitAndContinue}
       >
-        <section
-          aria-labelledby="entry-form-title"
-          className="institutional-catalog overflow-hidden rounded-[2rem] border border-border bg-surface shadow-sm"
-        >
-          <div className="entry-form-heading grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-border px-5 py-4 sm:flex sm:flex-wrap sm:items-center sm:px-7">
-            <span
-              aria-hidden="true"
-              className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-success-surface text-primary"
-            >
-              <Icon name="vehicle" size={23} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-text" id="entry-form-title">
-                Dados do acesso
-              </h2>
-              <p className="mt-0.5 text-sm text-text-muted">
-                Identifique o veículo, o condutor e a finalidade da entrada.
-              </p>
-            </div>
-            <p className="col-start-2 justify-self-start rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-muted">
-              <span className="font-bold text-danger-text">*</span> Campos
-              obrigatórios
-            </p>
-          </div>
-          <div className="space-y-7 p-5 sm:p-7">
-            <EntryCandidateSearch
-              key={searchGeneration}
-              autoFocus={searchGeneration === 0}
-              onClear={useManualEntry}
-              onReusePlate={
-                currentPlate || isSubmitting
-                  ? undefined
-                  : (plate) => {
-                      setValue("plate", plate, {
-                        shouldDirty: true,
-                        shouldValidate: true,
-                      });
-                      setFocus("driverName");
-                    }
-              }
-              onExpire={resetEntry}
-              onSelect={selectCandidate}
-              selectedCandidate={selectedCandidate}
-            />
+        <div className="space-y-6">
+          <EntryCandidateSearch
+            key={searchGeneration}
+            onClear={clearSelection}
+            onExpire={resetEntry}
+            onReuse={isSubmitting ? undefined : reuseSearchText}
+            onSelect={selectCandidate}
+            reusableFields={[
+              ...(currentPlate ? [] : (["plate"] as const)),
+              ...(currentDriver ? [] : (["driverName"] as const)),
+            ]}
+            selectedCandidate={selectedCandidate}
+          >
             {selectedCandidate && (
-              <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface p-4 text-sm leading-6">
-                <label className="flex items-start gap-3">
+              <div className="mt-4 grid gap-3 border-t border-border pt-4 text-sm leading-6">
+                <label className="flex items-start gap-3 text-base font-semibold text-text">
                   <input
+                    aria-required
                     checked={driverConfirmed}
-                    className="mt-1 size-5 shrink-0 accent-primary"
+                    className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     id="current-driver-confirmation"
-                    onChange={(event) =>
-                      setDriverConfirmed(event.target.checked)
-                    }
+                    onChange={(event) => {
+                      setDriverConfirmed(event.target.checked);
+                      setRequestError(null);
+                    }}
                     type="checkbox"
                   />
-                  Confirmei quem está dirigindo agora.
+                  <span>
+                    Confirmei quem está dirigindo agora.
+                    <span aria-hidden="true" className="text-danger-text">
+                      {" "}
+                      *
+                    </span>
+                  </span>
                 </label>
                 {selectedCandidate.previousObjective && (
                   <label className="flex items-start gap-3">
@@ -515,318 +533,256 @@ function NewAccessWorkspace() {
                 )}
               </div>
             )}
+          </EntryCandidateSearch>
 
-            <div className="grid gap-5 md:grid-cols-2">
-              <div>
-                <label
-                  className="flex items-center gap-2 text-sm font-semibold text-ink"
-                  htmlFor="plate"
-                >
-                  <Icon name="car" size={18} />
-                  <span>
-                    Placa do veículo <span className="text-danger-text">*</span>
-                  </span>
-                </label>
-                <TextField
-                  aria-describedby={
-                    errors.plate
-                      ? "plate-format-hint plate-error"
-                      : "plate-format-hint"
-                  }
-                  aria-invalid={Boolean(errors.plate)}
-                  autoCapitalize="characters"
-                  className="mt-2"
-                  id="plate"
-                  placeholder="Ex.: ABC-1234 ou ABC1D23"
-                  onInput={(event) => {
-                    event.currentTarget.value = formatVehiclePlateInput(
-                      event.currentTarget.value,
-                    );
-                  }}
-                  {...register("plate", {
-                    onChange: () => clearSelectedCandidateAfterEdit("plate"),
-                  })}
-                />
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <p className="text-xs text-text-muted md:col-span-2 lg:col-span-3">
+              <span className="font-bold text-danger-text">*</span> Campo
+              obrigatório
+            </p>
+            {selectedCandidate && objectiveField}
+            <div key="plate">
+              <label
+                className="block text-sm font-semibold text-ink"
+                htmlFor="plate"
+              >
+                Placa do veículo <span className="text-danger-text">*</span>
+              </label>
+              <TextField
+                aria-describedby={
+                  errors.plate
+                    ? "plate-format-hint plate-error"
+                    : "plate-format-hint"
+                }
+                aria-invalid={Boolean(errors.plate)}
+                autoCapitalize="characters"
+                className="mt-2"
+                id="plate"
+                onInput={(event) => {
+                  event.currentTarget.value = formatVehiclePlateInput(
+                    event.currentTarget.value,
+                  );
+                }}
+                {...register("plate", {
+                  onChange: () => clearSelectedCandidateAfterEdit("plate"),
+                })}
+              />
+              <p
+                className="mt-1.5 text-xs text-ink-soft"
+                id="plate-format-hint"
+              >
+                {vehiclePlateFormatHint}
+              </p>
+              {keptVehicle && (
                 <p
-                  className="mt-1.5 text-xs text-ink-soft"
-                  id="plate-format-hint"
+                  className="mt-1.5 text-sm font-semibold text-warning-text"
+                  role="status"
                 >
-                  {vehiclePlateFormatHint}
+                  Você trocou o condutor e a placa foi mantida. Confira se é o
+                  mesmo veículo.
                 </p>
-                <FieldError id="plate-error" message={errors.plate?.message} />
-              </div>
+              )}
+              <FieldError id="plate-error" message={errors.plate?.message} />
+            </div>
 
-              <div>
-                <label
-                  className="flex items-center gap-2 text-sm font-semibold text-ink"
-                  htmlFor="driverName"
-                >
-                  <Icon name="user" size={18} />
-                  <span>
-                    Nome do condutor <span className="text-danger-text">*</span>
-                  </span>
-                </label>
-                <TextField
-                  aria-describedby={
-                    errors.driverName ? "driverName-error" : undefined
-                  }
-                  aria-invalid={Boolean(errors.driverName)}
-                  autoComplete="off"
-                  className="mt-2"
-                  id="driverName"
-                  maxLength={200}
-                  placeholder="Ex.: Pessoa de demonstração"
-                  {...register("driverName", {
-                    onChange: () =>
-                      clearSelectedCandidateAfterEdit("driverName"),
-                  })}
-                />
-                <FieldError
-                  id="driverName-error"
-                  message={errors.driverName?.message}
-                />
-              </div>
-
-              <div>
-                <label
-                  className="flex items-center gap-2 text-sm font-semibold text-ink"
-                  htmlFor="categoryName"
-                >
-                  <Icon name="users" size={18} />
-                  <span>
-                    Categoria do acesso{" "}
-                    <span className="text-danger-text">*</span>
-                  </span>
-                </label>
-                <Controller
-                  control={control}
-                  name="categoryName"
-                  render={({ field }) => (
-                    <SelectField
-                      aria-describedby={
-                        errors.categoryName
-                          ? "categoryName-error"
-                          : categorySuggested
-                            ? "categoryName-origin"
-                            : undefined
-                      }
-                      aria-invalid={Boolean(errors.categoryName)}
-                      className="mt-2"
-                      id="categoryName"
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      onValueChange={(value) => {
-                        setManualCategory(true);
-                        field.onChange(value);
-                      }}
-                      options={generalAccessCategoryOptions}
-                      required
-                      value={field.value}
-                    />
-                  )}
-                />
-                {categorySuggested && (
-                  <p
-                    className="mt-1.5 text-xs text-ink-soft"
-                    id="categoryName-origin"
-                  >
-                    Sugerida pelo pré-cadastro. Altere se for outro acesso.
-                  </p>
-                )}
-                <FieldError
-                  id="categoryName-error"
-                  message={errors.categoryName?.message}
-                />
-              </div>
-
-              <EntryVehicleTypeField
-                clearErrors={clearErrors}
-                control={control}
-                errors={errors}
-                register={register}
-                selectedVehicleType={selectedVehicleType}
-                setFocus={setFocus}
+            <div>
+              <label
+                className="block text-sm font-semibold text-ink"
+                htmlFor="driverName"
+              >
+                Nome do condutor <span className="text-danger-text">*</span>
+              </label>
+              <TextField
+                aria-describedby={
+                  errors.driverName ? "driverName-error" : undefined
+                }
+                aria-invalid={Boolean(errors.driverName)}
+                autoComplete="off"
+                className="mt-2"
+                id="driverName"
+                maxLength={200}
+                {...register("driverName", {
+                  onChange: () => clearSelectedCandidateAfterEdit("driverName"),
+                })}
               />
-
-              <Controller
-                control={control}
-                name="objective"
-                render={({ field }) => (
-                  <EntryObjectiveFieldset
-                    clearErrors={clearErrors}
-                    errors={errors}
-                    fieldRef={field.ref}
-                    onBlur={field.onBlur}
-                    onSelect={(objective) => {
-                      if (objective !== customEntryOption) {
-                        clearSuggestedObjective();
-                        markManualObjective();
-                      }
-                      field.onChange(objective);
-                    }}
-                    onEditOther={markManualObjective}
-                    register={register}
-                    selectedObjective={field.value}
-                  />
-                )}
-              />
-
-              <EntryAdditionalDetails
-                errors={errors}
-                onOpenChange={setAdditionalDetailsOpen}
-                open={additionalDetailsOpen}
-                register={register}
+              <FieldError
+                id="driverName-error"
+                message={errors.driverName?.message}
               />
             </div>
 
-            <SectionPanel
-              action={
-                <Button
-                  aria-label={
-                    eventSectionOpen
-                      ? "Ocultar autorizações de evento"
-                      : selectedEvent
-                        ? "Alterar autorização vinculada"
-                        : "Vincular uma autorização de evento"
-                  }
-                  aria-controls="event-authorization-options"
-                  aria-expanded={eventSectionOpen}
-                  onClick={() => setEventSectionOpen((current) => !current)}
-                  type="button"
-                  variant="secondary"
+            <div>
+              <label
+                className="block text-sm font-semibold text-ink"
+                htmlFor="categoryName"
+              >
+                Categoria do acesso <span className="text-danger-text">*</span>
+              </label>
+              <Controller
+                control={control}
+                name="categoryName"
+                render={({ field }) => (
+                  <SelectField
+                    aria-describedby={
+                      errors.categoryName
+                        ? "categoryName-error"
+                        : categorySuggested
+                          ? "categoryName-origin"
+                          : undefined
+                    }
+                    aria-invalid={Boolean(errors.categoryName)}
+                    className="mt-2"
+                    id="categoryName"
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    onValueChange={(value) => {
+                      setManualCategory(true);
+                      field.onChange(value);
+                    }}
+                    options={generalAccessCategoryOptions}
+                    required
+                    value={field.value}
+                  />
+                )}
+              />
+              {categorySuggested && (
+                <p
+                  className="mt-1.5 text-xs text-ink-soft"
+                  id="categoryName-origin"
                 >
-                  {eventSectionOpen
-                    ? "Ocultar"
-                    : selectedEvent
-                      ? "Alterar"
-                      : "Vincular a evento"}
-                </Button>
-              }
-              badge={
-                <span className="rounded-full border border-success-border bg-success-surface px-2.5 py-1 text-xs font-bold text-success-text">
-                  Opcional
-                </span>
-              }
-              className="entry-event-panel"
-              description="Escolha uma autorização vigente ou mantenha a entrada sem vínculo."
-              icon="calendar"
-              title="Autorização de evento"
-            >
-              {selectedEvent && !eventSectionOpen && (
-                <p className="border-b border-border px-5 py-3 text-sm font-bold text-brand-dark">
-                  Evento vinculado: {selectedEvent.name}
+                  Sugerida pelo pré-cadastro. Altere se for outro acesso.
                 </p>
               )}
+              <FieldError
+                id="categoryName-error"
+                message={errors.categoryName?.message}
+              />
+            </div>
 
-              {eventSectionOpen && (
-                <div className="p-5" id="event-authorization-options">
-                  <EventAuthorizationSelector
-                    errorMessage={eventAuthorizations.errorMessage}
-                    events={eventAuthorizations.events}
-                    onRetry={() => void eventAuthorizations.retry()}
-                    onSelect={selectEventAuthorization}
-                    selectedId={
-                      selectedEventAuthorizationId
-                        ? Number(selectedEventAuthorizationId)
-                        : null
-                    }
-                    selectionError={errors.eventAuthorizationId?.message}
-                    status={eventAuthorizations.status}
-                  />
-                </div>
-              )}
-            </SectionPanel>
+            {!selectedCandidate && objectiveField}
+            <EntryVehicleTypeField
+              clearErrors={clearErrors}
+              control={control}
+              errors={errors}
+              register={register}
+              selectedVehicleType={selectedVehicleType}
+              setFocus={setFocus}
+            />
 
-            <div className="entry-form-actions -mx-5 -mb-5 flex flex-col gap-3 border-t border-border px-5 py-5 sm:-mx-7 sm:-mb-7 sm:flex-row sm:flex-wrap sm:justify-end sm:px-7">
+            <EntryAdditionalDetails
+              errors={errors}
+              onOpenChange={setAdditionalDetailsOpen}
+              open={additionalDetailsOpen}
+              register={register}
+            />
+          </div>
+
+          <section className="border-t border-border pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold text-text">
+                Autorização de evento{" "}
+                <span className="font-normal text-ink-soft">(opcional)</span>
+              </h2>
               <Button
-                disabled={isSubmitting}
-                onClick={() => navigate("/visao-geral")}
+                aria-label={
+                  eventSectionOpen
+                    ? "Ocultar autorizações de evento"
+                    : selectedEvent
+                      ? "Alterar autorização vinculada"
+                      : "Vincular uma autorização de evento"
+                }
+                aria-controls="event-authorization-options"
+                aria-expanded={eventSectionOpen}
+                onClick={() => setEventSectionOpen((current) => !current)}
                 type="button"
                 variant="secondary"
               >
-                Cancelar
+                {eventSectionOpen
+                  ? "Ocultar"
+                  : selectedEvent
+                    ? "Alterar"
+                    : "Vincular a evento"}
               </Button>
-              <Button disabled={isSubmitting} type="submit">
+            </div>
+            {selectedEvent && !eventSectionOpen && (
+              <p className="mt-2 text-sm font-bold text-brand-dark">
+                Evento vinculado: {selectedEvent.name}
+              </p>
+            )}
+
+            {eventSectionOpen && (
+              <div className="reveal mt-4" id="event-authorization-options">
+                <EventAuthorizationSelector
+                  errorMessage={eventAuthorizations.errorMessage}
+                  events={eventAuthorizations.events}
+                  onRetry={() => void eventAuthorizations.retry()}
+                  onSelect={selectEventAuthorization}
+                  selectedId={
+                    selectedEventAuthorizationId
+                      ? Number(selectedEventAuthorizationId)
+                      : null
+                  }
+                  selectionError={errors.eventAuthorizationId?.message}
+                  status={eventAuthorizations.status}
+                />
+              </div>
+            )}
+          </section>
+
+          {/* On phones only the main action stays pinned to the screen. */}
+          <div className="contents sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:flex sm:flex-wrap sm:gap-3 sm:rounded-b-2xl sm:border-t sm:border-border sm:bg-surface sm:px-6 sm:py-4">
+            <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface px-4 py-3 sm:contents">
+              {requestError && (
+                <ActionFeedback
+                  className="mb-3 sm:mb-0 sm:basis-full"
+                  message={requestError}
+                  tone="error"
+                />
+              )}
+              <Button
+                className="w-full sm:w-auto"
+                disabled={isSubmitting}
+                type="submit"
+              >
                 {isSubmitting && pendingIntent === "continue"
                   ? "Registrando…"
                   : "Registrar e continuar"}
               </Button>
-              <Button
-                disabled={isSubmitting}
-                onClick={() => void submitAndReview()}
-                type="button"
-                variant="secondary"
-              >
-                {isSubmitting && pendingIntent === "review"
-                  ? "Registrando…"
-                  : "Registrar e ver acessos"}
-              </Button>
             </div>
+            <Button
+              className="mt-3 w-full sm:mt-0 sm:w-auto"
+              disabled={isSubmitting}
+              onClick={() => void submitAndReview()}
+              type="button"
+              variant="secondary"
+            >
+              {isSubmitting && pendingIntent === "review"
+                ? "Registrando…"
+                : "Registrar e ver acessos"}
+            </Button>
+            <Button
+              className="mt-3 w-full sm:mt-0 sm:w-auto"
+              disabled={isSubmitting}
+              onClick={() => navigate("/visao-geral")}
+              type="button"
+              variant="secondary"
+            >
+              Cancelar
+            </Button>
           </div>
-        </section>
-
-        <aside className="h-fit space-y-4 xl:sticky xl:top-8">
-          <section className="institutional-guide rounded-2xl border border-success-border bg-success-surface p-6 text-text shadow-sm">
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-text"
-              >
-                <Icon name="clipboard" size={22} />
-              </span>
-              <div>
-                <h2 className="text-lg font-bold">Conferência rápida</h2>
-                <p className="mt-0.5 text-sm text-text-muted">
-                  Antes de registrar a entrada, verifique:
-                </p>
-              </div>
-            </div>
-            <ol className="mt-5 space-y-4 text-sm leading-6">
-              <li className="flex gap-3">
-                <strong className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-success-text">
-                  1
-                </strong>
-                <span>Confirme a placa com o veículo.</span>
-              </li>
-              <li className="flex gap-3">
-                <strong className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-success-text">
-                  2
-                </strong>
-                <span>Confirme o nome do condutor.</span>
-              </li>
-              <li className="flex gap-3">
-                <strong className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-success-text">
-                  3
-                </strong>
-                <span>Registre apenas os dados necessários.</span>
-              </li>
-            </ol>
-          </section>
-
-          <section className="institutional-catalog rounded-2xl border border-border bg-surface-subtle p-5 shadow-sm">
-            <div className="flex items-start gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-primary">
-                <Icon name="bus" size={20} />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-ink">
-                  Veículo institucional
-                </p>
-                <p className="mt-1 text-xs leading-5 text-ink-soft">
-                  Saída, quilometragem, motorista e retorno são registrados em
-                  <Link
-                    className="ml-1 inline rounded font-bold text-ink underline decoration-ink/45 underline-offset-2 hover:decoration-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-                    to="/utilizacoes-institucionais"
-                  >
-                    Utilizações da frota
-                  </Link>
-                  .
-                </p>
-              </div>
-            </div>
-          </section>
-        </aside>
+        </div>
       </form>
+
+      <p className="mt-4 text-sm text-text-muted">
+        Veículo do campus? Registre a saída e o retorno em{" "}
+        <Link
+          className="font-bold text-ink underline underline-offset-2"
+          to="/utilizacoes-institucionais"
+        >
+          Utilizações da frota
+        </Link>
+        .
+      </p>
     </div>
   );
 }

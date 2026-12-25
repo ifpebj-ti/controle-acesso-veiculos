@@ -47,15 +47,11 @@ export function EventsPage() {
             ? "Planeje autorizações antecipadas e acompanhe o uso das regras de acesso."
             : "Consulte autorizações, períodos, regras e quantidades registradas."
         }
-        eyebrow={
-          canManage ? "Planejamento e conferência" : "Consulta operacional"
-        }
         title={
           canManage
             ? "Eventos e autorizações"
             : "Consultar eventos e autorizações"
         }
-        variant="prominent"
       />
 
       {events.notice && (

@@ -128,7 +128,7 @@ export function AccountProfileDialog({
         ref={dialogRef}
         role="dialog"
       >
-        <h2 className="font-display text-2xl" id="account-profile-title">
+        <h2 className="font-bold text-2xl" id="account-profile-title">
           Alterar perfil de acesso
         </h2>
         <p className="mt-3 text-sm text-text-muted">

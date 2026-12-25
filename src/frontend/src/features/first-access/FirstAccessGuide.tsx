@@ -67,9 +67,7 @@ export function FirstAccessGuide({ profile }: { profile: ProfileName }) {
   }
 
   return (
-    <div
-      className={`mt-6 rounded-xl border border-border px-4 py-2 ${seen ? "bg-surface" : "bg-surface-subtle"}`}
-    >
+    <div className="mt-4">
       <Button
         aria-controls={contentId}
         aria-expanded={expanded}

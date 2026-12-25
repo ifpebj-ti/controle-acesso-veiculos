@@ -18,19 +18,23 @@ export function EntryAdditionalDetails({
   register,
 }: EntryAdditionalDetailsProps) {
   return (
-    <section className="rounded-xl border border-border bg-surface-subtle p-4 md:col-span-2">
+    <section className="border-t border-border pt-3 md:col-span-2 lg:col-span-3">
       <button
         aria-controls="additional-entry-details"
         aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left font-semibold text-text outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left font-semibold! text-text outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
         onClick={() => onOpenChange(!open)}
         type="button"
       >
-        <Icon name="clipboard" size={19} />
         Detalhes adicionais
         <span className="font-normal text-ink-soft">(opcional)</span>
+        <Icon
+          className={`ml-auto transition-transform ${open ? "rotate-180" : ""}`}
+          name="chevron-down"
+          size={20}
+        />
       </button>
-      <div className="mt-3" hidden={!open} id="additional-entry-details">
+      <div className="reveal mt-3" hidden={!open} id="additional-entry-details">
         <label className="text-sm font-semibold text-ink" htmlFor="observation">
           Observação
         </label>

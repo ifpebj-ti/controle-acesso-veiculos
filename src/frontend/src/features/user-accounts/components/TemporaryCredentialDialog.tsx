@@ -99,11 +99,9 @@ export function TemporaryCredentialDialog({
         ref={dialogRef}
         role="dialog"
       >
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
-          Exibição única
-        </p>
+        <p className="text-xs font-bold text-brand-dark">Exibição única</p>
         <h2
-          className="mt-3 font-display text-3xl text-ink outline-none"
+          className="mt-3 font-bold text-3xl text-ink outline-none"
           id="temporary-credential-title"
           ref={titleRef}
           tabIndex={-1}
@@ -125,7 +123,7 @@ export function TemporaryCredentialDialog({
         </div>
 
         <div className="mt-5 rounded-2xl border border-ink/15 bg-cream/55 p-4">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
+          <p className="text-xs font-bold text-ink-soft">
             Credencial temporária
           </p>
           <output className="mt-2 block break-all font-mono text-lg font-bold text-ink">

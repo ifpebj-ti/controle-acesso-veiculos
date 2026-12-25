@@ -467,7 +467,9 @@ describe("OpenAccessPage", () => {
       renderPage(profileName);
 
       await screen.findByText("1 em aberto");
-      expect(screen.getByRole("link", { name: "Nova entrada" })).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "Registrar entrada" }),
+      ).toBeVisible();
       expect(exitButton()).toBeInTheDocument();
       expect(exceptionalButton()).toBeInTheDocument();
     },
@@ -478,7 +480,9 @@ describe("OpenAccessPage", () => {
     renderPage("SetorTransporte");
 
     await screen.findByText("1 em aberto");
-    expect(screen.queryByRole("link", { name: "Nova entrada" })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Registrar entrada" }),
+    ).toBeNull();
     expect(exitButton()).toBeInTheDocument();
     expect(
       within(mobileList()).queryByRole("button", {

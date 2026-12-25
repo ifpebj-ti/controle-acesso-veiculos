@@ -34,7 +34,7 @@ export function ActionFeedback({
     <div
       aria-atomic="true"
       aria-live={error ? "assertive" : "polite"}
-      className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${
+      className={`reveal flex items-start gap-3 rounded-2xl border p-4 text-sm ${
         floating
           ? "fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 max-h-[min(50vh,20rem)] overflow-auto shadow-lg md:left-auto md:max-w-xl"
           : "relative"

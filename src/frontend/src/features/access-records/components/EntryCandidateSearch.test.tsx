@@ -205,7 +205,7 @@ describe("EntryCandidateSearch", () => {
   it("does not steal focus from another control after selection", async () => {
     const { nextFrame } = await selectWithDeferredFocus();
     const manual = screen.getByRole("button", {
-      name: "Usar preenchimento manual",
+      name: "Limpar seleção",
     });
     act(() => manual.focus());
     nextFrame();
@@ -273,23 +273,20 @@ describe("EntryCandidateSearch", () => {
     await screen.findByRole("option", { name: /REC1A23/ });
     expect(
       screen.getByText("Selecione o condutor para conferir os dados."),
-    ).toBeVisible();
+    ).toBeInTheDocument();
     await user.keyboard("{ArrowDown}{Enter}");
 
     const selectionAnnouncement = screen.getByText(
       /Atenção: os dados recuperados não autorizam automaticamente a entrada/,
     );
     expect(selectionAnnouncement).toHaveAttribute("aria-live", "assertive");
+    await user.click(screen.getByRole("button", { name: "Limpar seleção" }));
     expect(
-      screen.getByText(/A seleção não autoriza a entrada automaticamente/),
-    ).toBeVisible();
-    await user.click(
-      screen.getByRole("button", { name: "Usar preenchimento manual" }),
-    );
-    expect(screen.queryByText(/Dados recuperados/)).not.toBeInTheDocument();
+      screen.queryByText(`${candidate.plate} · ${candidate.driverName}`),
+    ).not.toBeInTheDocument();
   });
 
-  it("consumes Enter when no result is active", async () => {
+  it("consumes Enter while loading and then selects the only result", async () => {
     const request = deferred<AccessEntryCandidate[]>();
     vi.mocked(searchEntrySuggestions).mockReturnValue(request.promise);
     const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
@@ -314,7 +311,40 @@ describe("EntryCandidateSearch", () => {
     await screen.findByRole("option", { name: /REC1A23/ });
     await user.keyboard("{Enter}");
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Dados recuperados/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(`${candidate.plate} · ${candidate.driverName}`),
+    ).toBeVisible();
+  });
+
+  it("highlights the first of several results before Enter selects it", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([
+      candidate,
+      { ...candidate, plate: "REC4B56", personId: 4, vehicleId: 5 },
+    ]);
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(screen.getByRole("combobox"), "REC");
+    const first = await screen.findByRole("option", { name: /REC1A23/ });
+    await user.keyboard("{Enter}");
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.queryByRole("button", { name: "Limpar seleção" }),
+    ).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(
+      screen.getByText(`${candidate.plate} · ${candidate.driverName}`),
+    ).toBeVisible();
+  });
+
+  it("ignores a held Enter key", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([candidate]);
+    const user = userEvent.setup();
+    render(<Harness />);
+    const search = screen.getByRole("combobox");
+    await user.type(search, "REC");
+    await screen.findByRole("option", { name: /REC1A23/ });
+    fireEvent.keyDown(search, { key: "Enter", repeat: true });
+    expect(screen.getByRole("option", { name: /REC1A23/ })).toBeVisible();
   });
 
   it("closes results with Escape without trapping Tab", async () => {

@@ -7,13 +7,14 @@ interface. Componentes devem consumir tokens semânticos; valores da paleta-base
 ficam restritos à definição do tema e a usos institucionais explícitos.
 
 Os tokens são ativados pelos modos Claro, Escuro e Automático da Issue #407 sem
-redesenhar páginas. O tema claro preserva o visual aprovado e os aliases antigos
-continuam somente como ponte de compatibilidade para componentes remanescentes.
+redesenhar páginas. O tema claro usa fundo neutro desde a Issue #1066, no lugar
+do creme do protótipo. Os aliases antigos continuam somente como ponte de
+compatibilidade para componentes remanescentes.
 
 ## Camadas
 
 1. **Paleta-base:** valores institucionais e neutros, como os verdes do IFPE,
-   creme e branco. Não devem ser usados diretamente por componentes comuns.
+   o neutro claro do fundo e branco. Não devem ser usados diretamente por componentes comuns.
 2. **Contrato semântico:** variáveis `--ui-*` em
    `src/frontend/src/styles/design-tokens.css`, redefinidas por tema.
 3. **Utilitários de componente:** nomes Tailwind `bg-background`, `bg-surface`,
@@ -51,16 +52,16 @@ e [contraste não textual](https://www.w3.org/WAI/WCAG22/Understanding/non-text-
 
 | Combinação prevista                    |   Razão |
 | -------------------------------------- | ------: |
-| `text` / `background`                  |  9,67:1 |
+| `text` / `background`                  |  9,35:1 |
 | `text` / `surface`                     | 10,11:1 |
-| `text-muted` / `background`            |  6,90:1 |
+| `text-muted` / `background`            |  6,67:1 |
 | `text-muted` / `surface`               |  7,21:1 |
 | `primary-text` / `primary`             |  6,38:1 |
 | `primary-text` / `primary-hover`       |  8,55:1 |
-| `border` / `background`                |  4,11:1 |
+| `border` / `background`                |  3,97:1 |
 | `border` / `surface`                   |  4,29:1 |
-| `border-strong` / `background`         |  6,90:1 |
-| `focus` / `background`                 |  6,97:1 |
+| `border-strong` / `background`         |  6,67:1 |
+| `focus` / `background`                 |  6,74:1 |
 | `focus` / `surface`                    |  7,28:1 |
 | `success-text` / `success-surface`     |  7,27:1 |
 | `success-border` / `success-surface`   |  3,81:1 |
@@ -94,6 +95,19 @@ e [contraste não textual](https://www.w3.org/WAI/WCAG22/Understanding/non-text-
 | `danger-border` / `danger-surface`     |  4,42:1 |
 | `disabled-text` / `disabled-surface`   |  6,12:1 |
 | `disabled-border` / `disabled-surface` |  3,19:1 |
+
+### Gráficos
+
+`data-1` a `data-6` são usadas nessa ordem: verde, azul, dourado, verde-água,
+roxo e coral. Entradas usam `data-1` e saídas usam `data-2`. Cada cor tem pelo
+menos 3:1 sobre `surface`. Entre cores seguidas na lista, a diferença simulada para
+protanopia e deuteranopia é de pelo menos 10 (ΔE OKLab × 100) nos dois temas.
+Mudar uma cor ou a ordem exige nova medição. A legenda com nome e valor continua
+obrigatória.
+
+Na rosca com seis itens, coral e verde se encontram e podem parecer iguais para
+quem tem daltonismo. Por isso as fatias têm um espaço entre si. A partir do
+sétimo item a cor é neutra, e a legenda identifica cada um.
 
 Essas razões validam somente as combinações indicadas. Opacidade, mistura de
 cores, imagens ou sobreposição podem alterar o resultado e exigem nova medição.

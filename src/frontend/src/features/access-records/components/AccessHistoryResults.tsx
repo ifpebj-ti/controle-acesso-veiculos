@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import type { AccessHistoryRequestStatus } from "../hooks/useAccessHistory";
@@ -162,7 +163,7 @@ export function AccessHistoryResults({
                 className="history-record-card border border-border bg-surface-subtle"
                 key={record.id}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <VehicleTypeIndicator
                       iconSize={22}
@@ -170,8 +171,8 @@ export function AccessHistoryResults({
                       vehicleType={record.vehicleType}
                     />
                     <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <strong className="block text-ink">{record.plate}</strong>
-                      <span className="text-xs text-ink-soft">
+                      <PlateBadge plate={record.plate} />
+                      <span className="mt-1 block text-xs text-ink-soft">
                         {getAccessCategoryLabel(record.categoryName)} • #
                         {record.id}
                       </span>
@@ -193,17 +194,13 @@ export function AccessHistoryResults({
                 )}
                 <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-xs leading-relaxed">
                   <div>
-                    <dt className="font-bold uppercase tracking-wider text-ink-soft">
-                      Entrada
-                    </dt>
+                    <dt className="font-bold text-ink-soft">Entrada</dt>
                     <dd className="mt-1 text-ink-soft">
                       {dateFormatter.format(new Date(record.entryAtUtc))}
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-bold uppercase tracking-wider text-ink-soft">
-                      Permanência
-                    </dt>
+                    <dt className="font-bold text-ink-soft">Permanência</dt>
                     <dd className="mt-1 text-ink-soft">
                       {stayDuration(record)}
                     </dd>
@@ -246,7 +243,7 @@ export function AccessHistoryResults({
                 Histórico de acessos retornado pela API
               </caption>
               <thead>
-                <tr className="history-table-heading border-b border-border bg-surface-subtle text-[0.68rem] uppercase tracking-[0.12em] text-text-muted">
+                <tr className="history-table-heading border-b border-border bg-surface-subtle text-xs text-text-muted">
                   <th className="px-3 py-3" scope="col">
                     Data e veículo
                   </th>
@@ -281,13 +278,11 @@ export function AccessHistoryResults({
                           vehicleType={record.vehicleType}
                         />
                         <div>
-                          <strong className="block text-ink">
-                            {record.plate}
-                          </strong>
+                          <PlateBadge plate={record.plate} />
                           <span className="mt-1 block whitespace-nowrap text-xs text-ink-soft">
                             {dateFormatter.format(new Date(record.entryAtUtc))}
                           </span>
-                          <span className="mt-1 block text-[0.68rem] font-bold uppercase tracking-wider text-brand-dark">
+                          <span className="mt-1 block text-xs font-bold text-brand-dark">
                             {getAccessCategoryLabel(record.categoryName)}
                           </span>
                         </div>

@@ -32,6 +32,7 @@ interface DistributionItem extends NamedOperationalCount {
 }
 
 const chartColors = [
+  // The order keeps neighbors apart for color-blind readers. See design-tokens.
   "var(--ui-data-1)",
   "var(--ui-data-2)",
   "var(--ui-data-3)",
@@ -112,7 +113,7 @@ function ChartLegend() {
       <li className="flex items-center gap-1.5">
         <span
           aria-hidden="true"
-          className="size-2.5 rounded-full bg-[var(--ui-data-3)]"
+          className="size-2.5 rounded-full bg-[var(--ui-data-2)]"
         />
         Saídas
       </li>
@@ -174,7 +175,7 @@ function HourlyAccessChart({
           <polyline
             fill="none"
             points={toPoints((item) => item.exits)}
-            stroke="var(--ui-data-3)"
+            stroke="var(--ui-data-2)"
             strokeLinejoin="round"
             strokeWidth="3"
           />
@@ -183,7 +184,7 @@ function HourlyAccessChart({
             return (
               [
                 [item.entries, "var(--ui-data-1)"],
-                [item.exits, "var(--ui-data-3)"],
+                [item.exits, "var(--ui-data-2)"],
               ] as const
             )
               .filter(([count]) => count > 0)
@@ -250,16 +251,22 @@ function DistributionChart({
     .filter((item) => item.count > 0)
     .map((item, index) => ({
       ...item,
-      color: chartColors[index % chartColors.length],
+      // Beyond the palette a neutral is used, so no color names two items.
+      color: chartColors[index] ?? "var(--ui-disabled-border)",
       percentage: (item.count / total) * 100,
     }));
   const gradient = items.reduce<{ cursor: number; stops: string[] }>(
     (result, item) => {
       const start = result.cursor;
       const end = start + item.percentage;
+      const gap = items.length > 1 ? Math.min(0.8, item.percentage / 3) : 0;
       return {
         cursor: end,
-        stops: [...result.stops, `${item.color} ${start}% ${end}%`],
+        stops: [
+          ...result.stops,
+          `${item.color} ${start}% ${end - gap}%`,
+          `var(--ui-surface) ${end - gap}% ${end}%`,
+        ],
       };
     },
     { cursor: 0, stops: [] },
@@ -337,27 +344,32 @@ function DailyAccessChart({ values }: { values: DailyAccessTotals[] }) {
   return (
     <figure className="p-4 sm:p-5">
       <ChartLegend />
-      <div className="overflow-x-auto pb-1">
+      <div className="@container pb-1">
         <div
           aria-hidden="true"
-          className="flex h-52 min-w-[40rem] items-end gap-2"
+          className="flex h-52 items-end gap-0.5 @md:gap-1"
         >
-          {values.map((item) => (
+          {values.map((item, index) => (
             <div
               className="flex h-full min-w-0 flex-1 flex-col justify-end"
               key={item.localDate}
             >
-              <div className="flex h-[10rem] items-end justify-center gap-1">
+              <div className="flex h-[10rem] items-end justify-center gap-0.5 @md:gap-1">
                 <span
                   className="w-[34%] rounded-t-sm bg-[var(--ui-data-1)]"
                   style={{ height: `${(item.entries / maximum) * 100}%` }}
                 />
                 <span
-                  className="w-[34%] rounded-t-sm bg-[var(--ui-data-3)]"
+                  className="w-[34%] rounded-t-sm bg-[var(--ui-data-2)]"
                   style={{ height: `${(item.exits / maximum) * 100}%` }}
                 />
               </div>
-              <span className="mt-2 text-center text-[0.62rem] text-text-muted">
+              {/* Narrow panels label every other day, always including the last. */}
+              <span
+                className={`mt-2 flex justify-center whitespace-nowrap text-[0.62rem] text-text-muted ${
+                  (values.length - 1 - index) % 2 ? "@max-md:invisible" : ""
+                }`}
+              >
                 {formatCompactDate(item.localDate)}
               </span>
             </div>
@@ -435,7 +447,7 @@ export function AdministrativeSummaryPanel({
 
   return (
     <div className="administrative-summary mt-5">
-      <div className="institutional-metric-grid grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+      <div className="institutional-metric-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metricCards.map((metric) => (
           <MetricCard key={metric.label} {...metric} />
         ))}
