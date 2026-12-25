@@ -242,6 +242,7 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
   definido pelo servidor, sempre vinculado ao usuário autenticado;
 - transação e índice único parcial impedem dois acessos abertos para o mesmo veículo;
 - bloqueio transacional do evento impede ocupação simultânea acima da cota, inclusive em entradas concorrentes, e preserva a associação por FK; a saída libera a vaga (decisão de José de 25/12/2026, a confirmar com o Transporte na #162);
+- a edição do evento usa o mesmo bloqueio e recusa remover ou trocar veículo com entrada, reduzir abaixo dos presentes ou excluir entradas do período; e-mail e telefone do organizador ficam fora de auditoria, logs e erros;
 - transação e índice único parcial impedem dois usos institucionais abertos para o mesmo veículo;
 - correlation ID gerado pelo servidor por requisição, sem usar o valor recebido do cliente;
 - logs HTTP estruturados com método projetado por lista permitida e template de

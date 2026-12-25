@@ -1,5 +1,6 @@
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 using System.Net.Mail;
 
 namespace ControleAcessoVeiculos.Application.EventAuthorizations;
@@ -8,6 +9,9 @@ public sealed class EventAuthorizationService(
     IEventAuthorizationStore store,
     TimeProvider timeProvider)
 {
+    public const string InvalidLegacyContactMessage =
+        "Informe um e-mail válido ou um telefone brasileiro com DDD.";
+
     private static readonly TimeSpan DefaultSearchPeriod = TimeSpan.FromDays(30);
     private static readonly TimeSpan MaximumSearchPeriod = TimeSpan.FromDays(366);
 
@@ -33,7 +37,9 @@ public sealed class EventAuthorizationService(
                 command.OvernightAllowed,
                 command.ParkingLocation,
                 command.VehicleRules,
-                command.Notes),
+                command.Notes,
+                command.ResponsibleEmail,
+                command.ResponsiblePhone),
             eventId,
             actorUserId,
             cancellationToken);
@@ -127,6 +133,7 @@ public sealed class EventAuthorizationService(
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
         var errors = Validate(command);
+        var contact = ResolveContact(command, isUpdate: eventId.HasValue, errors);
 
         if (eventId is <= 0)
         {
@@ -141,7 +148,9 @@ public sealed class EventAuthorizationService(
         var data = new EventAuthorizationData(
             command.Name!.Trim(),
             command.Responsible!.Trim(),
-            command.ResponsibleContact!.Trim(),
+            contact.Legacy,
+            contact.Email,
+            contact.Phone,
             command.StartsAtUtc.ToUniversalTime().UtcDateTime,
             command.EndsAtUtc.ToUniversalTime().UtcDateTime,
             command.Area!.Trim(),
@@ -163,11 +172,12 @@ public sealed class EventAuthorizationService(
             stored.Status switch
             {
                 EventAuthorizationStoreStatus.Success => EventAuthorizationOperationStatus.Success,
+                EventAuthorizationStoreStatus.Invalid => EventAuthorizationOperationStatus.Invalid,
                 EventAuthorizationStoreStatus.NotFound => EventAuthorizationOperationStatus.NotFound,
                 _ => EventAuthorizationOperationStatus.Conflict
             },
             stored.Event,
-            EmptyErrors());
+            stored.Errors ?? EmptyErrors());
     }
 
     private static Dictionary<string, string[]> Validate(
@@ -176,20 +186,7 @@ public sealed class EventAuthorizationService(
         var errors = new Dictionary<string, string[]>();
         ValidateRequired(command.Name, 200, "name", "nome", errors);
         ValidateRequired(command.Responsible, 200, "responsible", "responsável", errors);
-        ValidateRequired(
-            command.ResponsibleContact,
-            254,
-            "responsibleContact",
-            "contato do responsável",
-            errors);
         ValidateRequired(command.Area, 200, "area", "local ou área", errors);
-
-        if (!string.IsNullOrWhiteSpace(command.ResponsibleContact) &&
-            !IsValidResponsibleContact(command.ResponsibleContact.Trim()))
-        {
-            errors["responsibleContact"] =
-                ["Informe um e-mail válido ou telefone com 8 a 15 dígitos."];
-        }
 
         if (!TryParseParkingLocation(command.ParkingLocation, out _))
         {
@@ -291,19 +288,63 @@ public sealed class EventAuthorizationService(
             Enum.IsDefined(parkingLocation);
     }
 
-    private static bool IsValidResponsibleContact(string value)
+    private static (string? Legacy, string? Email, string? Phone) ResolveContact(
+        CreateEventAuthorizationCommand command,
+        bool isUpdate,
+        Dictionary<string, string[]> errors)
     {
-        if (MailAddress.TryCreate(value, out var address) &&
-            string.Equals(address.Address, value, StringComparison.OrdinalIgnoreCase))
+        var email = NormalizeOptional(command.ResponsibleEmail);
+        var phone = NormalizeOptional(command.ResponsiblePhone);
+
+        if (email is null && phone is null)
         {
-            return true;
+            return ResolveLegacyContact(command.ResponsibleContact, isUpdate, errors);
         }
 
-        var digitCount = value.Count(char.IsDigit);
-        return digitCount is >= 8 and <= 15 &&
-            value.All(character => char.IsDigit(character) ||
-                character is '+' or '-' or '(' or ')' or ' ' or '.');
+        if (email is not null && !IsValidEmail(email))
+        {
+            errors["responsibleEmail"] =
+                [$"Informe um e-mail válido com até {EventContactPolicy.MaximumEmailLength} caracteres."];
+        }
+
+        var normalizedPhone = EventContactPolicy.NormalizePhone(phone);
+        if (phone is not null && normalizedPhone is null)
+        {
+            errors["responsiblePhone"] =
+                ["Informe um telefone brasileiro com DDD, por exemplo (81) 99999-0000."];
+        }
+
+        return (null, email, normalizedPhone);
     }
+
+    private static (string? Legacy, string? Email, string? Phone) ResolveLegacyContact(
+        string? value,
+        bool isUpdate,
+        Dictionary<string, string[]> errors)
+    {
+        var contact = NormalizeOptional(value);
+        if (contact is null)
+        {
+            errors["responsibleContact"] = ["Informe o e-mail ou o telefone do responsável."];
+            return default;
+        }
+
+        var email = IsValidEmail(contact) ? contact : null;
+        var phone = EventContactPolicy.NormalizePhone(contact);
+
+        // On update the store still accepts an older contact when it is sent back unchanged.
+        if (email is null && phone is null && !isUpdate)
+        {
+            errors["responsibleContact"] = [InvalidLegacyContactMessage];
+        }
+
+        return (contact, email, phone);
+    }
+
+    private static bool IsValidEmail(string value) =>
+        value.Length <= EventContactPolicy.MaximumEmailLength &&
+        MailAddress.TryCreate(value, out var address) &&
+        string.Equals(address.Address, value, StringComparison.OrdinalIgnoreCase);
 
     private static EventAuthorizationOperationResult Invalid(string key, string message) =>
         new(

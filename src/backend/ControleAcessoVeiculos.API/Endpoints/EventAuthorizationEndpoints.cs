@@ -34,7 +34,8 @@ public static class EventAuthorizationEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageEventAuthorizations)
             .WithName("UpdateEventAuthorization")
             .WithSummary("Atualiza uma autorização de evento")
-            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate)
+            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
+                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa errors por regra.")
             .Produces<EventAuthorizationRecord>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -129,7 +130,9 @@ public static class EventAuthorizationEndpoints
                 request.OvernightAllowed,
                 request.ParkingLocation,
                 request.VehicleRules?.Select(ToInput).ToArray(),
-                request.Notes),
+                request.Notes,
+                request.ResponsibleEmail,
+                request.ResponsiblePhone),
             actorUserId,
             cancellationToken);
 
@@ -183,7 +186,10 @@ public static class EventAuthorizationEndpoints
             }),
             _ => Results.Conflict(new
             {
-                Message = "Não foi possível salvar a autorização de evento."
+                Message = result.Errors.Count > 0
+                    ? string.Join(' ', result.Errors.Values.SelectMany(messages => messages).Distinct())
+                    : "Não foi possível salvar a autorização de evento.",
+                result.Errors
             })
         };
 
@@ -199,7 +205,9 @@ public static class EventAuthorizationEndpoints
             request.OvernightAllowed,
             request.ParkingLocation,
             request.VehicleRules?.Select(ToInput).ToArray(),
-            request.Notes);
+            request.Notes,
+            request.ResponsibleEmail,
+            request.ResponsiblePhone);
 
     private static EventVehicleRuleInput ToInput(EventVehicleRuleRequest request) =>
         new(request.VehicleType, request.Quantity, request.Plate);
@@ -224,7 +232,9 @@ public sealed record EventAuthorizationRequest(
     bool OvernightAllowed,
     string? ParkingLocation,
     IReadOnlyList<EventVehicleRuleRequest>? VehicleRules,
-    string? Notes = null);
+    string? Notes = null,
+    string? ResponsibleEmail = null,
+    string? ResponsiblePhone = null);
 
 public sealed record EventVehicleRuleRequest(
     string? VehicleType,

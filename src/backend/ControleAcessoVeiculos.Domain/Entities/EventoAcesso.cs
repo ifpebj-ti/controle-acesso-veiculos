@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 
 namespace ControleAcessoVeiculos.Domain.Entities;
 
@@ -54,7 +55,10 @@ public class EventoAcesso
     public int Id { get; private set; }
     public string Nome { get; private set; } = null!;
     public string Responsavel { get; private set; } = null!;
+    /// <summary>Contato único, mantido para clientes e versões que ainda não usam e-mail e telefone.</summary>
     public string? ContatoResponsavel { get; private set; }
+    public string? EmailResponsavel { get; private set; }
+    public string? TelefoneResponsavel { get; private set; }
     public DateTime Inicio { get; private set; }
     public DateTime Fim { get; private set; }
     public string LocalArea { get; private set; } = null!;
@@ -66,6 +70,36 @@ public class EventoAcesso
     public int? AtualizadoPorId { get; private set; }
     public DateTime DataCriacao { get; private set; }
     public DateTime? DataAlteracao { get; private set; }
+
+    public bool DefinirContato(string? email, string? telefone)
+    {
+        if (email is null && telefone is null)
+        {
+            throw new ArgumentException("Informe e-mail ou telefone do responsável.", nameof(email));
+        }
+
+        if (email is not null &&
+            (string.IsNullOrWhiteSpace(email) || email.Length > EventContactPolicy.MaximumEmailLength))
+        {
+            throw new ArgumentOutOfRangeException(nameof(email));
+        }
+
+        if (telefone is not null && !EventContactPolicy.IsStoredPhone(telefone))
+        {
+            throw new ArgumentOutOfRangeException(nameof(telefone));
+        }
+
+        var contato = email ?? telefone;
+        if (EmailResponsavel == email && TelefoneResponsavel == telefone && ContatoResponsavel == contato)
+        {
+            return false;
+        }
+
+        EmailResponsavel = email;
+        TelefoneResponsavel = telefone;
+        ContatoResponsavel = contato;
+        return true;
+    }
 
     public bool Atualizar(
         string nome,

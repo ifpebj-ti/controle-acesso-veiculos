@@ -17,7 +17,9 @@ public sealed record CreateEventAuthorizationCommand(
     bool OvernightAllowed,
     string? ParkingLocation,
     IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
-    string? Notes = null);
+    string? Notes = null,
+    string? ResponsibleEmail = null,
+    string? ResponsiblePhone = null);
 
 public sealed record UpdateEventAuthorizationCommand(
     string? Name,
@@ -29,17 +31,22 @@ public sealed record UpdateEventAuthorizationCommand(
     bool OvernightAllowed,
     string? ParkingLocation,
     IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
-    string? Notes = null);
+    string? Notes = null,
+    string? ResponsibleEmail = null,
+    string? ResponsiblePhone = null);
 
 public sealed record EventVehicleRuleData(
     string VehicleType,
     int Quantity,
     string? Plate);
 
+/// <param name="LegacyContact">Single contact sent by clients that do not know e-mail and phone; null otherwise.</param>
 public sealed record EventAuthorizationData(
     string Name,
     string Responsible,
-    string ResponsibleContact,
+    string? LegacyContact,
+    string? ResponsibleEmail,
+    string? ResponsiblePhone,
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
     string Area,
@@ -67,6 +74,8 @@ public sealed record EventAuthorizationRecord(
     string Name,
     string Responsible,
     string? ResponsibleContact,
+    string? ResponsibleEmail,
+    string? ResponsiblePhone,
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
     string Area,
@@ -124,10 +133,12 @@ public sealed record SearchEventAuthorizationsResult(
 public enum EventAuthorizationStoreStatus
 {
     Success,
+    Invalid,
     NotFound,
     Conflict
 }
 
 public sealed record EventAuthorizationStoreResult(
     EventAuthorizationStoreStatus Status,
-    EventAuthorizationRecord? Event);
+    EventAuthorizationRecord? Event,
+    IReadOnlyDictionary<string, string[]>? Errors = null);

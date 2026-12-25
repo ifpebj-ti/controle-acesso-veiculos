@@ -51,6 +51,68 @@ retorno a ocupa de novo, até o fim do evento. Cada item de `vehicleRules` infor
 `consumedQuantity` pode ultrapassar `quantity`. Não use esse campo para calcular
 vagas.
 
+## Contato do organizador (#1081)
+
+O evento guarda e-mail e telefone em campos separados. Pelo menos um é obrigatório.
+
+| Campo                | Pedido                                                       | Resposta                                          |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| `responsibleEmail`   | Opcional, até 254 caracteres                                 | E-mail ou `null`                                  |
+| `responsiblePhone`   | Opcional, fixo ou celular brasileiro com DDD, com ou sem +55 | `+55` seguido de DDD e número, ou `null`          |
+| `responsibleContact` | Só para clientes anteriores; ignorado se houver um dos novos | E-mail, senão telefone, senão o contato histórico |
+
+- Os dois campos novos são tratados em conjunto: omitir um deles, enviando o outro,
+  apaga o omitido.
+- Um cliente anterior que devolve o mesmo `responsibleContact` preserva os dois
+  canais. Um valor diferente substitui ambos.
+- Um contato antigo que não é e-mail nem telefone com DDD continua só em
+  `responsibleContact`, até ser trocado.
+- Leitura e edição seguem as políticas já existentes. A auditoria registra apenas se
+  cada canal existe e se o contato mudou, sem os valores.
+
+## Edição dos veículos com o evento em andamento (#1081)
+
+O `PUT` continua recebendo a lista completa. A placa identifica a regra; sem placa,
+o tipo a identifica. O servidor compara as listas com a linha do evento bloqueada,
+a mesma proteção usada na entrada.
+
+| Situação da regra    | Permitido                                                  | Recusado                            |
+| -------------------- | ---------------------------------------------------------- | ----------------------------------- |
+| Sem entrada          | Incluir, alterar, trocar e remover                         | -                                   |
+| Com entrada (aberta) | Aumentar a quantidade ou reduzir até os veículos presentes | Remover ou trocar a placa ou o tipo |
+| Com entrada (saiu)   | Aumentar a quantidade ou reduzir até o mínimo de 1         | Remover ou trocar a placa ou o tipo |
+
+O período também não pode deixar de fora uma entrada registrada. A redução considera
+só os veículos presentes agora: uma ocupação passada maior não a impede, e uma
+importação de papel posterior usa a quantidade vigente.
+
+A recusa responde 409, sem placa nem contato no texto:
+
+```json
+{
+  "message": "A quantidade não pode ser menor que os veículos presentes agora (2).",
+  "errors": {
+    "vehicleRules[0]": [
+      "A quantidade não pode ser menor que os veículos presentes agora (2)."
+    ]
+  }
+}
+```
+
+As chaves são `vehicleRules[i]`, com a posição na lista enviada;
+`removedVehicleRules[id]`, com o `id` da regra que saiu da lista; `period`; e `event`,
+para evento cancelado.
+
+### Migration
+
+`SplitEventResponsibleContact` acrescenta `email_responsavel` e `telefone_responsavel`
+e copia o contato existente para a coluna correta. `contato_responsavel` permanece e
+continua preenchido, o que mantém a versão anterior da aplicação funcionando. O
+downgrade junta os dois canais em `contato_responsavel`, separados por ` / `, e um novo
+upgrade os separa. Se a soma passar de 254 caracteres, só o e-mail permanece; faça o
+backup antes do downgrade. Um contato editado pela versão anterior com o schema novo
+não atualiza as colunas novas e precisa ser conferido ao voltar para esta versão.
+
 ## Validação e integração
 
 A regressão HTTP/PostgreSQL cria três autorizações fictícias, cancela uma e

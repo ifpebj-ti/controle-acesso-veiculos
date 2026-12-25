@@ -105,7 +105,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
                 eventAuthorization.StartsAtUtc,
                 eventAuthorization.EndsAtUtc,
                 [new { vehicleType = "Van", quantity = 2, plate = (string?)null }]), cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, changedRules.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, changedRules.StatusCode);
     }
 
     [Fact]

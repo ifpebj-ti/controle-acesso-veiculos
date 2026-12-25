@@ -260,7 +260,10 @@ de persistir. Essa serialização evita exceder a cota em requisições concorre
 e o vínculo não pode ser alterado pela correção descritiva. Desde a Issue #1080,
 por decisão de José de 25/12/2026 ainda a confirmar com o Transporte (#162), a
 cota limita os veículos presentes ao mesmo tempo: a saída libera a vaga e o
-retorno a ocupa de novo, até o fim do evento. Identificadores do evento e da regra podem constar na auditoria; nome,
+retorno a ocupa de novo, até o fim do evento. Desde a Issue #1081, editar os
+veículos do evento usa o mesmo bloqueio: regra com entrada mantém placa, tipo e
+identificador, e a quantidade não fica abaixo dos veículos presentes. E-mail e
+telefone do organizador não são copiados para auditoria, logs ou mensagens de erro. Identificadores do evento e da regra podem constar na auditoria; nome,
 responsável, área, observação e placa não são duplicados.
 
 Referência:
