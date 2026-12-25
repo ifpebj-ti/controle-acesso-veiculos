@@ -132,6 +132,14 @@ public sealed class EventAuthorizationStore(
                 return Refused("event", "O evento está cancelado e não pode ser alterado.");
             }
 
+            if (data.ExpectedVersionUtc is { } expected &&
+                expected != (entity.DataAlteracao ?? entity.DataCriacao))
+            {
+                return Refused(
+                    "version",
+                    "Outra pessoa alterou este evento. Recarregue para ver a versão atual antes de salvar.");
+            }
+
             // A client that only knows the single contact must not erase the other channel.
             var keepsContact = data.LegacyContact is not null &&
                 data.LegacyContact == entity.ContatoResponsavel;
@@ -163,17 +171,19 @@ public sealed class EventAuthorizationStore(
                 return new(EventAuthorizationStoreStatus.Conflict, null, errors);
             }
 
+            var previousContact = entity.ObterContato();
             var previous = new
             {
                 hadResponsibleContact = entity.ContatoResponsavel is not null,
-                hadResponsibleEmail = entity.EmailResponsavel is not null,
-                hadResponsiblePhone = entity.TelefoneResponsavel is not null,
+                hadResponsibleEmail = previousContact.Email is not null,
+                hadResponsiblePhone = previousContact.Telefone is not null,
                 parkingLocation = entity.LocalEstacionamento.ToString(),
                 vehicleRuleCount = currentRules.Count
             };
 
-            var contactChanged = !keepsContact &&
+            var contactStored = !keepsContact &&
                 entity.DefinirContato(data.ResponsibleEmail, data.ResponsiblePhone);
+            var currentContact = entity.ObterContato();
             var eventChanged = entity.Atualizar(
                 data.Name,
                 data.Responsible,
@@ -189,7 +199,7 @@ public sealed class EventAuthorizationStore(
 
             var resultingRules = ApplyRules(eventId, currentRules, data.VehicleRules, out var ruleChanges);
 
-            if (!eventChanged && !contactChanged && ruleChanges.Total == 0)
+            if (!eventChanged && !contactStored && ruleChanges.Total == 0)
             {
                 return new(
                     EventAuthorizationStoreStatus.Success,
@@ -215,9 +225,9 @@ public sealed class EventAuthorizationStore(
                     endsAtUtc = entity.Fim,
                     overnightAllowed = entity.PermitePernoite,
                     hadResponsibleContact = entity.ContatoResponsavel is not null,
-                    hadResponsibleEmail = entity.EmailResponsavel is not null,
-                    hadResponsiblePhone = entity.TelefoneResponsavel is not null,
-                    responsibleContactChanged = contactChanged,
+                    hadResponsibleEmail = currentContact.Email is not null,
+                    hadResponsiblePhone = currentContact.Telefone is not null,
+                    responsibleContactChanged = currentContact != previousContact,
                     parkingLocation = entity.LocalEstacionamento.ToString(),
                     vehicleRuleCount = resultingRules.Length,
                     vehicleRulesAdded = ruleChanges.Added,
@@ -450,8 +460,8 @@ public sealed class EventAuthorizationStore(
             entity.Nome,
             entity.Responsavel,
             entity.ContatoResponsavel,
-            entity.EmailResponsavel,
-            entity.TelefoneResponsavel,
+            entity.ObterContato().Email,
+            entity.ObterContato().Telefone,
             entity.Inicio,
             entity.Fim,
             entity.LocalArea,

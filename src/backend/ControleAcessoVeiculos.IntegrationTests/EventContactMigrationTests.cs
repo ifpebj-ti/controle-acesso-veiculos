@@ -58,8 +58,13 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
             // An event edited after the upgrade may hold both channels.
             var both = await db.EventosAcesso.SingleAsync(item => item.Id == ids[0], ct);
             both.DefinirContato("evento@example.test", "+5581988887777");
+            // The previous version then rewrites only the single contact of another event.
+            var stale = await db.EventosAcesso.SingleAsync(item => item.Id == ids[1], ct);
+            stale.DefinirContato("desatualizado@example.test", "+5581988887777");
             await db.SaveChangesAsync(ct);
             db.ChangeTracker.Clear();
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE dbo.eventos_acesso SET contato_responsavel = {Rows[1].Contact} WHERE id = {ids[1]}", ct);
 
             await migrator.MigrateAsync(migrations[index - 1], ct);
             Assert.Equal("evento@example.test / +5581988887777", await ReadContactAsync(db, ids[0], ct));

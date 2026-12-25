@@ -84,11 +84,12 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             // The previous version has a single column; keep both channels in it. Up splits them again.
+            // A different single contact was written later by that version and must be preserved.
             migrationBuilder.Sql(
                 """
                 UPDATE dbo.eventos_acesso
                 SET contato_responsavel = email_responsavel || ' / ' || telefone_responsavel
-                WHERE email_responsavel IS NOT NULL
+                WHERE contato_responsavel = email_responsavel
                     AND telefone_responsavel IS NOT NULL
                     AND length(email_responsavel) + length(telefone_responsavel) + 3 <= 254;
                 """);

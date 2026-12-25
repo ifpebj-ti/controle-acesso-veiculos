@@ -71,6 +71,15 @@ public class EventoAcesso
     public DateTime DataCriacao { get; private set; }
     public DateTime? DataAlteracao { get; private set; }
 
+    /// <summary>
+    /// Canais em vigor. A versão anterior da aplicação grava só o contato único; quando ele difere
+    /// do canal principal, é o mais recente e os canais gravados estão desatualizados.
+    /// </summary>
+    public (string? Email, string? Telefone) ObterContato() =>
+        ContatoResponsavel == (EmailResponsavel ?? TelefoneResponsavel)
+            ? (EmailResponsavel, TelefoneResponsavel)
+            : EventContactPolicy.Classify(ContatoResponsavel);
+
     public bool DefinirContato(string? email, string? telefone)
     {
         if (email is null && telefone is null)

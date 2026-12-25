@@ -46,6 +46,27 @@ public sealed class EventContactPolicyTests
     }
 
     [Theory]
+    [InlineData("novo@example.test", "novo@example.test", null)]
+    [InlineData("(81) 98888-7777", null, "+5581988887777")]
+    [InlineData("3726-1234", null, null)]
+    [InlineData(null, null, null)]
+    [InlineData("evento@example.test", "evento@example.test", "+5581999990000")]
+    public void CurrentContact_ShouldFollowTheSingleContactWrittenByThePreviousVersion(
+        string? contact,
+        string? expectedEmail,
+        string? expectedPhone)
+    {
+        var entity = CreateEvent();
+        entity.DefinirContato("evento@example.test", "+5581999990000");
+
+        // The previous version only knows this argument.
+        entity.Atualizar(entity.Nome, entity.Responsavel, contact, entity.Inicio, entity.Fim, entity.LocalArea,
+            entity.PermitePernoite, entity.LocalEstacionamento, entity.Observacao, 1, entity.DataCriacao);
+
+        Assert.Equal((expectedEmail, expectedPhone), entity.ObterContato());
+    }
+
+    [Theory]
     [InlineData(null, null)]
     [InlineData(" ", null)]
     [InlineData(null, "81999990000")]
