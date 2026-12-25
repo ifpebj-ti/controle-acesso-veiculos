@@ -130,6 +130,42 @@ expor justificativa/autoria completa de outra pessoa. A consulta usa o join da
 projeção existente, sem requisição adicional por registro. A interface precisa
 integrar o campo no seu schema/componente antes de apresentar o selo.
 
+## Interface (#712)
+
+Candidata em branch, conferida com API simulada em 25/12/2026. Falta o ensaio
+com API e PostgreSQL reais e com as pessoas da portaria e do Transporte.
+
+| Rota                            | Quem          | O que faz                                                   |
+| ------------------------------- | ------------- | ----------------------------------------------------------- |
+| /contingencia/transcricoes      | Quatro perfis | Lista as linhas. Transporte/Admin cadastra folhas e decide. |
+| /contingencia/transcricoes/nova | Quatro perfis | Digita uma linha da folha por vez.                          |
+
+- A folha, o autor do papel e o motivo ficam de uma linha para a outra. O número
+  avança. Horários, placa, condutor e objetivo começam vazios.
+- Os horários saem com `-03:00`. O dia só é pedido quando o período da folha
+  passa de um dia. Sem hora de saída, `observedExitAt` vai `null`.
+- A busca da entrada preenche campos. A pessoa ainda confirma que a folha mostra
+  aquele condutor e aquela placa.
+- O motivo da linha e a observação de quem confere chegam sugeridos e editáveis.
+  A recusa exige texto próprio.
+- Cada linha ou folha tem uma chave. Sem resposta, com 5xx ou recibo ilegível, os
+  campos travam e "Tentar de novo" repete a mesma chave e o mesmo conteúdo.
+- 400, 403, 404, 409 e 429 mantêm os campos editáveis e a chave. Só
+  `paper_request_changed` e `paper_incident_changed` trocam a chave.
+- 401 não é repetido. O texto fica na memória da aba, para a mesma pessoa, até
+  ela entrar de novo. Recarregar a página apaga. Nada é gravado no
+  armazenamento do navegador.
+
+Lacunas do contrato, sem alteração do backend:
+
+- Não há consulta por `requestKey`. A confirmação é a repetição idempotente.
+- A fila não traz categoria, objetivo, tipo do veículo nem o nome de quem digitou
+  ou decidiu. A tela mostra o número do usuário.
+- Não há filtro por folha nem a última linha digitada. Ao retomar uma folha, a
+  pessoa informa o número da linha.
+- A lista de folhas não traz o total. A tela pede as 100 mais recentes.
+- A autoaprovação recebe 403 sem código, igual à falta de permissão.
+
 ## Transação e integridade
 
 O store usa locks transacionais por intenção, linha e veículo. Constraints únicas

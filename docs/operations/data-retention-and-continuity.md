@@ -229,11 +229,11 @@ não equivale a exercício observado ou aceite de uma interface.
 7. O formulário recebe a evidência de conferência e segue o prazo de descarte
    aprovado; ele não vira arquivo paralelo permanente.
 
-O backend atual **não possui** um endpoint seguro para o passo 4: os endpoints
-operacionais usam horário e ator atuais do servidor. Até existir e ser homologado
-um fluxo específico, não se deve lançar um registro histórico como se tivesse
-ocorrido no momento da digitação. Essa lacuna deve permanecer visível e rastreada
-em issue própria.
+Os endpoints operacionais usam horário e ator atuais do servidor, por isso não se
+lança por eles um registro histórico como se tivesse ocorrido na digitação. O
+passo 4 tem endpoints próprios e uma tela candidata, descritos no
+[contrato de reconciliação](../development/paper-reconciliation-contract.md).
+O fluxo só vale para a operação depois do exercício de homologação abaixo.
 
 ## Exercício de homologação
 
