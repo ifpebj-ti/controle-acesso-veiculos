@@ -63,9 +63,10 @@
 .ui-button--danger-quiet {
   color: var(--ui-danger-text);
   background: transparent;
+  border-color: var(--ui-danger-border);
 }
 
-.ui-button--danger-quiet:hover:not(:disabled) {
+.ui-button--danger-quiet:is(:hover, :active):not(:disabled) {
   background: var(--ui-danger-surface);
 }
 
