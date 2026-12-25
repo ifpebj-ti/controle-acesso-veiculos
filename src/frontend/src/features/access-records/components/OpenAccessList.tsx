@@ -1,5 +1,6 @@
 import { getAccessCategoryLabel } from "../model/accessCategories";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
@@ -22,6 +23,9 @@ interface OpenAccessListProps {
   records: AccessRecord[];
 }
 
+/** Enough to scan. The search reaches every record, shown or not. */
+const batchSize = 12;
+
 const entryFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
@@ -35,6 +39,9 @@ export function OpenAccessList({
   onExceptionalClosure,
   records,
 }: OpenAccessListProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(batchSize);
+  const visible = records.slice(0, limit);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -48,13 +55,22 @@ export function OpenAccessList({
   const elapsed = (record: AccessRecord) =>
     formatElapsedTime(record.entryAtUtc, now);
 
+  function showMore() {
+    const next = records[limit];
+    flushSync(() => setLimit(limit + batchSize));
+    // One of the two layouts is hidden and ignores the focus.
+    listRef.current
+      ?.querySelectorAll<HTMLElement>(`[data-exit="${next.id}"]`)
+      .forEach((button) => button.focus());
+  }
+
   return (
-    <>
+    <div ref={listRef}>
       <div
-        className="mt-4 grid gap-3 md:grid-cols-2 2xl:hidden"
+        className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:hidden"
         data-testid="open-access-cards"
       >
-        {records.map((record) => {
+        {visible.map((record) => {
           const vehicle = getVehiclePresentation(record.vehicleType);
 
           return (
@@ -103,6 +119,7 @@ export function OpenAccessList({
                 <Button
                   aria-label={exitLabel(record)}
                   className="w-full"
+                  data-exit={record.id}
                   disabled={closingId !== null}
                   onClick={(event) => onExit(record, event.currentTarget)}
                   type="button"
@@ -169,7 +186,7 @@ export function OpenAccessList({
             </tr>
           </thead>
           <tbody>
-            {records.map((record) => {
+            {visible.map((record) => {
               return (
                 <tr
                   className="open-access-table-row border-b border-line align-middle last:border-0 hover:bg-surface-subtle"
@@ -203,6 +220,7 @@ export function OpenAccessList({
                       <Button
                         aria-label={exitLabel(record)}
                         className="w-full justify-center whitespace-normal text-center text-xs leading-snug"
+                        data-exit={record.id}
                         disabled={closingId !== null}
                         onClick={(event) => onExit(record, event.currentTarget)}
                         type="button"
@@ -238,6 +256,17 @@ export function OpenAccessList({
           </tbody>
         </table>
       </div>
-    </>
+
+      {records.length > limit && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button onClick={showMore} type="button" variant="secondary">
+            Mostrar mais {Math.min(batchSize, records.length - limit)}
+          </Button>
+          <p className="text-sm text-text-muted">
+            {limit} de {records.length} na tela. A busca encontra todos.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

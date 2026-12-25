@@ -15,27 +15,41 @@ const people = [
   ],
 ];
 
+let openVehicles = people.length;
+/** More vehicles inside the campus, to see how the screens hold a full day. */
+export function setOpenVehicles(total) {
+  openVehicles = total;
+}
+
 const openAccesses = () =>
-  people.map(
-    ([plate, driverName, categoryName, personId, vehicleId], index) => ({
-      id: index + 1,
-      vehicleId,
-      plate,
-      personId,
-      driverName,
-      categoryName,
-      objective: ["Reunião", "Atendimento em setor", "Serviço ou manutenção"][
-        index
-      ],
-      vehicleType: ["Automóvel", "Caminhonete", "Retroescavadeira"][index],
-      entryAtUtc: minutes(-45 * (index + 1)),
-      exitAtUtc: null,
-      status: "Aberto",
-      createdById: 1,
-      updatedById: null,
-      observation: null,
-    }),
-  );
+  Array.from({ length: openVehicles }, (_, index) =>
+    index < people.length
+      ? people[index]
+      : [
+          `DEM${index % 10}A${String(index % 100).padStart(2, "0")}`,
+          `Pessoa Fictícia ${index + 1}`,
+          people[index % people.length][2],
+          100 + index,
+          200 + index,
+        ],
+  ).map(([plate, driverName, categoryName, personId, vehicleId], index) => ({
+    id: index + 1,
+    vehicleId,
+    plate,
+    personId,
+    driverName,
+    categoryName,
+    objective: ["Reunião", "Atendimento em setor", "Serviço ou manutenção"][
+      index % 3
+    ],
+    vehicleType: ["Automóvel", "Caminhonete", "Retroescavadeira"][index % 3],
+    entryAtUtc: minutes((-45 * (index + 1) * 3) / openVehicles),
+    exitAtUtc: null,
+    status: "Aberto",
+    createdById: 1,
+    updatedById: null,
+    observation: null,
+  }));
 
 const vehicles = () =>
   [
@@ -305,7 +319,12 @@ export function respond(method, url, profileName) {
       timeZoneId: "America/Recife",
       periodStartUtc: `${day()}T03:00:00Z`,
       periodEndUtcExclusive: `${day(1)}T03:00:00Z`,
-      generalAccess: { entries: 12, exits: 10, openAtStart: 1, openAtEnd: 3 },
+      generalAccess: {
+        entries: 9 + openVehicles,
+        exits: 10,
+        openAtStart: 1,
+        openAtEnd: openVehicles,
+      },
       institutionalUsages: {
         departures: 3,
         returns: 2,

@@ -1,0 +1,71 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { AccessRecord } from "../types";
+import { OpenAccessList } from "./OpenAccessList";
+
+const records = Array.from(
+  { length: 18 },
+  (_, index) =>
+    ({
+      categoryName: "Visitante",
+      createdById: 1,
+      driverName: `Pessoa Fictícia ${index + 1}`,
+      entryAtUtc: "2030-06-10T12:00:00Z",
+      exitAtUtc: null,
+      id: index + 1,
+      objective: "Reunião",
+      observation: null,
+      personId: index + 1,
+      plate: `DEM1A${String(index + 1).padStart(2, "0")}`,
+      status: "Aberto",
+      updatedById: null,
+      vehicleId: index + 1,
+      vehicleType: "Automóvel",
+    }) as AccessRecord,
+);
+
+const renderList = (items: AccessRecord[]) =>
+  render(
+    <OpenAccessList
+      canExceptionallyClose={false}
+      closingId={null}
+      closingOperation={null}
+      onExceptionalClosure={vi.fn()}
+      onExit={vi.fn()}
+      records={items}
+    />,
+  );
+
+describe("OpenAccessList", () => {
+  it("shows a long list in parts and moves the focus to the first new record", async () => {
+    renderList(records);
+    const cards = within(screen.getByTestId("open-access-cards"));
+
+    expect(cards.getAllByRole("article")).toHaveLength(12);
+    expect(
+      screen.getByText("12 de 18 na tela. A busca encontra todos."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mostrar mais 6" }),
+    );
+
+    expect(cards.getAllByRole("article")).toHaveLength(18);
+    expect(document.activeElement).toHaveAccessibleName(
+      "Registrar saída de DEM1A13, condutor Pessoa Fictícia 13",
+    );
+    expect(
+      screen.queryByRole("button", { name: /^Mostrar mais/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not offer more when every record fits", () => {
+    renderList(records.slice(0, 12));
+
+    expect(
+      screen.queryByRole("button", { name: /^Mostrar mais/ }),
+    ).not.toBeInTheDocument();
+  });
+});

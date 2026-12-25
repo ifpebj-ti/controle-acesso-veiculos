@@ -153,20 +153,30 @@ describe("DashboardPage", () => {
 
   it("shows the vehicles on campus and leads each one to its exit", async () => {
     vi.mocked(listOpenAccessRecords).mockResolvedValue(
-      Array.from({ length: 11 }, (_, index) => openAccess(index + 1)),
+      Array.from({ length: 11 }, (_, index) => ({
+        ...openAccess(index + 1),
+        entryAtUtc: `2030-06-10T12:${10 + index}:00Z`,
+      })),
     );
     renderPage();
 
+    // The API returns the oldest entry first. The screen starts by the latest.
     const vehicle = await screen.findByRole("link", {
-      name: "Ir para a saída de DEM1A01, Pessoa Fictícia 1, Retroescavadeira",
+      name: "Ir para a saída de DEM1A11, Pessoa Fictícia 11, Retroescavadeira",
     });
+    expect(screen.getAllByRole("link", { name: /^Ir para a saída/ })[0]).toBe(
+      vehicle,
+    );
     expect(vehicle).toHaveAttribute("href", "/acessos/abertos");
     expect(
       screen.getAllByRole("link", { name: /^Ir para a saída/ }),
     ).toHaveLength(8);
     expect(
-      screen.getByRole("link", { name: "Ver mais 3 veículos" }),
+      screen.getByRole("link", { name: "Ver todos os 11 veículos" }),
     ).toHaveAttribute("href", "/acessos/abertos");
+    expect(
+      screen.getByRole("heading", { name: "Veículos no campus (11)" }),
+    ).toBeVisible();
   });
 
   it("keeps the daily summary when the list of vehicles fails", async () => {

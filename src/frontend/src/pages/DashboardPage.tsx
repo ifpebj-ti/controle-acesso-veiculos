@@ -142,14 +142,7 @@ export function DashboardPage() {
       <FirstAccessGuide key={user.profileName} profile={user.profileName} />
 
       <div className={isGatehouse ? "mt-6 grid gap-6" : "mt-6"}>
-        {isGatehouse && (
-          <section aria-labelledby="campus-yard-title" className="min-w-0">
-            <h2 className="mb-3 text-2xl font-bold" id="campus-yard-title">
-              Veículos no campus
-            </h2>
-            <CampusYard now={now} />
-          </section>
-        )}
+        {isGatehouse && <CampusYard now={now} />}
         <section
           aria-labelledby="daily-summary-title"
           className={

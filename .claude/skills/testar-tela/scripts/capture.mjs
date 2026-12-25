@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { respond, sessionHeaders } from "./fixtures.mjs";
+import { respond, sessionHeaders, setOpenVehicles } from "./fixtures.mjs";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -21,9 +21,11 @@ const { positionals, values } = parseArgs({
     keys: { type: "string", default: "" },
     only: { type: "string", default: "" },
     profile: { type: "string", default: "Porteiro" },
+    vehicles: { type: "string", default: "3" },
   },
 });
 const [name, output] = positionals;
+setOpenVehicles(Number(values.vehicles));
 // Git Bash rewrites arguments that start with a slash, so routes come without it.
 const screens = (name ?? "").split(",").map((item) => {
   const [path, profile = values.profile] = item.split("@");
@@ -36,7 +38,7 @@ const screens = (name ?? "").split(",").map((item) => {
 let { profile, route } = screens[0];
 if (screens.some((screen) => !/^\/[\w/-]+$/.test(screen.route)) || !output) {
   console.error(
-    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500]",
+    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100]",
   );
   process.exit(2);
 }
@@ -329,24 +331,24 @@ async function main() {
     })`),
       );
       healthy &&= state.path === route && !state.overflow;
-      // The full-page capture resizes the page, which would restart animations.
+      // Resizing the page would restart animations.
       await send("Emulation.setEmulatedMedia", {
         features: [
           { name: "prefers-color-scheme", value: theme },
           { name: "prefers-reduced-motion", value: "reduce" },
         ],
       });
-      const image = await send("Page.captureScreenshot", {
-        format: "png",
-        captureBeyondViewport: true,
-        clip: {
-          x: 0,
-          y: 0,
-          width,
-          height: Math.min(state.height, 4000),
-          scale: 1,
-        },
+      await send("Emulation.setScrollbarsHidden", { hidden: true });
+      // A window as tall as the page keeps fixed bars at its edges.
+      await send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: Math.min(state.height, 4000),
+        deviceScaleFactor: 1,
+        mobile: width < 500,
       });
+      await wait(400);
+      const image = await send("Page.captureScreenshot", { format: "png" });
+      await send("Emulation.setScrollbarsHidden", { hidden: false });
       const file = join(folder, `${width}-${theme}.png`);
       writeFileSync(file, Buffer.from(image.data, "base64"));
       console.log(

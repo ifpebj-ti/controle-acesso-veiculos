@@ -8,12 +8,32 @@ import { useOpenAccessRecords } from "../hooks/useOpenAccessRecords";
 import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 
+/** Two rows on a computer. Phones show the first four, see yard.css. */
 const visibleVehicles = 8;
+const visibleOnPhones = 4;
 
 /** Vehicles inside the campus. Each one leads to its own exit. */
 export function CampusYard({ now }: { now: Date }) {
   const access = useOpenAccessRecords();
+  const total = access.status === "ready" ? access.records.length : 0;
 
+  return (
+    <section aria-labelledby="campus-yard-title" className="min-w-0">
+      <h2 className="mb-3 text-2xl font-bold" id="campus-yard-title">
+        Veículos no campus{total > 0 && ` (${total})`}
+      </h2>
+      <YardVehicles access={access} now={now} />
+    </section>
+  );
+}
+
+function YardVehicles({
+  access,
+  now,
+}: {
+  access: ReturnType<typeof useOpenAccessRecords>;
+  now: Date;
+}) {
   if (access.status === "loading") {
     return (
       <ContentState title="Carregando veículos no campus…" variant="loading" />
@@ -50,12 +70,15 @@ export function CampusYard({ now }: { now: Date }) {
     );
   }
 
-  const hidden = access.records.length - visibleVehicles;
+  // The latest entries come first, so a vehicle just registered is on screen.
+  const latest = [...access.records]
+    .sort((a, b) => Date.parse(b.entryAtUtc) - Date.parse(a.entryAtUtc))
+    .slice(0, visibleVehicles);
 
   return (
     <>
       <ul className="yard">
-        {access.records.slice(0, visibleVehicles).map((record) => {
+        {latest.map((record) => {
           const vehicle = getVehiclePresentation(record.vehicleType);
           return (
             <li key={record.id}>
@@ -85,13 +108,13 @@ export function CampusYard({ now }: { now: Date }) {
           );
         })}
       </ul>
-      {hidden > 0 && (
+      {access.records.length > visibleOnPhones && (
         <Link
-          className="mt-3 inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus"
+          className={`${access.records.length > visibleVehicles ? "" : "sm:hidden "}mt-3 inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus`}
           to="/acessos/abertos"
           viewTransition
         >
-          {hidden === 1 ? "Ver mais 1 veículo" : `Ver mais ${hidden} veículos`}
+          Ver todos os {access.records.length} veículos
         </Link>
       )}
     </>
