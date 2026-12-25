@@ -127,14 +127,8 @@ o contato seja digitado de novo, porque o texto unido não é e-mail nem telefon
 A versão anterior grava só `contato_responsavel`. Quando ele difere do canal principal
 (e-mail, senão telefone), é considerado o mais recente: a API ignora as colunas
 desatualizadas e lê o canal a partir dele. O próximo salvamento com os campos novos
-corrige as colunas. Se a versão anterior editou contatos com o schema novo, execute
-isto antes de um downgrade, para que a junção não use canais desatualizados:
-
-```sql
-UPDATE dbo.eventos_acesso
-SET email_responsavel = NULL, telefone_responsavel = NULL
-WHERE contato_responsavel IS DISTINCT FROM COALESCE(email_responsavel, telefone_responsavel);
-```
+corrige as colunas. O downgrade segue a mesma regra: junta os canais
+só quando o contato único ainda é igual ao e-mail e preserva um contato mais recente.
 
 ## Validação e integração
 

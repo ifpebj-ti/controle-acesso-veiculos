@@ -66,14 +66,6 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
             await db.Database.ExecuteSqlAsync(
                 $"UPDATE dbo.eventos_acesso SET contato_responsavel = {Rows[1].Contact} WHERE id = {ids[1]}", ct);
 
-            // Documented step before a downgrade, in docs/development/event-authorization-query.md.
-            await db.Database.ExecuteSqlRawAsync(
-                """
-                UPDATE dbo.eventos_acesso
-                SET email_responsavel = NULL, telefone_responsavel = NULL
-                WHERE contato_responsavel IS DISTINCT FROM COALESCE(email_responsavel, telefone_responsavel);
-                """, ct);
-
             await migrator.MigrateAsync(migrations[index - 1], ct);
             Assert.Equal("evento@example.test / +5581988887777", await ReadContactAsync(db, ids[0], ct));
             for (var row = 1; row < Rows.Length; row++)
