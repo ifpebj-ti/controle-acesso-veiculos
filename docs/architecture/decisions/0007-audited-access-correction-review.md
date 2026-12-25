@@ -58,8 +58,8 @@ Um retorno registrado durante a espera muda a base. A aprovação é recusada e 
 continua pendente até rejeição ou cancelamento. Pedido, decisão e retorno bloqueiam
 primeiro a viagem.
 
-Continua em aberto com o Transporte o que fazer quando a saída é menor que o último
-retorno. O backend apenas informa esse valor. O contrato está em
+Saída menor que o último retorno: José decidiu em 25/12/2026 que o sistema avisa e não
+bloqueia. A regra ainda será apresentada ao Transporte (#162). O contrato está em
 [correção de quilometragem](../../operations/mileage-correction-review.md).
 
 ## Estados e invariantes de domínio

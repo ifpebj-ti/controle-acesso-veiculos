@@ -78,12 +78,22 @@ Tudo fica em `/utilizacoes-institucionais`. As permissões são do servidor e a 
 - **Pedir:** em cada veículo em uso, na mensagem que confirma um retorno e nas viagens
   do histórico. A janela mostra os valores registrados e avisa que nada muda antes da
   aprovação de outra pessoa.
-- **Retorno recusado:** se o valor for menor que a saída, a tela oferece o pedido e põe
-  o valor digitado no motivo. A saída correta não é sugerida.
+- **Registrar retorno:** o campo já vem com a quilometragem de saída, para trocar só os
+  últimos dígitos. Se o valor continuar igual, a confirmação pergunta se o veículo não
+  rodou. Uma viagem de 0 km é aceita.
+- **Retorno menor que a saída:** a confirmação mostra o valor digitado e a saída
+  registrada. Ao confirmar, o retorno é registrado, o veículo e o motorista ficam livres
+  e a viagem mostra **Quilometragem em revisão**. A mensagem seguinte oferece o pedido
+  com os valores registrados e o motivo preenchido. A saída correta não é sugerida.
+- **Encontrar no dia seguinte:** Transporte e Administrador veem quantas viagens dos
+  últimos 12 meses estão em revisão e as abrem por **Ver viagens**. O histórico tem o
+  mesmo filtro. Histórico e relatórios não mostram distância para essas viagens.
 - **Acompanhar:** a viagem mostra que há correção em análise. Em **Correções de
   quilometragem**, a portaria vê os próprios pedidos e pode cancelá-los.
 - **Decidir:** Transporte e Administrador comparam o valor registrado com o proposto e
-  aprovam ou rejeitam com motivo. O próprio pedido só pode ser cancelado.
+  aprovam ou rejeitam com motivo. O próprio pedido só pode ser cancelado. Um retorno
+  registrado depois do pedido aparece como valor que não muda. O pedido da saída continua
+  válido se esse retorno não for menor que a saída proposta.
 - **Falha de rede:** **Tentar de novo** procura o pedido pela chave. Se não existir,
   envia a mesma chave e os mesmos valores. A chave não sobrevive ao recarregar a página;
   nesse caso, vale a regra de um pedido pendente por viagem.
@@ -95,13 +105,9 @@ mesma viagem, o aviso aparece só ao enviar.
 
 `GET /institutional-vehicles` inclui `lastReturnMileage`: a quilometragem do retorno
 mais recente entre as viagens concluídas, ou nulo. Uma saída com valor menor continua
-aceita. A tela mostra esse valor e avisa, sem bloquear. O tratamento desse caso ainda depende do Transporte.
-
-## Limite conhecido
-
-Se a saída foi digitada acima do valor real, o retorno verdadeiro pode ser menor que
-ela e é recusado. A viagem só fecha depois da aprovação. Sem revisor disponível, ela
-permanece aberta e o veículo e o motorista continuam em viagem.
+aceita. A tela mostra esse valor e avisa, sem bloquear.
+José decidiu em 25/12/2026 manter só o aviso. A regra ainda será apresentada ao
+Transporte (#162).
 
 ## Dados e implantação
 
