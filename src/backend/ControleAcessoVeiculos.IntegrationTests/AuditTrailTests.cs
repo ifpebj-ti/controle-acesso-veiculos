@@ -148,19 +148,20 @@ public sealed class AuditTrailTests(ApiFactory factory)
         await AuthenticateClientAsync(transportationClient, transportation.Email);
         var now = DateTime.UtcNow.AddMinutes(-5);
 
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(RegistroAcesso), 101, administrator.Id));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(SolicitacaoCorrecaoAcesso), 102, administrator.Id));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), 103, administrator.Id,
+        // The database is shared by the suite, so these ids must stay out of reach of real records.
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(RegistroAcesso), 900_000_101, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(SolicitacaoCorrecaoAcesso), 900_000_102, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), 900_000_103, administrator.Id,
             dadosNovos: """{"source":"institutional-driver-authorization"}"""));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Pessoa), 104, administrator.Id,
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Pessoa), 900_000_104, administrator.Id,
             dadosNovos: """{"source":"campus-driver-registry"}"""));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Usuario), 105, administrator.Id,
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Usuario), 900_000_105, administrator.Id,
             dadosNovos: """{"authenticationMethod":"Local"}"""));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(Usuario), 106, administrator.Id));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), 107, administrator.Id));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Consulta, "AdministrativeReport", 108, administrator.Id));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, "AuditEventOutsideCatalog", 109, administrator.Id));
-        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(RegistroAcesso), 110, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(Usuario), 900_000_106, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), 900_000_107, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Consulta, "AdministrativeReport", 900_000_108, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, "AuditEventOutsideCatalog", 900_000_109, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(RegistroAcesso), 900_000_110, administrator.Id));
 
         var from = Uri.EscapeDataString(now.AddSeconds(-1).ToString("O"));
         var to = Uri.EscapeDataString(now.AddSeconds(1).ToString("O"));
@@ -169,7 +170,7 @@ public sealed class AuditTrailTests(ApiFactory factory)
         var adminPage = await ReadPageAsync(administratorClient, $"{filters}&page=1&pageSize=2");
         Assert.Equal(10, adminPage.GetProperty("totalCount").GetInt32());
         Assert.Equal(5, adminPage.GetProperty("totalPages").GetInt32());
-        Assert.Equal([110, 109], RecordIds(adminPage));
+        Assert.Equal([900_000_110, 900_000_109], RecordIds(adminPage));
 
         var first = await ReadPageAsync(transportationClient, $"{filters}&page=1&pageSize=2");
         var second = await ReadPageAsync(transportationClient, $"{filters}&page=2&pageSize=2");
@@ -180,17 +181,17 @@ public sealed class AuditTrailTests(ApiFactory factory)
             Assert.Equal(2, page.GetProperty("totalPages").GetInt32());
         }
 
-        Assert.Equal([104, 103], RecordIds(first));
-        Assert.Equal([102, 101], RecordIds(second));
+        Assert.Equal([900_000_104, 900_000_103], RecordIds(first));
+        Assert.Equal([900_000_102, 900_000_101], RecordIds(second));
         Assert.Empty(RecordIds(third));
-        var administrative = await ReadPageAsync(administratorClient, $"{filters}&entity=usuario&action=Alteracao&recordId=105");
-        Assert.Equal([105], RecordIds(administrative));
-        var restricted = await ReadPageAsync(transportationClient, $"{filters}&entity=usuario&action=Alteracao&recordId=105");
+        var administrative = await ReadPageAsync(administratorClient, $"{filters}&entity=usuario&action=Alteracao&recordId=900000105");
+        Assert.Equal([900_000_105], RecordIds(administrative));
+        var restricted = await ReadPageAsync(transportationClient, $"{filters}&entity=usuario&action=Alteracao&recordId=900000105");
         Assert.Empty(RecordIds(restricted));
         Assert.Equal(0, restricted.GetProperty("totalCount").GetInt32());
         Assert.Equal(0, restricted.GetProperty("totalPages").GetInt32());
         var registeredPeople = await ReadPageAsync(transportationClient, $"{filters}&entity=Pessoa&action=Alteracao");
-        Assert.Equal([104], RecordIds(registeredPeople));
+        Assert.Equal([900_000_104], RecordIds(registeredPeople));
     }
 
     [Fact]
