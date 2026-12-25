@@ -18,7 +18,7 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("dbo")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1058,6 +1058,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                     b.HasIndex("DataHoraSaida")
                         .HasDatabaseName("ix_usos_institucionais_saida");
+
+                    b.HasIndex("MotoristaId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_usos_institucionais_motorista_aberto")
+                        .HasFilter("status IN ('EmUso', 'PendenteRetorno')");
 
                     b.HasIndex("RegistroAcessoId")
                         .IsUnique()

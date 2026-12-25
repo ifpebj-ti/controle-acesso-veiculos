@@ -99,6 +99,11 @@ public class UsoVeiculoInstitucionalConfiguration :
             .HasFilter("status IN ('EmUso', 'PendenteRetorno')")
             .HasDatabaseName("ux_usos_institucionais_veiculo_aberto");
 
+        builder.HasIndex(uso => uso.MotoristaId)
+            .IsUnique()
+            .HasFilter("status IN ('EmUso', 'PendenteRetorno')")
+            .HasDatabaseName("ux_usos_institucionais_motorista_aberto");
+
         builder.HasIndex(uso => new { uso.MotoristaId, uso.DataHoraSaida })
             .HasDatabaseName("ix_usos_institucionais_motorista_saida");
 

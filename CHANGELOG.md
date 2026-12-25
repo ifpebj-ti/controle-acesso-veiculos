@@ -22,6 +22,13 @@ from its first published release.
 
 ### Fixed
 
+- Refuse a general entry while the vehicle is on a fleet trip and a fleet
+  departure while it has an open access, including concurrent requests. Paper
+  imports report `paper_fleet_usage_overlap` when the observed stay contradicts
+  a trip (Refs #1075).
+- Refuse a fleet departure while the driver has another open trip, with a
+  message on the driver field and a partial unique index. The migration stops
+  without changing records when duplicates exist (Refs #1072).
 - Keep the mobile overview, native date controls and event action usable on narrow screens while preserving existing form behavior (Refs #762).
 
 ### Operations

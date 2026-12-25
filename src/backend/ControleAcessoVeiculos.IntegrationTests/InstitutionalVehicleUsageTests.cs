@@ -15,6 +15,11 @@ namespace ControleAcessoVeiculos.IntegrationTests;
 [Collection(IntegrationTestCollection.Name)]
 public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
 {
+    private const string VehicleConflictMessage =
+        "O veículo já possui um uso institucional aberto.";
+    private const string DriverConflictMessage =
+        "O motorista já está em uma viagem aberta. Registre o retorno antes de uma nova saída.";
+
     [Fact]
     public async Task OperationalUserCanRegisterListAndReturnInstitutionalVehicle()
     {
@@ -331,6 +336,152 @@ public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task DriverWithOpenUsageCanDepartAgainOnlyAfterReturn()
+    {
+        const string password = "Test-only-password-123!";
+        var (userId, email) = await CreateUserAsync(ProfileNames.Doorman, password);
+        var first = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        var second = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+
+        var departureResponse = await PostDepartureAsync(client, first.VehicleId, first.DriverId);
+        Assert.Equal(HttpStatusCode.Created, departureResponse.StatusCode);
+        var departure = await departureResponse.Content
+            .ReadFromJsonAsync<InstitutionalUsageResponse>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(departure);
+
+        var refused = await PostDepartureAsync(client, second.VehicleId, first.DriverId);
+        await AssertConflictAsync(refused, "driverId", DriverConflictMessage);
+        var refusedBody = await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(first.DriverName, refusedBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.Plate, refusedBody, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, await CountUsagesByDriverAsync(first.DriverId));
+
+        var returnResponse = await client.PostAsJsonAsync($"/institutional-vehicle-usages/{departure.Id}/returns", new { returnMileage = 1010 }, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, returnResponse.StatusCode);
+
+        var allowed = await PostDepartureAsync(client, second.VehicleId, first.DriverId);
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        Assert.Equal(2, await CountUsagesByDriverAsync(first.DriverId));
+    }
+
+    [Fact]
+    public async Task DriverWithPendingReturnCannotDepartAgain()
+    {
+        const string password = "Test-only-password-123!";
+        var (userId, email) = await CreateUserAsync(ProfileNames.Doorman, password);
+        var first = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        var second = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var pending = NewUsage(first.VehicleId, first.DriverId, userId);
+            pending.MarcarRetornoPendente(userId);
+            dbContext.UsosVeiculosInstitucionais.Add(pending);
+            await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+
+        var refused = await PostDepartureAsync(client, second.VehicleId, first.DriverId);
+
+        await AssertConflictAsync(refused, "driverId", DriverConflictMessage);
+        Assert.Equal(1, await CountUsagesByDriverAsync(first.DriverId));
+    }
+
+    [Fact]
+    public async Task VehicleConflictKeepsItsMessageAndTakesPrecedenceOverDriverConflict()
+    {
+        const string password = "Test-only-password-123!";
+        var (userId, email) = await CreateUserAsync(ProfileNames.SecurityGuard, password);
+        var first = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        var second = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        var idle = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (await PostDepartureAsync(client, first.VehicleId, first.DriverId)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (await PostDepartureAsync(client, second.VehicleId, second.DriverId)).StatusCode);
+
+        var vehicleOnly = await PostDepartureAsync(client, first.VehicleId, idle.DriverId);
+        var bothInSameUsage = await PostDepartureAsync(client, first.VehicleId, first.DriverId);
+        var bothInDifferentUsages = await PostDepartureAsync(client, first.VehicleId, second.DriverId);
+
+        await AssertConflictAsync(vehicleOnly, "vehicle", VehicleConflictMessage);
+        await AssertConflictAsync(bothInSameUsage, "vehicle", VehicleConflictMessage);
+        await AssertConflictAsync(bothInDifferentUsages, "vehicle", VehicleConflictMessage);
+    }
+
+    [Fact]
+    public async Task ConcurrentDeparturesOfSameDriverCreateOnlyOneUsage()
+    {
+        const string password = "Test-only-password-123!";
+        var (userId, email) = await CreateUserAsync(ProfileNames.Doorman, password);
+        var first = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        var second = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+
+        var departures = await Task.WhenAll(
+            PostDepartureAsync(client, first.VehicleId, first.DriverId),
+            PostDepartureAsync(client, second.VehicleId, first.DriverId));
+
+        Assert.Single(departures, response => response.StatusCode == HttpStatusCode.Created);
+        var refused = Assert.Single(departures, response => response.StatusCode != HttpStatusCode.Created);
+        await AssertConflictAsync(refused, "driverId", DriverConflictMessage);
+        Assert.Equal(1, await CountUsagesByDriverAsync(first.DriverId));
+    }
+
+    // The competing departure stays uncommitted until the request waits on the unique
+    // index, so the request always passes the initial check and depends on the database.
+    // pg_locks is read live; pg_stat_activity is cached for the whole transaction.
+    [Theory]
+    [InlineData(false, "driverId", DriverConflictMessage)]
+    [InlineData(true, "vehicle", VehicleConflictMessage)]
+    public async Task DatabaseIndexRefusesDepartureThatPassedTheInitialCheck(
+        bool sameVehicle,
+        string expectedKey,
+        string expectedMessage)
+    {
+        const string password = "Test-only-password-123!";
+        var ct = TestContext.Current.CancellationToken;
+        var (userId, email) = await CreateUserAsync(ProfileNames.Doorman, password);
+        var first = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        var second = await CreateCatalogAsync(userId, institutionalVehicle: true);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
+        dbContext.UsosVeiculosInstitucionais.Add(NewUsage(first.VehicleId, first.DriverId, userId));
+        await dbContext.SaveChangesAsync(ct);
+
+        var request = PostDepartureAsync(
+            client,
+            sameVehicle ? first.VehicleId : second.VehicleId,
+            first.DriverId);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!await dbContext.Database
+            .SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))) AS \"Value\"")
+            .SingleAsync(timeout.Token))
+        {
+            Assert.False(request.IsCompleted, "The request must wait for the competing departure.");
+            await Task.Delay(20, timeout.Token);
+        }
+
+        await transaction.CommitAsync(ct);
+
+        await AssertConflictAsync(await request, expectedKey, expectedMessage);
+        Assert.Equal(1, await CountUsagesByDriverAsync(first.DriverId));
+    }
+
+    [Fact]
     public async Task AuditFailureRollsBackInstitutionalDepartureAndReturn()
     {
         const string password = "Test-only-password-123!";
@@ -386,6 +537,42 @@ public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
             await dbContext.Auditorias.CountAsync(item =>
                 item.Entidade == nameof(UsoVeiculoInstitucional) &&
                 item.RegistroId == existing.Id, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    private static Task<HttpResponseMessage> PostDepartureAsync(
+        HttpClient client,
+        int vehicleId,
+        int driverId) =>
+        client.PostAsJsonAsync(
+            "/institutional-vehicle-usages/departures",
+            new { vehicleId, driverId, departureMileage = 1000, itinerary = "Campus - Destino fictício" },
+            TestContext.Current.CancellationToken);
+
+    private static UsoVeiculoInstitucional NewUsage(int vehicleId, int driverId, int actorUserId) =>
+        new(vehicleId, driverId, DateTime.UtcNow, 1000, "Campus - Destino fictício", actorUserId);
+
+    private static async Task AssertConflictAsync(
+        HttpResponseMessage response,
+        string expectedKey,
+        string expectedMessage)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.Content
+            .ReadFromJsonAsync<ConflictResponse>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(body);
+        Assert.Equal("Não foi possível registrar a saída institucional.", body.Message);
+        var error = Assert.Single(body.Errors);
+        Assert.Equal(expectedKey, error.Key);
+        Assert.Equal(expectedMessage, Assert.Single(error.Value));
+    }
+
+    private async Task<int> CountUsagesByDriverAsync(int driverId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        return await dbContext.UsosVeiculosInstitucionais.CountAsync(
+            item => item.MotoristaId == driverId,
+            TestContext.Current.CancellationToken);
     }
 
     private async Task<(int UserId, string Email)> CreateUserAsync(
@@ -531,6 +718,10 @@ public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
         using var document = JsonDocument.Parse(json);
         Assert.Equal(expectedStatus, document.RootElement.GetProperty("status").GetString());
     }
+
+    private sealed record ConflictResponse(
+        string Message,
+        Dictionary<string, string[]> Errors);
 
     private sealed record LoginResponse(string AccessToken, DateTime ExpiresAtUtc);
 

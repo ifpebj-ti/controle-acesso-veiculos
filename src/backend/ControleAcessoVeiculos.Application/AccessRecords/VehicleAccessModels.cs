@@ -216,6 +216,7 @@ public enum VehicleAccessStoreRegistrationStatus
     Success,
     Conflict,
     CandidateUnavailable,
+    VehicleInFleetUsage,
     EventNotFound,
     EventInactive,
     EventOutsideWindow,
