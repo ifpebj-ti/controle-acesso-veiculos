@@ -10,7 +10,7 @@
 
 **Data de referência:** 3 de novembro de 2026
 
-**Rastreabilidade:** Issues #550, #537, #540 e #26, #67, #69, #71, #73, #76, #78, #90, #102, #104, #106, #190, #191, #196, #210, #213, #214, #218, #220, #227, #251, #258, #355, #441, #448 e #469
+**Rastreabilidade:** Issues #550, #537, #540 e #26, #67, #69, #71, #73, #76, #78, #90, #102, #104, #106, #190, #191, #196, #210, #213, #214, #218, #220, #227, #251, #258, #355, #441, #448, #469 e #1032
 
 ## Objetivo e limites
 
@@ -141,11 +141,12 @@ flowchart LR
 | B2        | Código executado no navegador para API    | Sessão renovável integrada: access token somente em memória, refresh token opaco em cookie `HttpOnly`, rotação, revogação, CSRF, repetição limitada e coordenação entre abas; lista explícita de hosts deve acompanhar o hostname publicado — #519 |
 | B3        | API para PostgreSQL                       | Implementado localmente                                                                                                                                                                                                                            |
 | B4        | Aplicação para logs e auditoria           | Logging HTTP estruturado e correlacionado; auditoria transacional implementada na autenticação, ciclo de contas, fluxos geral, correção descritiva, institucional e catálogos, incluindo eventos; consulta da trilha restrita a Administrador      |
-| B5        | Banco para backup                         | Dump e restauração isolada implementados localmente; configuração reproduzível do Object Storage privado, Vault, instance principal, IAM, retenção e alerta preparada, mas ainda não aplicada nem exercitada na OCI — #311                         |
+| B5        | Banco para backup                         | Dump e restauração isolada na CI; na homologação, bucket privado, Vault, instance principal, IAM, retenção e alerta aplicados e exercitados com dados fictícios. Produção institucional ainda não existe — #311 e #312                         |
 | B6        | Repositório para runner e registry        | CI valida Pull Requests e `main` sem publicação; uma tag de release revisada reconstrói, analisa e publica imagens no GHCR e registra proveniência e SBOM por digest no GitHub Artifact Attestations com permissão mínima                          |
 | B7        | Registry para infraestrutura OCI          | Deploy manual e versionado da release `v0.4.0` implementado na homologação; promoção automática e política de admissão permanecem fora do escopo                                                                                                   |
 | B8        | API para collector OTLP                   | Exportação opt-in implementada; endpoint e infraestrutura externa pendentes                                                                                                                                                                        |
 | B9        | Navegador/API para Google OIDC            | Code Flow com PKCE, `state`, `nonce`, callback fixo, e-mail verificado e vínculo por `sub`; credenciais Google e homologação do fluxo ainda pendentes — #448                                                                                       |
+| B10       | Leitor local de placas para o formulário  | Contrato experimental com dublês; nenhum leitor e nenhuma tela estão ligados a ele — #1032, detalhes no fim do documento                                                                                                                           |
 
 Todo dado vindo do navegador atravessa uma fronteira não confiável. Validação no
 frontend melhora usabilidade, mas não é controle de segurança suficiente.
@@ -168,7 +169,7 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 | TM-12 | Denial of service                  | Falha de rede, API ou PostgreSQL interrompe a portaria                                                             |   3 |   3 |     9 | Readiness, smoke test integrado, telemetria OTLP, monitoramento, backup e contingência reconciliável — #25, #30, #92 e #102                                                                                                                                                                                               | Inicialização integrada verificada e sinais exportáveis configurados; collector, alertas, reconciliação e validação institucional estão pendentes                                                            |
 | TM-13 | Elevation of privilege             | Usuário comum executa operação administrativa, corrige registro ou acessa histórico indevido                       |   3 |   3 |     9 | Políticas explícitas, deny-by-default, ciclo de contas, correção, consultas históricas, auditoria e leitura/gestão de catálogos separadas e testes por perfil — #29, #55, #57, #59, #63, #65, #73, #78 e #83                                                                                                              | Catálogo de eventos mantém leitura aos quatro perfis e gestão somente ao Administrador conforme a API; matriz institucional final pendente                                                                   |
 | TM-14 | Elevation of privilege             | Container executado como root amplia impacto de exploração                                                         |   2 |   3 |     6 | Usuário não privilegiado, filesystem e capabilities restritos — #25                                                                                                                                                                                                                                                       | Planejado                                                                                                                                                                                                    |
-| TM-15 | Information disclosure             | Backup desprotegido expõe dados e histórico                                                                        |   2 |   3 |     6 | Manifesto SHA-256 local; configuração reproduzível para OCI Object Storage privado, Vault, instance principal, MFA, separação IAM, retenção e alerta — #30, #67, #308 e #311                                                                                                                                              | Integridade acidental e restauração mitigadas localmente; aplicação na tenancy, exercício e comprovação da proteção em produção permanecem pendentes                                                         |
+| TM-15 | Information disclosure             | Backup desprotegido expõe dados e histórico                                                                        |   2 |   3 |     6 | Manifesto SHA-256 local; configuração reproduzível para OCI Object Storage privado, Vault, instance principal, MFA, separação IAM, retenção e alerta — #30, #67, #308 e #311                                                                                                                                              | Mitigado na homologação acadêmica; descarte real no bucket (#1017), exercício com a portaria e proteção em produção institucional permanecem pendentes                                                         |
 | TM-16 | Information disclosure             | Retenção indefinida mantém dados pessoais sem finalidade                                                           |   2 |   3 |     6 | Cinco anos para registros operacionais e papel, 90 dias para logs e 35 dias para backups; descarte rastreável — #30                                                                                                                                                                                                       | Prazo operacional aprovado; revisão arquivística e implementação do expurgo seguro pendentes                                                                                                                 |
 | TM-17 | Tampering                          | Migration causa perda ou transformação sem semântica confiável                                                     |   2 |   3 |     6 | Revisão, backup com restauração verificada, upgrade/downgrade e falha explícita — #23, #30 e #67                                                                                                                                                                                                                          | Backup/restauração local e testes de migration implementados; processo de produção pendente                                                                                                                  |
 | TM-18 | Repudiation                        | Falha na auditoria permite operação sem trilha                                                                     |   2 |   3 |     6 | Atomicidade, falha fechada, ator humano ou origem de sistema explícita, alerta e monitoramento — #31, #51, #53, #55, #57, #65, #71, #73 e #76                                                                                                                                                                             | Mitigado nos fluxos geral, correção descritiva, institucional, catálogos, autenticação e ciclo de contas; alerta e demais operações pendentes                                                                |
@@ -310,7 +311,8 @@ execução. A inspeção permanece negada até a recriação desse contêiner ap
 Para o backup externo (#311), o descarte após a retenção é atribuído ao serviço
 regional de Object Storage, com permissões de inspeção e exclusão restritas ao
 bucket de backup. A VM publicadora e o grupo de recuperação seguem separados do
-descarte. A aplicação dessas políticas e o ciclo precisam ser validados na OCI.
+descarte. As políticas estão aplicadas na homologação; o primeiro descarte real no
+bucket será observado a partir de 18/01/2027 (#1017).
 
 ## Responsabilidades
 
@@ -345,11 +347,12 @@ Revisar esta modelagem quando ocorrer:
 - necessidade e finalidade de documento pessoal;
 - revisão arquivística da retenção e implementação do descarte seguro;
 - infraestrutura real da portaria;
-- comprovação do RPO de uma hora e RTO de quatro horas;
+- comprovação do RPO de uma hora e do RTO de quatro horas em operação real, além
+  da restauração isolada já medida na homologação (#312);
 - substituto do responsável pelo processo e referência de proteção de dados;
 - renovação automática do certificado público e definição do domínio institucional definitivo;
 - calibração do WAF, logs operacionais, rollback e piloto acompanhado;
-- backup externo e exercício de recuperação na OCI.
+- descarte real no backup externo (#1017) e exercício de contingência com a portaria.
 
 ### Evidências e limites desta revisão — Issue #540
 
@@ -597,3 +600,25 @@ Risco residual: as métricas OTLP excederam a franquia (`PAYLOAD_THROTTLED`)
 com exportação a cada 60 s. O intervalo passou a 300 s no override. Há um
 único destinatário humano para os alertas, e a tenancy tem um único titular
 (ver #311). Produção exige destinatários institucionais e revisão de retenção.
+
+## Leitor local de placas — contrato experimental #1032
+
+O módulo [`plateSuggestion.ts`](../../src/frontend/src/features/access-records/model/plateSuggestion.ts)
+define a fronteira B10, entre um futuro leitor de placas e o formulário de
+entrada. Hoje nenhuma tela usa o módulo e não existe adaptador de leitor. A
+tabela separa o que o contrato atual faz do que a integração ainda precisa
+cumprir. Os testes usam dublês de leitor e cobrem resposta atrasada, leitura
+inválida, erro, tempo limite e descarte de dados extras.
+
+| Regra da fronteira                  | No contrato atual                                                                                                 | Exigido antes de ligar um leitor                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| A sugestão nunca autoriza           | O módulo devolve um texto de placa com formato válido e não grava nem consulta a API                              | A gravação usa o endpoint atual, com autorização e regras no servidor. A sugestão não abre cancela nem identifica o condutor          |
+| Uma pessoa confirma                 | O módulo não escreve no formulário. Resposta atrasada não troca o texto digitado nem chega à visita seguinte      | A tela pede aceite explícito e invalida a tentativa em edição, limpeza, troca de sessão e saída da tela                               |
+| Falha volta ao preenchimento manual | Leitura inválida vira abstenção. Erro do leitor e tempo limite viram resultados próprios, sem exceção para a tela | O campo manual continua disponível durante a leitura e depois de qualquer falha                                                       |
+| A imagem não sai da máquina         | O contrato não tem campo de imagem e descarta dados extras do adaptador. O módulo não emite telemetria            | O adaptador processa o quadro no próprio computador, sem envio a terceiros, e mantém quadros e placas fora de logs, métricas e traces |
+
+O leitor é uma origem não confiável. Uma placa trocada ou exibida de propósito
+à câmera pode gerar uma leitura com formato válido, e a conferência visual por
+quem opera a portaria continua necessária. Reveja esta seção quando houver
+adaptador, câmera ou tela, porque o processamento local ainda não foi testado
+com um leitor real.

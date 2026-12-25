@@ -132,6 +132,48 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         Assert.Contains("paper_access_overlap", await conflict.Content.ReadAsStringAsync(Ct));
     }
+    // Minutes before now. The paper line is always observed from 120 to 90 minutes ago.
+    [Theory]
+    [InlineData(null, 130, false)]
+    [InlineData(null, 120, false)]
+    [InlineData(null, 110, true)]
+    [InlineData(null, 60, true)]
+    [InlineData(130, 60, false)]
+    [InlineData(null, null, true)]
+    public async Task PaperOverlapUsesRegularizationOnlyWhenExitWasNotObserved(
+        int? exitMinutesAgo, int? regularizedMinutesAgo, bool overlaps)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.Administrator);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        var actor = await LoginAsync(client, ProfileNames.Doorman);
+        var request = Request(incident.IncidentId, true);
+        var paperEntry = DateTimeOffset.Parse(request.ObservedEntryAt).UtcDateTime;
+        DateTime At(int minutesAgo) => paperEntry.AddMinutes(120 - minutesAgo);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var category = await db.CategoriasAcesso.FirstOrDefaultAsync(x => x.Nome == "Visitante", Ct);
+            if (category is null) { category = new CategoriaAcesso("Visitante"); db.CategoriasAcesso.Add(category); }
+            var person = new Pessoa("Condutor fictício " + Guid.NewGuid().ToString("N"));
+            var vehicle = new Veiculo(request.Entry.Plate!, "Automóvel", null, false);
+            db.AddRange(person, vehicle);
+            await db.SaveChangesAsync(Ct);
+            var access = new RegistroAcesso(vehicle.Id, person.Id, category.Id, At(160), "Visita fictícia", actor);
+            if (regularizedMinutesAgo is int regularized)
+                access.RegistrarEncerramentoExcepcional(MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+                    "Regularização fictícia.", exitMinutesAgo is int exit ? At(exit) : null, At(regularized), actor);
+            db.RegistrosAcesso.Add(access);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", request, Ct);
+
+        Assert.Equal(overlaps ? HttpStatusCode.Conflict : HttpStatusCode.OK, response.StatusCode);
+        if (overlaps)
+            Assert.Contains("paper_access_overlap", await response.Content.ReadAsStringAsync(Ct));
+    }
     [Fact]
     public async Task QueueIsPaginatedAndOperatorScoped()
     {

@@ -3,13 +3,12 @@ import tempfile
 import types
 import unittest
 from collections import Counter
+from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
-try:
-  import PIL  # noqa: F401
-except ModuleNotFoundError as error:
-  raise unittest.SkipTest("Pillow is required to draw plates.") from error
+if find_spec("PIL") is None:
+  raise unittest.SkipTest("Pillow is required to draw plates.")
 
 import generate_plates
 import run_ocr
