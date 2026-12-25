@@ -102,11 +102,21 @@ export function respond(method, url, profileName) {
           plate,
           driverName,
           vehicleType: "Automóvel",
-          source: "CampusRegistration",
-          affiliation,
-          previousObjective: null,
           hasOpenAccess: false,
-          expiresAtUtc: null,
+          // The last person came earlier today, so the entry offers a return.
+          ...(personId === 24
+            ? {
+                source: "SameDayVisit",
+                affiliation: null,
+                previousObjective: "Serviço ou manutenção",
+                expiresAtUtc: minutes(120),
+              }
+            : {
+                source: "CampusRegistration",
+                affiliation,
+                previousObjective: null,
+                expiresAtUtc: null,
+              }),
         }));
     },
     "GET /access-records/open": openAccesses,
