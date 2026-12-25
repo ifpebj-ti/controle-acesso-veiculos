@@ -70,6 +70,108 @@ const pageOf = (items) => ({
   items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1,
 });
 
+const actor = { userId: 1, name: "Pessoa Fictícia da Portaria", profile: "Porteiro" };
+const events = () =>
+  ["Semana fictícia de ciência", "Encontro fictício de egressos"].map((name, index) => ({
+    id: index + 1,
+    name,
+    responsible: "Responsável Fictício",
+    responsibleContact: "contato@example.test",
+    startsAtUtc: minutes(index ? 4_000 : -60),
+    endsAtUtc: minutes(index ? 4_300 : 300),
+    area: "Auditório",
+    overnightAllowed: false,
+    parkingLocation: "Interno",
+    notes: null,
+    active: true,
+    createdById: 1,
+    createdAtUtc: minutes(-9_000),
+    updatedById: null,
+    updatedAtUtc: null,
+    vehicleRules: [
+      { id: index + 1, vehicleType: "Ônibus", quantity: 3, plate: null, consumedQuantity: 1, remainingQuantity: 2 },
+    ],
+  }));
+const campusDrivers = () =>
+  people.slice(0, 2).map(([plate, name, affiliation, personId, vehicleId]) => ({
+    personId,
+    vehicleId,
+    name,
+    affiliation,
+    plate,
+    vehicleType: "Automóvel",
+    active: true,
+    verifiedAtUtc: minutes(-20_000),
+  }));
+const accounts = () =>
+  ["Administrador", "Porteiro", "SetorTransporte"].map((profileName, index) => ({
+    active: index !== 1,
+    authenticationMethod: index ? "Google" : "Local",
+    externalIdentityLinked: index === 2,
+    createdAtUtc: minutes(-50_000),
+    email: `conta${index + 1}@example.test`,
+    id: index + 1,
+    lockedUntilUtc: null,
+    name: `Conta Fictícia ${index + 1}`,
+    profileName,
+    requiresPasswordChange: false,
+    temporaryCredentialExpiresAtUtc: null,
+    updatedAtUtc: null,
+  }));
+const audits = () =>
+  ["Login", "Alteracao", "Exclusao"].map((action, index) => ({
+    action,
+    actorType: "Human",
+    actorUserId: 1,
+    details: null,
+    entity: ["Usuario", "Veiculo", "AutorizacaoEvento"][index],
+    id: index + 1,
+    newState: index === 1 ? { cor: "Branco" } : null,
+    occurredAtUtc: minutes(-30 * (index + 1)),
+    previousState: index === 1 ? { cor: "Prata" } : null,
+    recordId: index + 10,
+  }));
+const reportOf = (items) => ({
+  ...pageOf(items),
+  from: day(-6),
+  to: day(),
+  timeZoneId: "America/Recife",
+});
+const movements = () =>
+  openAccesses().map((access, index) => ({
+    id: access.id,
+    entryAtUtc: access.entryAtUtc,
+    exitAtUtc: index ? minutes(-5) : null,
+    driverName: access.driverName,
+    vehicleType: access.vehicleType,
+    plate: access.plate,
+    vehicleIdentification: null,
+    categoryName: access.categoryName,
+    objective: access.objective,
+    status: index ? "Encerrado" : "Aberto",
+    closureType: null,
+    eventName: null,
+    entryRecordedBy: actor,
+    exitRecordedBy: index ? actor : null,
+  }));
+const fleetReport = () => [
+  {
+    id: 1,
+    plate: "OFI1A11",
+    vehicleIdentification: "Frota 1",
+    driverName: "Motorista Fictício Um",
+    departureAtUtc: minutes(-150),
+    departureMileage: 12_300,
+    returnAtUtc: minutes(-20),
+    returnMileage: 12_410,
+    distance: 110,
+    itinerary: "Belo Jardim a Caruaru, visita técnica fictícia",
+    status: "Concluido",
+    departureRecordedBy: actor,
+    returnRecordedBy: actor,
+  },
+];
+
 export const sessionHeaders = () => ({
   "X-Session-Inactivity-Expires-At": minutes(14),
   "X-Session-Absolute-Expires-At": minutes(300),
@@ -83,8 +185,9 @@ export function respond(method, url, profileName) {
     user: {
       email: "pessoa@example.test",
       id: 1,
-      profileName,
-      requiresPasswordChange: false,
+      // "PrimeiroAcesso" is a gatekeeper who still has to replace the password.
+      profileName: profileName === "PrimeiroAcesso" ? "Porteiro" : profileName,
+      requiresPasswordChange: profileName === "PrimeiroAcesso",
     },
   });
   const routes = {
@@ -126,6 +229,32 @@ export function respond(method, url, profileName) {
     "GET /institutional-vehicles": vehicles,
     "GET /institutional-vehicle-usages/open": () => [usage(false)],
     "GET /institutional-vehicle-usages/history": () => pageOf([usage(true)]),
+    "GET /event-authorizations": () => pageOf(events()),
+    "GET /campus-drivers": () => ({
+      items: campusDrivers(), page: 1, pageSize: 20, totalCount: 2,
+    }),
+    "GET /users": () => pageOf(accounts()),
+    "GET /audits": () => pageOf(audits()),
+    "GET /reports/vehicle-movements": () => reportOf(movements()),
+    "GET /reports/institutional-fleet": () => reportOf(fleetReport()),
+    "GET /paper-reconciliation/imports": () => ({
+      items: ["Pendente", "Conferida"].map((reviewStatus, index) => ({
+        accessRecordId: index + 1,
+        lineNumber: index + 1,
+        paperAuthorReference: "Plantão fictício",
+        observedEntryAtUtc: minutes(-600),
+        observedExitAtUtc: index ? minutes(-500) : null,
+        importedAtUtc: minutes(-400),
+        justification: "Queda de energia fictícia",
+        reviewStatus,
+        reviewedAtUtc: index ? minutes(-300) : null,
+        reviewReason: index ? "Confere com a folha" : null,
+        plate: people[index][0],
+        driverName: people[index][1],
+      })),
+      page: 1, pageSize: 25, totalCount: 2,
+    }),
+    "GET /access-correction-requests": () => pageOf([]),
     "GET /operations/daily-summary": () => ({
       localDate: day(),
       timeZoneId: "America/Recife",
