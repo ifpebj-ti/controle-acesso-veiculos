@@ -57,6 +57,14 @@ public sealed record VehicleMovementReportItem(
     ReportActor EntryRecordedBy,
     ReportActor? ExitRecordedBy);
 
+/// <summary>
+/// Linha da exportação. O documento mascarado existe só aqui e não integra a
+/// resposta JSON da consulta.
+/// </summary>
+public sealed record VehicleMovementExportItem(
+    VehicleMovementReportItem Movement,
+    MaskedDocument? DriverDocument);
+
 public sealed record InstitutionalFleetReportItem(
     int Id,
     string? Plate,

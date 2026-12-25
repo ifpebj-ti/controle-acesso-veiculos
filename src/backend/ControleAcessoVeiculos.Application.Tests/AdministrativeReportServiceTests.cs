@@ -328,6 +328,17 @@ public sealed class AdministrativeReportServiceTests
                 criteria.From, criteria.To, timeZoneId));
         }
 
+        public async Task<PagedAdministrativeReport<VehicleMovementExportItem>>
+            LoadVehicleMovementExportAsync(
+                AdministrativeReportCriteria criteria,
+                string timeZoneId,
+                CancellationToken cancellationToken)
+        {
+            await SearchVehicleMovementsAsync(criteria, timeZoneId, cancellationToken);
+            return new([], criteria.Page, criteria.PageSize, TotalCount, 0,
+                criteria.From, criteria.To, timeZoneId);
+        }
+
         public Task<PagedAdministrativeReport<InstitutionalFleetReportItem>>
             SearchInstitutionalFleetAsync(
                 AdministrativeReportCriteria criteria,
@@ -401,14 +412,14 @@ public sealed class AdministrativeReportServiceTests
     private sealed class FakePdfRenderer : IAdministrativeReportPdfRenderer
     {
         public bool ThrowOnRender { get; init; }
-        public AdministrativeReportExport<VehicleMovementReportItem>? LastVehicleReport
+        public AdministrativeReportExport<VehicleMovementExportItem>? LastVehicleReport
         { get; private set; }
         public AdministrativeReportExport<InstitutionalFleetReportItem>?
             LastInstitutionalFleetReport
         { get; private set; }
 
         public byte[] RenderVehicleMovements(
-            AdministrativeReportExport<VehicleMovementReportItem> report)
+            AdministrativeReportExport<VehicleMovementExportItem> report)
         {
             if (ThrowOnRender)
             {

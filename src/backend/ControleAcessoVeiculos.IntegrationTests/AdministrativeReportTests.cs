@@ -311,6 +311,80 @@ public sealed class AdministrativeReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task MovementPdfShowsOnlyTheMaskedDocumentAndTheQueryStaysWithoutIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (administratorId, email) = await CreateUserAsync(ProfileNames.Administrator);
+        var documentNumber = Random.Shared.NextInt64(10_000_000_000, 99_999_999_999)
+            .ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var plate = TestPlate.From(Guid.NewGuid().ToString("N"));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var driver = new Pessoa("Condutor com documento fictício", "CPF", documentNumber);
+            var driverWithoutDocument = new Pessoa("Condutor sem documento");
+            var vehicle = new Veiculo(plate, "Automóvel", null, false);
+            var category = new CategoriaAcesso($"Categoria {Guid.NewGuid():N}");
+            dbContext.AddRange(driver, driverWithoutDocument, vehicle, category);
+            await dbContext.SaveChangesAsync(ct);
+            foreach (var (driverId, hour) in new[] { (driver.Id, 12), (driverWithoutDocument.Id, 15) })
+            {
+                var accessRecord = new RegistroAcesso(
+                    vehicle.Id,
+                    driverId,
+                    category.Id,
+                    new DateTime(2003, 8, 12, hour, 0, 0, DateTimeKind.Utc),
+                    "Visita técnica",
+                    administratorId);
+                accessRecord.RegistrarSaida(
+                    new DateTime(2003, 8, 12, hour + 1, 0, 0, DateTimeKind.Utc),
+                    administratorId);
+                dbContext.RegistrosAcesso.Add(accessRecord);
+            }
+
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email);
+
+        var json = await client.GetStringAsync(
+            $"/reports/vehicle-movements?from=2003-08-12&to=2003-08-12&plate={plate}", ct);
+        var export = await client.PostAsJsonAsync(
+            "/reports/vehicle-movements/pdf",
+            new { from = "2003-08-12", to = "2003-08-12", plate, currentPassword = Password },
+            ct);
+
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        var text = string.Concat(
+            PdfTextReader.ReadPages(await export.Content.ReadAsByteArrayAsync(ct)));
+        Assert.Contains($"CPF****{documentNumber[^4..]}", text, StringComparison.Ordinal);
+        Assert.Contains("CondutorsemdocumentoNãoinformado", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(documentNumber[..^4], text, StringComparison.Ordinal);
+
+        using var body = JsonDocument.Parse(json);
+        Assert.Equal(2, body.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.DoesNotContain(
+            body.RootElement.GetProperty("items")[0].EnumerateObject(),
+            property => property.Name.Contains("document", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("****", json, StringComparison.Ordinal);
+        Assert.DoesNotContain(documentNumber, json, StringComparison.Ordinal);
+
+        using var auditScope = factory.Services.CreateScope();
+        var details = await auditScope.ServiceProvider
+            .GetRequiredService<ControleAcessoVeiculosDbContext>().Auditorias
+            .Where(item => item.Entidade == "AdministrativeReport" &&
+                item.UsuarioId == administratorId)
+            .Select(item => item.Detalhes)
+            .ToListAsync(ct);
+        Assert.Equal(2, details.Count);
+        Assert.All(details, item =>
+            Assert.DoesNotContain(documentNumber, item, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task MovementReportDoesNotPresentInternalIdentificationAsPlate()
     {
         var (administratorId, email) = await CreateUserAsync(ProfileNames.Administrator);

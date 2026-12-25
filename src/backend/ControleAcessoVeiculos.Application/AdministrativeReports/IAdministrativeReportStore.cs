@@ -7,6 +7,11 @@ public interface IAdministrativeReportStore
         string timeZoneId,
         CancellationToken cancellationToken);
 
+    Task<PagedAdministrativeReport<VehicleMovementExportItem>> LoadVehicleMovementExportAsync(
+        AdministrativeReportCriteria criteria,
+        string timeZoneId,
+        CancellationToken cancellationToken);
+
     Task<PagedAdministrativeReport<InstitutionalFleetReportItem>> SearchInstitutionalFleetAsync(
         AdministrativeReportCriteria criteria,
         string timeZoneId,

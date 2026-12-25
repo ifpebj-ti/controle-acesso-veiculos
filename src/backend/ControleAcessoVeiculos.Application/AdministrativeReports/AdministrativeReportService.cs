@@ -108,15 +108,15 @@ public sealed class AdministrativeReportService(
             "VehicleMovements",
             async criteria =>
             {
-                var page = await store.SearchVehicleMovementsAsync(
+                var page = await store.LoadVehicleMovementExportAsync(
                     criteria,
                     institutionalTimeZone.Id,
                     cancellationToken);
-                return (page.TotalCount, (IReadOnlyList<VehicleMovementReportItem>)page.Items);
+                return (page.TotalCount, (IReadOnlyList<VehicleMovementExportItem>)page.Items);
             },
             (items, totalCount, actorName, filters) =>
             {
-                var export = new AdministrativeReportExport<VehicleMovementReportItem>(
+                var export = new AdministrativeReportExport<VehicleMovementExportItem>(
                     items,
                     totalCount,
                     query.From,
