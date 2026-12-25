@@ -1,5 +1,6 @@
 import type { InstitutionalDriver } from "../../institutional-drivers";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
@@ -76,7 +77,7 @@ export function InstitutionalUsageHistory({
       aria-labelledby="institutional-history-title"
       className="institutional-catalog mt-7 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_12px_35px_var(--ui-shadow)]"
     >
-      <div className="usage-history-heading flex items-start gap-3 px-5 pt-5 sm:px-6">
+      <div className="usage-history-heading flex items-start gap-3 px-5 py-5 sm:px-6">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-brand-soft/30 text-primary">
           <Icon name="history" size={22} />
         </span>
@@ -91,7 +92,7 @@ export function InstitutionalUsageHistory({
       </div>
 
       <form
-        className="usage-history-filters mt-5 grid gap-4 border-y border-ink/10 bg-brand-soft/20 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4"
+        className="usage-history-filters grid gap-4 border-y border-ink/10 bg-brand-soft/20 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4"
         onSubmit={(event) => {
           event.preventDefault();
           onApply();
@@ -360,7 +361,11 @@ export function InstitutionalUsageHistory({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-brand-dark">
-                            {usageVehicleLabel(usage)}
+                            {usage.plate ? (
+                              <PlateBadge plate={usage.plate} />
+                            ) : (
+                              usageVehicleLabel(usage)
+                            )}
                           </p>
                           <h3 className="mt-1 text-lg font-bold">
                             {usage.driverName}

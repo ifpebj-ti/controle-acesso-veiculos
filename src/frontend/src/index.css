@@ -830,19 +830,19 @@ button:disabled {
 }
 
 .fleet-vehicle-card[data-vehicle-kind="motorcycle"] {
-  --fleet-card-accent: var(--ui-data-3);
+  --fleet-card-accent: var(--ui-data-4);
   --fleet-card-visual: color-mix(
     in srgb,
-    var(--ui-data-3) 18%,
+    var(--ui-data-4) 18%,
     var(--ui-surface)
   );
 }
 
 .fleet-vehicle-card[data-vehicle-kind="bus"] {
-  --fleet-card-accent: var(--ui-data-4);
+  --fleet-card-accent: var(--ui-data-2);
   --fleet-card-visual: color-mix(
     in srgb,
-    var(--ui-data-4) 18%,
+    var(--ui-data-2) 18%,
     var(--ui-surface)
   );
 }
@@ -938,19 +938,19 @@ button:disabled {
 }
 
 .usage-active-card[data-vehicle-kind="motorcycle"] {
-  --usage-card-accent: var(--ui-data-3);
+  --usage-card-accent: var(--ui-data-4);
   --usage-card-visual: color-mix(
     in srgb,
-    var(--ui-data-3) 18%,
+    var(--ui-data-4) 18%,
     var(--ui-surface)
   );
 }
 
 .usage-active-card[data-vehicle-kind="bus"] {
-  --usage-card-accent: var(--ui-data-4);
+  --usage-card-accent: var(--ui-data-2);
   --usage-card-visual: color-mix(
     in srgb,
-    var(--ui-data-4) 18%,
+    var(--ui-data-2) 18%,
     var(--ui-surface)
   );
 }
@@ -1021,7 +1021,7 @@ button:disabled {
 
 .open-access-vehicle-icon[data-vehicle-kind="motorcycle"] {
   color: var(--ui-text);
-  background: color-mix(in srgb, var(--ui-data-3) 18%, var(--ui-surface));
+  background: color-mix(in srgb, var(--ui-data-4) 18%, var(--ui-surface));
 }
 
 .open-access-vehicle-icon[data-vehicle-kind="van"],
@@ -1033,7 +1033,7 @@ button:disabled {
 .open-access-vehicle-icon[data-vehicle-kind="bus"],
 .open-access-vehicle-icon[data-vehicle-kind="truck"] {
   color: var(--ui-text);
-  background: color-mix(in srgb, var(--ui-data-4) 18%, var(--ui-surface));
+  background: color-mix(in srgb, var(--ui-data-2) 18%, var(--ui-surface));
 }
 
 .open-access-vehicle-icon[data-vehicle-kind="emergency"] {
@@ -1076,7 +1076,7 @@ button:disabled {
 }
 
 .dashboard-hero__primary:hover {
-  background: var(--palette-cream-50);
+  background: var(--palette-mist-50);
 }
 
 .dashboard-hero__secondary {

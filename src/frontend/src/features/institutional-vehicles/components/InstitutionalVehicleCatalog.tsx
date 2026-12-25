@@ -98,10 +98,7 @@ export function InstitutionalVehicleCatalog({
               <Icon name="car" size={25} />
             </span>
             <div>
-              <p className="text-xs font-bold text-brand-dark">
-                Catálogo ativo
-              </p>
-              <h2 className="mt-1 text-2xl font-bold text-ink">
+              <h2 className="text-2xl font-bold text-ink">
                 Veículos institucionais
               </h2>
               {status === "ready" && (
@@ -287,7 +284,7 @@ function InstitutionalVehicleCard({
             disabled={pendingAction !== null}
             onClick={() => onDeactivate(vehicle)}
             type="button"
-            variant="danger"
+            variant="danger-quiet"
           >
             <Icon name="x" size={17} />
             {pendingAction === `deactivate-${vehicle.id}`

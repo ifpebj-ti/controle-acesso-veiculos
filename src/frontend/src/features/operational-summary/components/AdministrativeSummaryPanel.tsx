@@ -32,13 +32,13 @@ interface DistributionItem extends NamedOperationalCount {
 }
 
 const chartColors = [
-  // Neighbors must differ clearly, so the similar greens stay apart.
+  // The order keeps neighbors apart for color-blind readers. See design-tokens.
   "var(--ui-data-1)",
-  "var(--ui-data-5)",
+  "var(--ui-data-2)",
   "var(--ui-data-3)",
   "var(--ui-data-4)",
+  "var(--ui-data-5)",
   "var(--ui-data-6)",
-  "var(--ui-data-2)",
 ];
 
 const percentageFormatter = new Intl.NumberFormat("pt-BR", {
@@ -113,7 +113,7 @@ function ChartLegend() {
       <li className="flex items-center gap-1.5">
         <span
           aria-hidden="true"
-          className="size-2.5 rounded-full bg-[var(--ui-data-3)]"
+          className="size-2.5 rounded-full bg-[var(--ui-data-2)]"
         />
         Saídas
       </li>
@@ -175,7 +175,7 @@ function HourlyAccessChart({
           <polyline
             fill="none"
             points={toPoints((item) => item.exits)}
-            stroke="var(--ui-data-3)"
+            stroke="var(--ui-data-2)"
             strokeLinejoin="round"
             strokeWidth="3"
           />
@@ -184,7 +184,7 @@ function HourlyAccessChart({
             return (
               [
                 [item.entries, "var(--ui-data-1)"],
-                [item.exits, "var(--ui-data-3)"],
+                [item.exits, "var(--ui-data-2)"],
               ] as const
             )
               .filter(([count]) => count > 0)
@@ -338,27 +338,32 @@ function DailyAccessChart({ values }: { values: DailyAccessTotals[] }) {
   return (
     <figure className="p-4 sm:p-5">
       <ChartLegend />
-      <div className="overflow-x-auto pb-1">
+      <div className="@container pb-1">
         <div
           aria-hidden="true"
-          className="flex h-52 min-w-[27rem] items-end gap-1"
+          className="flex h-52 items-end gap-0.5 @md:gap-1"
         >
-          {values.map((item) => (
+          {values.map((item, index) => (
             <div
               className="flex h-full min-w-0 flex-1 flex-col justify-end"
               key={item.localDate}
             >
-              <div className="flex h-[10rem] items-end justify-center gap-1">
+              <div className="flex h-[10rem] items-end justify-center gap-0.5 @md:gap-1">
                 <span
                   className="w-[34%] rounded-t-sm bg-[var(--ui-data-1)]"
                   style={{ height: `${(item.entries / maximum) * 100}%` }}
                 />
                 <span
-                  className="w-[34%] rounded-t-sm bg-[var(--ui-data-3)]"
+                  className="w-[34%] rounded-t-sm bg-[var(--ui-data-2)]"
                   style={{ height: `${(item.exits / maximum) * 100}%` }}
                 />
               </div>
-              <span className="mt-2 text-center text-[0.62rem] text-text-muted">
+              {/* Narrow panels label every other day, always including the last. */}
+              <span
+                className={`mt-2 flex justify-center whitespace-nowrap text-[0.62rem] text-text-muted ${
+                  (values.length - 1 - index) % 2 ? "@max-md:invisible" : ""
+                }`}
+              >
                 {formatCompactDate(item.localDate)}
               </span>
             </div>

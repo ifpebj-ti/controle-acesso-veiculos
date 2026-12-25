@@ -244,7 +244,7 @@ function InstitutionalDriverCard({
           disabled={pendingAction !== null}
           onClick={() => onDeactivate(driver)}
           type="button"
-          variant="danger"
+          variant="danger-quiet"
         >
           <Icon name="x" size={17} />
           {pendingAction === `deactivate-${driver.id}`

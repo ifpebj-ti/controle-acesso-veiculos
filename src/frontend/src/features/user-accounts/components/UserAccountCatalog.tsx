@@ -261,7 +261,7 @@ function ToggleButton({
       disabled={pendingAction !== null}
       onClick={(event) => onToggle(account, event.currentTarget)}
       data-toggle-account-id={account.id}
-      variant={account.active ? "danger" : "secondary"}
+      variant={account.active ? "danger-quiet" : "secondary"}
     >
       {pending ? "Processando…" : account.active ? "Desativar" : "Reativar"}
     </Button>
