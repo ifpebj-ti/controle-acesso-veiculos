@@ -1,22 +1,51 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
+import { Button } from "../../../components/ui/Button";
+import { ChoiceGroup } from "../../../components/ui/ChoiceGroup";
+import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
+import { TextField } from "../../../components/ui/TextField";
 import type { InstitutionalDriver } from "../../institutional-drivers";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
 import {
+  composeItinerary,
+  findItineraryOption,
+  itineraryDetailMaxLength,
+  itineraryOptions,
+} from "../model/itineraryOptions";
+import {
   institutionalDepartureFormSchema,
+  type InstitutionalDepartureFormInput,
   type InstitutionalDepartureFormValues,
 } from "../schemas/institutionalUsageSchemas";
 import type {
   InstitutionalDepartureInput,
   InstitutionalUsageServerErrors,
+  InstitutionalVehicleUsage,
 } from "../types";
 
-const fieldClass =
-  "mt-2 min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-text outline-none transition focus:border-primary focus:bg-surface-raised focus:ring-3 focus:ring-focus disabled:opacity-60";
+type FieldName = keyof InstitutionalDepartureFormValues;
+
+/** In reading order, so the first error is the first one to be focused. */
+const fieldIds: Record<FieldName, string> = {
+  vehicleId: "usage-vehicle",
+  driverId: "usage-driver",
+  departureMileage: "usage-mileage",
+  itineraryOption: "usage-itinerary",
+  itineraryDetail: "usage-itinerary-detail",
+};
+const fieldOrder = Object.keys(fieldIds) as FieldName[];
+
+const serverFields: Record<string, FieldName> = {
+  departureMileage: "departureMileage",
+  driverId: "driverId",
+  itinerary: "itineraryDetail",
+  vehicle: "vehicleId",
+  vehicleId: "vehicleId",
+};
 
 interface InstitutionalDepartureFormProps {
   busy: boolean;
@@ -24,6 +53,8 @@ interface InstitutionalDepartureFormProps {
   formError?: string | null;
   onCancel: () => void;
   onSubmit: (input: InstitutionalDepartureInput) => Promise<void>;
+  /** Empty while unknown: nothing is blocked and the server decides. */
+  openUsages: InstitutionalVehicleUsage[];
   serverErrors: InstitutionalUsageServerErrors;
   vehicles: InstitutionalVehicle[];
 }
@@ -35,10 +66,63 @@ function vehicleLabel(vehicle: InstitutionalVehicle) {
   return description ? `${identity} — ${description}` : identity;
 }
 
-function ErrorMessage({ id, message }: { id: string; message?: string }) {
+function availabilityMessage(
+  vehicles: { away: number; total: number },
+  drivers: { away: number; total: number },
+) {
+  if (vehicles.total === 0 || drivers.total === 0)
+    return "Para registrar uma saída, é preciso ter ao menos um veículo e um motorista ativos no cadastro da frota.";
+  const noVehicle = vehicles.away === vehicles.total;
+  const noDriver = drivers.away === drivers.total;
+  if (!noVehicle && !noDriver) return null;
+  const missing =
+    noVehicle && noDriver
+      ? "Todos os veículos e motoristas estão em viagem."
+      : noVehicle
+        ? "Todos os veículos estão em viagem."
+        : "Todos os motoristas estão em viagem.";
+  return `${missing} Registre um retorno em “Veículos em uso” para liberar uma nova saída.`;
+}
+
+function focusFirst(names: FieldName[]) {
+  const first = fieldOrder.find((name) => names.includes(name));
+  if (first) document.getElementById(fieldIds[first])?.focus();
+}
+
+function FieldLabel({
+  children,
+  htmlFor,
+}: {
+  children: ReactNode;
+  htmlFor: string;
+}) {
+  return (
+    <label className="field-label" htmlFor={htmlFor}>
+      {children} <span className="text-danger-text">*</span>
+    </label>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
-    <p className="mt-1.5 text-sm text-red-800" id={id}>
+    <p className="mt-1.5 text-sm text-danger-text" id={id}>
       {message}
+    </p>
+  ) : null;
+}
+
+function AwayHint({
+  away,
+  id,
+  total,
+}: {
+  away: number;
+  id: string;
+  total: number;
+}) {
+  return away > 0 ? (
+    <p className="mt-1.5 text-sm text-text-muted" id={id}>
+      Em viagem agora: {away} de {total}.
     </p>
   ) : null;
 }
@@ -49,39 +133,81 @@ export function InstitutionalDepartureForm({
   formError,
   onCancel,
   onSubmit,
+  openUsages,
   serverErrors,
   vehicles,
 }: InstitutionalDepartureFormProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const {
-    formState: { errors, isSubmitting },
+    clearErrors,
     control,
+    formState: { errors },
     handleSubmit,
     register,
-  } = useForm<InstitutionalDepartureFormValues>({
+    setError,
+    setValue,
+  } = useForm<
+    InstitutionalDepartureFormInput,
+    unknown,
+    InstitutionalDepartureFormValues
+  >({
     defaultValues: {
-      departureMileage: 0,
+      departureMileage: "",
       driverId: 0,
-      itinerary: "",
+      itineraryDetail: "",
+      itineraryOption: "",
       vehicleId: 0,
     },
     resolver: zodResolver(institutionalDepartureFormSchema),
+    shouldFocusError: false,
   });
-  const disabled = busy || isSubmitting;
-  const vehicleError =
-    errors.vehicleId?.message ?? serverErrors.vehicleId ?? serverErrors.vehicle;
-  const driverError = errors.driverId?.message ?? serverErrors.driverId;
-  const mileageError =
-    errors.departureMileage?.message ?? serverErrors.departureMileage;
-  const itineraryError = errors.itinerary?.message ?? serverErrors.itinerary;
+  const itinerary = findItineraryOption(
+    useWatch({ control, name: "itineraryOption" }),
+  );
 
-  useEffect(() => titleRef.current?.focus(), []);
+  // Open usages carry the person of the driver, not the authorization id.
+  const vehiclesAway = new Set(openUsages.map((usage) => usage.vehicleId));
+  const driversAway = new Set(openUsages.map((usage) => usage.driverId));
+  const vehicleCount = {
+    away: vehicles.filter((vehicle) => vehiclesAway.has(vehicle.id)).length,
+    total: vehicles.length,
+  };
+  const driverCount = {
+    away: drivers.filter((driver) => driversAway.has(driver.personId)).length,
+    total: drivers.length,
+  };
+  const unavailable = availabilityMessage(vehicleCount, driverCount);
+
+  const [openedUnavailable] = useState(unavailable !== null);
+
+  useEffect(() => {
+    // The vehicle is the first required choice. Without one, read the reason.
+    if (openedUnavailable) titleRef.current?.focus();
+    else document.getElementById(fieldIds.vehicleId)?.focus();
+  }, [openedUnavailable]);
+
+  useEffect(() => {
+    const names = Object.entries(serverErrors).flatMap(([key, message]) => {
+      const name = serverFields[key];
+      if (!name) return [];
+      setError(name, { message, type: "server" });
+      return [name];
+    });
+    focusFirst(names);
+  }, [serverErrors, setError]);
+
+  function describedBy(...ids: (false | string)[]) {
+    return ids.filter(Boolean).join(" ") || undefined;
+  }
 
   async function submit(values: InstitutionalDepartureFormValues) {
     await onSubmit({
       departureMileage: values.departureMileage,
       driverId: values.driverId,
-      itinerary: values.itinerary.trim(),
+      itinerary: composeItinerary(
+        values.itineraryOption,
+        values.itineraryDetail,
+      ),
       vehicleId: values.vehicleId,
     });
   }
@@ -89,160 +215,234 @@ export function InstitutionalDepartureForm({
   return (
     <section
       aria-labelledby="institutional-departure-title"
-      className="mt-6 overflow-hidden rounded-xl border border-line bg-surface"
+      className="mt-6 rounded-xl border border-line bg-surface p-4 sm:p-6"
     >
-      <div className="border-b border-line bg-brand-soft/30 px-5 py-5 sm:px-7">
-        <p className="text-xs font-bold text-brand-dark">
-          Movimentação da frota
-        </p>
-        <h2
-          className="mt-3 font-bold text-2xl text-ink"
-          id="institutional-departure-title"
-          ref={titleRef}
-          tabIndex={-1}
-        >
-          Registrar saída institucional
-        </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-soft">
-          Selecione somente veículos e motoristas previamente autorizados. O
-          horário oficial será registrado pelo servidor.
-        </p>
-      </div>
-      <form
-        className="grid gap-5 p-5 sm:p-7 lg:grid-cols-2"
-        noValidate
-        onSubmit={handleSubmit(submit)}
+      <h2
+        className="text-2xl font-bold text-text"
+        id="institutional-departure-title"
+        ref={titleRef}
+        tabIndex={-1}
       >
-        {(vehicles.length === 0 || drivers.length === 0) && (
+        Registrar saída institucional
+      </h2>
+      <p className="mt-1 text-sm text-text-muted">
+        O horário é registrado pelo sistema.{" "}
+        <span className="font-bold text-danger-text">*</span> Campo obrigatório
+      </p>
+      <form
+        className="mt-5 grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-3"
+        noValidate
+        onSubmit={handleSubmit(submit, (invalid) =>
+          focusFirst(Object.keys(invalid) as FieldName[]),
+        )}
+      >
+        {unavailable && (
           <p
-            className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 lg:col-span-2"
+            className="col-span-full rounded-xl border border-warning-border bg-warning-surface p-4 text-warning-text"
             role="status"
           >
-            Para registrar uma saída, é necessário ter ao menos um veículo e um
-            motorista ativos nos catálogos institucionais.
+            {unavailable}
           </p>
         )}
         <div>
-          <label className="text-sm font-semibold" htmlFor="usage-vehicle">
-            Veículo institucional
-          </label>
+          <FieldLabel htmlFor="usage-vehicle">Veículo institucional</FieldLabel>
           <Controller
             control={control}
             name="vehicleId"
             render={({ field }) => (
               <SelectField
-                aria-describedby={
-                  vehicleError ? "usage-vehicle-error" : undefined
-                }
-                aria-invalid={Boolean(vehicleError)}
-                className={fieldClass}
-                disabled={disabled}
+                aria-describedby={describedBy(
+                  vehicleCount.away > 0 && "usage-vehicle-away",
+                  Boolean(errors.vehicleId) && "usage-vehicle-error",
+                )}
+                aria-invalid={Boolean(errors.vehicleId)}
+                className="mt-2"
+                disabled={busy}
                 id="usage-vehicle"
                 name={field.name}
                 onBlur={field.onBlur}
                 onValueChange={(value) => field.onChange(Number(value))}
                 options={[
                   { label: "Selecione um veículo", value: "0" },
-                  ...vehicles.map((vehicle) => ({
-                    label: vehicleLabel(vehicle),
-                    value: String(vehicle.id),
-                  })),
+                  ...vehicles.map((vehicle) => {
+                    const away = vehiclesAway.has(vehicle.id);
+                    return {
+                      disabled: away,
+                      label: `${vehicleLabel(vehicle)}${away ? " (em viagem)" : ""}`,
+                      value: String(vehicle.id),
+                    };
+                  }),
                 ]}
                 required
                 value={String(field.value)}
               />
             )}
           />
-          <ErrorMessage id="usage-vehicle-error" message={vehicleError} />
+          <AwayHint id="usage-vehicle-away" {...vehicleCount} />
+          <FieldError
+            id="usage-vehicle-error"
+            message={errors.vehicleId?.message}
+          />
         </div>
         <div>
-          <label className="text-sm font-semibold" htmlFor="usage-driver">
-            Motorista autorizado
-          </label>
+          <FieldLabel htmlFor="usage-driver">Motorista autorizado</FieldLabel>
           <Controller
             control={control}
             name="driverId"
             render={({ field }) => (
               <SelectField
-                aria-describedby={
-                  driverError ? "usage-driver-error" : undefined
-                }
-                aria-invalid={Boolean(driverError)}
-                className={fieldClass}
-                disabled={disabled}
+                aria-describedby={describedBy(
+                  driverCount.away > 0 && "usage-driver-away",
+                  Boolean(errors.driverId) && "usage-driver-error",
+                )}
+                aria-invalid={Boolean(errors.driverId)}
+                className="mt-2"
+                disabled={busy}
                 id="usage-driver"
                 name={field.name}
                 onBlur={field.onBlur}
                 onValueChange={(value) => field.onChange(Number(value))}
                 options={[
                   { label: "Selecione um motorista", value: "0" },
-                  ...drivers.map((driver) => ({
-                    label: driver.name,
-                    value: String(driver.personId),
-                  })),
+                  ...drivers.map((driver) => {
+                    const away = driversAway.has(driver.personId);
+                    return {
+                      disabled: away,
+                      label: `${driver.name}${away ? " (em viagem)" : ""}`,
+                      value: String(driver.personId),
+                    };
+                  }),
                 ]}
                 required
                 value={String(field.value)}
               />
             )}
           />
-          <ErrorMessage id="usage-driver-error" message={driverError} />
+          <AwayHint id="usage-driver-away" {...driverCount} />
+          <FieldError
+            id="usage-driver-error"
+            message={errors.driverId?.message}
+          />
         </div>
         <div>
-          <label className="text-sm font-semibold" htmlFor="usage-mileage">
+          <FieldLabel htmlFor="usage-mileage">
             Quilometragem de saída
-          </label>
-          <input
-            aria-describedby={mileageError ? "usage-mileage-error" : undefined}
-            aria-invalid={Boolean(mileageError)}
-            className={fieldClass}
-            disabled={disabled}
+          </FieldLabel>
+          <TextField
+            aria-describedby={describedBy(
+              Boolean(errors.departureMileage) && "usage-mileage-error",
+            )}
+            aria-invalid={Boolean(errors.departureMileage)}
+            className="mt-2"
+            disabled={busy}
             id="usage-mileage"
+            inputMode="numeric"
             min={0}
             type="number"
             {...register("departureMileage")}
           />
-          <ErrorMessage id="usage-mileage-error" message={mileageError} />
-        </div>
-        <div>
-          <label className="text-sm font-semibold" htmlFor="usage-itinerary">
-            Itinerário
-          </label>
-          <input
-            aria-describedby={
-              itineraryError ? "usage-itinerary-error" : undefined
-            }
-            aria-invalid={Boolean(itineraryError)}
-            className={fieldClass}
-            disabled={disabled}
-            id="usage-itinerary"
-            maxLength={500}
-            placeholder="Ex.: Campus — destino fictício"
-            {...register("itinerary")}
+          <FieldError
+            id="usage-mileage-error"
+            message={errors.departureMileage?.message}
           />
-          <ErrorMessage id="usage-itinerary-error" message={itineraryError} />
         </div>
+        <fieldset className="col-span-full" disabled={busy}>
+          <legend className="field-label" id="usage-itinerary-label">
+            Itinerário <span className="text-danger-text">*</span>
+          </legend>
+          <Controller
+            control={control}
+            name="itineraryOption"
+            render={({ field }) => (
+              <ChoiceGroup
+                describedBy={
+                  errors.itineraryOption ? "usage-itinerary-error" : undefined
+                }
+                firstOptionRef={(element) => {
+                  if (element) element.id = fieldIds.itineraryOption;
+                }}
+                invalid={Boolean(errors.itineraryOption)}
+                labelledBy="usage-itinerary-label"
+                onBlur={field.onBlur}
+                onSelect={(value, byArrowKey) => {
+                  if (value !== field.value) {
+                    // A city or note belongs to the option it was typed for.
+                    setValue("itineraryDetail", "");
+                    clearErrors(["itineraryDetail", "itineraryOption"]);
+                    field.onChange(value);
+                  }
+                  if (!byArrowKey && findItineraryOption(value)?.detailRequired)
+                    window.requestAnimationFrame(() =>
+                      document
+                        .getElementById(fieldIds.itineraryDetail)
+                        ?.focus(),
+                    );
+                }}
+                options={itineraryOptions}
+                value={field.value}
+              />
+            )}
+          />
+          <FieldError
+            id="usage-itinerary-error"
+            message={errors.itineraryOption?.message}
+          />
+          {itinerary && (
+            <div className="mt-4 max-w-2xl">
+              <label className="field-label" htmlFor="usage-itinerary-detail">
+                {itinerary.detailLabel}{" "}
+                {itinerary.detailRequired ? (
+                  <span className="text-danger-text">*</span>
+                ) : (
+                  <span className="font-normal text-text-muted">
+                    (opcional)
+                  </span>
+                )}
+              </label>
+              <TextField
+                aria-describedby={describedBy(
+                  Boolean(errors.itineraryDetail) &&
+                    "usage-itinerary-detail-error",
+                )}
+                aria-invalid={Boolean(errors.itineraryDetail)}
+                autoComplete="off"
+                className="mt-2"
+                id="usage-itinerary-detail"
+                maxLength={itineraryDetailMaxLength(itinerary.value)}
+                placeholder={itinerary.detailPlaceholder}
+                {...register("itineraryDetail")}
+              />
+              <FieldError
+                id="usage-itinerary-detail-error"
+                message={errors.itineraryDetail?.message}
+              />
+            </div>
+          )}
+        </fieldset>
         <ActionFeedback
-          className="lg:col-span-2"
+          className="col-span-full"
+          focusOnChange
           message={formError}
           tone="error"
         />
-        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end lg:col-span-2">
-          <button
-            className="ui-button ui-button--secondary"
-            disabled={disabled}
-            onClick={onCancel}
-            type="button"
-          >
-            Fechar formulário
-          </button>
-          <button
-            className="ui-button ui-button--primary"
-            disabled={disabled || vehicles.length === 0 || drivers.length === 0}
+        <div className="col-span-full flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <Button
+            className="ui-button--large w-full sm:w-auto"
+            disabled={busy || Boolean(unavailable)}
             type="submit"
           >
-            {disabled ? "Registrando…" : "Registrar saída"}
-          </button>
+            <Icon name="gate-exit" size={24} />
+            {busy ? "Registrando…" : "Registrar saída"}
+          </Button>
+          <Button
+            className="ui-button--large w-full border-transparent! bg-transparent! underline underline-offset-4 sm:w-auto"
+            disabled={busy}
+            onClick={onCancel}
+            type="button"
+            variant="secondary"
+          >
+            Fechar formulário
+          </Button>
         </div>
       </form>
     </section>

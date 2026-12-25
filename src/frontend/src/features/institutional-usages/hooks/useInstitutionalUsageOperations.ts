@@ -5,6 +5,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import {
   listOpenInstitutionalUsages,
   registerInstitutionalDeparture,
@@ -17,9 +18,13 @@ import type {
   InstitutionalVehicleUsage,
 } from "../types";
 
-export function useInstitutionalUsageOperations(enabled: boolean) {
+export function useInstitutionalUsageOperations(
+  enabled: boolean,
+  onMovement?: () => void,
+) {
   const confirmAction = useConfirmation();
   const requestId = useRef(0);
+  const silentRefreshId = useRef(0);
   const actionInFlight = useRef(false);
   const [usages, setUsages] = useState<InstitutionalVehicleUsage[]>([]);
   const [status, setStatus] = useState<
@@ -85,6 +90,33 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     };
   }, [enabled]);
 
+  /**
+   * Another gatehouse may have registered a departure or a return. The current
+   * list stays on screen and usable while the new one is on its way.
+   */
+  async function refreshSilently() {
+    const currentRefresh = ++silentRefreshId.current;
+    const currentRequest = requestId.current;
+    try {
+      const result = await listOpenInstitutionalUsages();
+      if (
+        silentRefreshId.current !== currentRefresh ||
+        requestId.current !== currentRequest
+      )
+        return;
+      requestId.current += 1;
+      setUsages(result);
+      setStatus("ready");
+    } catch {
+      // Nobody asked for this request. The server decides on the departure.
+    }
+  }
+
+  function recordMovement() {
+    setMovementRevision((revision) => revision + 1);
+    onMovement?.();
+  }
+
   function resetFormMessages() {
     setFormError(null);
     setServerErrors({});
@@ -97,6 +129,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     setReturningUsage(null);
     resetFormMessages();
     setDepartureOpen(true);
+    void refreshSilently();
   }
 
   function closeDeparture() {
@@ -134,7 +167,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     resetFormMessages();
     try {
       await registerInstitutionalDeparture(input);
-      setMovementRevision((revision) => revision + 1);
+      recordMovement();
       setDepartureOpen(false);
       const refreshed = await load(
         false,
@@ -153,6 +186,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
             ? "Revise os campos destacados e tente novamente."
             : description.message,
         );
+        if (description.kind === "conflict") void refreshSilently();
       }
     } finally {
       actionInFlight.current = false;
@@ -181,13 +215,20 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
       setErrorMessage(null);
       resetFormMessages();
       await registerInstitutionalReturn(usage.id, input);
-      setMovementRevision((revision) => revision + 1);
+      recordMovement();
       setReturningUsage(null);
       const refreshed = await load(
         false,
         "O retorno foi registrado, mas não foi possível recarregar os veículos em uso. Tente novamente para atualizar a lista; não repita o retorno.",
       );
-      if (refreshed) setNotice("Retorno institucional registrado com sucesso.");
+      if (refreshed) {
+        const returned = usage.plate
+          ? formatVehiclePlateInput(usage.plate)
+          : (usage.vehicleIdentification ?? `veículo ${usage.vehicleId}`);
+        setNotice(
+          `Retorno de ${returned} registrado, com ${usage.driverName}. A viagem ficou salva no histórico da frota.`,
+        );
+      }
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") {

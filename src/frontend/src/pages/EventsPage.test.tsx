@@ -294,6 +294,9 @@ describe("EventsPage", () => {
     await fillRequiredForm(user);
     await user.click(screen.getByRole("radio", { name: /Placa específica/ }));
     const plate = screen.getByLabelText("Placa");
+    await user.type(plate, "tst-1234567");
+    expect(plate).toHaveValue("TST-1234");
+    await user.clear(plate);
     await user.type(plate, "777777");
     await user.click(screen.getByRole("button", { name: "Criar autorização" }));
 

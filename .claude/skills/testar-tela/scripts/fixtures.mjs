@@ -82,7 +82,7 @@ const usage = (returned) => ({
   vehicleId: 1,
   plate: "OFI1A11",
   vehicleIdentification: "Frota 1",
-  driverId: 1,
+  driverId: 50,
   driverName: "Motorista Fictício Um",
   departureAtUtc: minutes(-150),
   departureMileage: 12_300,

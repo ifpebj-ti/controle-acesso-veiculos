@@ -115,7 +115,12 @@ describe("FleetPage", () => {
     await screen.findByText("DEM1A23");
 
     await user.click(screen.getByRole("button", { name: "Novo veículo" }));
-    await user.type(screen.getByLabelText("Placa"), "dem 1a23");
+    const plate = screen.getByLabelText("Placa");
+    await user.click(plate);
+    await user.paste("dem 1a23");
+    expect(plate).toHaveValue("DEM1A23");
+    await user.type(plate, "456");
+    expect(plate).toHaveValue("DEM1A23");
     await user.type(
       screen.getByLabelText("Identificação institucional"),
       "VEICULO 05",

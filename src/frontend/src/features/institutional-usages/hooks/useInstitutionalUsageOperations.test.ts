@@ -116,13 +116,14 @@ describe("useInstitutionalUsageOperations", () => {
     const { result } = renderHook(() => useInstitutionalUsageOperations(true));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.openDeparture());
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
 
     await act(async () => result.current.saveDeparture(departure));
 
     expect(result.current.status).toBe("denied");
     expect(result.current.errorMessage).toBe("Acesso negado.");
     expect(result.current.notice).toBeNull();
-    expect(listOpenInstitutionalUsages).toHaveBeenCalledOnce();
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the departure form recoverable after a transient failure", async () => {
@@ -139,6 +140,109 @@ describe("useInstitutionalUsageOperations", () => {
     expect(result.current.formError).toBe("Serviço indisponível.");
     expect(result.current.notice).toBeNull();
     expect(result.current.pendingAction).toBeNull();
+  });
+
+  it.each(["updates", "keeps"] as const)(
+    "%s who is away after another gatehouse caused a conflict",
+    async (outcome) => {
+      vi.mocked(registerInstitutionalDeparture).mockRejectedValueOnce(
+        new Error("conflict"),
+      );
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: "conflict",
+        message: "Conflito fictício.",
+        status: 409,
+      });
+      vi.mocked(getApiValidationErrors).mockReturnValue({
+        driverId: "Este motorista já está em viagem.",
+      });
+      const { result } = renderHook(() =>
+        useInstitutionalUsageOperations(true),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      await act(async () => result.current.openDeparture());
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+      const current = [usage, { ...usage, id: 8, driverId: 9 }];
+      if (outcome === "updates")
+        vi.mocked(listOpenInstitutionalUsages).mockResolvedValueOnce(current);
+      else
+        vi.mocked(listOpenInstitutionalUsages).mockRejectedValueOnce(
+          new Error("offline"),
+        );
+
+      await act(async () => result.current.saveDeparture(departure));
+
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(3);
+      expect(result.current).toMatchObject({
+        departureOpen: true,
+        serverErrors: { driverId: "Este motorista já está em viagem." },
+        status: "ready",
+        usages: outcome === "updates" ? current : [usage],
+      });
+    },
+  );
+
+  it("reads the open trips again when the departure form opens, without hiding the current list", async () => {
+    let resolveList!: (items: InstitutionalVehicleUsage[]) => void;
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(1);
+    vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+
+    act(() => result.current.openDeparture());
+
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+    const usable = {
+      departureOpen: true,
+      pendingAction: null,
+      status: "ready",
+    };
+    expect(result.current).toMatchObject({ ...usable, usages: [usage] });
+    await act(async () => resolveList([]));
+    expect(result.current).toMatchObject({ ...usable, usages: [] });
+  });
+
+  it("ignores a slow list requested before a saved departure", async () => {
+    let resolveOld!: (items: InstitutionalVehicleUsage[]) => void;
+    vi.mocked(registerInstitutionalDeparture).mockResolvedValueOnce(usage);
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    );
+    act(() => result.current.openDeparture());
+    await act(async () => result.current.saveDeparture(departure));
+    await act(async () => resolveOld([]));
+
+    expect(result.current.usages).toEqual([usage]);
+  });
+
+  it("names the vehicle and driver of a saved return and reports the movement", async () => {
+    const onMovement = vi.fn();
+    vi.mocked(registerInstitutionalReturn).mockResolvedValue(usage);
+    const { result } = renderHook(() =>
+      useInstitutionalUsageOperations(true, onMovement),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    for (const [identity, label] of [
+      [{ plate: "TST1234" }, "TST-1234"],
+      [{ vehicleIdentification: "FROTA-DEMO" }, "FROTA-DEMO"],
+      [{ vehicleIdentification: null }, "veículo 1"],
+    ] as const) {
+      act(() => result.current.openReturn({ ...usage, ...identity }));
+      await act(async () => result.current.saveReturn({ returnMileage: 320 }));
+      expect(result.current.notice).toBe(
+        `Retorno de ${label} registrado, com Condutor fictício. A viagem ficou salva no histórico da frota.`,
+      );
+    }
+    expect(onMovement).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the selected return available after a transient failure", async () => {
@@ -162,6 +266,7 @@ describe("useInstitutionalUsageOperations", () => {
     const { result } = renderHook(() => useInstitutionalUsageOperations(true));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.openDeparture());
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       await Promise.all([
@@ -171,7 +276,7 @@ describe("useInstitutionalUsageOperations", () => {
     });
 
     expect(registerInstitutionalDeparture).toHaveBeenCalledOnce();
-    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(3);
     expect(result.current.departureOpen).toBe(false);
   });
 
@@ -298,7 +403,10 @@ describe("useInstitutionalUsageOperations", () => {
         [field]: "Quilometragem inválida.",
       });
       expect(mutation).toHaveBeenCalledOnce();
-      expect(listOpenInstitutionalUsages).toHaveBeenCalledOnce();
+      // Only opening the departure form reads the list again.
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(
+        operation === "departure" ? 2 : 1,
+      );
     },
   );
 

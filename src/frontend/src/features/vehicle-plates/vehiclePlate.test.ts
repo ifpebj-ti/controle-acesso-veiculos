@@ -35,4 +35,20 @@ describe("vehicle plate policy", () => {
     expect(formatVehiclePlateInput("abc 1234")).toBe("ABC-1234");
     expect(formatVehiclePlateInput("abc-1d23")).toBe("ABC1D23");
   });
+
+  it.each([
+    ["abc 1d23", "ABC1D23"],
+    ["  abc - 1d23  ", "ABC1D23"],
+    ["ABC-1234", "ABC-1234"],
+    ["ABC-12345", "ABC-1234"],
+    ["ABC1D23456", "ABC1D23"],
+    ["ABC.1D23", "ABC1D23"],
+    ["abc1", "ABC1"],
+  ])("limits the typed or pasted value %j to one plate", (typed, expected) => {
+    expect(formatVehiclePlateInput(typed)).toBe(expected);
+  });
+
+  it("does not turn an oversized stored value into a valid plate", () => {
+    expect(isValidVehiclePlate("ABC1D234")).toBe(false);
+  });
 });

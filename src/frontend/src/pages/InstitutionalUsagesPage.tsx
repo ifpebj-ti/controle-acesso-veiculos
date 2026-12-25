@@ -26,8 +26,11 @@ export function InstitutionalUsagesPage() {
     "review-institutional-fleet",
   );
   const catalogs = useInstitutionalUsageCatalogs();
-  const operations = useInstitutionalUsageOperations(canOperate);
   const history = useInstitutionalUsageHistory(canReview);
+  const operations = useInstitutionalUsageOperations(
+    canOperate,
+    history.refresh,
+  );
 
   if (
     catalogs.status === "denied" ||
@@ -53,7 +56,7 @@ export function InstitutionalUsagesPage() {
         action={
           canOperate ? (
             <button
-              className="ui-button ui-button--primary"
+              className={`ui-button ${operations.departureOpen ? "ui-button--secondary" : "ui-button--primary"}`}
               disabled={
                 catalogs.status !== "ready" || operations.pendingAction !== null
               }
@@ -76,7 +79,7 @@ export function InstitutionalUsagesPage() {
 
       {catalogs.status === "error" && catalogs.errorMessage && (
         <div
-          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-surface p-4 text-sm text-warning-text"
           role="alert"
         >
           <p>
@@ -129,6 +132,7 @@ export function InstitutionalUsagesPage() {
           formError={operations.formError}
           onCancel={operations.closeDeparture}
           onSubmit={operations.saveDeparture}
+          openUsages={operations.usages}
           serverErrors={operations.serverErrors}
           vehicles={catalogs.vehicles}
         />
