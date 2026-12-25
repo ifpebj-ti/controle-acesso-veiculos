@@ -10,7 +10,7 @@
 
 **Data de referência:** 3 de novembro de 2026
 
-**Rastreabilidade:** Issues #550, #537, #540 e #26, #67, #69, #71, #73, #76, #78, #90, #102, #104, #106, #190, #191, #196, #210, #213, #214, #218, #220, #227, #251, #258, #355, #441, #448 e #469
+**Rastreabilidade:** Issues #550, #537, #540 e #26, #67, #69, #71, #73, #76, #78, #90, #102, #104, #106, #190, #191, #196, #210, #213, #214, #218, #220, #227, #251, #258, #355, #441, #448, #469 e #1032
 
 ## Objetivo e limites
 
@@ -146,6 +146,7 @@ flowchart LR
 | B7        | Registry para infraestrutura OCI          | Deploy manual e versionado da release `v0.4.0` implementado na homologação; promoção automática e política de admissão permanecem fora do escopo                                                                                                   |
 | B8        | API para collector OTLP                   | Exportação opt-in implementada; endpoint e infraestrutura externa pendentes                                                                                                                                                                        |
 | B9        | Navegador/API para Google OIDC            | Code Flow com PKCE, `state`, `nonce`, callback fixo, e-mail verificado e vínculo por `sub`; credenciais Google e homologação do fluxo ainda pendentes — #448                                                                                       |
+| B10       | Leitor local de placas para o formulário  | Contrato experimental com dublês; nenhum leitor e nenhuma tela estão ligados a ele — #1032, detalhes no fim do documento                                                                                                                           |
 
 Todo dado vindo do navegador atravessa uma fronteira não confiável. Validação no
 frontend melhora usabilidade, mas não é controle de segurança suficiente.
@@ -595,3 +596,25 @@ Risco residual: as métricas OTLP excederam a franquia (`PAYLOAD_THROTTLED`)
 com exportação a cada 60 s. O intervalo passou a 300 s no override. Há um
 único destinatário humano para os alertas, e a tenancy tem um único titular
 (ver #311). Produção exige destinatários institucionais e revisão de retenção.
+
+## Leitor local de placas — contrato experimental #1032
+
+O módulo [`plateSuggestion.ts`](../../src/frontend/src/features/access-records/model/plateSuggestion.ts)
+define a fronteira B10, entre um futuro leitor de placas e o formulário de
+entrada. Hoje nenhuma tela usa o módulo e não existe adaptador de leitor. A
+tabela separa o que o contrato atual faz do que a integração ainda precisa
+cumprir. Os testes usam dublês de leitor e cobrem resposta atrasada, leitura
+inválida, erro, tempo limite e descarte de dados extras.
+
+| Regra da fronteira                  | No contrato atual                                                                                                 | Exigido antes de ligar um leitor                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| A sugestão nunca autoriza           | O módulo devolve um texto de placa com formato válido e não grava nem consulta a API                              | A gravação usa o endpoint atual, com autorização e regras no servidor. A sugestão não abre cancela nem identifica o condutor          |
+| Uma pessoa confirma                 | O módulo não escreve no formulário. Resposta atrasada não troca o texto digitado nem chega à visita seguinte      | A tela pede aceite explícito e invalida a tentativa em edição, limpeza, troca de sessão e saída da tela                               |
+| Falha volta ao preenchimento manual | Leitura inválida vira abstenção. Erro do leitor e tempo limite viram resultados próprios, sem exceção para a tela | O campo manual continua disponível durante a leitura e depois de qualquer falha                                                       |
+| A imagem não sai da máquina         | O contrato não tem campo de imagem e descarta dados extras do adaptador. O módulo não emite telemetria            | O adaptador processa o quadro no próprio computador, sem envio a terceiros, e mantém quadros e placas fora de logs, métricas e traces |
+
+O leitor é uma origem não confiável. Uma placa trocada ou exibida de propósito
+à câmera pode gerar uma leitura com formato válido, e a conferência visual por
+quem opera a portaria continua necessária. Reveja esta seção quando houver
+adaptador, câmera ou tela, porque o processamento local ainda não foi testado
+com um leitor real.
