@@ -153,6 +153,16 @@
   background: var(--ui-primary);
 }
 
+.choice:disabled {
+  border-color: var(--ui-disabled-border);
+  cursor: not-allowed;
+}
+
+.choice:disabled:not([aria-checked="true"]) {
+  color: var(--ui-disabled-text);
+  background: var(--ui-disabled-surface);
+}
+
 .choice:focus-visible {
   outline: 3px solid var(--ui-focus);
   outline-offset: 2px;

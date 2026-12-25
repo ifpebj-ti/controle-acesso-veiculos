@@ -108,7 +108,7 @@ function HistoryContent() {
             className="ui-button ui-button--secondary"
             to="/contingencia/transcricoes"
           >
-            Consultar transcrições de contingência
+            Registros em papel
           </Link>
         }
         description="Consulte entradas e saídas, filtre e abra os detalhes."

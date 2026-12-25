@@ -26,6 +26,7 @@ describe("application route registry", () => {
       "/acessos/historico",
       "/utilizacoes-institucionais",
       "/contingencia/transcricoes",
+      "/contingencia/transcricoes/nova",
       "/frota",
       "/motoristas-institucionais",
       "/eventos",
@@ -55,7 +56,7 @@ describe("application route registry", () => {
       }),
     );
 
-    expect(loadedPages).toHaveLength(14);
+    expect(loadedPages).toHaveLength(15);
     for (const page of loadedPages) {
       expect(page.path).toMatch(/^\//);
       expect(page.result.Component).toEqual(expect.any(Function));

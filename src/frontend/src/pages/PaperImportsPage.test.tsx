@@ -1,5 +1,13 @@
-import { act, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAuthenticatedSession } from "../features/authentication";
@@ -7,11 +15,35 @@ import {
   searchPaperImports,
   type PaperImportPage,
 } from "../features/paper-reconciliation/paperImportService";
+import {
+  listPaperIncidents,
+  registerPaperIncident,
+  reviewPaperImport,
+} from "../features/paper-reconciliation/paperReconciliationService";
+import { forgetPaperIntents } from "../features/paper-reconciliation/usePaperIntent";
+import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
+import {
+  apiFailure,
+  networkFailure,
+  paperIncident,
+  paperSession,
+} from "../test/paper";
 import { PaperImportsPage } from "./PaperImportsPage";
 
 vi.mock("../features/authentication", () => ({
   useAuthenticatedSession: vi.fn(),
 }));
+vi.mock(
+  "../features/paper-reconciliation/paperReconciliationService",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../features/paper-reconciliation/paperReconciliationService")
+    >()),
+    listPaperIncidents: vi.fn(),
+    registerPaperIncident: vi.fn(),
+    reviewPaperImport: vi.fn(),
+  }),
+);
 vi.mock(
   "../features/paper-reconciliation/paperImportService",
   async (importOriginal) => ({
@@ -42,6 +74,9 @@ const page: PaperImportPage = {
   items: [
     {
       accessRecordId: 9,
+      incidentId: paperIncident.incidentId,
+      importedById: 7,
+      reviewedById: null,
       lineNumber: 5,
       importedAtUtc: "2026-12-05T14:00:00Z",
       observedEntryAtUtc: "2026-12-05T13:00:00Z",
@@ -62,7 +97,11 @@ const page: PaperImportPage = {
 
 describe("PaperImportsPage", () => {
   beforeEach(() => {
+    forgetPaperIntents();
     vi.mocked(searchPaperImports).mockReset();
+    vi.mocked(reviewPaperImport).mockReset();
+    vi.mocked(registerPaperIncident).mockReset();
+    vi.mocked(listPaperIncidents).mockReset().mockResolvedValue([]);
     vi.mocked(useAuthenticatedSession).mockReturnValue(session);
   });
 
@@ -72,7 +111,7 @@ describe("PaperImportsPage", () => {
       .mockResolvedValueOnce({ ...page, page: 2 })
       .mockResolvedValueOnce({ ...page, items: [], totalCount: 0 });
     const user = userEvent.setup();
-    render(<PaperImportsPage />);
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText("Pendente · Linha 5")).toBeVisible();
     await user.click(screen.getByText("Detalhes da transcrição"));
@@ -93,7 +132,7 @@ describe("PaperImportsPage", () => {
       "Recusada",
     );
     expect(
-      await screen.findByText("Nenhuma transcrição nesta página"),
+      await screen.findByText("Nenhum registro em papel aqui"),
     ).toBeVisible();
     expect(searchPaperImports).toHaveBeenLastCalledWith(
       1,
@@ -111,7 +150,7 @@ describe("PaperImportsPage", () => {
         }),
       )
       .mockResolvedValueOnce({ ...page, items: [], totalCount: 0 });
-    const view = render(<PaperImportsPage />);
+    const view = render(<PaperImportsPage />, { wrapper: MemoryRouter });
 
     vi.mocked(useAuthenticatedSession).mockReturnValue({
       ...session,
@@ -119,7 +158,7 @@ describe("PaperImportsPage", () => {
     });
     view.rerender(<PaperImportsPage />);
     expect(
-      await screen.findByText("Nenhuma transcrição nesta página"),
+      await screen.findByText("Nada aguardando conferência"),
     ).toBeVisible();
 
     await act(async () => finishPrevious(page));
@@ -132,7 +171,7 @@ describe("PaperImportsPage", () => {
       ...page,
       totalCount: 1,
     });
-    render(<PaperImportsPage />);
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
     expect(await screen.findByText("Página 1 · 1 registro")).toBeVisible();
   });
 
@@ -140,7 +179,7 @@ describe("PaperImportsPage", () => {
     vi.mocked(searchPaperImports)
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(page);
-    render(<PaperImportsPage />);
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
     expect(await screen.findByRole("alert")).toBeVisible();
 
     await userEvent
@@ -148,5 +187,329 @@ describe("PaperImportsPage", () => {
       .click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(await screen.findByText("Pendente · Linha 5")).toBeVisible();
     expect(searchPaperImports).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("PaperImportsPage for who checks the sheets", () => {
+  const receipt = {
+    accessRecordId: 9,
+    importedAtUtc: "2026-12-05T14:00:00Z",
+    reviewStatus: "Conferida" as const,
+  };
+  const empty = { ...page, items: [], totalCount: 0 };
+  const own = {
+    ...page.items[0],
+    accessRecordId: 10,
+    importedById: 1,
+    lineNumber: 6,
+  };
+
+  async function renderManager(items = page.items) {
+    vi.mocked(searchPaperImports).mockResolvedValueOnce({ ...page, items });
+    vi.mocked(listPaperIncidents).mockResolvedValue([paperIncident]);
+    const view = render(<PaperImportsPage />, { wrapper: MemoryRouter });
+    await screen.findByText("Pendente · Linha 5");
+    return view;
+  }
+
+  beforeEach(() => {
+    forgetPaperIntents();
+    vi.mocked(searchPaperImports).mockReset().mockResolvedValue(empty);
+    vi.mocked(reviewPaperImport).mockReset();
+    vi.mocked(registerPaperIncident).mockReset();
+    vi.mocked(listPaperIncidents).mockReset().mockResolvedValue([]);
+    vi.mocked(useAuthenticatedSession).mockReturnValue(
+      paperSession("SetorTransporte"),
+    );
+  });
+
+  it("starts with the pending lines and never offers the own line", async () => {
+    const { container } = await renderManager([page.items[0], own]);
+    expect(searchPaperImports).toHaveBeenCalledWith(
+      1,
+      "Pendente",
+      expect.any(AbortSignal),
+    );
+    expect(await screen.findAllByText("Papel: Folha fictícia 12")).toHaveLength(
+      2,
+    );
+    expect(
+      screen.getAllByRole("button", { name: "Confere com a folha" }),
+    ).toHaveLength(1);
+    expect(screen.getByText(/Outra pessoa precisa conferir/)).toBeVisible();
+    expect(screen.getByText(/por usuário nº 7/)).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(container);
+  });
+
+  it("confirms a line with the suggested text and reads the list again", async () => {
+    vi.mocked(reviewPaperImport).mockResolvedValueOnce(receipt);
+    const user = userEvent.setup();
+    await renderManager();
+    await screen.findByText("Papel: Folha fictícia 12");
+    await user.click(
+      screen.getByRole("button", { name: "Confere com a folha" }),
+    );
+    const confirm = screen.getByRole("button", {
+      name: "Confirmar que confere",
+    });
+    expect(fireEvent.keyDown(confirm, { key: "Enter", repeat: true })).toBe(
+      false,
+    );
+    await user.keyboard("{Enter}");
+    const notice = await screen.findByText(
+      "Linha 5, Pessoa fictícia: conferida.",
+    );
+    expect(notice.closest('[role="status"]')).toHaveFocus();
+    expect(reviewPaperImport).toHaveBeenCalledWith(9, {
+      accept: true,
+      reason: "Conferido com o papel: Folha fictícia 12, linha 5.",
+    });
+    expect(
+      await screen.findByText("Nada aguardando conferência"),
+    ).toBeVisible();
+  });
+
+  it("asks what is different before refusing", async () => {
+    vi.mocked(reviewPaperImport).mockResolvedValueOnce({
+      ...receipt,
+      reviewStatus: "Recusada",
+    });
+    const user = userEvent.setup();
+    await renderManager();
+    await user.click(screen.getByRole("button", { name: "Não confere" }));
+    const reason = screen.getByLabelText(/O que está diferente/);
+    expect(reason).toHaveFocus();
+    await user.type(reason, "curto");
+    const confirm = screen.getByRole("button", {
+      name: "Confirmar que não confere",
+    });
+    await user.click(confirm);
+    expect(await screen.findByText(/pelo menos 10 letras/)).toBeVisible();
+    expect(reason).toHaveFocus();
+    expect(reviewPaperImport).not.toHaveBeenCalled();
+    await user.type(reason, " demais na folha");
+    await user.click(confirm);
+    expect(await screen.findByText(/recusada. O registro/)).toBeVisible();
+    expect(reviewPaperImport).toHaveBeenCalledWith(9, {
+      accept: false,
+      reason: "curto demais na folha",
+    });
+  });
+
+  it("repeats an uncertain decision without letting it change", async () => {
+    vi.mocked(reviewPaperImport)
+      .mockRejectedValueOnce(networkFailure())
+      .mockResolvedValueOnce({ ...receipt, reviewStatus: "Recusada" });
+    const user = userEvent.setup();
+    const view = await renderManager();
+    await user.click(screen.getByRole("button", { name: "Não confere" }));
+    await user.type(
+      screen.getByLabelText(/O que está diferente/),
+      "Placa diferente na folha.",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Confirmar que não confere" }),
+    );
+    expect(await screen.findByText(/se a decisão foi salva/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
+    view.unmount();
+
+    await renderManager();
+    expect(screen.getByLabelText(/O que está diferente/)).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await screen.findByText(/recusada. O registro/);
+    const [first, second] = vi.mocked(reviewPaperImport).mock.calls;
+    expect(second).toEqual(first);
+  });
+
+  it.each([
+    [403, {}, /Quem digitou não confere/, "Confirmar que confere"],
+    [429, {}, /Espere um minuto/, "Confirmar que confere"],
+    [404, {}, /não foi encontrada/, "Atualizar a lista"],
+    [
+      409,
+      { code: "paper_review_already_decided" },
+      /já tem decisão/,
+      "Atualizar a lista",
+    ],
+  ])("explains a refused decision, %i", async (status, data, text, next) => {
+    vi.mocked(reviewPaperImport).mockRejectedValue(apiFailure(status, data));
+    const user = userEvent.setup();
+    await renderManager();
+    await user.click(
+      screen.getByRole("button", { name: "Confere com a folha" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Confirmar que confere" }),
+    );
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(screen.getByLabelText(/Observação da conferência/)).toHaveValue(
+      "Conferido com o papel: Folha fictícia 12, linha 5.",
+    );
+    await user.click(screen.getByRole("button", { name: next }));
+    if (next === "Atualizar a lista")
+      expect(
+        await screen.findByText("Nada aguardando conferência"),
+      ).toBeVisible();
+    else expect(reviewPaperImport).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes back without deciding", async () => {
+    const user = userEvent.setup();
+    await renderManager();
+    await user.click(
+      screen.getByRole("button", { name: "Confere com a folha" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.getByRole("button", { name: "Não confere" })).toBeVisible();
+    expect(reviewPaperImport).not.toHaveBeenCalled();
+  });
+
+  it("shows who decided and why", async () => {
+    vi.mocked(searchPaperImports).mockResolvedValueOnce({
+      ...page,
+      items: [
+        {
+          ...own,
+          observedExitAtUtc: "2026-12-05T13:30:00Z",
+          plate: null,
+          reviewReason: "Placa diferente na folha.",
+          reviewStatus: "Recusada",
+          reviewedAtUtc: "2026-12-05T15:00:00Z",
+          reviewedById: 3,
+        },
+      ],
+    });
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
+    expect(await screen.findByText(/Decisão em:.*nº 3/)).toBeVisible();
+    expect(
+      screen.getByText("Motivo da decisão: Placa diferente na folha."),
+    ).toBeVisible();
+    expect(screen.getByText(/Saída observada:.*10:30/)).toBeVisible();
+    expect(screen.getByText("Pessoa fictícia, sem placa")).toBeVisible();
+  });
+
+  it("returns to the last page when the decision emptied this one", async () => {
+    vi.mocked(searchPaperImports)
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce({ ...page, page: 2 })
+      .mockResolvedValueOnce({ ...page, items: [], page: 2, totalCount: 25 })
+      .mockResolvedValueOnce({ ...page, totalCount: 25 });
+    vi.mocked(reviewPaperImport).mockResolvedValueOnce(receipt);
+    const user = userEvent.setup();
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
+    await user.click(await screen.findByRole("button", { name: "Próxima" }));
+    await screen.findByText("Página 2 · 26 registros");
+    await user.click(
+      screen.getByRole("button", { name: "Confere com a folha" }),
+    );
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Página 1 · 25 registros")).toBeVisible();
+    await user.selectOptions(
+      screen.getByLabelText("Situação da conferência"),
+      "Pendente",
+    );
+    expect(searchPaperImports).toHaveBeenCalledTimes(4);
+  });
+
+  it("registers a sheet with the period without the system", async () => {
+    vi.mocked(registerPaperIncident)
+      .mockRejectedValueOnce(networkFailure())
+      .mockResolvedValueOnce(paperIncident);
+    const user = userEvent.setup();
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
+    await screen.findByText("Nenhuma folha cadastrada ainda.");
+    await user.click(screen.getByRole("button", { name: "Cadastrar folha" }));
+    const form = within(screen.getByRole("form", { name: "Cadastrar folha" }));
+    expect(form.getByLabelText(/Identificação/)).toHaveFocus();
+    await user.type(form.getByLabelText(/Identificação/), "Folha fictícia 12");
+    await user.type(form.getByLabelText(/Dia em que o/), "2026-12-24");
+    expect(form.getByLabelText(/Dia em que voltou/)).toHaveValue("2026-12-24");
+    await user.type(form.getByLabelText(/Hora em que parou/), "0900");
+    await user.type(form.getByLabelText(/Hora em que voltou/), "0700");
+    await user.click(form.getByRole("button", { name: "Salvar folha" }));
+    expect(await form.findByText(/fim ficou antes do começo/)).toBeVisible();
+    expect(registerPaperIncident).not.toHaveBeenCalled();
+
+    await user.clear(form.getByLabelText(/Hora em que parou/));
+    await user.type(form.getByLabelText(/Hora em que parou/), "0700");
+    await user.clear(form.getByLabelText(/Hora em que voltou/));
+    await user.type(form.getByLabelText(/Hora em que voltou/), "0900");
+    await user.click(form.getByRole("button", { name: "Salvar folha" }));
+    expect(await form.findByText(/se a folha foi cadastrada/)).toBeVisible();
+    expect(form.getByLabelText(/Hora em que voltou/)).toBeDisabled();
+    await user.click(form.getByRole("button", { name: "Tentar de novo" }));
+
+    expect(await screen.findByText(/Cadastrada: Folha/)).toBeVisible();
+    const [first, second] = vi.mocked(registerPaperIncident).mock.calls;
+    expect(first[1]).toEqual({
+      endedAt: "2026-12-24T09:00:00-03:00",
+      paperReference: "Folha fictícia 12",
+      startedAt: "2026-12-24T07:00:00-03:00",
+    });
+    expect(second).toEqual(first);
+    expect(
+      screen.getByRole("link", { name: /Digitar linhas da folha/ }),
+    ).toHaveAttribute(
+      "href",
+      `/contingencia/transcricoes/nova?folha=${paperIncident.incidentId}`,
+    );
+  });
+
+  it("keeps a sheet refused by the server and accepts no future time", async () => {
+    vi.mocked(registerPaperIncident).mockRejectedValue(
+      apiFailure(400, {
+        errors: {
+          paperReference: ["Referência recusada."],
+          period: ["Período recusado."],
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
+    await user.click(
+      await screen.findByRole("button", { name: "Cadastrar folha" }),
+    );
+    await user.type(screen.getByLabelText(/Identificação/), "Folha 13");
+    await user.type(screen.getByLabelText(/Dia em que o/), "2026-12-24");
+    await user.type(screen.getByLabelText(/Hora em que parou/), "0700");
+    await user.type(screen.getByLabelText(/Hora em que voltou/), "0900");
+    const end = screen.getByLabelText(/Dia em que voltou/);
+    await user.clear(end);
+    await user.type(end, "2099-12-24");
+    await user.click(screen.getByRole("button", { name: "Salvar folha" }));
+    expect(await screen.findByText(/não pode ser no futuro/)).toBeVisible();
+    await user.clear(end);
+    await user.type(end, "2026-12-24");
+    await user.click(screen.getByRole("button", { name: "Salvar folha" }));
+    expect((await screen.findAllByText("Período recusado.")).length).toBe(1);
+    expect(screen.getByLabelText(/Identificação/)).toHaveValue("Folha 13");
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Cadastrar folha" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("shows the latest sheets first and the others on request", async () => {
+    vi.mocked(listPaperIncidents)
+      .mockRejectedValueOnce(networkFailure())
+      .mockResolvedValueOnce(
+        [1, 2, 3].map((index) => ({
+          ...paperIncident,
+          incidentId: `${index}1111111-1111-4111-8111-111111111111`,
+          paperReference: `Folha fictícia ${index}`,
+        })),
+      );
+    const user = userEvent.setup();
+    render(<PaperImportsPage />, { wrapper: MemoryRouter });
+    await user.click(
+      await screen.findByRole("button", { name: "Buscar folhas de novo" }),
+    );
+    expect(await screen.findByText("Folha fictícia 2")).toBeVisible();
+    expect(screen.queryByText("Folha fictícia 3")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ver todas (3)" }));
+    expect(screen.getByText("Folha fictícia 3")).toBeVisible();
   });
 });

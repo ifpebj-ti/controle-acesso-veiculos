@@ -16,6 +16,8 @@ const paperImportPageSchema = z.object({
   items: z.array(
     z.object({
       accessRecordId: positiveInteger,
+      incidentId: z.uuid(),
+      importedById: positiveInteger,
       lineNumber: positiveInteger,
       paperAuthorReference: z.string(),
       observedEntryAtUtc: timestamp,
@@ -24,6 +26,7 @@ const paperImportPageSchema = z.object({
       justification: z.string(),
       reviewStatus: z.enum(paperReviewStatuses),
       reviewedAtUtc: timestamp.nullable(),
+      reviewedById: positiveInteger.nullable(),
       reviewReason: z.string().nullable(),
       plate: z.string().nullable(),
       driverName: z.string(),
@@ -34,6 +37,9 @@ const paperImportPageSchema = z.object({
   totalCount: z.number().int().nonnegative(),
 });
 
+export type PaperImport = z.infer<
+  typeof paperImportPageSchema
+>["items"][number];
 export type PaperImportPage = z.infer<typeof paperImportPageSchema>;
 
 export class PaperImportContractError extends Error {
