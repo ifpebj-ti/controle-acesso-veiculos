@@ -225,6 +225,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("data_criacao");
 
+                    b.Property<string>("EmailResponsavel")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email_responsavel");
+
                     b.Property<DateTime>("Fim")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fim");
@@ -268,6 +273,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("responsavel");
 
+                    b.Property<string>("TelefoneResponsavel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefone_responsavel");
+
                     b.HasKey("Id")
                         .HasName("pk_eventos_acesso");
 
@@ -288,6 +298,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("ck_eventos_acesso_local_estacionamento", "local_estacionamento IN ('ADefinir', 'Interno', 'Externo')");
 
                             t.HasCheckConstraint("ck_eventos_acesso_periodo", "fim > inicio");
+
+                            t.HasCheckConstraint("ck_eventos_acesso_telefone_responsavel", "telefone_responsavel ~ '^\\+55[1-9][1-9](9[0-9]{8}|[2-5][0-9]{7})$'");
                         });
                 });
 

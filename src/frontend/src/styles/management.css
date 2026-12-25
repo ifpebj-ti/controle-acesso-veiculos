@@ -224,6 +224,7 @@
 .capacity dl {
   display: grid;
   grid-template-columns: repeat(3, auto);
+  align-items: end;
   justify-content: space-between;
   gap: 0.5rem;
 }

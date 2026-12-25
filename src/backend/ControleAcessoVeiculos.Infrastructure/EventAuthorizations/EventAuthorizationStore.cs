@@ -26,7 +26,7 @@ public sealed class EventAuthorizationStore(
             var entity = new EventoAcesso(
                 data.Name,
                 data.Responsible,
-                data.ResponsibleContact,
+                null,
                 data.StartsAtUtc,
                 data.EndsAtUtc,
                 data.Area,
@@ -35,6 +35,7 @@ public sealed class EventAuthorizationStore(
                 data.Notes,
                 actorUserId,
                 occurredAtUtc);
+            entity.DefinirContato(data.ResponsibleEmail, data.ResponsiblePhone);
             dbContext.EventosAcesso.Add(entity);
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -93,7 +94,7 @@ public sealed class EventAuthorizationStore(
         var rules = await LoadRulesAsync(
             entities.Select(entity => entity.Id).ToArray(),
             cancellationToken);
-        var consumedQuantities = await LoadConsumedQuantitiesAsync(
+        var usages = await LoadUsagesAsync(
             rules.Values.SelectMany(items => items).Select(rule => rule.Id).ToArray(),
             cancellationToken);
 
@@ -101,7 +102,7 @@ public sealed class EventAuthorizationStore(
             entities.Select(entity => Map(
                 entity,
                 rules.GetValueOrDefault(entity.Id, []),
-                consumedQuantities)).ToArray(),
+                usages)).ToArray(),
             criteria.Page,
             criteria.PageSize,
             totalCount,
@@ -128,30 +129,65 @@ public sealed class EventAuthorizationStore(
 
             if (!entity.Ativo)
             {
-                return new(EventAuthorizationStoreStatus.Conflict, null);
+                return Refused("event", "O evento está cancelado e não pode ser alterado.");
+            }
+
+            if (data.ExpectedVersionUtc is { } expected &&
+                expected != (entity.DataAlteracao ?? entity.DataCriacao))
+            {
+                return Refused(
+                    "version",
+                    "Outra pessoa alterou este evento. Recarregue para ver a versão atual antes de salvar.");
+            }
+
+            // A client that only knows the single contact must not erase the other channel.
+            var keepsContact = data.LegacyContact is not null &&
+                data.LegacyContact == entity.ContatoResponsavel;
+            if (!keepsContact && data.ResponsibleEmail is null && data.ResponsiblePhone is null)
+            {
+                return new(EventAuthorizationStoreStatus.Invalid, null, new Dictionary<string, string[]>
+                {
+                    ["responsibleContact"] = [EventAuthorizationService.InvalidLegacyContactMessage]
+                });
             }
 
             var currentRules = await dbContext.AutorizacoesVeiculosEventos
                 .Where(rule => rule.EventoAcessoId == eventId)
                 .OrderBy(rule => rule.Id)
                 .ToListAsync(cancellationToken);
-            var consumedQuantities = await LoadConsumedQuantitiesAsync(
+            var usages = await LoadUsagesAsync(
                 currentRules.Select(rule => rule.Id).ToArray(),
                 cancellationToken);
-            var rulesChanged = !RulesMatch(currentRules, data.VehicleRules);
-
-            if (rulesChanged && consumedQuantities.Values.Any(count => count > 0))
+            var errors = FindRuleConflicts(currentRules, data.VehicleRules, usages);
+            if ((entity.Inicio != data.StartsAtUtc || entity.Fim != data.EndsAtUtc) &&
+                await HasEntryOutsideAsync(usages.Keys.ToArray(), data.StartsAtUtc, data.EndsAtUtc, cancellationToken))
             {
-                return new(EventAuthorizationStoreStatus.Conflict, null);
+                errors["period"] =
+                    ["O período do evento precisa incluir todas as entradas já registradas."];
             }
 
-            var previousParkingLocation = entity.LocalEstacionamento.ToString();
-            var previouslyHadResponsibleContact = entity.ContatoResponsavel is not null;
+            if (errors.Count > 0)
+            {
+                return new(EventAuthorizationStoreStatus.Conflict, null, errors);
+            }
 
+            var previousContact = entity.ObterContato();
+            var previous = new
+            {
+                hadResponsibleContact = entity.ContatoResponsavel is not null,
+                hadResponsibleEmail = previousContact.Email is not null,
+                hadResponsiblePhone = previousContact.Telefone is not null,
+                parkingLocation = entity.LocalEstacionamento.ToString(),
+                vehicleRuleCount = currentRules.Count
+            };
+
+            var contactStored = !keepsContact &&
+                entity.DefinirContato(data.ResponsibleEmail, data.ResponsiblePhone);
+            var currentContact = entity.ObterContato();
             var eventChanged = entity.Atualizar(
                 data.Name,
                 data.Responsible,
-                data.ResponsibleContact,
+                entity.ContatoResponsavel,
                 data.StartsAtUtc,
                 data.EndsAtUtc,
                 data.Area,
@@ -161,25 +197,18 @@ public sealed class EventAuthorizationStore(
                 actorUserId,
                 occurredAtUtc);
 
-            if (!eventChanged && !rulesChanged)
+            var resultingRules = ApplyRules(eventId, currentRules, data.VehicleRules, out var ruleChanges);
+
+            if (!eventChanged && !contactStored && ruleChanges.Total == 0)
             {
                 return new(
                     EventAuthorizationStoreStatus.Success,
-                    Map(entity, currentRules, consumedQuantities));
+                    Map(entity, currentRules, usages));
             }
 
-            IReadOnlyList<AutorizacaoVeiculoEvento> resultingRules = currentRules;
-            if (rulesChanged)
+            if (!eventChanged)
             {
-                if (!eventChanged)
-                {
-                    entity.RegistrarAlteracao(actorUserId, occurredAtUtc);
-                }
-
-                dbContext.AutorizacoesVeiculosEventos.RemoveRange(currentRules);
-                await dbContext.SaveChangesAsync(cancellationToken);
-                resultingRules = CreateRules(eventId, data.VehicleRules);
-                dbContext.AutorizacoesVeiculosEventos.AddRange(resultingRules);
+                entity.RegistrarAlteracao(actorUserId, occurredAtUtc);
             }
 
             dbContext.Auditorias.Add(new Auditoria(
@@ -188,12 +217,7 @@ public sealed class EventAuthorizationStore(
                 nameof(EventoAcesso),
                 entity.Id,
                 actorUserId,
-                dadosAnteriores: JsonSerializer.Serialize(new
-                {
-                    hadResponsibleContact = previouslyHadResponsibleContact,
-                    parkingLocation = previousParkingLocation,
-                    vehicleRuleCount = currentRules.Count
-                }),
+                dadosAnteriores: JsonSerializer.Serialize(previous),
                 dadosNovos: JsonSerializer.Serialize(new
                 {
                     active = entity.Ativo,
@@ -201,8 +225,14 @@ public sealed class EventAuthorizationStore(
                     endsAtUtc = entity.Fim,
                     overnightAllowed = entity.PermitePernoite,
                     hadResponsibleContact = entity.ContatoResponsavel is not null,
+                    hadResponsibleEmail = currentContact.Email is not null,
+                    hadResponsiblePhone = currentContact.Telefone is not null,
+                    responsibleContactChanged = currentContact != previousContact,
                     parkingLocation = entity.LocalEstacionamento.ToString(),
-                    vehicleRuleCount = resultingRules.Count
+                    vehicleRuleCount = resultingRules.Length,
+                    vehicleRulesAdded = ruleChanges.Added,
+                    vehicleRulesUpdated = ruleChanges.Updated,
+                    vehicleRulesRemoved = ruleChanges.Removed
                 }),
                 detalhes: "Event authorization updated."));
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -210,7 +240,7 @@ public sealed class EventAuthorizationStore(
 
             return new(
                 EventAuthorizationStoreStatus.Success,
-                Map(entity, resultingRules, consumedQuantities));
+                Map(entity, resultingRules, usages));
         }
         catch (DbUpdateException exception) when (IsConstraintViolation(exception))
         {
@@ -295,7 +325,7 @@ public sealed class EventAuthorizationStore(
             rule.Quantity,
             rule.Plate)).ToArray();
 
-    private async Task<Dictionary<int, int>> LoadConsumedQuantitiesAsync(
+    private async Task<Dictionary<int, RuleUsage>> LoadUsagesAsync(
         IReadOnlyCollection<int> ruleIds,
         CancellationToken cancellationToken)
     {
@@ -309,42 +339,129 @@ public sealed class EventAuthorizationStore(
             .Where(record => record.AutorizacaoVeiculoEventoId.HasValue &&
                 ruleIds.Contains(record.AutorizacaoVeiculoEventoId.Value))
             .GroupBy(record => record.AutorizacaoVeiculoEventoId!.Value)
-            .Select(group => new { RuleId = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(item => item.RuleId, item => item.Count, cancellationToken);
+            .Select(group => new
+            {
+                RuleId = group.Key,
+                TotalEntries = group.Count(),
+                Present = group.Count(record => record.Status == StatusRegistroAcesso.Aberto)
+            })
+            .ToDictionaryAsync(
+                item => item.RuleId,
+                item => new RuleUsage(item.TotalEntries, item.Present),
+                cancellationToken);
     }
 
-    private static bool RulesMatch(
-        IReadOnlyCollection<AutorizacaoVeiculoEvento> current,
-        IReadOnlyCollection<EventVehicleRuleData> requested)
+    /// <summary>
+    /// A plate, or the vehicle type when there is no plate, identifies a rule within its event.
+    /// The caller holds the event lock, so no entry can be linked while the rules are compared.
+    /// </summary>
+    private static (string? Plate, string? VehicleType) KeyOf(string? plate, string vehicleType) =>
+        plate is null ? (null, vehicleType) : (plate, null);
+
+    private static Dictionary<string, string[]> FindRuleConflicts(
+        IEnumerable<AutorizacaoVeiculoEvento> current,
+        IReadOnlyList<EventVehicleRuleData> requested,
+        IReadOnlyDictionary<int, RuleUsage> usages)
     {
-        if (current.Count != requested.Count)
+        var errors = new Dictionary<string, string[]>();
+        var positions = requested
+            .Select((rule, index) => (Key: KeyOf(rule.Plate, rule.VehicleType), Index: index))
+            .ToDictionary(item => item.Key, item => item.Index);
+
+        foreach (var rule in current)
         {
-            return false;
+            var usage = usages.GetValueOrDefault(rule.Id);
+            if (usage.TotalEntries == 0)
+            {
+                continue;
+            }
+
+            if (!positions.TryGetValue(KeyOf(rule.Placa, rule.TipoVeiculo), out var index))
+            {
+                errors[$"removedVehicleRules[{rule.Id}]"] =
+                    ["Veículo com entrada registrada não pode ser removido nem ter a placa ou o tipo trocado."];
+            }
+            else if (requested[index].VehicleType != rule.TipoVeiculo)
+            {
+                errors[$"vehicleRules[{index}]"] =
+                    ["Veículo com entrada registrada não pode ter o tipo trocado."];
+            }
+            else if (requested[index].Quantity < rule.Quantidade &&
+                requested[index].Quantity < usage.Present)
+            {
+                errors[$"vehicleRules[{index}]"] =
+                    [$"A quantidade não pode ser menor que os veículos presentes agora ({usage.Present})."];
+            }
         }
 
-        var currentValues = current
-            .Select(rule => (rule.TipoVeiculo, rule.Quantidade, rule.Placa))
-            .OrderBy(rule => rule.TipoVeiculo, StringComparer.Ordinal)
-            .ThenBy(rule => rule.Placa, StringComparer.Ordinal)
-            .ToArray();
-        var requestedValues = requested
-            .Select(rule => (rule.VehicleType, rule.Quantity, rule.Plate))
-            .OrderBy(rule => rule.VehicleType, StringComparer.Ordinal)
-            .ThenBy(rule => rule.Plate, StringComparer.Ordinal)
-            .ToArray();
+        return errors;
+    }
 
-        return currentValues.SequenceEqual(requestedValues);
+    private AutorizacaoVeiculoEvento[] ApplyRules(
+        int eventId,
+        IReadOnlyCollection<AutorizacaoVeiculoEvento> current,
+        IReadOnlyCollection<EventVehicleRuleData> requested,
+        out RuleChanges changes)
+    {
+        var remaining = current.ToDictionary(rule => KeyOf(rule.Placa, rule.TipoVeiculo));
+        var result = new List<AutorizacaoVeiculoEvento>(requested.Count);
+        var added = 0;
+        var updated = 0;
+
+        foreach (var item in requested)
+        {
+            if (remaining.Remove(KeyOf(item.Plate, item.VehicleType), out var rule))
+            {
+                updated += rule.Alterar(item.VehicleType, item.Quantity) ? 1 : 0;
+            }
+            else
+            {
+                rule = new AutorizacaoVeiculoEvento(eventId, item.VehicleType, item.Quantity, item.Plate);
+                dbContext.AutorizacoesVeiculosEventos.Add(rule);
+                added++;
+            }
+
+            result.Add(rule);
+        }
+
+        dbContext.AutorizacoesVeiculosEventos.RemoveRange(remaining.Values);
+        changes = new(added, updated, remaining.Count);
+        return [.. result];
+    }
+
+    private Task<bool> HasEntryOutsideAsync(
+        IReadOnlyCollection<int> ruleIds,
+        DateTime startsAtUtc,
+        DateTime endsAtUtc,
+        CancellationToken cancellationToken) =>
+        dbContext.RegistrosAcesso.AnyAsync(
+            record => record.AutorizacaoVeiculoEventoId.HasValue &&
+                ruleIds.Contains(record.AutorizacaoVeiculoEventoId.Value) &&
+                (record.DataHoraEntrada < startsAtUtc || record.DataHoraEntrada > endsAtUtc),
+            cancellationToken);
+
+    private static EventAuthorizationStoreResult Refused(string key, string message) =>
+        new(
+            EventAuthorizationStoreStatus.Conflict,
+            null,
+            new Dictionary<string, string[]> { [key] = [message] });
+
+    private readonly record struct RuleChanges(int Added, int Updated, int Removed)
+    {
+        public int Total => Added + Updated + Removed;
     }
 
     private static EventAuthorizationRecord Map(
         EventoAcesso entity,
         IEnumerable<AutorizacaoVeiculoEvento> rules,
-        IReadOnlyDictionary<int, int>? consumedQuantities = null) =>
+        IReadOnlyDictionary<int, RuleUsage>? usages = null) =>
         new(
             entity.Id,
             entity.Nome,
             entity.Responsavel,
             entity.ContatoResponsavel,
+            entity.ObterContato().Email,
+            entity.ObterContato().Telefone,
             entity.Inicio,
             entity.Fim,
             entity.LocalArea,
@@ -356,17 +473,24 @@ public sealed class EventAuthorizationStore(
             entity.DataCriacao,
             entity.AtualizadoPorId,
             entity.DataAlteracao,
-            rules.Select(rule => new EventVehicleRuleRecord(
-                rule.Id,
-                rule.TipoVeiculo,
-                rule.Quantidade,
-                rule.Placa,
-                consumedQuantities?.GetValueOrDefault(rule.Id, 0) ?? 0,
-                Math.Max(
-                    0,
-                    rule.Quantidade -
-                        (consumedQuantities?.GetValueOrDefault(rule.Id, 0) ?? 0))))
-                .ToArray());
+            rules.Select(rule => MapRule(
+                rule,
+                usages?.GetValueOrDefault(rule.Id) ?? default)).ToArray());
+
+    private static EventVehicleRuleRecord MapRule(
+        AutorizacaoVeiculoEvento rule,
+        RuleUsage usage) =>
+        new(
+            rule.Id,
+            rule.TipoVeiculo,
+            rule.Quantidade,
+            rule.Placa,
+            usage.TotalEntries,
+            Math.Max(0, rule.Quantidade - usage.Present),
+            usage.Present,
+            usage.TotalEntries);
+
+    private readonly record struct RuleUsage(int TotalEntries, int Present);
 
     private static Auditoria CreateAudit(
         EventoAcesso entity,
