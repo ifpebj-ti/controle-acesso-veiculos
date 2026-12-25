@@ -8,7 +8,8 @@ ficam restritos à definição do tema e a usos institucionais explícitos.
 
 Os tokens são ativados pelos modos Claro, Escuro e Automático da Issue #407 sem
 redesenhar páginas. O tema claro usa fundo neutro desde a Issue #1066, no lugar
-do creme do protótipo. Os aliases antigos continuam somente como ponte de
+do creme do protótipo. Na Issue #1069, o tema escuro passou a usar um cinza com
+pouco verde, em que o que está na frente é mais claro que o fundo. Os aliases antigos continuam somente como ponte de
 compatibilidade para componentes remanescentes.
 
 ## Camadas
@@ -32,13 +33,29 @@ forem migrados, sem uma substituição mecânica que crie combinações inválid
 | Estrutura      | `background`, `surface`, `surface-raised`, `surface-subtle` |
 | Texto          | `text`, `text-muted`, `text-inverse`, `visual-text`         |
 | Marca          | `brand-surface`                                             |
-| Limites        | `border`, `border-strong`, `focus`                          |
+| Limites        | `border`, `border-strong`, `focus`, `line`                  |
+| Navegação      | `nav-*`                                                     |
+| Identidade     | `mark-barrier`, `mark-barrier-page`, `road-verge`           |
 | Ação principal | `primary`, `primary-hover`, `primary-text`                  |
 | Profundidade   | `overlay`, `shadow`                                         |
 | Estados        | `success-*`, `warning-*`, `danger-*`, `disabled-*`          |
 
 Cada família de estado possui superfície, texto e borda. O significado também
 deve aparecer em texto ou nome acessível; cor sozinha não comunica estado.
+
+`line` contorna cartões e separa linhas. É uma ajuda visual discreta, abaixo de
+3:1, e não pode ser o único limite de um campo ou botão: nesses casos use `border`.
+
+## Tipografia e identidade
+
+Os textos usam Barlow, e os títulos e placas usam Barlow Semi Condensed. As duas
+têm licença SIL OFL e são servidas pela própria aplicação, sem chamada externa.
+
+O logotipo está em `SystemMark`. O traço da letra A é uma cancela subindo. O nome
+DAT identifica a interface; o significado institucional da sigla segue pendente na
+Issue #453. A curva de estrada do login se repete no cabeçalho das páginas
+(`PageHeader`). O movimento da cancela no login e as transições entre páginas não
+acontecem quando o dispositivo pede menos movimento.
 
 ## Matriz de contraste
 
@@ -71,30 +88,40 @@ e [contraste não textual](https://www.w3.org/WAI/WCAG22/Understanding/non-text-
 | `danger-border` / `danger-surface`     |  4,53:1 |
 | `disabled-text` / `disabled-surface`   |  5,28:1 |
 | `disabled-border` / `disabled-surface` |  3,22:1 |
+| `nav-text` / `nav-surface`             | 10,41:1 |
+| `nav-text` / `nav-hover`               |  7,91:1 |
+| `nav-text-muted` / `nav-surface`       |  6,70:1 |
+| `nav-active-text` / `nav-active`       | 10,49:1 |
+| `nav-focus` / `nav-surface`            |  7,86:1 |
 
 ### Escuro
 
 | Combinação prevista                    |   Razão |
 | -------------------------------------- | ------: |
-| `text` / `background`                  | 16,22:1 |
-| `text` / `surface`                     | 14,25:1 |
-| `text-muted` / `background`            | 10,88:1 |
-| `text-muted` / `surface`               |  9,56:1 |
-| `primary-text` / `primary`             |  8,09:1 |
-| `primary-text` / `primary-hover`       |  9,38:1 |
-| `border` / `background`                |  5,19:1 |
-| `border` / `surface`                   |  4,57:1 |
-| `border-strong` / `background`         | 10,25:1 |
-| `focus` / `background`                 | 12,15:1 |
-| `focus` / `surface`                    | 10,68:1 |
+| `text` / `background`                  | 15,84:1 |
+| `text` / `surface`                     | 14,39:1 |
+| `text-muted` / `background`            |  9,51:1 |
+| `text-muted` / `surface`               |  8,64:1 |
+| `primary-text` / `primary`             |  8,06:1 |
+| `primary-text` / `primary-hover`       |  9,61:1 |
+| `border` / `background`                |  5,35:1 |
+| `border` / `surface`                   |  4,86:1 |
+| `border-strong` / `background`         | 10,28:1 |
+| `focus` / `background`                 | 12,73:1 |
+| `focus` / `surface`                    | 11,57:1 |
 | `success-text` / `success-surface`     |  9,23:1 |
 | `success-border` / `success-surface`   |  4,56:1 |
 | `warning-text` / `warning-surface`     | 10,37:1 |
 | `warning-border` / `warning-surface`   |  5,71:1 |
 | `danger-text` / `danger-surface`       |  9,88:1 |
 | `danger-border` / `danger-surface`     |  4,42:1 |
-| `disabled-text` / `disabled-surface`   |  6,12:1 |
-| `disabled-border` / `disabled-surface` |  3,19:1 |
+| `disabled-text` / `disabled-surface`   |  6,25:1 |
+| `disabled-border` / `disabled-surface` |  3,18:1 |
+| `nav-text` / `nav-surface`             | 13,54:1 |
+| `nav-text` / `nav-hover`               | 11,14:1 |
+| `nav-text-muted` / `nav-surface`       |  7,92:1 |
+| `nav-active-text` / `nav-active`       |  7,56:1 |
+| `nav-focus` / `nav-surface`            | 11,05:1 |
 
 ### Gráficos
 

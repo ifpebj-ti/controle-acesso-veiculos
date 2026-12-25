@@ -108,6 +108,18 @@ institucional fica reservado principalmente às ações. Lógica de sessão, coo
 API, capacidades e armazenamento permanecem inalterados. A ativação de temas e a
 migração das páginas operacionais e administrativas continuam nas etapas seguintes.
 
+## Identidade DAT e estrutura das telas
+
+A Issue #1069 adotou o nome DAT no menu, no login e no título da aba e reorganizou
+as telas. O menu lateral é verde nos dois temas, pode ser recolhido e reúne tema,
+tela cheia, conta e saída. Em telas menores, uma barra inferior leva às quatro
+tarefas principais do perfil e o menu completo continua no topo. As rotas e
+permissões continuam definidas em `routeMetadata.ts`.
+
+O menu, os cabeçalhos e a visão do pátio têm estilos próprios em `src/styles`. Esta seção
+substitui a descrição de superfícies neutras do menu nos incrementos acima. O
+significado institucional da sigla segue pendente na Issue #453.
+
 ## Responsividade operacional móvel
 
 Os ajustes móveis das telas operacionais e seus limites de validação estão em
@@ -118,14 +130,14 @@ O recorte preserva os controles nativos e os fluxos existentes; não inclui o lo
 
 A melhoria #622 acrescenta um convite não bloqueante na Visão geral, depois da
 autenticação. “Agora não” informa, no próprio local, que o controle permanece no
-menu lateral abaixo de Aparência e no atalho do canto inferior direito. O convite não abre o menu, não ativa tela cheia
+menu. O convite não abre o menu, não ativa tela cheia
 automaticamente e não é exibido nos formulários operacionais. Os critérios de
 validação e o ciclo de vida da marca não sensível por aba estão em
 [`docs/fullscreen.md`](docs/fullscreen.md#convite-opcional--issue-622).
 A orientação após a dispensa é temporária: desaparece após 12 segundos, com pausa
 por mouse/foco no aviso ou aba em segundo plano. O controle permanece no menu.
-O ícone fixo aparece nas páginas autenticadas, com nome acessível e estado real
-compartilhado com o menu. Diálogos e mensagens flutuantes têm prioridade sobre ele.
+O ícone fica sempre visível: no menu lateral, no computador, e na barra superior, em
+telas menores. Páginas sem menu, como a troca de senha, usam um ícone flutuante. Diálogos e mensagens flutuantes têm prioridade sobre ele.
 
 A área autenticada oferece, quando suportado, “Entrar em tela cheia” junto aos
 ajustes de aparência. O modo usa a API nativa e só inicia por ação explícita;
