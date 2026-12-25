@@ -5,11 +5,9 @@ public sealed record QuilometragemViagem
     public QuilometragemViagem(int saida, int? retorno)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(saida);
-        if (retorno < saida)
+        if (retorno < 0)
         {
-            throw new ArgumentException(
-                "A quilometragem de retorno não pode ser inferior à de saída.",
-                nameof(retorno));
+            throw new ArgumentOutOfRangeException(nameof(retorno));
         }
 
         Saida = saida;
@@ -18,4 +16,7 @@ public sealed record QuilometragemViagem
 
     public int Saida { get; }
     public int? Retorno { get; }
+
+    // A mistyped departure can leave the real return below it until someone reviews it.
+    public bool EmRevisao => Retorno < Saida;
 }

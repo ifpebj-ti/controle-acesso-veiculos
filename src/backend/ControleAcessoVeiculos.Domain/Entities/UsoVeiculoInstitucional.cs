@@ -57,7 +57,8 @@ public class UsoVeiculoInstitucional
     public void RegistrarRetorno(
         DateTime dataHoraEntrada,
         int quilometragemEntrada,
-        int atualizadoPorId)
+        int atualizadoPorId,
+        bool saidaContestada = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(quilometragemEntrada);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);
@@ -74,7 +75,7 @@ public class UsoVeiculoInstitucional
                 nameof(dataHoraEntrada));
         }
 
-        if (quilometragemEntrada < QuilometragemSaida)
+        if (quilometragemEntrada < QuilometragemSaida && !saidaContestada)
         {
             throw new ArgumentException(
                 "A quilometragem de retorno não pode ser inferior à de saída.",
@@ -97,6 +98,13 @@ public class UsoVeiculoInstitucional
         {
             throw new InvalidOperationException(
                 "A correção não registra nem remove o retorno da viagem.");
+        }
+
+        if (valores.EmRevisao)
+        {
+            throw new ArgumentException(
+                "A quilometragem de retorno não pode ser inferior à de saída.",
+                nameof(valores));
         }
 
         QuilometragemSaida = valores.Saida;

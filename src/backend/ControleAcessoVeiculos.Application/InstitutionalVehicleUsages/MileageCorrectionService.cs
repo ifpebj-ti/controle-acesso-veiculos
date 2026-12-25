@@ -36,6 +36,11 @@ public sealed class MileageCorrectionService(IMileageCorrectionStore store, Time
                 errors["proposed.returnMileage"] =
                     ["A correção não registra nem remove o retorno da viagem."];
             }
+            else if (command.Proposed.ReturnMileage < command.Proposed.DepartureMileage)
+            {
+                errors["proposed.returnMileage"] =
+                    ["A quilometragem de retorno não pode ser menor que a de saída."];
+            }
             else if (command.Original == command.Proposed)
             {
                 errors["proposed"] = ["A proposta deve alterar alguma quilometragem."];
@@ -87,15 +92,14 @@ public sealed class MileageCorrectionService(IMileageCorrectionStore store, Time
         string prefix,
         Dictionary<string, string[]> errors)
     {
-        if (values?.DepartureMileage is not { } departure || departure < 0)
+        if (values?.DepartureMileage is not >= 0)
         {
             errors[$"{prefix}.departureMileage"] =
                 ["Informe a quilometragem de saída, sem valor negativo."];
         }
-        else if (values.ReturnMileage < departure)
+        else if (values.ReturnMileage < 0)
         {
-            errors[$"{prefix}.returnMileage"] =
-                ["A quilometragem de retorno não pode ser menor que a de saída."];
+            errors[$"{prefix}.returnMileage"] = ["A quilometragem de retorno não pode ser negativa."];
         }
     }
 }

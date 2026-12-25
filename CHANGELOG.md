@@ -21,6 +21,9 @@ from its first published release.
 - Start the fleet return from the departure mileage, and register a return below
   the departure at once, leaving the trip marked for Transport to review
   (Refs #1076).
+- Accept a return below a departure reported as mistyped, so the vehicle and the
+  driver are released at once. The trip stays under review, without a distance,
+  until a mileage correction is approved (Refs #1076).
 
 ### Changed
 

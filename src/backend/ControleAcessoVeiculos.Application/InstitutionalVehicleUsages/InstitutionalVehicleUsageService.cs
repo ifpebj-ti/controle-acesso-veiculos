@@ -98,7 +98,8 @@ public sealed class InstitutionalVehicleUsageService(
                 from.UtcDateTime,
                 to.UtcDateTime,
                 command.Page,
-                command.PageSize),
+                command.PageSize,
+                command.MileageUnderReview),
             cancellationToken);
 
         return new(
@@ -137,6 +138,7 @@ public sealed class InstitutionalVehicleUsageService(
         var stored = await store.TryRegisterReturnAsync(
             usageId,
             command.ReturnMileage,
+            command.DepartureMileageDisputed,
             actorUserId,
             timeProvider.GetUtcNow().UtcDateTime,
             cancellationToken);

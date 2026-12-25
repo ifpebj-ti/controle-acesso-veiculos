@@ -54,12 +54,17 @@ A quilometragem deixa de estar excluída pelo item 7, mas não entra no pedido d
 Ela tem tipo, tabela e endpoints próprios. Horários, veículo, motorista e itinerário da
 viagem continuam fora.
 
-Um retorno registrado durante a espera muda a base. A aprovação é recusada e o pedido
-continua pendente até rejeição ou cancelamento. Pedido, decisão e retorno bloqueiam
-primeiro a viagem.
+Pedido, decisão e retorno bloqueiam primeiro a viagem. O item 6 continua valendo para o
+valor corrigido. Um retorno registrado durante a espera não invalida um pedido que só
+corrige a saída, se a saída atual for a mesma e o retorno não for menor que a proposta. A
+aprovação mantém o retorno. Nos outros casos, ela é recusada e o pedido continua pendente.
 
-Saída menor que o último retorno: José decidiu em 25/12/2026 que o sistema avisa e não
-bloqueia. A regra ainda será apresentada ao Transporte (#162). O contrato está em
+Sem revisor disponível, a portaria registra um retorno menor que a saída contestada. A
+viagem termina e fica em revisão, sem distância, até a aprovação de uma correção. A
+portaria continua sem aprovar.
+
+Uma saída menor que o último retorno gera só aviso. José decidiu as duas regras em
+25/12/2026. Falta apresentá-las ao Transporte (#162). O contrato está em
 [correção de quilometragem](../../operations/mileage-correction-review.md).
 
 ## Estados e invariantes de domínio

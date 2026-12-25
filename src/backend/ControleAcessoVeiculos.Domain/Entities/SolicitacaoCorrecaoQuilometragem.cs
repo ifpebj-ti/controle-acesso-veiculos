@@ -40,6 +40,13 @@ public sealed class SolicitacaoCorrecaoQuilometragem
                 nameof(proposto));
         }
 
+        if (proposto.EmRevisao)
+        {
+            throw new ArgumentException(
+                "A quilometragem de retorno proposta não pode ser inferior à de saída.",
+                nameof(proposto));
+        }
+
         ChaveRequisicao = chaveRequisicao;
         UsoVeiculoInstitucionalId = usoVeiculoInstitucionalId;
         SolicitadoPorId = solicitadoPorId;
@@ -68,6 +75,24 @@ public sealed class SolicitacaoCorrecaoQuilometragem
         !motivo.Contains('\0') &&
         motivo.Trim().EnumerateRunes().Count() is >= 10 and <= 500;
 
+    // Null means the trip changed and the proposal no longer applies. A request that only
+    // corrects the departure of an open trip survives the return: the departure it refers to
+    // is the same, and the recorded return is kept as it is.
+    public QuilometragemViagem? AplicarSobre(QuilometragemViagem valoresAtuais)
+    {
+        ArgumentNullException.ThrowIfNull(valoresAtuais);
+        if (valoresAtuais == Original)
+        {
+            return Proposto;
+        }
+
+        return Original.Retorno is null &&
+            valoresAtuais.Saida == Original.Saida &&
+            valoresAtuais.Retorno >= Proposto.Saida
+            ? new QuilometragemViagem(Proposto.Saida, valoresAtuais.Retorno)
+            : null;
+    }
+
     public void Aprovar(
         int revisorId,
         string motivo,
@@ -77,8 +102,7 @@ public sealed class SolicitacaoCorrecaoQuilometragem
         ValidateReviewer(revisorId);
         ValidatePending(decididoEmUtc);
         motivo = NormalizeReason(motivo);
-        ArgumentNullException.ThrowIfNull(valoresAtuais);
-        if (valoresAtuais != Original)
+        if (AplicarSobre(valoresAtuais) is null)
         {
             throw new InvalidOperationException("A viagem mudou depois da solicitação; revise a proposta.");
         }

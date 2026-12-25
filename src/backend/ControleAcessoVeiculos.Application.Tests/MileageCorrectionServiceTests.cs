@@ -24,6 +24,9 @@ public sealed class MileageCorrectionServiceTests
         { 100, null, null, null, "proposed.departureMileage" },
         { 100, null, -1, null, "proposed.departureMileage" },
         { 100, 200, 201, 200, "proposed.returnMileage" },
+        { 100, 90, 95, 90, "proposed.returnMileage" },
+        { 100, 90, 100, 90, "proposed.returnMileage" },
+        { 100, -1, 100, 200, "original.returnMileage" },
         { 100, null, 100, 200, "proposed.returnMileage" },
         { 100, 200, 90, null, "proposed.returnMileage" },
         { 100, 200, 100, 200, "proposed" }
@@ -45,6 +48,16 @@ public sealed class MileageCorrectionServiceTests
         Assert.Equal(MileageCorrectionStatus.Invalid, result.Status);
         Assert.Equal(field, Assert.Single(result.Errors!).Key);
         Assert.Null(store.Submission);
+    }
+
+    [Fact]
+    public async Task SubmitAcceptsATripWhoseReturnIsBelowTheDeparture()
+    {
+        var store = new RecordingStore();
+        var command = ValidCommand() with { Original = new(125000, 12580), Proposed = new(12500, 12580) };
+        await Service(store).SubmitAsync(42, command, 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(command, store.Submission!.Value.Command);
     }
 
     [Fact]
