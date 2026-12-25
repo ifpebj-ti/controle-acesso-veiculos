@@ -12,15 +12,16 @@ não é apresentado como interpretação jurídica. O setor arquivístico ou a
 referência institucional de proteção de dados ainda precisa confirmar o
 enquadramento aplicável antes da ativação de descarte automático.
 
-Até a implantação e o exercício institucional:
+Até o exercício e o aceite institucionais:
 
 - não existe descarte automático de registros no sistema;
 - o acervo físico anterior e os novos formulários de contingência seguem o prazo
   operacional de cinco anos, sujeito à revisão arquivística formal;
-- os scripts de backup permanecem restritos ao desenvolvimento e ao ensaio de CI;
+- o backup protegido e o arquivamento de WAL operam na homologação, na tenancy
+  acadêmica, e não equivalem a aceite de produção;
 - nenhum dump local deve ser tratado como backup de produção;
-- o uso real depende do backup protegido na OCI e do exercício de recuperação e
-  contingência previsto para a segunda unidade.
+- o uso real depende do exercício de contingência com a portaria, previsto para a
+  segunda unidade, e das decisões ainda pendentes neste documento.
 
 ### Progresso da Issue #30
 
@@ -29,13 +30,14 @@ Até a implantação e o exercício institucional:
 | decisões e responsáveis institucionais | papéis funcional e técnico definidos; referência arquivística/proteção de dados pendente           |
 | prazos com finalidade e justificativa  | prazo operacional de cinco anos aprovado; enquadramento arquivístico formal pendente               |
 | backup sem credencial em texto simples | atendido pelo ensaio local; senha não entra no dump ou na linha de comando                         |
-| restauração testada                    | atendido localmente e na CI com banco temporário isolado e dados fictícios                         |
-| RPO e RTO iniciais                     | metas de produção definidas abaixo; comprovação técnica do RPO de uma hora pendente                |
+| restauração testada                    | atendido localmente, na CI e em restauração isolada a partir do bucket da OCI (#311, #312)         |
+| RPO e RTO iniciais                     | metas definidas abaixo; restauração do banco medida e RPO estimado na homologação (#312)           |
 | contingência e reconciliação           | fluxo em papel aprovado em princípio; exercício e endpoint seguro pendentes para a segunda unidade |
 | guia operacional e Wiki                | guia versionado atualizado nesta issue; Wiki deve ser atualizada após o merge                      |
 
-A Issue #30 não deve ser fechada enquanto o ambiente protegido na OCI, a revisão
-arquivística e o exercício de contingência permanecerem pendentes.
+A Issue #30 não deve ser fechada enquanto a designação do substituto, a revisão
+arquivística, a referência de proteção de dados e o exercício de contingência
+permanecerem pendentes.
 
 ## Princípios
 
@@ -94,19 +96,34 @@ aberta após a aprovação desta tabela e a análise dos relacionamentos do banc
 
 | Indicador                 | Meta ou capacidade                                                                            | Interpretação                                                                                       |
 | ------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| RPO-alvo de produção      | até 1 hora                                                                                    | exige arquivamento contínuo de WAL/PITR; ainda não é atendido pelo dump atual                       |
-| RPO técnico atual         | até 24 horas                                                                                  | o dump lógico diário é a capacidade intermediária e não deve ser apresentado como meta de produção  |
+| RPO-alvo de produção      | até 1 hora                                                                                    | WAL arquivado na homologação; perda de até 20 minutos é estimativa, não medição                     |
+| RPO só com o dump lógico  | até 24 horas                                                                                  | vale se a cadeia de WAL estiver indisponível; não deve ser apresentado como meta de produção        |
 | RTO-alvo de produção      | até 4 horas no período com suporte disponível                                                 | prazo para restaurar um serviço utilizável; a portaria entra imediatamente em contingência no papel |
 | Backup lógico             | diário, automatizado e monitorado                                                             | dump portátil no formato custom do PostgreSQL, mantido como caminho adicional de recuperação        |
 | Cópia protegida           | bucket privado no OCI Object Storage, criptografado com OCI Vault e separado do host do banco | reduz perda conjunta e o acesso por um operador que possua apenas privilégios na VM do banco        |
 | Teste de restauração      | trimestral e após mudança relevante na estratégia                                             | restauração integral em ambiente isolado, com evidência e tempo medido                              |
 | Verificação técnica em CI | a cada alteração dos scripts ou do Compose                                                    | usa somente dados fictícios e não substitui o exercício institucional                               |
 
-A Issue #311 prepara a cópia protegida na OCI. A Issue #312 permanece bloqueada
-até esse destino e a topologia do banco existirem; ela implementará arquivamento
-contínuo de WAL/PITR e comprovará o RPO de uma hora. O PostgreSQL documenta que
-`pg_dump` é um backup lógico e não pode ser combinado ao replay de WAL como se
-fosse um backup-base físico.
+As Issues #311 e #312 foram concluídas na homologação em dezembro de 2026:
+
+- **Cópia protegida (#311).** A VM publica o dump diário e o manifesto em bucket
+  privado, com chave no Vault e instance principal. A primeira execução
+  automática foi confirmada em 14/12/2026. A cópia baixada do bucket foi
+  restaurada em banco isolado com dados fictícios. O alarme de ausência disparou
+  em ensaio com sinal fictício, e a entrega de uma notificação de teste foi
+  confirmada.
+- **Recuperação pontual (#312).** O arquivamento contínuo de WAL foi ativado em
+  14/12/2026. A restauração isolada do banco a partir do bucket levou 18,2 s e
+  reproduziu as contagens no instante escolhido. O RPO de até 20 minutos é uma
+  estimativa da configuração. O procedimento está no
+  [runbook de WAL](postgresql-wal-archive.md).
+
+Continuam em aberto o descarte real no bucket de backup, a observar a partir de
+18/01/2027 (#1017), e o bloqueio irreversível da retenção, que não foi ativado. O
+mecanismo de descarte foi observado apenas em um bucket de QA, com objeto
+fictício e prazo de um dia. O PostgreSQL documenta que `pg_dump` é um backup
+lógico e não pode ser combinado ao replay de WAL como se fosse um backup-base
+físico.
 
 ## Papéis e separação de funções
 
@@ -129,7 +146,8 @@ a pessoa deixar o projeto.
 
 - bucket privado do Object Storage em compartimento dedicado à produção;
 - chave de criptografia gerenciada no OCI Vault, com rotação e acesso limitados
-  ao grupo de custódia;
+  ao grupo de custódia; na homologação a rotação é manual, prevista a cada 90
+  dias, porque o cofre padrão recusou a automática;
 - VM autenticada por instance principal e grupo dinâmico, sem chave de API de
   usuário armazenada no host;
 - nomes de objetos únicos e temporais para dump e manifesto;
@@ -161,11 +179,10 @@ a pessoa deixar o projeto.
 O procedimento local usa `pg_dump` custom e `pg_restore`, não incorpora a senha
 ao arquivo, produz um manifesto SHA-256 e comprova tabelas essenciais em banco
 temporário. O manifesto detecta corrupção quando preservado, mas não prova origem
-se dump e manifesto forem substituídos juntos. A configuração reproduzível da
-Issue #311 prepara bucket privado, chave do Vault, separação IAM, retenção,
-lifecycle, alarme de ausência e publicação por instance principal. Ela ainda não
-foi aplicada nem exercitada na tenancy institucional; portanto, o sistema ainda
-não possui armazenamento externo ou agendamento de backup de produção comprovado.
+se dump e manifesto forem substituídos juntos. Na homologação, a configuração da
+Issue #311 está aplicada na tenancy acadêmica, com armazenamento externo e
+agendamento diário em operação. Um ambiente institucional de produção ainda não
+existe e precisará repetir o provisionamento e as provas.
 
 ## Contingência da portaria
 
@@ -256,11 +273,11 @@ homologação e não poderá ser declarado pronto para produção institucional.
 | Decisão                                                | Responsável nominal                                                           | Data       | Resultado/evidência                                                                          |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
 | dono institucional do processo e substituto            | Eurico / substituto a designar pelo Setor de Transporte                       | 29/09/2026 | responsável pelo processo confirmado; substituto pendente                                    |
-| custodiante dos backups e substituto                   | equipe técnica designada pelo curso / substituto designado pelos orientadores | 29/09/2026 | papel aprovado; membros nominais do IAM pendentes do provisionamento OCI                     |
+| custodiante dos backups e substituto                   | equipe técnica designada pelo curso / substituto designado pelos orientadores | 29/09/2026 | papel aprovado; na tenancy acadêmica há um único titular humano, aceito em 14/12/2026 (#311) |
 | encarregado/referência de proteção de dados            | pendente                                                                      | pendente   | pendente                                                                                     |
 | tabela de retenção e exceções                          | responsável pelo processo; revisão arquivística/proteção de dados pendente    | 29/09/2026 | cinco anos para registros operacionais e papel; 90 dias para logs; 35 dias para backups      |
-| RPO e RTO                                              | responsável pelo processo + manutenção técnica                                | 29/09/2026 | metas de RPO de 1 hora e RTO de 4 horas; prova pendente nas Issues #311 e #312               |
-| destino protegido, chaves e acesso ao backup           | orientadores do curso + manutenção técnica                                    | 29/09/2026 | OCI Object Storage + Vault + separação IAM aprovados; provisionamento pendente na #311       |
+| RPO e RTO                                              | responsável pelo processo + manutenção técnica                                | 29/09/2026 | metas de 1 hora e 4 horas; banco restaurado em 18,2 s em PITR isolado (#312)                 |
+| destino protegido, chaves e acesso ao backup           | orientadores do curso + manutenção técnica                                    | 29/09/2026 | OCI Object Storage + Vault + separação IAM em uso na homologação desde 13/12/2026 (#311)     |
 | canal de acionamento e escalonamento                   | pendente                                                                      | pendente   | pendente                                                                                     |
 | formulário mínimo de contingência                      | responsável pelo processo                                                     | 29/09/2026 | versão atual aceita como base para o exercício da segunda unidade                            |
 | responsáveis pela digitação, conferência e fechamento  | operador da portaria / segundo conferente / Eurico ou delegado                | 29/09/2026 | nomes variam por turno; autoria individual é obrigatória                                     |
