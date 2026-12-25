@@ -158,7 +158,9 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
             if (eventVehicleRule is null)
             {
-                var vehicleType = vehicle?.Tipo ?? entry.VehicleType;
+                var vehicleType = string.IsNullOrWhiteSpace(vehicle?.Tipo)
+                    ? entry.VehicleType
+                    : vehicle.Tipo;
                 if (!string.IsNullOrWhiteSpace(vehicleType))
                 {
                     var normalizedVehicleType = vehicleType.Trim().ToUpperInvariant();
@@ -197,6 +199,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 entry.Color,
                 entry.Year);
             dbContext.Veiculos.Add(vehicle);
+        }
+        // The fleet catalog belongs to the profiles that manage it, not to the gatehouse.
+        else if (!vehicle.EhInstitucional && vehicle.PreencherTipo(entry.VehicleType, auditAtUtc))
+        {
+            dbContext.Auditorias.Add(
+                VehicleTypeAudit.Create(vehicle, "access-entry", actorUserId, auditAtUtc));
         }
 
         if (person is null &&

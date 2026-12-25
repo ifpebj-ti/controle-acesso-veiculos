@@ -65,6 +65,22 @@ Uma placa pode estar ligada a mais de um condutor. Veículo particular existente
 veículo nem alterar a frota institucional. Cadastro, vínculo e auditoria são
 transacionais. A auditoria não guarda nascimento, documento ou corpo da requisição.
 
+### Tipo de um veículo já conhecido
+
+Vale para o pré-cadastro, para o vínculo de outro veículo e para
+`POST /access-records/entries` (#1079):
+
+- **Tipo vazio:** recebe o valor informado, com auditoria do campo alterado.
+  Um veículo da frota é exceção: a entrada pela portaria não altera o catálogo.
+- **Tipo gravado:** nunca é trocado. O pré-cadastro responde 409 em
+  `errors.vehicle`, com o tipo gravado no texto. A entrada é registrada e devolve
+  o tipo gravado em `vehicleType`; se ele for diferente do informado, a tela pode
+  avisar o operador. As sugestões de retorno já trazem esse tipo antes do envio.
+- **Cota de evento por tipo:** usa o tipo gravado. Sem tipo gravado, usa o tipo
+  informado, que passa a valer nas próximas viagens.
+
+Quem pode corrigir um tipo gravado errado, e em que tela, ainda depende de decisão.
+
 ### Gestão do cadastro
 
 - `GET /campus-drivers?query=...&page=1&pageSize=25&includeInactive=false`:

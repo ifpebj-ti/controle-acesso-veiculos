@@ -154,6 +154,20 @@ public class Veiculo
         return true;
     }
 
+    /// <summary>Fills an empty type. A stored type is kept, even when it differs.</summary>
+    public bool PreencherTipo(string? tipo, DateTime dataAlteracao)
+    {
+        if (!string.IsNullOrWhiteSpace(Tipo) || string.IsNullOrWhiteSpace(tipo))
+        {
+            return false;
+        }
+
+        ValidateChangeDate(dataAlteracao);
+        Tipo = tipo.Trim();
+        DataAlteracao = dataAlteracao;
+        return true;
+    }
+
     public void Desativar(DateTime dataAlteracao)
     {
         ValidateChangeDate(dataAlteracao);

@@ -109,6 +109,46 @@ public sealed class CampusDriverTests(ApiFactory factory)
         Assert.Equal(original.VehicleId, other.VehicleId);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreregistrationFillsAnEmptyVehicleTypeAndRefusesADifferentOne(bool additionalVehicle)
+    {
+        using var client = factory.CreateClient();
+        var actor = await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var vehicle = new Veiculo(TestPlate.From(Guid.NewGuid().ToString("N")), null, null, false);
+        db.Veiculos.Add(vehicle);
+        await db.SaveChangesAsync(Ct);
+
+        async Task<HttpResponseMessage> RegisterAsync(string type)
+        {
+            if (!additionalVehicle)
+                return await client.PostAsJsonAsync("/campus-drivers",
+                    Request() with { Plate = vehicle.Placa!, VehicleType = type }, Ct);
+            var person = await client.PostAsJsonAsync("/campus-drivers", Request(), Ct);
+            var record = (await person.Content.ReadFromJsonAsync<CampusDriverRecord>(Ct))!;
+            return await client.PostAsJsonAsync($"/campus-drivers/{record.PersonId}/vehicles",
+                new { plate = vehicle.Placa, vehicleType = type }, Ct);
+        }
+
+        var filled = await RegisterAsync("Van");
+        Assert.Equal(HttpStatusCode.Created, filled.StatusCode);
+        Assert.Equal("Van", (await filled.Content.ReadFromJsonAsync<CampusDriverRecord>(Ct))!.VehicleType);
+
+        var different = await RegisterAsync("Motocicleta");
+        Assert.Equal(HttpStatusCode.Conflict, different.StatusCode);
+        using var body = System.Text.Json.JsonDocument.Parse(await different.Content.ReadAsStringAsync(Ct));
+        Assert.Contains("tipo Van", body.RootElement.GetProperty("errors").GetProperty("vehicle")[0].GetString());
+
+        db.ChangeTracker.Clear();
+        Assert.Equal("Van", (await db.Veiculos.SingleAsync(x => x.Id == vehicle.Id, Ct)).Tipo);
+        var audit = Assert.Single(await db.Auditorias
+            .Where(x => x.Entidade == nameof(Veiculo) && x.RegistroId == vehicle.Id).ToListAsync(Ct));
+        Assert.Equal(actor, audit.UsuarioId);
+    }
+
     [Fact]
     public async Task SuggestionsSeparatePermanentRegistryAndSameDayOwnVisits()
     {
