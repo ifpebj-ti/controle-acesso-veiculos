@@ -305,7 +305,9 @@ public sealed class AdministrativeReportPdfRenderer(
         : $"{actor.Name} ({actor.Profile})";
 
     private static string FormatDistance(InstitutionalFleetReportItem item) =>
-        FormatMileage(item.Distance);
+        item.MileageUnderReview
+            ? "Em revisão: retorno menor que a saída"
+            : FormatMileage(item.Distance);
 
     private static string FormatMileage(int? mileage) => mileage.HasValue
         ? $"{mileage.Value.ToString("N0", Culture)} km"

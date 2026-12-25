@@ -37,6 +37,7 @@ export interface InstitutionalFleetReportItem {
   returnAtUtc: string | null;
   returnMileage: number | null;
   distance: number | null;
+  mileageUnderReview?: boolean;
   itinerary: string;
   status: InstitutionalFleetStatus;
   departureRecordedBy: ReportActor;

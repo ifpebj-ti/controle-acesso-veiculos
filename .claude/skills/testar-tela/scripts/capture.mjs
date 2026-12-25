@@ -154,7 +154,12 @@ async function main() {
   let saved = 0;
   on("Fetch.requestPaused", ({ request, requestId }) => {
     const url = new URL(request.url);
-    const body = respond(request.method, url, profile);
+    const body = respond(
+      request.method,
+      url,
+      profile,
+      request.postData && JSON.parse(request.postData),
+    );
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
@@ -209,6 +214,7 @@ async function main() {
     ArrowUp: 38,
     Enter: 13,
     Escape: 27,
+    Backspace: 8,
     Tab: 9,
     Space: 32,
   };
@@ -274,6 +280,7 @@ async function main() {
     [412, 915, "light"],
     [720, 450, "light"],
     [768, 1024, "light"],
+    [768, 1024, "dark"],
     [844, 390, "light"],
     [1024, 768, "light"],
     [1440, 900, "light"],

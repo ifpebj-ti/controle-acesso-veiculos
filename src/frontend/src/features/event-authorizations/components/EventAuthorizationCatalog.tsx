@@ -3,7 +3,14 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { eventParkingLocationLabel } from "../model/parkingLocations";
+import {
+  entriesText,
+  occupancyText,
+  sumOccupancy,
+  vehicleRuleName,
+} from "../model/vehicleRules";
 import type { EventAuthorization, EventAuthorizationPage } from "../types";
+import { EventOrganizerContact } from "./EventOrganizerContact";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
@@ -78,17 +85,8 @@ export function EventAuthorizationCatalog({
           <div className="event-catalog-grid grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {page.items.map((event) => {
               const statusInfo = eventStatus(event);
-              const expected = event.vehicleRules.reduce(
-                (total, rule) => total + rule.quantity,
-                0,
-              );
-              const consumed = event.vehicleRules.reduce(
-                (total, rule) => total + rule.consumedQuantity,
-                0,
-              );
-              const remaining = event.vehicleRules.reduce(
-                (total, rule) => total + rule.remainingQuantity,
-                0,
+              const { entries, free, limit, present } = sumOccupancy(
+                event.vehicleRules,
               );
               return (
                 <article
@@ -131,39 +129,36 @@ export function EventAuthorizationCatalog({
                       <Icon name="user" size={18} />
                       {event.responsible}
                     </p>
-                    <p>
-                      <Icon name="mail" size={18} />
-                      <span className="min-w-0">
-                        {event.responsibleContact ?? "Contato não informado"}
-                      </span>
-                    </p>
+                  </div>
+                  <div className="mt-2 text-text-muted">
+                    <EventOrganizerContact event={event} />
                   </div>
                   <div className="capacity">
                     <dl>
                       <div>
-                        <dt>Previstos</dt>
-                        <dd>{expected}</dd>
+                        <dt>No campus agora</dt>
+                        <dd>{occupancyText(present, limit)}</dd>
                       </div>
                       <div>
-                        <dt>Entradas registradas</dt>
-                        <dd>{consumed}</dd>
+                        <dt>Vagas livres</dt>
+                        <dd>{free}</dd>
                       </div>
                       <div>
-                        <dt>Restantes</dt>
-                        <dd>{remaining}</dd>
+                        <dt>Total de entradas</dt>
+                        <dd>{entries}</dd>
                       </div>
                     </dl>
                     <div aria-hidden="true" className="track mt-2">
                       <span
                         style={{
-                          width: `${expected > 0 ? Math.min(100, (consumed / expected) * 100) : 0}%`,
+                          width: `${limit > 0 ? Math.min(100, (present / limit) * 100) : 0}%`,
                         }}
                       />
                     </div>
                   </div>
                   <details className="group mt-2">
                     <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md font-semibold text-primary focus:outline-3 focus:outline-offset-2 focus:outline-focus [&::-webkit-details-marker]:hidden">
-                      Ver regras de veículos
+                      Ver veículos autorizados
                       <Icon
                         className="transition-transform group-open:rotate-180"
                         name="chevron-down"
@@ -177,13 +172,16 @@ export function EventAuthorizationCatalog({
                           key={rule.id}
                         >
                           <span className="font-semibold">
-                            {rule.plate
-                              ? `Placa ${rule.plate}`
-                              : rule.vehicleType}
+                            {vehicleRuleName(rule)}
                           </span>
-                          <span className="text-ink-soft">
-                            {rule.consumedQuantity} de {rule.quantity}{" "}
-                            entrada(s)
+                          <span className="text-text-muted">
+                            {rule.plate
+                              ? rule.presentQuantity > 0
+                                ? "No campus agora"
+                                : "Fora do campus"
+                              : `${occupancyText(rule.presentQuantity, rule.quantity)} no campus`}
+                            {" · "}
+                            {entriesText(rule.totalEntries)}
                           </span>
                         </li>
                       ))}
@@ -199,7 +197,7 @@ export function EventAuthorizationCatalog({
                       registrado.
                     </p>
                     {event.notes && (
-                      <p className="mt-2 text-sm leading-6 text-ink-soft">
+                      <p className="mt-2 text-sm leading-6 text-text-muted">
                         {event.notes}
                       </p>
                     )}
@@ -275,10 +273,10 @@ function CalendarLeaf({ date }: { date: Date }) {
 function EventCatalogFooter({ page }: { page: EventAuthorizationPage }) {
   return (
     <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
-      <p aria-live="polite" className="text-sm text-ink-soft">
+      <p aria-live="polite" className="text-sm text-text-muted">
         Mostrando {page.items.length} de {page.totalCount} autorização(ões)
       </p>
-      <p className="text-xs font-semibold text-ink-soft">
+      <p className="text-xs font-semibold text-text-muted">
         Página {page.page} de {Math.max(page.totalPages, 1)}
       </p>
     </div>

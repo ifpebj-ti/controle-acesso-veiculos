@@ -113,6 +113,18 @@ public sealed class AdministrativeReportPdfRendererTests
     }
 
     [Fact]
+    public void FleetReportNeverPrintsANegativeDistanceUnderReview()
+    {
+        var item = Usage(53) with { DepartureMileage = 125000, Distance = null };
+
+        var page = Assert.Single(ReadLandscapePages(_renderer.RenderInstitutionalFleet(Export([item]))));
+
+        Assert.Contains(
+            "125.000km15/10/202611:051.030kmEmrevisão:retornomenorqueasaídaBeloJardim",
+            page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryPageRepeatsTheContextAndTheTableHeader()
     {
         var filters = new Dictionary<string, string?>

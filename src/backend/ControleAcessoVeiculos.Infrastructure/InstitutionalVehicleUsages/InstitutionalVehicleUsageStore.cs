@@ -137,6 +137,13 @@ public sealed class InstitutionalVehicleUsageStore(
                 vehicle.IdentificacaoVeiculo == criteria.VehicleIdentification));
         }
 
+        if (criteria.MileageUnderReview is { } underReview)
+        {
+            usages = usages.Where(item =>
+                (item.QuilometragemEntrada != null &&
+                    item.QuilometragemEntrada < item.QuilometragemSaida) == underReview);
+        }
+
         var totalCount = await usages.CountAsync(cancellationToken);
         var items = await Project(usages
                 .OrderByDescending(item => item.DataHoraSaida)
@@ -159,6 +166,7 @@ public sealed class InstitutionalVehicleUsageStore(
     public async Task<InstitutionalVehicleReturnStoreResult> TryRegisterReturnAsync(
         int usageId,
         int returnMileage,
+        bool departureMileageDisputed,
         int actorUserId,
         DateTime returnAtUtc,
         CancellationToken cancellationToken)
@@ -185,7 +193,7 @@ public sealed class InstitutionalVehicleUsageStore(
                 null);
         }
 
-        if (returnMileage < usage.QuilometragemSaida)
+        if (returnMileage < usage.QuilometragemSaida && !departureMileageDisputed)
         {
             return new InstitutionalVehicleReturnStoreResult(
                 InstitutionalVehicleReturnStoreStatus.InvalidMileage,
@@ -193,7 +201,7 @@ public sealed class InstitutionalVehicleUsageStore(
         }
 
         var previousStatus = usage.Status;
-        usage.RegistrarRetorno(returnAtUtc, returnMileage, actorUserId);
+        usage.RegistrarRetorno(returnAtUtc, returnMileage, actorUserId, departureMileageDisputed);
         dbContext.Auditorias.Add(CreateReturnAudit(
             usage,
             previousStatus,
@@ -322,7 +330,9 @@ public sealed class InstitutionalVehicleUsageStore(
             dadosNovos: JsonSerializer.Serialize(new
             {
                 status = StatusUsoVeiculoInstitucional.Concluido.ToString(),
-                returnMileage = usage.QuilometragemEntrada
+                departureMileage = usage.QuilometragemSaida,
+                returnMileage = usage.QuilometragemEntrada,
+                departureMileageDisputed = usage.QuilometragemEntrada < usage.QuilometragemSaida
             }),
             detalhes: "Institutional vehicle return registered.");
 

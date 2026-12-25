@@ -22,6 +22,7 @@ export const institutionalVehicleUsageSchema = z.object({
   itinerary: z.string().trim().min(1).max(500),
   returnAtUtc: validDate.nullable(),
   returnMileage: z.number().int().nonnegative().nullable(),
+  mileageUnderReview: z.boolean().optional(),
   status: z.enum(["EmUso", "Concluido"]),
   createdById: z.number().int().positive(),
   updatedById: z.number().int().positive().nullable(),
@@ -85,19 +86,18 @@ export const institutionalDepartureFormSchema = z
     }
   });
 
-export function institutionalReturnFormSchema(departureMileage: number) {
-  return z.object({
-    returnMileage: typedMileage("Informe a quilometragem no retorno.").pipe(
-      z
-        .number()
-        .int("A quilometragem deve ser inteira.")
-        .min(
-          departureMileage,
-          "A quilometragem de retorno não pode ser inferior à de saída.",
-        ),
+/** A return below the departure is accepted and goes under review. */
+export const institutionalReturnFormSchema = z.object({
+  returnMileage: z
+    .string()
+    .trim()
+    .min(1, "Informe a quilometragem no retorno.")
+    .regex(/^\d*$/, "Digite só números, sem ponto nem vírgula.")
+    .transform(Number)
+    .pipe(
+      z.number().max(2_147_483_647, "A quilometragem informada é alta demais."),
     ),
-  });
-}
+});
 
 export type InstitutionalDepartureFormInput = z.input<
   typeof institutionalDepartureFormSchema
@@ -108,9 +108,9 @@ export type InstitutionalDepartureFormValues = z.infer<
 >;
 
 export type InstitutionalReturnFormInput = z.input<
-  ReturnType<typeof institutionalReturnFormSchema>
+  typeof institutionalReturnFormSchema
 >;
 
 export type InstitutionalReturnFormValues = z.infer<
-  ReturnType<typeof institutionalReturnFormSchema>
+  typeof institutionalReturnFormSchema
 >;

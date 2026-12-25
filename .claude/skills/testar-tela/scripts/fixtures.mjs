@@ -66,6 +66,7 @@ const vehicles = () =>
     color: "Branco",
     year: 2022,
     createdAtUtc: minutes(-60_000 * (index + 1)),
+    lastReturnMileage: index === 1 ? 48_200 : null,
   }));
 const drivers = () =>
   ["Motorista Fictício Um", "Motorista Fictícia Dois"].map((name, index) => ({
@@ -89,10 +90,68 @@ const usage = (returned) => ({
   itinerary: "Belo Jardim a Caruaru, visita técnica fictícia",
   returnAtUtc: returned ? minutes(-20) : null,
   returnMileage: returned ? 12_410 : null,
+  mileageUnderReview: false,
   status: returned ? "Concluido" : "EmUso",
   createdById: 1,
   updatedById: null,
 });
+/** The return below the departure was accepted at night. */
+const disputedUsage = () => ({
+  ...usage(true),
+  id: 3,
+  vehicleId: 3,
+  plate: "OFI3C33",
+  vehicleIdentification: "Frota 3",
+  driverName: "Motorista Fictícia Dois",
+  departureAtUtc: minutes(-900),
+  returnAtUtc: minutes(-700),
+  returnMileage: 12_100,
+  mileageUnderReview: true,
+});
+/** Porteiro has none, Vigilante asked for one and the others review three. */
+const mileageRequests = (profileName) => {
+  if (profileName === "Porteiro") return [];
+  const own = profileName === "Vigilante";
+  const open = { departureMileage: 12_300, returnMileage: null };
+  const request = {
+    id: 7,
+    usageId: 1,
+    plate: "OFI1A11",
+    vehicleIdentification: "Frota 1",
+    driverName: "Motorista Fictício Um",
+    requestKey: "c90b7d33-46fd-40bf-9cab-3230b650849f",
+    status: "Pendente",
+    requestedByUserId: own ? 1 : 9,
+    requestedAtUtc: minutes(-30),
+    original: open,
+    proposed: { departureMileage: 12_030, returnMileage: null },
+    current: open,
+    justification: "Dois dígitos trocados ao registrar a saída fictícia.",
+    decidedByUserId: null,
+    decidedAtUtc: null,
+    decisionReason: null,
+  };
+  // The return arrived below the proposed departure, so this one is too late.
+  const outdated = {
+    ...request,
+    id: 6,
+    usageId: 2,
+    requestKey: "5c2f0d0e-7f0b-4b8e-9d5f-0d4e3f6a1b2c",
+    proposed: { departureMileage: 12_500, returnMileage: null },
+    current: { departureMileage: 12_300, returnMileage: 12_410 },
+  };
+  // The departure can still be corrected after this return.
+  const returned = {
+    ...request,
+    id: 5,
+    usageId: 3,
+    plate: "OFI3C33",
+    driverName: "Motorista Fictícia Dois",
+    requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
+    current: { departureMileage: 12_300, returnMileage: 12_100 },
+  };
+  return own ? [request] : [request, outdated, returned];
+};
 const pageOf = (items) => ({
   items,
   page: 1,
@@ -106,13 +165,30 @@ const actor = {
   name: "Pessoa Fictícia da Portaria",
   profile: "Porteiro",
 };
+const eventRule = (id, plate, vehicleType, quantity, present, entries) => ({
+  id,
+  vehicleType,
+  quantity,
+  plate,
+  presentQuantity: present,
+  remainingQuantity: quantity - present,
+  totalEntries: entries,
+  consumedQuantity: entries,
+});
+const eventContacts = [
+  ["organizacao@example.test", "+5581999990000", "organizacao@example.test"],
+  // An old contact that is neither an e-mail nor a phone with area code.
+  [null, null, "ramal 123"],
+];
 const events = () =>
   ["Semana fictícia de ciência", "Encontro fictício de egressos"].map(
     (name, index) => ({
       id: index + 1,
       name,
       responsible: "Responsável Fictício",
-      responsibleContact: "contato@example.test",
+      responsibleEmail: eventContacts[index][0],
+      responsiblePhone: eventContacts[index][1],
+      responsibleContact: eventContacts[index][2],
       startsAtUtc: minutes(index ? 4_000 : -60),
       endsAtUtc: minutes(index ? 4_300 : 300),
       area: "Auditório",
@@ -124,16 +200,14 @@ const events = () =>
       createdAtUtc: minutes(-9_000),
       updatedById: null,
       updatedAtUtc: null,
-      vehicleRules: [
-        {
-          id: index + 1,
-          vehicleType: "Ônibus",
-          quantity: 3,
-          plate: null,
-          consumedQuantity: 1,
-          remainingQuantity: 2,
-        },
-      ],
+      vehicleRules: index
+        ? [eventRule(5, null, "ÔNIBUS", 3, 0, 0)]
+        : [
+            eventRule(1, "EVT1A23", "VAN", 1, 1, 3),
+            eventRule(2, null, "ÔNIBUS", 3, 2, 5),
+            eventRule(3, null, "AUTOMÓVEL", 2, 2, 2),
+            eventRule(4, "EVT4567", "CAMINHÃO", 1, 0, 0),
+          ],
     }),
   );
 const campusDrivers = () =>
@@ -216,6 +290,22 @@ const fleetReport = () => [
     departureRecordedBy: actor,
     returnRecordedBy: actor,
   },
+  {
+    id: 3,
+    plate: "OFI3C33",
+    vehicleIdentification: "Frota 3",
+    driverName: "Motorista Fictícia Dois",
+    departureAtUtc: minutes(-900),
+    departureMileage: 12_300,
+    returnAtUtc: minutes(-700),
+    returnMileage: 12_100,
+    distance: null,
+    mileageUnderReview: true,
+    itinerary: "Rota de alunos",
+    status: "Concluido",
+    departureRecordedBy: actor,
+    returnRecordedBy: actor,
+  },
 ];
 
 export const sessionHeaders = () => ({
@@ -224,7 +314,7 @@ export const sessionHeaders = () => ({
   "X-Session-Server-Time": minutes(0),
 });
 
-export function respond(method, url, profileName) {
+export function respond(method, url, profileName, body) {
   const session = () => ({
     accessToken: "fictitious",
     expiresAtUtc: minutes(10),
@@ -282,7 +372,31 @@ export function respond(method, url, profileName) {
     "GET /institutional-drivers": drivers,
     "GET /institutional-vehicles": vehicles,
     "GET /institutional-vehicle-usages/open": () => [usage(false)],
-    "GET /institutional-vehicle-usages/history": () => pageOf([usage(true)]),
+    "GET /institutional-vehicle-usages/history": () =>
+      pageOf(
+        [usage(true), disputedUsage()].filter(
+          ({ mileageUnderReview }) =>
+            mileageUnderReview || !url.searchParams.get("mileageUnderReview"),
+        ),
+      ),
+    "POST /institutional-vehicle-usages/1/returns": () => ({
+      ...usage(true),
+      ...body,
+      mileageUnderReview: Boolean(body.departureMileageDisputed),
+    }),
+    "GET /mileage-correction-requests": () =>
+      pageOf(
+        mileageRequests(profileName).filter(
+          ({ status }) =>
+            !url.searchParams.get("status") ||
+            status === url.searchParams.get("status"),
+        ),
+      ),
+    "POST /institutional-vehicle-usages/1/mileage-correction-requests": () => ({
+      ...mileageRequests("Vigilante")[0],
+      ...body,
+      current: body.original,
+    }),
     "GET /event-authorizations": () => pageOf(events()),
     "GET /campus-drivers": () => ({
       items: campusDrivers(),

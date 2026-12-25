@@ -368,6 +368,114 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("EventQuotaExceeded", await response.Content.ReadAsStringAsync(Ct));
     }
+
+    [Fact]
+    public async Task EventSlotIsReusedByConsecutivePaperStays()
+    {
+        var paper = await StartEventPaperAsync(quantity: 1);
+        using var client = paper.Client;
+        var plate = TestPlate.From(Guid.NewGuid().ToString("N"));
+
+        await ImportAsync(client, paper.Stay(1, -170, -150, plate));
+        await ImportAsync(client, paper.Stay(2, -150, -130, plate));
+        await AssertQuotaExceededAsync(client, paper.Stay(3, -160, -140));
+    }
+
+    [Fact]
+    public async Task EventQuotaUsesMaximumSimultaneousOccupancyOfThePaperInterval()
+    {
+        var paper = await StartEventPaperAsync(quantity: 2);
+        using var client = paper.Client;
+
+        await ImportAsync(client, paper.Stay(1, -170, -150));
+        await ImportAsync(client, paper.Stay(2, -140, -120));
+        // Overlaps both stays above, but never more than one of them at a time.
+        await ImportAsync(client, paper.Stay(3, -175, -115));
+        await AssertQuotaExceededAsync(client, paper.Stay(4, -145, -135));
+        await ImportAsync(client, paper.Stay(4, -150, -140));
+    }
+
+    [Fact]
+    public async Task ExceptionalClosureWithoutObservedExitOccupiesPaperSlotUntilRegularization()
+    {
+        var paper = await StartEventPaperAsync(quantity: 1);
+        using var client = paper.Client;
+        var open = await ImportAsync(client, paper.Stay(1, -170, null));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IVehicleAccessStore>();
+            var closed = await store.TryCloseExceptionallyAsync(open.AccessRecordId,
+                new(MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido, "Saída fictícia confirmada depois.", null),
+                paper.ActorId, paper.At(-140).UtcDateTime, Ct);
+            Assert.Equal(CloseVehicleAccessStatus.Success, closed.Status);
+        }
+
+        await AssertQuotaExceededAsync(client, paper.Stay(2, -150, -130));
+        await ImportAsync(client, paper.Stay(2, -140, -130));
+    }
+
+    [Fact]
+    public async Task OpenPaperStayOccupiesTheEventSlotForLaterAndCurrentEntries()
+    {
+        var paper = await StartEventPaperAsync(quantity: 1);
+        using var client = paper.Client;
+        await ImportAsync(client, paper.Stay(1, -130, -120));
+        await AssertQuotaExceededAsync(client, paper.Stay(2, -150, null));
+        var open = await ImportAsync(client, paper.Stay(2, -120, null));
+
+        var current = paper.Stay(3, -100, null).Entry;
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await client.PostAsJsonAsync("/access-records/entries", current, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsync($"/access-records/{open.AccessRecordId}/exit", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/access-records/entries", current, Ct)).StatusCode);
+    }
+
+    private static async Task AssertQuotaExceededAsync(HttpClient client, PaperImportRequest request)
+    {
+        var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", request, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("EventQuotaExceeded", await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private async Task<EventPaper> StartEventPaperAsync(int quantity)
+    {
+        using var manager = factory.CreateClient();
+        var owner = await LoginAsync(manager, ProfileNames.Administrator);
+        var incident = await IncidentAsync(manager);
+        var now = DateTimeOffset.UtcNow;
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var authorization = new EventoAcesso("Evento fictício de papel", "Responsável fictício", null,
+            now.UtcDateTime.AddHours(-4), now.UtcDateTime.AddHours(4), "Área fictícia", false,
+            LocalEstacionamentoEvento.Interno, null, owner, DateTime.UtcNow);
+        db.EventosAcesso.Add(authorization);
+        await db.SaveChangesAsync(Ct);
+        db.AutorizacoesVeiculosEventos.Add(new AutorizacaoVeiculoEvento(authorization.Id, "AUTOMÓVEL", quantity));
+        await db.SaveChangesAsync(Ct);
+        var client = factory.CreateClient();
+        var actor = await LoginAsync(client, ProfileNames.Doorman);
+        return new(client, actor, incident.IncidentId, authorization.Id, now);
+    }
+
+    private sealed record EventPaper(HttpClient Client, int ActorId, Guid IncidentId, int EventId, DateTimeOffset Now)
+    {
+        public DateTimeOffset At(int minutes) => Now.AddMinutes(minutes);
+
+        public PaperImportRequest Stay(int line, int entryMinutes, int? exitMinutes, string? plate = null)
+        {
+            var request = Request(IncidentId, closed: false);
+            return request with
+            {
+                LineNumber = line,
+                ObservedEntryAt = At(entryMinutes).ToString("O"),
+                ObservedExitAt = exitMinutes is { } exit ? At(exit).ToString("O") : null,
+                Entry = request.Entry with { EventAuthorizationId = EventId, Plate = plate ?? request.Entry.Plate }
+            };
+        }
+    }
+
     [Theory]
     [InlineData(ProfileNames.Administrator)]
     [InlineData(ProfileNames.TransportationDepartment)]

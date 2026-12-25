@@ -11,6 +11,7 @@ import {
   EventAuthorizationFilterForm,
   EventAuthorizationForm,
   type EventAuthorizationPage,
+  sumOccupancy,
   useEventAuthorizations,
 } from "../features/event-authorizations";
 import { profileHasCapability } from "../routes/routeMetadata";
@@ -45,8 +46,8 @@ export function EventsPage() {
         }
         description={
           canManage
-            ? "Planeje autorizações antecipadas e acompanhe o uso das regras de acesso."
-            : "Consulte autorizações, períodos, regras e quantidades registradas."
+            ? "Planeje autorizações antecipadas e acompanhe os veículos no campus."
+            : "Consulte períodos, organizadores, veículos autorizados e vagas livres."
         }
         title={
           canManage
@@ -90,7 +91,9 @@ export function EventsPage() {
           busy={events.pendingAction !== null}
           event={events.selectedEvent}
           formError={events.formError}
+          key={`${events.selectedEvent?.id ?? "new"}:${events.formRevision}`}
           onCancel={events.closeForm}
+          onReload={() => void events.reloadSelectedEvent()}
           onSubmit={events.saveEvent}
           serverErrors={events.serverErrors}
         />
@@ -132,16 +135,8 @@ function EventAuthorizationSummary({
 }) {
   if (status !== "ready" || !page) return null;
 
-  const visibleTotals = page.items.reduce(
-    (totals, event) => {
-      for (const rule of event.vehicleRules) {
-        totals.expected += rule.quantity;
-        totals.consumed += rule.consumedQuantity;
-        totals.remaining += rule.remainingQuantity;
-      }
-      return totals;
-    },
-    { consumed: 0, expected: 0, remaining: 0 },
+  const { entries, free, limit, present } = sumOccupancy(
+    page.items.flatMap((event) => event.vehicleRules),
   );
 
   const metrics = [
@@ -153,25 +148,25 @@ function EventAuthorizationSummary({
       value: page.totalCount,
     },
     {
-      description: "na página atual",
-      icon: "clipboard" as const,
-      label: "Capacidade prevista",
+      description: `${present > limit ? "acima do limite de" : "do limite de"} ${limit}, na página atual`,
+      icon: "car" as const,
+      label: "Veículos no campus agora",
       tone: "leaf" as MetricCardTone,
-      value: visibleTotals.expected,
+      value: present,
     },
     {
-      description: "na página atual",
-      icon: "gate-open" as const,
-      label: "Entradas utilizadas",
-      tone: "teal" as MetricCardTone,
-      value: visibleTotals.consumed,
-    },
-    {
-      description: "na página atual",
+      description: "agora, na página atual",
       icon: "clock" as const,
-      label: "Autorizações restantes",
+      label: "Vagas livres",
       tone: "amber" as MetricCardTone,
-      value: visibleTotals.remaining,
+      value: free,
+    },
+    {
+      description: "com os retornos, na página atual",
+      icon: "gate-open" as const,
+      label: "Total de entradas",
+      tone: "teal" as MetricCardTone,
+      value: entries,
     },
   ];
 

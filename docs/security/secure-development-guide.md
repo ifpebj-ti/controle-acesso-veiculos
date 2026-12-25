@@ -255,10 +255,15 @@ concorrente de cotas foram implementados posteriormente pela Issue #82.
 
 Na Issue #82, a associação opcional passa a ser feita dentro da mesma transação da
 entrada. O backend bloqueia a linha do evento, valida estado e janela, prioriza a
-placa específica e depois a cota por tipo, e conta registros já associados antes
-de persistir. A saída não reduz esse total. Essa serialização evita exceder a cota
-em requisições concorrentes e o vínculo não pode ser alterado pela correção
-descritiva. Identificadores do evento e da regra podem constar na auditoria; nome,
+placa específica e depois a cota por tipo, e calcula a ocupação da regra antes
+de persistir. Essa serialização evita exceder a cota em requisições concorrentes
+e o vínculo não pode ser alterado pela correção descritiva. Desde a Issue #1080,
+por decisão de José de 25/12/2026 ainda a confirmar com o Transporte (#162), a
+cota limita os veículos presentes ao mesmo tempo: a saída libera a vaga e o
+retorno a ocupa de novo, até o fim do evento. Desde a Issue #1081, editar os
+veículos do evento usa o mesmo bloqueio: regra com entrada mantém placa, tipo e
+identificador, e a quantidade não fica abaixo dos veículos presentes. E-mail e
+telefone do organizador não são copiados para auditoria, logs ou mensagens de erro. Identificadores do evento e da regra podem constar na auditoria; nome,
 responsável, área, observação e placa não são duplicados.
 
 Referência:

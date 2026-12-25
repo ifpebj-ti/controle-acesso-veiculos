@@ -13,9 +13,25 @@ from its first published release.
 - Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
 - Add a read-only queue of paper transcriptions and show the paper review status
   on open accesses (Refs #712).
+- Review fleet mileage corrections before applying them. The gatehouse requests
+  with a justification and Transport or an administrator decides. The vehicle
+  catalogue also reports the last return mileage (Refs #1076).
+- Request, follow and decide mileage corrections on the fleet screen, and warn
+  when a departure is below the last return of the vehicle (Refs #1076).
+- Start the fleet return from the departure mileage, and register a return below
+  the departure at once, leaving the trip marked for Transport to review
+  (Refs #1076).
+- Accept a return below a departure reported as mistyped, so the vehicle and the
+  driver are released at once. The trip stays under review, without a distance,
+  until a mileage correction is approved (Refs #1076).
 
 ### Changed
 
+- Limit event quotas to vehicles present at the same time, so an authorized
+  vehicle can leave and return until the event ends (Refs #1080).
+- Store the event organizer e-mail and phone separately and allow vehicle rules to
+  be edited after the first entry without changing registered entries. Refuse an
+  edit based on an outdated version when the client sends it (Refs #1081).
 - Replace the direct access correction form, which the API already rejects by
   default, with an audited request and review flow (Refs #610).
 - Print administrative PDFs in A4 landscape tables that repeat the report context

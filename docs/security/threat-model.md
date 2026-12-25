@@ -242,7 +242,8 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
   horário observado é opcional, validado e separado do momento de regularização
   definido pelo servidor, sempre vinculado ao usuário autenticado;
 - transação e índice único parcial impedem dois acessos abertos para o mesmo veículo;
-- bloqueio transacional do evento impede consumo concorrente acima da cota e preserva a associação por FK;
+- bloqueio transacional do evento impede ocupação simultânea acima da cota, inclusive em entradas concorrentes, e preserva a associação por FK; a saída libera a vaga (decisão de José de 25/12/2026, a confirmar com o Transporte na #162);
+- a edição do evento usa o mesmo bloqueio e recusa remover ou trocar veículo com entrada, reduzir abaixo dos presentes ou excluir entradas do período; e-mail e telefone do organizador ficam fora de auditoria, logs e erros;
 - transação e índice único parcial impedem dois usos institucionais abertos para o mesmo veículo;
 - correlation ID gerado pelo servidor por requisição, sem usar o valor recebido do cliente;
 - logs HTTP estruturados com método projetado por lista permitida e template de
@@ -457,6 +458,25 @@ Isso não equivale a provar que o fluxo está implantado: a interface e o ensaio
 HTTPS continuam pendentes. A nova tabela não replica documento ou credencial;
 texto livre fica restrito à solicitação, sem cópia integral na auditoria.
 
+### Correção de quilometragem da frota — #1076 (25/12/2026)
+
+O fluxo usa os controles da TM-28 em tabela própria. O backend está implementado; a
+interface e a implantação estão pendentes.
+
+- **Adulteração:** reduzir a quilometragem para esconder uso do veículo. Outra pessoa
+  decide, e a trilha da viagem guarda valores anteriores e novos.
+- **Concorrência:** aprovar sobre uma viagem que já recebeu retorno. Pedido, decisão e
+  retorno bloqueiam a mesma linha, e a base divergente gera 409.
+- **Elevação de privilégio:** Porteiro ou Vigilante aprovar, ou revisor decidir o próprio
+  pedido. A política, o caso de uso e uma constraint do banco recusam.
+- **Divulgação:** operadores consultam somente os próprios pedidos. A auditoria do pedido
+  não copia justificativa nem motivo.
+- **Disponibilidade:** uma saída digitada acima do valor real não prende mais o veículo. A
+  portaria registra o retorno e a viagem fica em revisão.
+- **Repúdio:** contestar uma saída correta para esconder uso do veículo. A auditoria guarda
+  autor, valores e contestação, e a viagem fica sem distância até outra pessoa decidir.
+  Uma viagem em revisão esquecida é risco residual aberto.
+
 ### Contingência em papel — incremento candidato #100/#611 (04/11/2026)
 
 A orquestração de aplicação candidata separa importação por Porteiro/Vigilante da
@@ -524,7 +544,8 @@ e separa conferência da saída operacional. Locks transacionais e unicidade de
 incidente/linha e ator/intenção impedem gravações duplicadas concorrentes. Replay
 com conteúdo divergente é negado; revisão terminal exige outro gestor e motivo.
 Acesso, proveniência e auditoria são gravados na mesma transação. Eventos e quotas
-são revalidados no horário observado, com o lock existente do evento.
+são revalidados no horário observado, com o lock existente do evento. A quota
+considera a ocupação simultânea máxima no intervalo observado.
 
 As consultas são paginadas e operadores veem somente suas transcrições. Dados de
 identidade/justificativa não são copiados integralmente para logs ou auditoria.

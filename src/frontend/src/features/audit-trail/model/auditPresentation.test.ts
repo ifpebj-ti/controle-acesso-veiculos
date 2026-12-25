@@ -29,6 +29,7 @@ describe("audit presentation", () => {
     ["ReconciliacaoContingencia", "Transcrição de contingência"],
     ["RegistroAcesso", "Registro de acesso"],
     ["SolicitacaoCorrecaoAcesso", "Pedido de correção"],
+    ["SolicitacaoCorrecaoQuilometragem", "Pedido de correção de quilometragem"],
     ["UsoVeiculoInstitucional", "Utilização da frota"],
     ["Veiculo", "Veículo"],
   ])("distinguishes the operational entity %s", (entity, label) => {

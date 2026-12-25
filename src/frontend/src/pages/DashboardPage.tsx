@@ -105,14 +105,12 @@ export function DashboardPage() {
               <Link
                 className="ui-button ui-button--primary ui-button--large"
                 to="/acessos/novo"
-                viewTransition
               >
                 <Icon name="gate-open" size={24} /> Registrar entrada
               </Link>
               <Link
                 className="ui-button ui-button--secondary ui-button--large"
                 to="/acessos/abertos"
-                viewTransition
               >
                 <Icon name="gate-exit" size={24} /> Registrar saída
               </Link>

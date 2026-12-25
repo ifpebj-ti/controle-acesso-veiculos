@@ -3,6 +3,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
 interface ActionFeedbackProps {
+  /** What can be done next about this message. */
+  action?: ReactNode;
   className?: string;
   floating?: boolean;
   focusOnChange?: boolean;
@@ -14,6 +16,7 @@ interface ActionFeedbackProps {
 }
 
 export function ActionFeedback({
+  action,
   className = "",
   floating = false,
   focusOnChange = false,
@@ -59,9 +62,10 @@ export function ActionFeedback({
           size={20}
         />
       )}
-      <p className={`min-w-0 flex-1 break-words ${scene ? "basis-48" : ""}`}>
-        {message}
-      </p>
+      <div className={`min-w-0 flex-1 break-words ${scene ? "basis-48" : ""}`}>
+        <p>{message}</p>
+        {action && <div className="mt-2">{action}</div>}
+      </div>
       {onDismiss && (
         <button
           aria-label="Fechar mensagem"

@@ -31,7 +31,7 @@ export function DayRoad({
     <section className="day-road">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h3 className="text-lg font-bold">{title}</h3>
-        <Link className="day-road__link" to={link.to} viewTransition>
+        <Link className="day-road__link" to={link.to}>
           {link.label}
         </Link>
       </div>

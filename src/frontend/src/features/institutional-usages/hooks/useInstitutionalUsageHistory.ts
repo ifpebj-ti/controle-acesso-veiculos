@@ -4,6 +4,12 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import {
+  asRequestFilters,
+  endOfCurrentMinute,
+  initialFilters,
+  underReviewFilters,
+} from "../model/usageHistoryFilters";
 import { searchInstitutionalUsageHistory } from "../services/institutionalUsagesService";
 import type {
   InstitutionalUsageHistoryFilters,
@@ -26,40 +32,6 @@ function extractHistoryFilterErrors(error: unknown) {
       validationErrors[key] ? [[key, validationErrors[key]]] : [],
     ),
   ) as InstitutionalUsageHistoryFilterErrors;
-}
-
-function toLocalInput(date: Date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
-/** Rounded up: a movement of the current minute is still inside the period. */
-function endOfCurrentMinute() {
-  return toLocalInput(new Date(Date.now() + 60_000));
-}
-
-function initialFilters(): InstitutionalUsageHistoryFilters {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - 30);
-  return {
-    fromUtc: toLocalInput(from),
-    page: 1,
-    pageSize: 25,
-    plate: "",
-    toUtc: toLocalInput(to),
-    vehicleIdentification: "",
-  };
-}
-
-function asRequestFilters(
-  filters: InstitutionalUsageHistoryFilters,
-): InstitutionalUsageHistoryFilters {
-  return {
-    ...filters,
-    fromUtc: new Date(filters.fromUtc).toISOString(),
-    toUtc: new Date(filters.toUtc).toISOString(),
-  };
 }
 
 function hasValidPeriod(filters: InstitutionalUsageHistoryFilters) {
@@ -199,6 +171,15 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     void load(next);
   }
 
+  /** The trips counted as under review, with the filter on view. */
+  function showUnderReview() {
+    const next = underReviewFilters();
+    automaticEnd.current = next.toUtc;
+    setFilterError(null);
+    setDraft(next);
+    void load(next);
+  }
+
   function goToPage(nextPage: number) {
     const next = { ...acceptedFilters.current, page: nextPage };
     setDraft((current) => ({ ...current, page: nextPage }));
@@ -229,6 +210,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     retry: () => void load(requestedFilters.current),
     serverFilterErrors,
     setDraft: updateDraft,
+    showUnderReview,
     status,
   };
 }

@@ -148,7 +148,7 @@ describe("fleet departure form", () => {
         if (openUsages instanceof Error) throw openUsages;
         return { data: openUsages };
       }
-      if (url === history)
+      if (url === history || url === "/mileage-correction-requests")
         return {
           data: {
             items: [],
@@ -412,7 +412,7 @@ describe("fleet departure form", () => {
         data: {
           ...usage,
           returnAtUtc: "2030-06-10T13:00:00Z",
-          returnMileage: 12_500,
+          returnMileage: 12_540,
           status: "Concluido",
           updatedById: 3,
         },
@@ -420,10 +420,9 @@ describe("fleet departure form", () => {
       await user.click(
         screen.getByRole("button", { name: "Registrar retorno" }),
       );
-      await user.type(
-        screen.getByLabelText(/Quilometragem no retorno/),
-        "12500",
-      );
+      const mileage = screen.getByLabelText(/Quilometragem no retorno/);
+      await user.clear(mileage);
+      await user.type(mileage, "12540");
       await user.click(
         screen.getByRole("button", { name: "Confirmar retorno" }),
       );
@@ -440,7 +439,14 @@ describe("fleet departure form", () => {
         ),
       ).toBeVisible();
       expect(
-        vi.mocked(api.get).mock.calls.filter(([url]) => url === history),
+        vi
+          .mocked(api.get)
+          .mock.calls.filter(
+            ([url, config]) =>
+              url === history &&
+              !(config?.params as { mileageUnderReview?: true })
+                .mileageUnderReview,
+          ),
       ).toHaveLength(historyRequests);
     },
   );

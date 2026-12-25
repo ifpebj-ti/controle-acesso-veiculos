@@ -217,23 +217,6 @@ button:disabled {
   );
 }
 
-.event-form-shell {
-  position: relative;
-  isolation: isolate;
-}
-
-.event-form-heading {
-  background: color-mix(
-    in srgb,
-    var(--ui-surface-subtle) 45%,
-    var(--ui-surface)
-  );
-}
-
-.event-form-body {
-  background: var(--ui-surface);
-}
-
 .admin-area-tabs {
   position: relative;
   overflow: hidden;

@@ -78,7 +78,10 @@ public sealed record InstitutionalFleetReportItem(
     string Itinerary,
     string Status,
     ReportActor DepartureRecordedBy,
-    ReportActor? ReturnRecordedBy);
+    ReportActor? ReturnRecordedBy)
+{
+    public bool MileageUnderReview => ReturnMileage < DepartureMileage;
+}
 
 public sealed record PagedAdministrativeReport<T>(
     IReadOnlyList<T> Items,
