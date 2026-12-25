@@ -1,7 +1,7 @@
 // Fictitious API responses. Keep them aligned with the zod schema of each service.
 const minutes = (value) => new Date(Date.now() + value * 60_000).toISOString();
 const day = (offset = 0) =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  new Date(Date.now() + offset * 86_400_000).toLocaleDateString("sv-SE");
 
 const people = [
   ["REC1A23", "Condutora Fictícia Um", "Aluno", 22, 33],
