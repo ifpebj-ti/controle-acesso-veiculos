@@ -37,12 +37,24 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         }
     }
 
+    // General entries and fleet departures share this row lock, always taken before the event
+    // row. NO KEY UPDATE keeps it compatible with foreign key checks of other transactions.
+    internal Task<int> LockVehicleAsync(VehicleEntryData entry, CancellationToken cancellationToken) =>
+        entry.VehicleId.HasValue && entry.PersonId.HasValue
+            ? dbContext.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM dbo.veiculos WHERE id = {entry.VehicleId.Value} FOR NO KEY UPDATE",
+                cancellationToken)
+            : dbContext.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM dbo.veiculos WHERE placa = {entry.Plate} FOR NO KEY UPDATE",
+                cancellationToken);
+
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
         DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
+        await LockVehicleAsync(entry, cancellationToken);
         Veiculo? vehicle;
         Pessoa? person = null;
 
@@ -102,6 +114,15 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 cancellationToken))
         {
             return Conflict();
+        }
+
+        if (!observedExitAtUtc.HasValue && vehicle is not null &&
+            await dbContext.UsosVeiculosInstitucionais.AnyAsync(
+                item => item.VeiculoId == vehicle.Id &&
+                    item.Status != StatusUsoVeiculoInstitucional.Concluido,
+                cancellationToken))
+        {
+            return Conflict(VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage);
         }
 
         EventoAcesso? eventAuthorization = null;

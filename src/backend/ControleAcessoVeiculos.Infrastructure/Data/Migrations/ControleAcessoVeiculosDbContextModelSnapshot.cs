@@ -1071,6 +1071,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.HasIndex("DataHoraSaida")
                         .HasDatabaseName("ix_usos_institucionais_saida");
 
+                    b.HasIndex("MotoristaId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_usos_institucionais_motorista_aberto")
+                        .HasFilter("status IN ('EmUso', 'PendenteRetorno')");
+
                     b.HasIndex("RegistroAcessoId")
                         .IsUnique()
                         .HasDatabaseName("ux_usos_institucionais_registro_acesso_id")
