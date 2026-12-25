@@ -154,19 +154,26 @@ async function main() {
   let saved = 0;
   on("Fetch.requestPaused", ({ request, requestId }) => {
     const url = new URL(request.url);
-    const body = respond(request.method, url, profile);
+    const answer = respond(request.method, url, profile, request.postData);
+    // A route may answer with a refusal: { refused: status, body }.
+    const refused = answer?.refused;
+    const body = refused ? answer.body : answer;
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
     void send("Fetch.fulfillRequest", {
       requestId,
-      responseCode: body === undefined ? 404 : 200,
+      responseCode: refused ?? (body === undefined ? 404 : 200),
       responseHeaders: Object.entries({
         "Content-Type": "application/json; charset=utf-8",
         ...sessionHeaders(),
       }).map(([name, value]) => ({ name, value })),
       body: Buffer.from(JSON.stringify(body ?? {})).toString("base64"),
     });
+  });
+  // A page that warns before leaving would stop the next size.
+  on("Page.javascriptDialogOpening", () => {
+    void send("Page.handleJavaScriptDialog", { accept: true });
   });
   await send("Page.enable");
   await send("Fetch.enable", { patterns: [{ urlPattern: `${base}/api/*` }] });

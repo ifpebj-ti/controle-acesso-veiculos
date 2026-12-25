@@ -218,13 +218,53 @@ const fleetReport = () => [
   },
 ];
 
+// Yesterday from 07:00 to 09:00, and an outage that crossed the night.
+const incidents = () =>
+  [
+    ["Folha fictícia 12 da portaria", -1, "07:00", -1, "09:00"],
+    ["Folha fictícia 11, noite sem energia", -6, "22:00", -5, "05:30"],
+  ].map(([paperReference, startDay, start, endDay, end], index) => ({
+    incidentId: `${index + 1}1111111-1111-4111-8111-111111111111`,
+    paperReference,
+    startedAtUtc: new Date(`${day(startDay)}T${start}:00-03:00`).toISOString(),
+    endedAtUtc: new Date(`${day(endDay)}T${end}:00-03:00`).toISOString(),
+    createdById: 3,
+    createdAtUtc: minutes(-300),
+  }));
+const paperImports = (status) =>
+  [
+    ["Pendente", 7],
+    ["Pendente", 1],
+    ["Conferida", 7],
+    ["Recusada", 7],
+  ]
+    .map(([reviewStatus, importedById], index) => ({
+      accessRecordId: index + 1,
+      incidentId: incidents()[0].incidentId,
+      importedById,
+      lineNumber: index + 1,
+      paperAuthorReference: "Plantão fictício",
+      observedEntryAtUtc: incidents()[0].startedAtUtc,
+      observedExitAtUtc: index ? incidents()[0].endedAtUtc : null,
+      importedAtUtc: minutes(-400),
+      justification: "Queda de energia fictícia",
+      reviewStatus,
+      reviewedById: index > 1 ? 3 : null,
+      reviewedAtUtc: index > 1 ? minutes(-300) : null,
+      reviewReason:
+        index > 1 ? "Conferido com a folha guardada na portaria." : null,
+      plate: people[index % 3][0],
+      driverName: people[index % 3][1],
+    }))
+    .filter((item) => !status || item.reviewStatus === status);
+
 export const sessionHeaders = () => ({
   "X-Session-Inactivity-Expires-At": minutes(14),
   "X-Session-Absolute-Expires-At": minutes(300),
   "X-Session-Server-Time": minutes(0),
 });
 
-export function respond(method, url, profileName) {
+export function respond(method, url, profileName, postData) {
   const session = () => ({
     accessToken: "fictitious",
     expiresAtUtc: minutes(10),
@@ -294,24 +334,39 @@ export function respond(method, url, profileName) {
     "GET /audits": () => pageOf(audits()),
     "GET /reports/vehicle-movements": () => reportOf(movements()),
     "GET /reports/institutional-fleet": () => reportOf(fleetReport()),
-    "GET /paper-reconciliation/imports": () => ({
-      items: ["Pendente", "Conferida"].map((reviewStatus, index) => ({
-        accessRecordId: index + 1,
-        lineNumber: index + 1,
-        paperAuthorReference: "Plantão fictício",
-        observedEntryAtUtc: minutes(-600),
-        observedExitAtUtc: index ? minutes(-500) : null,
-        importedAtUtc: minutes(-400),
-        justification: "Queda de energia fictícia",
-        reviewStatus,
-        reviewedAtUtc: index ? minutes(-300) : null,
-        reviewReason: index ? "Confere com a folha" : null,
-        plate: people[index][0],
-        driverName: people[index][1],
-      })),
-      page: 1,
-      pageSize: 25,
-      totalCount: 2,
+    "GET /paper-reconciliation/incidents": incidents,
+    "POST /paper-reconciliation/incidents": () => {
+      const { incidentId, paperReference, startedAt, endedAt } =
+        JSON.parse(postData);
+      return {
+        incidentId,
+        paperReference,
+        startedAtUtc: new Date(startedAt).toISOString(),
+        endedAtUtc: new Date(endedAt).toISOString(),
+        createdById: 1,
+        createdAtUtc: minutes(0),
+      };
+    },
+    "GET /paper-reconciliation/imports": () => {
+      const items = paperImports(url.searchParams.get("status"));
+      return { items, page: 1, pageSize: 25, totalCount: items.length };
+    },
+    // Line 88 is taken and line 99 loses its answer, to see both messages.
+    "POST /paper-reconciliation/imports": () => {
+      const { lineNumber } = JSON.parse(postData);
+      if (lineNumber === 88)
+        return { refused: 409, body: { code: "paper_line_already_imported" } };
+      if (lineNumber === 99) return { refused: 503, body: {} };
+      return {
+        accessRecordId: 900 + lineNumber,
+        reviewStatus: "Pendente",
+        importedAtUtc: minutes(0),
+      };
+    },
+    "POST /paper-reconciliation/imports/1/review": () => ({
+      accessRecordId: 1,
+      reviewStatus: JSON.parse(postData).accept ? "Conferida" : "Recusada",
+      importedAtUtc: minutes(-400),
     }),
     "GET /access-correction-requests": () => pageOf([]),
     "GET /operations/daily-summary": () => ({
