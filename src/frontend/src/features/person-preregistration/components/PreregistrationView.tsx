@@ -151,7 +151,7 @@ export function PreregistrationView({
             aria-labelledby={`${id}-search-title`}
             className="mt-6 overflow-hidden rounded-xl border border-line bg-surface text-text"
           >
-            <div className="border-b border-line bg-surface-subtle p-5 sm:p-6">
+            <div className="filter-panel rounded-b-none! p-5 sm:p-6">
               <h2 className="text-xl font-semibold" id={`${id}-search-title`}>
                 Encontre um pré-cadastro
               </h2>

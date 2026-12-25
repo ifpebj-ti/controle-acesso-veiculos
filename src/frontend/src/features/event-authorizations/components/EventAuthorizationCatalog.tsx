@@ -10,6 +10,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
 });
 
+const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "short" });
+
 function eventStatus(event: EventAuthorization) {
   if (!event.active)
     return {
@@ -73,7 +75,7 @@ export function EventAuthorizationCatalog({
         </>
       ) : page ? (
         <>
-          <div className="event-catalog-grid grid gap-4 sm:grid-cols-2  2xl:grid-cols-3">
+          <div className="event-catalog-grid grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {page.items.map((event) => {
               const statusInfo = eventStatus(event);
               const expected = event.vehicleRules.reduce(
@@ -90,14 +92,15 @@ export function EventAuthorizationCatalog({
               );
               return (
                 <article
-                  className="event-authorization-card flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4"
+                  className="event-authorization-card flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 sm:p-5"
                   data-event-status={statusInfo.key}
                   key={event.id}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex gap-4">
+                    <CalendarLeaf date={new Date(event.startsAtUtc)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h3 className="break-words text-lg font-bold text-text">
+                        <h3 className="break-words text-xl font-bold leading-snug text-text">
                           {event.name}
                         </h3>
                         <StatusBadge
@@ -105,76 +108,72 @@ export function EventAuthorizationCatalog({
                           tone={statusInfo.tone}
                         />
                       </div>
-                      <p className="mt-3 flex items-start gap-2 text-sm font-semibold tabular-nums text-text [&>svg]:mt-0.5 [&>svg]:shrink-0">
-                        <Icon name="calendar" size={16} />
-                        <span>
-                          {dateTimeFormatter.format(
-                            new Date(event.startsAtUtc),
-                          )}{" "}
-                          até{" "}
-                          {dateTimeFormatter.format(new Date(event.endsAtUtc))}
-                        </span>
-                      </p>
-                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
-                        <Icon name="dashboard" size={16} />
-                        <span className="break-words">{event.area}</span>
-                      </p>
-                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
-                        <Icon name="user" size={16} />
-                        <span className="break-words">{event.responsible}</span>
-                      </p>
-                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
-                        <Icon name="mail" size={16} />
-                        <span className="break-all">
-                          {event.responsibleContact ?? "Contato não informado"}
-                        </span>
-                      </p>
-                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
-                        <Icon name="car" size={16} />
-                        <span>
-                          Estacionamento:{" "}
-                          {eventParkingLocationLabel(event.parkingLocation)}
-                        </span>
+                      <p className="mt-1 font-semibold tabular-nums text-text">
+                        {dateTimeFormatter.format(new Date(event.startsAtUtc))}{" "}
+                        até{" "}
+                        {dateTimeFormatter.format(new Date(event.endsAtUtc))}
                       </p>
                     </div>
                   </div>
-                  <dl className="event-authorization-card__metrics mt-4 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-xl bg-success-surface p-2.5">
-                      <dt className="text-xs text-ink-soft">Previstos</dt>
-                      <dd className="mt-1 font-display text-2xl font-bold">
-                        {expected}
-                      </dd>
-                    </div>
-                    <div className="rounded-xl bg-primary/5 p-2.5">
-                      <dt className="text-xs text-ink-soft">
-                        Entradas registradas
-                      </dt>
-                      <dd className="mt-1 font-display text-2xl font-bold">
-                        {consumed}
-                      </dd>
-                    </div>
-                    <div className="rounded-xl bg-warning-surface p-2.5">
-                      <dt className="text-xs text-ink-soft">Restantes</dt>
-                      <dd className="mt-1 font-display text-2xl font-bold">
-                        {remaining}
-                      </dd>
-                    </div>
-                  </dl>
-                  <details className="event-authorization-card__rules group mt-4 rounded-xl border border-line bg-surface-subtle/55 p-3">
-                    <summary className="cursor-pointer list-none text-sm font-bold text-primary marker:hidden">
-                      <span className="flex items-center justify-between gap-3">
-                        Ver regras de veículos
-                        <Icon
-                          className="transition-transform group-open:rotate-180"
-                          name="chevron-down"
-                          size={16}
-                        />
+                  <div className="fact-list mt-4 sm:grid-cols-2">
+                    <p>
+                      <Icon name="dashboard" size={18} />
+                      {event.area}
+                    </p>
+                    <p>
+                      <Icon name="car" size={18} />
+                      <span>
+                        Estacionamento:{" "}
+                        {eventParkingLocationLabel(event.parkingLocation)}
                       </span>
+                    </p>
+                    <p>
+                      <Icon name="user" size={18} />
+                      {event.responsible}
+                    </p>
+                    <p>
+                      <Icon name="mail" size={18} />
+                      <span className="min-w-0">
+                        {event.responsibleContact ?? "Contato não informado"}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="capacity">
+                    <dl>
+                      <div>
+                        <dt>Previstos</dt>
+                        <dd>{expected}</dd>
+                      </div>
+                      <div>
+                        <dt>Entradas registradas</dt>
+                        <dd>{consumed}</dd>
+                      </div>
+                      <div>
+                        <dt>Restantes</dt>
+                        <dd>{remaining}</dd>
+                      </div>
+                    </dl>
+                    <div aria-hidden="true" className="track mt-2">
+                      <span
+                        style={{
+                          width: `${expected > 0 ? Math.min(100, (consumed / expected) * 100) : 0}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <details className="group mt-2">
+                    <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md font-semibold text-primary focus:outline-3 focus:outline-offset-2 focus:outline-focus [&::-webkit-details-marker]:hidden">
+                      Ver regras de veículos
+                      <Icon
+                        className="transition-transform group-open:rotate-180"
+                        name="chevron-down"
+                        size={16}
+                      />
                     </summary>
-                    <ul className="mt-3 space-y-2 text-sm">
+                    <ul className="divide-y divide-line">
                       {event.vehicleRules.map((rule) => (
                         <li
-                          className="flex flex-wrap justify-between gap-2 rounded-lg border border-line bg-surface p-2.5"
+                          className="flex flex-wrap justify-between gap-2 py-2"
                           key={rule.id}
                         >
                           <span className="font-semibold">
@@ -189,12 +188,12 @@ export function EventAuthorizationCatalog({
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-3 text-xs font-semibold text-ink-soft">
+                    <p className="mt-2 text-sm font-semibold text-text">
                       {event.overnightAllowed
                         ? "Pernoite permitido"
                         : "Pernoite não permitido"}
                     </p>
-                    <p className="mt-2 text-xs leading-5 text-warning-text">
+                    <p className="mt-2 text-sm leading-6 text-text-muted">
                       A indicação de estacionamento não libera a entrada
                       automaticamente; cada acesso deve ser conferido e
                       registrado.
@@ -206,17 +205,9 @@ export function EventAuthorizationCatalog({
                     )}
                   </details>
                   {canManage && event.active && (
-                    <div className="mt-auto flex flex-col gap-2 pt-5 sm:flex-row">
+                    <div className="record-actions">
                       <Button
-                        className="flex-1"
-                        disabled={pendingAction !== null}
-                        onClick={() => onEdit(event)}
-                        variant="secondary"
-                      >
-                        Editar
-                      </Button>
-                      <Button
-                        className="flex-1"
+                        className="px-3"
                         disabled={pendingAction !== null}
                         onClick={() => onCancel(event)}
                         variant="danger-quiet"
@@ -224,6 +215,14 @@ export function EventAuthorizationCatalog({
                         {pendingAction === `cancel-${event.id}`
                           ? "Cancelando…"
                           : "Cancelar autorização"}
+                      </Button>
+                      <Button
+                        className="px-6"
+                        disabled={pendingAction !== null}
+                        onClick={() => onEdit(event)}
+                        variant="secondary"
+                      >
+                        Editar
                       </Button>
                     </div>
                   )}
@@ -258,6 +257,18 @@ export function EventAuthorizationCatalog({
         </>
       ) : null}
     </div>
+  );
+}
+
+/** The day the event starts. The full period is written beside it. */
+function CalendarLeaf({ date }: { date: Date }) {
+  return (
+    <span aria-hidden="true" className="calendar-leaf">
+      <span className="calendar-leaf__month">
+        {monthFormatter.format(date)}
+      </span>
+      <span className="calendar-leaf__day">{date.getDate()}</span>
+    </span>
   );
 }
 

@@ -215,6 +215,14 @@
   line-height: 1;
 }
 
+.movement-bars {
+  container-type: inline-size;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
 .hour-legend {
   display: flex;
   align-items: center;
@@ -299,7 +307,7 @@
 }
 
 @container (max-width: 34rem) {
-  .hour-column:nth-child(even) > .hour-label {
+  .hour-column:nth-last-child(even) > .hour-label {
     visibility: hidden;
   }
 }

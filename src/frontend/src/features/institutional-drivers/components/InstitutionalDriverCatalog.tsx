@@ -1,7 +1,6 @@
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import type { InstitutionalDriver } from "../types";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
@@ -33,7 +32,7 @@ export function InstitutionalDriverCatalog({
         aria-busy={status === "loading"}
         className="institutional-catalog mt-6"
       >
-        <div className="institutional-catalog__heading flex flex-col gap-4 pb-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="institutional-catalog__heading flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <div>
               <h2 className="text-2xl font-bold text-ink">
@@ -47,7 +46,7 @@ export function InstitutionalDriverCatalog({
             </div>
           </div>
           {status === "ready" && drivers.length > 0 && (
-            <div className="institutional-catalog__search w-full max-w-md rounded-xl p-3">
+            <div className="institutional-catalog__search w-full max-w-md">
               <label
                 className="text-sm font-semibold text-ink"
                 htmlFor="driver-search"
@@ -142,49 +141,41 @@ function InstitutionalDriverCard({
     .join("");
 
   return (
-    <article className="driver-authorization-card flex min-w-0 flex-col rounded-xl border border-line bg-surface p-5">
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="driver-authorization-card__avatar grid size-14 shrink-0 place-items-center rounded-full border border-success-border/40 bg-success-surface text-lg font-extrabold text-primary"
-        >
+    <article className="driver-authorization-card flex min-w-0 flex-col overflow-hidden border border-line bg-surface px-5 pb-3">
+      <div className="flex items-center gap-4">
+        <span aria-hidden="true" className="person-mark">
           {initials || <Icon name="user" size={24} />}
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="break-words text-lg font-bold text-ink">
-            {driver.name}
-          </h3>
-          <div className="mt-1.5">
-            <StatusBadge label="Autorizado" tone="success" />
-          </div>
-        </div>
+        <h3 className="min-w-0 break-words text-xl font-bold leading-snug text-ink">
+          {driver.name}
+        </h3>
       </div>
-
-      <dl className="driver-authorization-card__meta mt-5 rounded-xl bg-surface-subtle p-4 text-sm">
-        <div className="flex flex-wrap items-center gap-x-3">
-          <Icon className="shrink-0 text-primary" name="calendar" size={18} />
-          <dt className="font-semibold text-ink-soft">Autorizado em</dt>
-          <dd className="ml-auto font-bold tabular-nums text-ink">
+      <dl className="fact-list mt-4">
+        <div>
+          <Icon name="calendar" size={18} />
+          <dt>Autorizado em</dt>
+          <dd className="font-semibold tabular-nums text-text">
             {dateFormatter.format(new Date(driver.authorizedAtUtc))}
           </dd>
         </div>
       </dl>
 
       {canManage ? (
-        <Button
-          className="mt-5 w-full"
-          disabled={pendingAction !== null}
-          onClick={() => onDeactivate(driver)}
-          type="button"
-          variant="danger-quiet"
-        >
-          <Icon name="x" size={17} />
-          {pendingAction === `deactivate-${driver.id}`
-            ? "Desativando…"
-            : "Desativar autorização"}
-        </Button>
+        <div className="record-actions">
+          <Button
+            className="-mr-3 px-3"
+            disabled={pendingAction !== null}
+            onClick={() => onDeactivate(driver)}
+            type="button"
+            variant="danger-quiet"
+          >
+            {pendingAction === `deactivate-${driver.id}`
+              ? "Desativando…"
+              : "Desativar autorização"}
+          </Button>
+        </div>
       ) : (
-        <p className="mt-auto pt-5 text-xs font-semibold text-brand-dark">
+        <p className="mt-auto pb-2 pt-4 text-sm text-text-muted">
           Consulta para conferência operacional
         </p>
       )}

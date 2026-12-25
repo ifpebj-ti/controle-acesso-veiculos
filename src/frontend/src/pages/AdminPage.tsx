@@ -158,14 +158,20 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
         />
       </section>
 
-      <aside className="admin-guidance mt-6 rounded-xl border border-warning-border bg-warning-surface p-5 text-sm leading-6 text-ink-soft sm:p-6">
-        <h2 className="font-bold text-xl text-ink">Orientação importante</h2>
-        <p className="mt-2">
-          Ao criar uma conta ou redefinir uma credencial, entregue a credencial
-          temporária diretamente à pessoa responsável, usando o canal
-          institucional definido pela equipe. O histórico de atividades fica
-          disponível apenas para consulta e não pode ser alterado ou apagado.
-        </p>
+      <aside className="mt-6 flex items-start gap-4 rounded-xl border border-line bg-surface p-5">
+        <span className="icon-tile">
+          <Icon name="key" size={24} />
+        </span>
+        <div>
+          <h2 className="text-lg font-bold text-ink">Orientação importante</h2>
+          <p className="mt-1 max-w-3xl text-text-muted">
+            Ao criar uma conta ou redefinir uma credencial, entregue a
+            credencial temporária diretamente à pessoa responsável, usando o
+            canal institucional definido pela equipe. O histórico de atividades
+            fica disponível apenas para consulta e não pode ser alterado ou
+            apagado.
+          </p>
+        </div>
       </aside>
 
       {accounts.profileChange.target && (
@@ -242,7 +248,7 @@ function UserAccountSummary({
     },
     {
       description: "na página atual",
-      icon: "x" as const,
+      icon: "lock" as const,
       label: "Contas inativas",
       tone: "red" as MetricCardTone,
       value: inactiveOnPage,

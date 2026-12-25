@@ -161,7 +161,7 @@ function EventAuthorizationSummary({
     },
     {
       description: "na página atual",
-      icon: "log-out" as const,
+      icon: "gate-open" as const,
       label: "Entradas utilizadas",
       tone: "teal" as MetricCardTone,
       value: visibleTotals.consumed,

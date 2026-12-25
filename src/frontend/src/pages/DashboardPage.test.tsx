@@ -268,10 +268,10 @@ describe("DashboardPage", () => {
       screen.getByText("Entradas e saídas por hora em 10/06/2030"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Total de acessos").nextElementSibling,
+      screen.getAllByText("Entradas")[0].nextElementSibling,
     ).toHaveTextContent("8");
     expect(
-      screen.getByText("Saídas registradas").nextElementSibling,
+      screen.getAllByText("Saídas")[0].nextElementSibling,
     ).toHaveTextContent("5");
     expect(screen.queryByText("Pessoas únicas")).not.toBeInTheDocument();
     expect(
@@ -437,7 +437,7 @@ describe("DashboardPage", () => {
     ).toBeInTheDocument();
     expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
     expect(
-      screen.getByText("Total de acessos").nextElementSibling,
+      screen.getAllByText("Entradas")[0].nextElementSibling,
     ).toHaveTextContent("12");
   });
 

@@ -278,6 +278,7 @@ async function main() {
     [1024, 768, "light"],
     [1440, 900, "light"],
     [1440, 900, "dark"],
+    [1920, 1080, "light"],
   ].filter(
     ([width, , theme]) =>
       !values.only || values.only.split(",").includes(`${width}-${theme}`),

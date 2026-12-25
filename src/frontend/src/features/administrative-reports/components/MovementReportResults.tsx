@@ -7,6 +7,8 @@ import {
   formatReportDateTime,
 } from "../model/reportPresentation";
 import type { VehicleMovementReportItem } from "../types";
+import { ReportTrip } from "./ReportTrip";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleIdentity } from "./VehicleIdentity";
 
 function statusTone(status: VehicleMovementReportItem["status"]) {
@@ -29,75 +31,68 @@ export function MovementReportResults({
       <ul className="grid gap-3  min-[1800px]:hidden">
         {items.map((item) => (
           <li
-            className="overflow-hidden rounded-xl border border-line bg-surface"
+            className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5"
             key={item.id}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-subtle px-4 py-3 sm:px-5">
-              <p className="text-xs font-semibold text-text-muted">
-                Movimentação #{item.id}
-              </p>
-              <StatusBadge label={item.status} tone={statusTone(item.status)} />
-            </div>
-            <div className="grid min-w-0 gap-4 p-4 text-sm leading-6 sm:grid-cols-2 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <VehicleIdentity
                 plate={item.plate}
                 vehicleIdentification={item.vehicleIdentification}
+                vehicleType={item.vehicleType}
               />
-              <div>
-                <p>
-                  <strong>Condutor:</strong> {item.driverName}
+              <div className="ml-auto flex items-center gap-3">
+                <p className="text-sm text-text-muted">
+                  Movimentação #{item.id}
                 </p>
-                <p>
-                  <strong>Categoria:</strong>{" "}
-                  {getAccessCategoryLabel(item.categoryName)}
-                </p>
-                <p>
-                  <strong>Tipo de veículo:</strong>{" "}
-                  {item.vehicleType ?? "Não informado"}
-                </p>
-              </div>
-              <div>
-                <p>
-                  <strong>Entrada:</strong>{" "}
-                  {formatReportDateTime(item.entryAtUtc, timeZone)}
-                </p>
-                <p>
-                  <strong>Saída:</strong>{" "}
-                  {formatReportDateTime(item.exitAtUtc, timeZone)}
-                </p>
-              </div>
-              <div>
-                <p>
-                  <strong>Objetivo:</strong> {item.objective}
-                </p>
-                {item.eventName && (
-                  <p>
-                    <strong>Evento:</strong> {item.eventName}
-                  </p>
-                )}
-                {item.closureType && (
-                  <p>
-                    <strong>Encerramento:</strong> {item.closureType}
-                  </p>
-                )}
+                <StatusBadge
+                  label={item.status}
+                  tone={statusTone(item.status)}
+                />
               </div>
             </div>
-            <div className="grid gap-1 border-t border-line bg-surface-subtle px-4 py-3 text-sm text-text-muted sm:px-5 sm:grid-cols-2">
-              <p>
-                <strong>Entrada registrada por:</strong>{" "}
-                {formatReportActor(item.entryRecordedBy)}
+            <h3 className="mt-3 break-words text-xl font-bold leading-snug">
+              <span className="sr-only">Condutor: </span>
+              <span>{item.driverName}</span>
+            </h3>
+            <p className="break-words text-text-muted">
+              <span className="font-semibold text-text">
+                {getAccessCategoryLabel(item.categoryName)}
+              </span>
+              {", "}
+              {item.objective}
+            </p>
+            {(item.eventName || item.closureType) && (
+              <p className="mt-1 break-words text-text-muted">
+                {[
+                  item.eventName && `Evento: ${item.eventName}`,
+                  item.closureType && `Encerramento: ${item.closureType}`,
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
               </p>
-              <p>
-                <strong>Saída registrada por:</strong>{" "}
-                {formatReportActor(item.exitRecordedBy)}
-              </p>
-            </div>
+            )}
+            <ReportTrip
+              end={{
+                actor: formatReportActor(item.exitRecordedBy),
+                actorLabel: "Saída registrada por",
+                icon: "gate-exit",
+                label: "Saída",
+                time: formatReportDateTime(item.exitAtUtc, timeZone),
+              }}
+              start={{
+                actor: formatReportActor(item.entryRecordedBy),
+                actorLabel: "Entrada registrada por",
+                icon: "gate-open",
+                label: "Entrada",
+                time: formatReportDateTime(item.entryAtUtc, timeZone),
+              }}
+            />
           </li>
         ))}
       </ul>
 
       <div className="hidden pt-4 min-[1800px]:block">
-        <table className="w-full table-fixed overflow-hidden rounded-xl border-separate border-spacing-0 border border-line text-left text-xs leading-5">
+        <table className="w-full table-fixed overflow-hidden rounded-xl border-separate border-spacing-0 border border-line bg-surface text-left text-sm leading-6">
           <caption className="sr-only">
             Relatório de movimentações gerais de veículos
           </caption>
@@ -122,7 +117,11 @@ export function MovementReportResults({
                   </small>
                 </ReportCell>
                 <ReportCell>
-                  <strong className="block">{item.plate ?? "Sem placa"}</strong>
+                  {item.plate ? (
+                    <PlateBadge plate={item.plate} />
+                  ) : (
+                    <strong className="block">Sem placa</strong>
+                  )}
                   {item.vehicleIdentification && (
                     <span className="mt-1 block text-text-muted">
                       ID: {item.vehicleIdentification}
@@ -184,7 +183,7 @@ function ReportHeading({
 }) {
   return (
     <th
-      className={`border-b border-r border-line px-4 py-3 font-bold last:border-r-0 ${className}`}
+      className={`border-b border-line px-4 py-3 font-bold ${className}`}
       scope="col"
     >
       {children}
@@ -194,7 +193,7 @@ function ReportHeading({
 
 function ReportCell({ children }: { children: ReactNode }) {
   return (
-    <td className="break-words border-b border-r border-line px-4 py-4 text-text last:border-r-0">
+    <td className="break-words border-b border-line px-4 py-4 text-text">
       {children}
     </td>
   );

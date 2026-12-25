@@ -198,6 +198,8 @@ export function DashboardPage() {
             operationalSummary.summary &&
             (showsConsolidatedIndicators ? (
               <AdministrativeSummaryPanel
+                currentHour={currentInstitutionalTime.hour}
+                isCurrentDate={isCurrentDate}
                 summary={operationalSummary.summary}
               />
             ) : (

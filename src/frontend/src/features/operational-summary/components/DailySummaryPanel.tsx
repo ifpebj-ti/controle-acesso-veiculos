@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Icon, type IconName } from "../../../components/ui/Icon";
 import type { DailyOperationalSummary } from "../types";
+import { DayRoad } from "./DayRoad";
 import { HourlyMovement } from "./HourlyMovement";
 
 interface DailySummaryPanelProps {
@@ -58,7 +59,7 @@ function TotalList({ totals }: { totals: Total[] }) {
   );
 }
 
-/** The day as the campus road: who was in, came in, left and remains. */
+/** The day at the gatehouse: people, hours, fleet and events. */
 export function DailySummaryPanel({
   currentHour,
   isCurrentDate,
@@ -70,21 +71,6 @@ export function DailySummaryPanel({
     generalAccess.exits +
     institutionalUsages.departures +
     institutionalUsages.returns;
-  const stops: Total[] = [
-    {
-      icon: "clock",
-      label: "Já estavam no campus",
-      value: generalAccess.openAtStart,
-    },
-    { icon: "gate-open", label: "Entradas", value: generalAccess.entries },
-    { icon: "gate-exit", label: "Saídas", value: generalAccess.exits },
-    {
-      icon: "car",
-      label: isCurrentDate ? "No campus agora" : "Ainda estavam no campus",
-      value: generalAccess.openAtEnd,
-    },
-  ];
-
   return (
     <>
       {totalMovements === 0 && (
@@ -97,37 +83,21 @@ export function DailySummaryPanel({
         </p>
       )}
 
-      <section className="day-road">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <h3 className="text-lg font-bold">Acessos gerais</h3>
-          <Link
-            className="day-road__link"
-            to="/acessos/historico"
-            viewTransition
-          >
-            Ver histórico
-          </Link>
-        </div>
-        <dl className="day-stops">
-          {stops.map(({ icon, label, value }) => (
-            <div className="day-stop" key={label}>
-              <dt>{label}</dt>
-              <dd>
-                <span className="day-stop__icon">
-                  <Icon name={icon} size={30} />
-                </span>
-                <span className="day-stop__value">{value}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <DayRoad
+        isCurrentDate={isCurrentDate}
+        link={{ label: "Ver histórico", to: "/acessos/historico" }}
+        title="Acessos gerais"
+        totals={generalAccess}
+      />
 
       <div className="day-details">
-        <HourlyMovement
-          currentHour={isCurrentDate ? currentHour : undefined}
-          values={summary.hourlyAccess}
-        />
+        <section className="day-card">
+          <h3 className="text-lg font-bold">Movimento por hora</h3>
+          <HourlyMovement
+            currentHour={isCurrentDate ? currentHour : undefined}
+            values={summary.hourlyAccess}
+          />
+        </section>
         <DayCard
           icon="key"
           link={

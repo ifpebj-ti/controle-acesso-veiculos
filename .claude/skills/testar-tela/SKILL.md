@@ -1,6 +1,6 @@
 ---
 name: testar-tela
-description: Abre uma tela do frontend no Chrome sem janela, com sessão e API fictícias, e gera capturas de 320 a 1440 px nos temas claro e escuro. Use ao mudar layout, foco, formulário ou estilo em src/frontend, ou quando pedirem print ou conferência visual.
+description: Abre uma tela do frontend no Chrome sem janela, com sessão e API fictícias, e gera capturas de 320 a 1920 px nos temas claro e escuro. Use ao mudar layout, foco, formulário ou estilo em src/frontend, ou quando pedirem print ou conferência visual.
 ---
 
 # Testar tela

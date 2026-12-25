@@ -38,7 +38,7 @@ export function InstitutionalVehicleCatalog({
         aria-busy={status === "loading"}
         className="institutional-catalog mt-6"
       >
-        <div className="institutional-catalog__heading flex flex-col gap-4 pb-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="institutional-catalog__heading flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <div>
               <h2 className="text-2xl font-bold text-ink">
@@ -53,7 +53,7 @@ export function InstitutionalVehicleCatalog({
           </div>
 
           {status === "ready" && vehicles.length > 0 && (
-            <div className="institutional-catalog__search w-full max-w-md rounded-xl p-3">
+            <div className="institutional-catalog__search w-full max-w-md">
               <label
                 className="text-sm font-semibold text-ink"
                 htmlFor="fleet-search"
@@ -165,20 +165,20 @@ function InstitutionalVehicleCard({
             )}
           </p>
           {vehicle.plate && vehicle.identification && (
-            <p className="mt-1 break-words text-sm font-semibold text-brand-dark">
+            <p className="mt-2 break-words text-lg font-bold text-text">
               {vehicle.identification}
             </p>
           )}
-          <p className="mt-1 min-h-5 text-sm text-ink-soft">
+          <p className="mt-0.5 text-text-muted">
             {description || "Marca e modelo não informados"}
           </p>
-          <dl className="fleet-vehicle-card__details mt-3 grid gap-2 text-xs text-ink-soft">
-            <div className="flex items-center gap-2">
+          <dl className="fact-list mt-3">
+            <div>
               <Icon name={presentation.icon} size={16} />
               <dt className="sr-only">Tipo</dt>
               <dd>{presentation.label}</dd>
             </div>
-            <div className="flex items-center gap-2">
+            <div>
               <Icon name="car" size={16} />
               <dt className="sr-only">Cor e ano</dt>
               <dd>
@@ -186,7 +186,7 @@ function InstitutionalVehicleCard({
                   "Cor e ano não informados"}
               </dd>
             </div>
-            <div className="flex items-center gap-2">
+            <div>
               <Icon name="calendar" size={16} />
               <dt className="sr-only">Cadastrado em</dt>
               <dd>
@@ -204,31 +204,30 @@ function InstitutionalVehicleCard({
       </div>
 
       {canManage ? (
-        <div className="fleet-vehicle-card__actions mt-auto grid gap-2 min-[26rem]:grid-cols-2 pt-5">
+        <div className="record-actions">
           <Button
-            className="w-full"
-            disabled={pendingAction !== null}
-            onClick={() => onEdit(vehicle)}
-            type="button"
-            variant="secondary"
-          >
-            <Icon name="wrench" size={17} /> Editar
-          </Button>
-          <Button
-            className="w-full"
+            className="-mr-1 px-3"
             disabled={pendingAction !== null}
             onClick={() => onDeactivate(vehicle)}
             type="button"
             variant="danger-quiet"
           >
-            <Icon name="x" size={17} />
             {pendingAction === `deactivate-${vehicle.id}`
               ? "Desativando…"
               : "Desativar"}
           </Button>
+          <Button
+            className="px-6"
+            disabled={pendingAction !== null}
+            onClick={() => onEdit(vehicle)}
+            type="button"
+            variant="secondary"
+          >
+            Editar
+          </Button>
         </div>
       ) : (
-        <p className="mt-auto pt-5 text-xs font-semibold text-brand-dark">
+        <p className="mt-auto pt-4 text-sm text-text-muted">
           Consulta para conferência operacional
         </p>
       )}

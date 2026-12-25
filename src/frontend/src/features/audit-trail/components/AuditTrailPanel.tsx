@@ -43,10 +43,6 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
       <AuditTrailSummary page={audit.page} status={audit.status} />
 
       <section className="institutional-catalog mt-4">
-        <SectionHeader
-          description="Consulte ações registradas pelo sistema sem alterar ou excluir a autoria histórica."
-          title="Filtros da trilha de auditoria"
-        />
         <AuditTrailFilters
           disabled={audit.status === "loading"}
           draft={audit.draft}
@@ -113,7 +109,7 @@ function AuditTrailSummary({
     },
     {
       description: "na página atual",
-      icon: "clipboard" as const,
+      icon: "wrench" as const,
       label: "Alterações",
       tone: "amber" as MetricCardTone,
       value: countOnPage("Alteracao"),

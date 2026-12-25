@@ -1,12 +1,12 @@
+import { categoryIcons } from "../model/accessCategoryIcons";
 import { useId } from "react";
 import { Button } from "../../../components/ui/Button";
-import { Icon, type IconName } from "../../../components/ui/Icon";
+import { Icon } from "../../../components/ui/Icon";
 import type { AccessHistoryRequestStatus } from "../hooks/useAccessHistory";
 import { useHistoryCategoryShelfScroll } from "../hooks/useHistoryCategoryShelfScroll";
 import {
   generalAccessCategories,
   getAccessCategoryLabel,
-  type GeneralAccessCategory,
 } from "../model/accessCategories";
 
 interface AccessHistoryCategoryTabsProps {
@@ -16,21 +16,6 @@ interface AccessHistoryCategoryTabsProps {
   onSelect: (category: string) => void;
   requestStatus: AccessHistoryRequestStatus;
 }
-
-const categoryIcons: Record<GeneralAccessCategory, IconName> = {
-  Aluno: "user",
-  Terceirizado: "wrench",
-  Federal: "user",
-  "Caminhada com veículo": "vehicle",
-  Mototáxi: "motorcycle",
-  "Permanência excepcional": "clock",
-  "Outro acesso autorizado": "clipboard",
-  Entrega: "package",
-  Evento: "users",
-  "Prestador de serviço": "wrench",
-  "Treino ou jogo": "trophy",
-  Visitante: "user",
-};
 
 export function AccessHistoryCategoryTabs({
   activeCategory,
