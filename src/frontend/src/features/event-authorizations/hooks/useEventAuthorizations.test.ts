@@ -33,7 +33,8 @@ const input: EventAuthorizationInput = {
   overnightAllowed: false,
   parkingLocation: "Interno",
   responsible: "Equipe fictícia",
-  responsibleContact: "eventos@example.test",
+  responsibleEmail: "eventos@example.test",
+  responsiblePhone: null,
   startsAtUtc: "2026-12-10T13:00:00.000Z",
   vehicleRules: [{ plate: null, quantity: 1, vehicleType: "AUTOMÓVEL" }],
 };
@@ -43,14 +44,16 @@ const event: EventAuthorization = {
   createdAtUtc: "2026-12-09T13:00:00.000Z",
   createdById: 1,
   id: 7,
+  responsibleContact: "eventos@example.test",
   updatedAtUtc: null,
   updatedById: null,
   vehicleRules: [
     {
       ...input.vehicleRules[0],
-      consumedQuantity: 0,
+      presentQuantity: 0,
       id: 1,
       remainingQuantity: 1,
+      totalEntries: 0,
     },
   ],
 };
@@ -64,6 +67,13 @@ const page: EventAuthorizationPage = {
 
 function errorFrom(status: number) {
   return { isAxiosError: true, response: { data: {}, status } };
+}
+
+function apiConflict(errors: Record<string, string[]>) {
+  return {
+    isAxiosError: true,
+    response: { data: { errors, message: "Conflito." }, status: 409 },
+  };
 }
 
 function pendingPage() {
@@ -245,6 +255,70 @@ describe("useEventAuthorizations outcomes", () => {
       selectedEvent: null,
     });
   });
+
+  it("keeps an outdated edit open until the person asks for the current version", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm(event));
+    vi.mocked(updateEventAuthorization).mockRejectedValueOnce(
+      apiConflict({ version: ["Outra pessoa alterou este evento."] }),
+    );
+    await act(async () => result.current.saveEvent(input));
+    expect(result.current).toMatchObject({
+      formError: "Outra pessoa alterou este evento.",
+      formOpen: true,
+      formRevision: 0,
+      selectedEvent: event,
+    });
+    expect(searchEventAuthorizations).toHaveBeenCalledOnce();
+
+    const current = { ...event, updatedAtUtc: "2026-12-09T14:00:00.123456Z" };
+    vi.mocked(searchEventAuthorizations)
+      .mockResolvedValueOnce({ ...page, items: [], totalPages: 2 })
+      .mockResolvedValueOnce({ ...page, items: [current], totalPages: 2 });
+    await act(async () => result.current.reloadSelectedEvent());
+
+    expect(searchEventAuthorizations).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ active: "all", name: "", page: 2 }),
+    );
+    expect(result.current).toMatchObject({
+      formError: null,
+      formRevision: 1,
+      pendingAction: null,
+      selectedEvent: current,
+      serverErrors: {},
+    });
+  });
+
+  it.each([
+    ["missing", "Não foi possível localizar a versão atual."],
+    ["failure", "Não foi possível conectar"],
+    ["cancelled", "Esta autorização foi cancelada"],
+  ] as const)(
+    "explains a reload that ends with %s",
+    async (outcome, message) => {
+      const { result } = await setup();
+      await act(async () => result.current.reloadSelectedEvent());
+      expect(searchEventAuthorizations).toHaveBeenCalledOnce();
+      act(() => result.current.openForm(event));
+      if (outcome === "failure")
+        vi.mocked(searchEventAuthorizations).mockRejectedValueOnce({
+          code: "ERR_NETWORK",
+          isAxiosError: true,
+        });
+      else
+        vi.mocked(searchEventAuthorizations).mockResolvedValueOnce({
+          ...page,
+          items: outcome === "missing" ? [] : [{ ...event, active: false }],
+        });
+      await act(async () => result.current.reloadSelectedEvent());
+      expect(result.current.formError).toContain(message);
+      expect(result.current).toMatchObject({
+        formOpen: true,
+        pendingAction: null,
+      });
+    },
+  );
 
   it("does not change the event when the user declines cancellation", async () => {
     const { result } = await setup();

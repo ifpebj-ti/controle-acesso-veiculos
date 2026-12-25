@@ -31,6 +31,7 @@ import {
 } from "../features/access-records";
 import {
   EventAuthorizationSelector,
+  explainEventConflict,
   useCurrentEventAuthorizations,
   type EventAuthorization,
 } from "../features/event-authorizations";
@@ -400,7 +401,7 @@ function NewAccessWorkspace() {
         accessRecordError ??
           (hasFieldError
             ? "Revise os campos destacados e tente novamente."
-            : description.message),
+            : explainEventConflict(description.message)),
       );
     } finally {
       setPendingIntent(null);

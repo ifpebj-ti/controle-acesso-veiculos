@@ -4,6 +4,7 @@ export * from "./components/EventAuthorizationForm";
 export * from "./hooks/useEventAuthorizations";
 export * from "./hooks/useCurrentEventAuthorizations";
 export * from "./components/EventAuthorizationSelector";
+export * from "./model/vehicleRules";
 export * from "./schemas/eventAuthorizationSchemas";
 export * from "./services/eventAuthorizationsService";
 export * from "./types";

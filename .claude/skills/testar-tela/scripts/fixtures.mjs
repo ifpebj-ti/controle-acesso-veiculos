@@ -106,13 +106,30 @@ const actor = {
   name: "Pessoa Fictícia da Portaria",
   profile: "Porteiro",
 };
+const eventRule = (id, plate, vehicleType, quantity, present, entries) => ({
+  id,
+  vehicleType,
+  quantity,
+  plate,
+  presentQuantity: present,
+  remainingQuantity: quantity - present,
+  totalEntries: entries,
+  consumedQuantity: entries,
+});
+const eventContacts = [
+  ["organizacao@example.test", "+5581999990000", "organizacao@example.test"],
+  // An old contact that is neither an e-mail nor a phone with area code.
+  [null, null, "ramal 123"],
+];
 const events = () =>
   ["Semana fictícia de ciência", "Encontro fictício de egressos"].map(
     (name, index) => ({
       id: index + 1,
       name,
       responsible: "Responsável Fictício",
-      responsibleContact: "contato@example.test",
+      responsibleEmail: eventContacts[index][0],
+      responsiblePhone: eventContacts[index][1],
+      responsibleContact: eventContacts[index][2],
       startsAtUtc: minutes(index ? 4_000 : -60),
       endsAtUtc: minutes(index ? 4_300 : 300),
       area: "Auditório",
@@ -124,16 +141,14 @@ const events = () =>
       createdAtUtc: minutes(-9_000),
       updatedById: null,
       updatedAtUtc: null,
-      vehicleRules: [
-        {
-          id: index + 1,
-          vehicleType: "Ônibus",
-          quantity: 3,
-          plate: null,
-          consumedQuantity: 1,
-          remainingQuantity: 2,
-        },
-      ],
+      vehicleRules: index
+        ? [eventRule(5, null, "ÔNIBUS", 3, 0, 0)]
+        : [
+            eventRule(1, "EVT1A23", "VAN", 1, 1, 3),
+            eventRule(2, null, "ÔNIBUS", 3, 2, 5),
+            eventRule(3, null, "AUTOMÓVEL", 2, 2, 2),
+            eventRule(4, "EVT4567", "CAMINHÃO", 1, 0, 0),
+          ],
     }),
   );
 const campusDrivers = () =>
