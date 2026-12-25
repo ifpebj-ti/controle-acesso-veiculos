@@ -93,7 +93,8 @@ public enum InstitutionalVehicleDepartureStoreStatus
 {
     Success,
     NotFound,
-    Conflict
+    VehicleConflict,
+    DriverConflict
 }
 
 public sealed record InstitutionalVehicleDepartureStoreResult(

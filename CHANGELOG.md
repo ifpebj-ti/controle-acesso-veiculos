@@ -22,6 +22,9 @@ from its first published release.
 
 ### Fixed
 
+- Refuse a fleet departure while the driver has another open trip, with a
+  message on the driver field and a partial unique index. The migration stops
+  without changing records when duplicates exist (Refs #1072).
 - Keep the mobile overview, native date controls and event action usable on narrow screens while preserving existing form behavior (Refs #762).
 
 ### Operations

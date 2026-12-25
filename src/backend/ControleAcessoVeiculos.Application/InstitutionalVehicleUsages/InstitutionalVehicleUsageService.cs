@@ -40,6 +40,16 @@ public sealed class InstitutionalVehicleUsageService(
             InstitutionalVehicleDepartureStoreStatus.NotFound =>
                 new(RegisterInstitutionalVehicleDepartureStatus.NotFound, null,
                     EmptyErrors()),
+            InstitutionalVehicleDepartureStoreStatus.DriverConflict =>
+                new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
+                    new Dictionary<string, string[]>
+                    {
+                        ["driverId"] =
+                        [
+                            "O motorista já está em uma viagem aberta. " +
+                            "Registre o retorno antes de uma nova saída."
+                        ]
+                    }),
             _ => new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
                 new Dictionary<string, string[]>
                 {

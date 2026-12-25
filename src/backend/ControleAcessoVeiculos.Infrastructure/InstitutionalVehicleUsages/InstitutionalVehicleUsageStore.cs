@@ -11,6 +11,9 @@ namespace ControleAcessoVeiculos.Infrastructure.InstitutionalVehicleUsages;
 public sealed class InstitutionalVehicleUsageStore(
     ControleAcessoVeiculosDbContext dbContext) : IInstitutionalVehicleUsageStore
 {
+    private const string OpenVehicleIndex = "ux_usos_institucionais_veiculo_aberto";
+    private const string OpenDriverIndex = "ux_usos_institucionais_motorista_aberto";
+
     public async Task<InstitutionalVehicleDepartureStoreResult> TryRegisterDepartureAsync(
         int vehicleId,
         int driverId,
@@ -42,12 +45,10 @@ public sealed class InstitutionalVehicleUsageStore(
                     null);
             }
 
-            if (await dbContext.UsosVeiculosInstitucionais.AnyAsync(
-                    item => item.VeiculoId == vehicleId &&
-                        item.Status != StatusUsoVeiculoInstitucional.Concluido,
-                    cancellationToken))
+            if (await FindOpenConflictAsync(vehicleId, driverId, cancellationToken)
+                is { } conflict)
             {
-                return ConflictDeparture();
+                return ConflictDeparture(conflict);
             }
 
             var usage = new UsoVeiculoInstitucional(
@@ -75,11 +76,20 @@ public sealed class InstitutionalVehicleUsageStore(
             when (exception.InnerException is PostgresException
             {
                 SqlState: PostgresErrorCodes.UniqueViolation,
-                ConstraintName: "ux_usos_institucionais_veiculo_aberto"
+                ConstraintName: OpenVehicleIndex or OpenDriverIndex
             })
         {
             await transaction.RollbackAsync(cancellationToken);
-            return ConflictDeparture();
+
+            // PostgreSQL reports only one violated index. Checking again keeps the same
+            // precedence as the sequential path; the index name covers a usage that was
+            // returned in the meantime.
+            var violatedIndex = ((PostgresException)exception.InnerException).ConstraintName;
+            var conflict = await FindOpenConflictAsync(vehicleId, driverId, cancellationToken)
+                ?? (violatedIndex == OpenDriverIndex
+                    ? InstitutionalVehicleDepartureStoreStatus.DriverConflict
+                    : InstitutionalVehicleDepartureStoreStatus.VehicleConflict);
+            return ConflictDeparture(conflict);
         }
     }
 
@@ -200,6 +210,28 @@ public sealed class InstitutionalVehicleUsageStore(
             result);
     }
 
+    // The vehicle takes precedence when both the vehicle and the driver are in use.
+    private async Task<InstitutionalVehicleDepartureStoreStatus?> FindOpenConflictAsync(
+        int vehicleId,
+        int driverId,
+        CancellationToken cancellationToken)
+    {
+        var openVehicleIds = await dbContext.UsosVeiculosInstitucionais
+            .Where(item => item.Status != StatusUsoVeiculoInstitucional.Concluido &&
+                (item.VeiculoId == vehicleId || item.MotoristaId == driverId))
+            .Select(item => item.VeiculoId)
+            .ToListAsync(cancellationToken);
+
+        if (openVehicleIds.Count == 0)
+        {
+            return null;
+        }
+
+        return openVehicleIds.Contains(vehicleId)
+            ? InstitutionalVehicleDepartureStoreStatus.VehicleConflict
+            : InstitutionalVehicleDepartureStoreStatus.DriverConflict;
+    }
+
     private IQueryable<InstitutionalVehicleUsageRecord> Project(
         IQueryable<UsoVeiculoInstitucional> usages) =>
         from usage in usages
@@ -284,6 +316,7 @@ public sealed class InstitutionalVehicleUsageStore(
             }),
             detalhes: "Institutional vehicle return registered.");
 
-    private static InstitutionalVehicleDepartureStoreResult ConflictDeparture() =>
-        new(InstitutionalVehicleDepartureStoreStatus.Conflict, null);
+    private static InstitutionalVehicleDepartureStoreResult ConflictDeparture(
+        InstitutionalVehicleDepartureStoreStatus status) =>
+        new(status, null);
 }
