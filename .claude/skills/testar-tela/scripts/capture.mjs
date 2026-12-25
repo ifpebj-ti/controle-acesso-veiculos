@@ -154,7 +154,12 @@ async function main() {
   let saved = 0;
   on("Fetch.requestPaused", ({ request, requestId }) => {
     const url = new URL(request.url);
-    const body = respond(request.method, url, profile);
+    const body = respond(
+      request.method,
+      url,
+      profile,
+      request.postData && JSON.parse(request.postData),
+    );
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);

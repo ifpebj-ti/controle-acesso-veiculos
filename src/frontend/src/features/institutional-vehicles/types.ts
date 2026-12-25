@@ -8,6 +8,8 @@ export interface InstitutionalVehicle {
   color: string | null;
   year: number | null;
   createdAtUtc: string;
+  /** Mileage of the latest completed trip; absent before the first one. */
+  lastReturnMileage?: number | null;
 }
 
 export interface InstitutionalVehicleInput {

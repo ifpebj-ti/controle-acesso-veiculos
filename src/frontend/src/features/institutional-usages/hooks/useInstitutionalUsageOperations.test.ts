@@ -403,10 +403,9 @@ describe("useInstitutionalUsageOperations", () => {
         [field]: "Quilometragem inválida.",
       });
       expect(mutation).toHaveBeenCalledOnce();
-      // Only opening the departure form reads the list again.
-      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(
-        operation === "departure" ? 2 : 1,
-      );
+      // Once more when the departure form opens, and when a return is refused:
+      // an approved correction may have changed the departure mileage.
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
     },
   );
 

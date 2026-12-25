@@ -32,7 +32,10 @@ export function useInstitutionalUsageOperations(
   >(enabled ? "loading" : "idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [movementRevision, setMovementRevision] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [currentNotice, setCurrentNotice] = useState<{
+    message: string;
+    returnedUsage?: InstitutionalVehicleUsage;
+  } | null>(null);
   const [departureOpen, setDepartureOpen] = useState(false);
   const [returningUsage, setReturningUsage] =
     useState<InstitutionalVehicleUsage | null>(null);
@@ -40,6 +43,12 @@ export function useInstitutionalUsageOperations(
   const [serverErrors, setServerErrors] =
     useState<InstitutionalUsageServerErrors>({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+
+  const setNotice = useCallback(
+    (message: string | null, returnedUsage?: InstitutionalVehicleUsage) =>
+      setCurrentNotice(message ? { message, returnedUsage } : null),
+    [],
+  );
 
   const load = useCallback(
     async (clearNotice = true, refreshFailureMessage?: string) => {
@@ -67,7 +76,7 @@ export function useInstitutionalUsageOperations(
         return false;
       }
     },
-    [enabled],
+    [enabled, setNotice],
   );
 
   useEffect(() => {
@@ -214,7 +223,7 @@ export function useInstitutionalUsageOperations(
       setNotice(null);
       setErrorMessage(null);
       resetFormMessages();
-      await registerInstitutionalReturn(usage.id, input);
+      const completed = await registerInstitutionalReturn(usage.id, input);
       recordMovement();
       setReturningUsage(null);
       const refreshed = await load(
@@ -227,6 +236,7 @@ export function useInstitutionalUsageOperations(
           : (usage.vehicleIdentification ?? `veículo ${usage.vehicleId}`);
         setNotice(
           `Retorno de ${returned} registrado, com ${usage.driverName}. A viagem ficou salva no histórico da frota.`,
+          completed,
         );
       }
     } catch (error) {
@@ -241,6 +251,8 @@ export function useInstitutionalUsageOperations(
             ? "Revise a quilometragem destacada e tente novamente."
             : description.message,
         );
+        // An approved correction may have changed the departure of this trip.
+        if (validationErrors.returnMileage) void refreshSilently();
       }
     } finally {
       actionInFlight.current = false;
@@ -256,10 +268,13 @@ export function useInstitutionalUsageOperations(
     formError,
     load,
     movementRevision,
-    notice,
+    notice: currentNotice?.message ?? null,
     openDeparture,
     openReturn,
     pendingAction,
+    refreshSilently,
+    /** The trip of the return in the notice: the gatehouse has no history. */
+    returnedUsage: currentNotice?.returnedUsage ?? null,
     returningUsage,
     saveDeparture,
     saveReturn,

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { InstitutionalDriver } from "../../institutional-drivers";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
@@ -53,6 +55,7 @@ interface InstitutionalUsageHistoryProps {
   onRetry: () => void;
   page: InstitutionalVehicleUsagePage | null;
   periodError: string | null;
+  renderMileageAction: (usage: InstitutionalVehicleUsage) => ReactNode;
   serverErrors: InstitutionalUsageHistoryFilterErrors;
   status: "idle" | "loading" | "ready" | "error" | "denied";
   vehicles: InstitutionalVehicle[];
@@ -70,6 +73,7 @@ export function InstitutionalUsageHistory({
   onRetry,
   page,
   periodError,
+  renderMileageAction,
   serverErrors,
   status,
   vehicles,
@@ -410,6 +414,7 @@ export function InstitutionalUsageHistory({
                           </div>
                         )}
                       </dl>
+                      <div className="mt-3">{renderMileageAction(usage)}</div>
                     </article>
                   );
                 })}
@@ -514,6 +519,9 @@ export function InstitutionalUsageHistory({
                                 ? "Em uso"
                                 : "Concluído"}
                             </span>
+                            <div className="mt-2">
+                              {renderMileageAction(usage)}
+                            </div>
                           </td>
                         </tr>
                       );

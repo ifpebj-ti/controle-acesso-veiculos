@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import type { ReactNode } from "react";
+import { useForm, useWatch } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
@@ -30,10 +31,18 @@ function vehicleLabel(usage: InstitutionalVehicleUsage) {
   );
 }
 
+type RefusedReturnHandler = (
+  usage: InstitutionalVehicleUsage,
+  typedMileage: number,
+  trigger: HTMLElement,
+) => void;
+
 interface ReturnFormProps {
   busy: boolean;
+  correctionPending: boolean;
   formError: string | null;
   onCancel: () => void;
+  onRefusedReturn: RefusedReturnHandler;
   onSubmit: (input: InstitutionalReturnInput) => Promise<void>;
   serverErrors: InstitutionalUsageServerErrors;
   usage: InstitutionalVehicleUsage;
@@ -41,13 +50,16 @@ interface ReturnFormProps {
 
 function ReturnForm({
   busy,
+  correctionPending,
   formError,
   onCancel,
+  onRefusedReturn,
   onSubmit,
   serverErrors,
   usage,
 }: ReturnFormProps) {
   const {
+    control,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
@@ -63,6 +75,14 @@ function ReturnForm({
   });
   const disabled = busy || isSubmitting;
   const message = errors.returnMileage?.message ?? serverErrors.returnMileage;
+  const typed = useWatch({ control, name: "returnMileage" }).trim();
+  const typedMileage = Number(typed);
+  const belowDeparture =
+    Boolean(message) &&
+    typed !== "" &&
+    Number.isInteger(typedMileage) &&
+    typedMileage >= 0 &&
+    typedMileage < usage.departureMileage;
 
   return (
     <form
@@ -104,6 +124,31 @@ function ReturnForm({
           {message}
         </p>
       )}
+      {correctionPending ? (
+        <p className="mt-4 rounded-xl border border-warning-border bg-warning-surface p-3 text-sm text-warning-text">
+          {belowDeparture
+            ? "A correção da saída já foi pedida. Espere a decisão para registrar este retorno."
+            : "Há uma correção de quilometragem em análise. O retorno pode ser registrado agora, mas a correção terá de ser pedida de novo."}
+        </p>
+      ) : (
+        belowDeparture && (
+          <div className="mt-4 grid justify-items-start gap-3 rounded-xl border border-warning-border bg-warning-surface p-3 text-sm text-warning-text">
+            <p>
+              O painel mostra mesmo {typedMileage.toLocaleString("pt-BR")} km?
+              Então a saída pode ter sido registrada errada.
+            </p>
+            <Button
+              disabled={disabled}
+              onClick={(event) =>
+                onRefusedReturn(usage, typedMileage, event.currentTarget)
+              }
+              variant="secondary"
+            >
+              Pedir correção da saída
+            </Button>
+          </div>
+        )
+      )}
       <ActionFeedback
         className="mt-4 font-semibold"
         message={formError}
@@ -130,8 +175,12 @@ interface OpenInstitutionalUsagesProps {
   formError: string | null;
   onCloseReturn: () => void;
   onOpenReturn: (usage: InstitutionalVehicleUsage) => void;
+  onRefusedReturn: RefusedReturnHandler;
   onReturn: (input: InstitutionalReturnInput) => Promise<void>;
   pendingAction: string | null;
+  /** Trips with a mileage correction waiting for a decision. */
+  pendingCorrections: ReadonlySet<number>;
+  renderMileageAction: (usage: InstitutionalVehicleUsage) => ReactNode;
   returningUsage: InstitutionalVehicleUsage | null;
   serverErrors: InstitutionalUsageServerErrors;
   status: "idle" | "loading" | "ready" | "error" | "denied";
@@ -143,8 +192,11 @@ export function OpenInstitutionalUsages({
   formError,
   onCloseReturn,
   onOpenReturn,
+  onRefusedReturn,
   onReturn,
   pendingAction,
+  pendingCorrections,
+  renderMileageAction,
   returningUsage,
   serverErrors,
   status,
@@ -237,7 +289,8 @@ export function OpenInstitutionalUsages({
                         <dd className="font-semibold tabular-nums text-text">
                           {dateTimeFormatter.format(
                             new Date(usage.departureAtUtc),
-                          )}
+                          )}{" "}
+                          · {usage.departureMileage.toLocaleString("pt-BR")} km
                         </dd>
                       </div>
                       <div className="flex items-start gap-2">
@@ -260,21 +313,26 @@ export function OpenInstitutionalUsages({
                 {returningUsage?.id === usage.id ? (
                   <ReturnForm
                     busy={pendingAction !== null}
+                    correctionPending={pendingCorrections.has(usage.id)}
                     formError={formError}
                     onCancel={onCloseReturn}
+                    onRefusedReturn={onRefusedReturn}
                     onSubmit={onReturn}
                     serverErrors={serverErrors}
                     usage={usage}
                   />
                 ) : (
-                  <Button
-                    className="mt-5 w-full"
-                    disabled={pendingAction !== null}
-                    onClick={() => onOpenReturn(usage)}
-                    type="button"
-                  >
-                    <Icon name="gate-open" size={20} /> Registrar retorno
-                  </Button>
+                  <>
+                    <Button
+                      className="mt-5 w-full"
+                      disabled={pendingAction !== null}
+                      onClick={() => onOpenReturn(usage)}
+                      type="button"
+                    >
+                      <Icon name="gate-open" size={20} /> Registrar retorno
+                    </Button>
+                    <div className="mt-2">{renderMileageAction(usage)}</div>
+                  </>
                 )}
               </article>
             );

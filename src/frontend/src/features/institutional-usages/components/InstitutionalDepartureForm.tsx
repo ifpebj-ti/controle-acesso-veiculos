@@ -165,6 +165,16 @@ export function InstitutionalDepartureForm({
     useWatch({ control, name: "itineraryOption" }),
   );
 
+  const vehicleId = useWatch({ control, name: "vehicleId" });
+  const typedMileage = useWatch({ control, name: "departureMileage" });
+  const lastReturn =
+    vehicles.find((vehicle) => vehicle.id === vehicleId)?.lastReturnMileage ??
+    null;
+  const belowLastReturn =
+    lastReturn !== null &&
+    typedMileage.trim() !== "" &&
+    Number(typedMileage) < lastReturn;
+
   // Open usages carry the person of the driver, not the authorization id.
   const vehiclesAway = new Set(openUsages.map((usage) => usage.vehicleId));
   const driversAway = new Set(openUsages.map((usage) => usage.driverId));
@@ -330,6 +340,8 @@ export function InstitutionalDepartureForm({
           </FieldLabel>
           <TextField
             aria-describedby={describedBy(
+              lastReturn !== null && "usage-mileage-last-return",
+              belowLastReturn && "usage-mileage-warning",
               Boolean(errors.departureMileage) && "usage-mileage-error",
             )}
             aria-invalid={Boolean(errors.departureMileage)}
@@ -341,6 +353,25 @@ export function InstitutionalDepartureForm({
             type="number"
             {...register("departureMileage")}
           />
+          {lastReturn !== null && (
+            <p
+              className="mt-1.5 text-sm text-text-muted"
+              id="usage-mileage-last-return"
+            >
+              Último retorno: {lastReturn.toLocaleString("pt-BR")} km
+            </p>
+          )}
+          <div role="status">
+            {belowLastReturn && (
+              <p
+                className="mt-2 rounded-xl border border-warning-border bg-warning-surface p-3 text-sm text-warning-text"
+                id="usage-mileage-warning"
+              >
+                Menor que o último retorno deste veículo. Confira o painel. Se
+                estiver certo, pode registrar.
+              </p>
+            )}
+          </div>
           <FieldError
             id="usage-mileage-error"
             message={errors.departureMileage?.message}

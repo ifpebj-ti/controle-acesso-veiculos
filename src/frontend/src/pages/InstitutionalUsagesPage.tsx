@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { ContentState } from "../components/ui/ContentState";
@@ -7,13 +9,31 @@ import { useAuthenticatedSession } from "../features/authentication";
 import {
   InstitutionalDepartureForm,
   InstitutionalUsageHistory,
+  MileageRequestForm,
+  MileageRequestQueue,
+  MileageRequestReview,
+  MileageTripAction,
   OpenInstitutionalUsages,
   useInstitutionalUsageCatalogs,
   useInstitutionalUsageHistory,
   useInstitutionalUsageOperations,
+  useMileageCorrections,
+  type InstitutionalVehicleUsage,
 } from "../features/institutional-usages";
+import type { MileageCorrection } from "../features/institutional-usages/mileage-corrections/schemas";
 import { FleetDailyIndicators } from "../features/institutional-usages/components/FleetDailyIndicators";
 import { profileHasCapability } from "../routes/routeMetadata";
+
+type MileageDialog = { trigger: HTMLElement } & (
+  { request: MileageCorrection } | { usageId: number }
+);
+
+const decisionNotices: Record<MileageCorrection["status"], string> = {
+  Aprovada: "Correção aprovada. A viagem já mostra a quilometragem corrigida.",
+  Cancelada: "Pedido cancelado. A viagem continua como estava.",
+  Pendente: "O pedido continua em análise.",
+  Rejeitada: "Pedido rejeitado. A viagem continua como estava.",
+};
 
 export function InstitutionalUsagesPage() {
   const { user } = useAuthenticatedSession();
@@ -27,10 +47,15 @@ export function InstitutionalUsagesPage() {
   );
   const catalogs = useInstitutionalUsageCatalogs();
   const history = useInstitutionalUsageHistory(canReview);
-  const operations = useInstitutionalUsageOperations(
-    canOperate,
-    history.refresh,
+  const mileage = useMileageCorrections(canOperate || canReview);
+  const [mileageDialog, setMileageDialog] = useState<MileageDialog | null>(
+    null,
   );
+  const operations = useInstitutionalUsageOperations(canOperate, () => {
+    history.refresh();
+    mileage.refresh();
+    void catalogs.refreshVehicles();
+  });
 
   if (
     catalogs.status === "denied" ||
@@ -49,6 +74,78 @@ export function InstitutionalUsagesPage() {
     );
   }
 
+  const pendingByTrip = new Map(
+    mileage.pending.map((request) => [request.usageId, request]),
+  );
+  const requestIntent =
+    mileageDialog && "usageId" in mileageDialog
+      ? mileage.intents[mileageDialog.usageId]
+      : undefined;
+
+  function openDeparture() {
+    operations.openDeparture();
+    // Another gatehouse may have registered the last return of a vehicle.
+    void catalogs.refreshVehicles();
+  }
+
+  function refreshTrips() {
+    void operations.refreshSilently();
+    history.refresh();
+    void catalogs.refreshVehicles();
+  }
+
+  function correctMileage(
+    usage: InstitutionalVehicleUsage,
+    trigger: HTMLElement,
+    refusedReturn?: number,
+  ) {
+    mileage.begin(usage, refusedReturn);
+    setMileageDialog({ trigger, usageId: usage.id });
+  }
+
+  function reviewMileage(request: MileageCorrection, trigger: HTMLElement) {
+    setMileageDialog({ request, trigger });
+  }
+
+  function closeMileageRequest() {
+    setMileageDialog(null);
+    if (requestIntent?.phase === "outdated") {
+      operations.setNotice(null);
+      refreshTrips();
+    }
+  }
+
+  async function submitMileage(usageId: number) {
+    const request = await mileage.submit(usageId);
+    if (!request) return;
+    setMileageDialog((current) =>
+      current && "usageId" in current && current.usageId === usageId
+        ? null
+        : current,
+    );
+    operations.setNotice(
+      "Pedido de correção enviado. A viagem continua como está até outra pessoa aprovar.",
+    );
+  }
+
+  function finishMileageReview(request: MileageCorrection) {
+    setMileageDialog(null);
+    mileage.refresh();
+    if (request.status === "Aprovada") refreshTrips();
+    operations.setNotice(decisionNotices[request.status]);
+  }
+
+  function renderMileageAction(usage: InstitutionalVehicleUsage) {
+    return (
+      <MileageTripAction
+        onCorrect={(trigger) => correctMileage(usage, trigger)}
+        onOpen={reviewMileage}
+        pending={pendingByTrip.get(usage.id)}
+        usage={usage}
+      />
+    );
+  }
+
   return (
     <div>
       <PageHeader
@@ -60,7 +157,7 @@ export function InstitutionalUsagesPage() {
               disabled={
                 catalogs.status !== "ready" || operations.pendingAction !== null
               }
-              onClick={operations.openDeparture}
+              onClick={openDeparture}
               type="button"
             >
               <Icon name="plus" size={18} /> Registrar saída
@@ -99,6 +196,10 @@ export function InstitutionalUsagesPage() {
 
       {operations.notice && (
         <ActionFeedback
+          action={
+            operations.returnedUsage &&
+            renderMileageAction(operations.returnedUsage)
+          }
           className="mt-6"
           floating
           focusOnChange
@@ -150,13 +251,31 @@ export function InstitutionalUsagesPage() {
           formError={operations.formError}
           onCloseReturn={operations.closeReturn}
           onOpenReturn={operations.openReturn}
+          onRefusedReturn={(usage, typedMileage, trigger) =>
+            correctMileage(usage, trigger, typedMileage)
+          }
           onReturn={operations.saveReturn}
           pendingAction={operations.pendingAction}
+          pendingCorrections={new Set(pendingByTrip.keys())}
+          renderMileageAction={renderMileageAction}
           returningUsage={operations.returningUsage}
           serverErrors={operations.serverErrors}
           status={operations.status}
           usages={operations.usages}
           vehicles={catalogs.vehicles}
+        />
+      )}
+
+      {(canOperate || canReview) && (
+        <MileageRequestQueue
+          canReview={canReview}
+          intents={mileage.intents}
+          onOpen={reviewMileage}
+          onResume={correctMileage}
+          pending={mileage.pending}
+          pendingStatus={mileage.pendingStatus}
+          revision={mileage.revision}
+          userId={user.id}
         />
       )}
 
@@ -173,9 +292,36 @@ export function InstitutionalUsagesPage() {
           onRetry={history.retry}
           page={history.page}
           periodError={history.filterError}
+          renderMileageAction={renderMileageAction}
           serverErrors={history.serverFilterErrors}
           status={history.status}
           vehicles={catalogs.vehicles}
+        />
+      )}
+
+      {mileageDialog && requestIntent && (
+        <MileageRequestForm
+          intent={requestIntent}
+          onChange={(field, value) =>
+            mileage.change(requestIntent.usage.id, field, value)
+          }
+          onClose={closeMileageRequest}
+          onSubmit={() => void submitMileage(requestIntent.usage.id)}
+          returnFocusTo={mileageDialog.trigger}
+        />
+      )}
+      {mileageDialog && "request" in mileageDialog && (
+        <MileageRequestReview
+          canReview={canReview}
+          onClose={() => {
+            setMileageDialog(null);
+            // An unconfirmed decision may already be on the server.
+            mileage.refresh();
+          }}
+          onDecided={finishMileageReview}
+          request={mileageDialog.request}
+          returnFocusTo={mileageDialog.trigger}
+          userId={user.id}
         />
       )}
     </div>

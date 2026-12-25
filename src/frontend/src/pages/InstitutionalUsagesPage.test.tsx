@@ -61,6 +61,15 @@ vi.mock(
     searchInstitutionalUsageHistory: vi.fn(),
   }),
 );
+vi.mock("../features/institutional-usages/mileage-corrections/service", () => ({
+  searchMileageCorrections: async () => ({
+    items: [],
+    page: 1,
+    pageSize: 100,
+    totalCount: 0,
+    totalPages: 0,
+  }),
+}));
 vi.mock("../features/operational-summary", () => ({
   getDailyOperationalSummary: vi.fn(),
 }));

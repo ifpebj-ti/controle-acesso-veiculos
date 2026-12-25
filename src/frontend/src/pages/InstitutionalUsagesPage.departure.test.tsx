@@ -148,7 +148,7 @@ describe("fleet departure form", () => {
         if (openUsages instanceof Error) throw openUsages;
         return { data: openUsages };
       }
-      if (url === history)
+      if (url === history || url === "/mileage-correction-requests")
         return {
           data: {
             items: [],

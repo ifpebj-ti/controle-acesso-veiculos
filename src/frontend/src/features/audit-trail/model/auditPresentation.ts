@@ -18,6 +18,7 @@ const entityLabels: Record<string, string> = {
   ReconciliacaoContingencia: "Transcrição de contingência",
   RegistroAcesso: "Registro de acesso",
   SolicitacaoCorrecaoAcesso: "Pedido de correção",
+  SolicitacaoCorrecaoQuilometragem: "Pedido de correção de quilometragem",
   UsoVeiculoInstitucional: "Utilização da frota",
   Usuario: "Conta de acesso",
   Veiculo: "Veículo",
