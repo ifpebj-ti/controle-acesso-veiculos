@@ -206,7 +206,7 @@ function InstitutionalVehicleCard({
       {canManage ? (
         <div className="record-actions">
           <Button
-            className="-mr-1 px-3"
+            className="px-3"
             disabled={pendingAction !== null}
             onClick={() => onDeactivate(vehicle)}
             type="button"
