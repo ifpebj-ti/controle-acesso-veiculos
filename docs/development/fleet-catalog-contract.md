@@ -39,4 +39,5 @@ Não há ação para devolver um veículo da frota ao uso comum.
 `GET /institutional-vehicle-usages/open` já traz os dados. Compare `vehicleId` com o
 `id` do veículo e `driverId` com o **`personId`** do motorista, não com o `id` da
 autorização. A API não impede a desativação durante a viagem, e o retorno continua
-possível depois dela.
+possível depois dela. A tela da frota e a de motoristas mostram esse aviso na
+confirmação da desativação.

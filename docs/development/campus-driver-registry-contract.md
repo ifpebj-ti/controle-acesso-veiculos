@@ -74,8 +74,8 @@ Vale para o pré-cadastro, para o vínculo de outro veículo e para
   Um veículo da frota é exceção: a entrada pela portaria não altera o catálogo.
 - **Tipo gravado:** nunca é trocado. O pré-cadastro responde 409 em
   `errors.vehicle`, com o tipo gravado no texto. A entrada é registrada e devolve
-  o tipo gravado em `vehicleType`; se ele for diferente do informado, a tela pode
-  avisar o operador. As sugestões de retorno já trazem esse tipo antes do envio.
+  o tipo gravado em `vehicleType`; se ele for diferente do informado, a tela avisa
+  o operador na mensagem de sucesso, sem bloquear. As sugestões de retorno já trazem esse tipo antes do envio.
 - **Cota de evento por tipo:** usa o tipo gravado. Sem tipo gravado, usa o tipo
   informado, que passa a valer nas próximas viagens.
 
