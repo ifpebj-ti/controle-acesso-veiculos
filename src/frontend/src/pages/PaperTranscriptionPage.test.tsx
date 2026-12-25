@@ -57,12 +57,15 @@ const event = {
   parkingLocation: "Interno",
   responsible: "Responsável Fictício",
   responsibleContact: null,
+  responsibleEmail: null,
+  responsiblePhone: null,
   startsAtUtc: "2026-12-24T10:00:00Z",
   updatedAtUtc: null,
   updatedById: null,
   vehicleRules: [
     {
-      consumedQuantity: 0,
+      presentQuantity: 0,
+      totalEntries: 0,
       id: 1,
       plate: null,
       quantity: 2,
