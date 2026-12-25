@@ -1,8 +1,4 @@
-export type UserRole =
-  | 'admin'
-  | 'porteiro'
-  | 'vigilante'
-  | 'transporte';
+export type UserRole = "admin" | "porteiro" | "vigilante" | "transporte";
 
 export interface ApiError {
   message: string;

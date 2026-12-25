@@ -7,38 +7,41 @@ import type { FullscreenController } from "./useFullscreen";
 export function FullscreenControl({
   fullscreen,
   className = "",
-  compact = false,
+  presentation = "button",
   showError = true,
 }: {
   fullscreen: FullscreenController;
   className?: string;
-  compact?: boolean;
+  /** "floating" and "icon" show only the symbol. */
+  presentation?: "button" | "floating" | "icon" | "sidebar";
   showError?: boolean;
 }) {
   const hintId = useId();
+  const compact = presentation !== "button";
+  const sidebar = presentation === "sidebar";
+  const floating = presentation === "floating";
+  const actionName = fullscreen.active
+    ? "Sair da tela cheia"
+    : "Entrar em tela cheia";
   if (!fullscreen.available) return null;
   return (
     <div className={className} data-fullscreen-control="">
       <Button
         aria-label={
-          compact
+          floating
             ? fullscreen.active
               ? "Desativar tela cheia"
               : "Ativar tela cheia"
-            : undefined
+            : compact
+              ? actionName
+              : undefined
         }
-        title={
-          compact
-            ? fullscreen.active
-              ? "Sair da tela cheia"
-              : "Entrar em tela cheia"
-            : undefined
-        }
+        title={compact ? actionName : undefined}
         aria-describedby={hintId}
         aria-pressed={fullscreen.active}
         aria-busy={fullscreen.pending}
         aria-disabled={fullscreen.pending}
-        className={`${compact ? "shell-icon-button size-12 shrink-0 shadow-lg shadow-shadow" : "w-full"} ${fullscreen.pending ? "opacity-60" : ""}`}
+        className={`${floating ? "shell-icon-button size-12 shrink-0 shadow-lg shadow-shadow" : sidebar ? "sidebar-fullscreen" : compact ? "sidebar-icon-button" : "w-full"} ${fullscreen.pending ? "opacity-60" : ""}`}
         onClick={() => void fullscreen.toggle()}
         variant="secondary"
       >
@@ -47,8 +50,13 @@ export function FullscreenControl({
           name={fullscreen.active ? "minimize" : "maximize"}
           size={compact ? 22 : 20}
         />
-        {!compact &&
-          (fullscreen.active ? "Sair da tela cheia" : "Entrar em tela cheia")}
+        {sidebar ? (
+          <span aria-hidden="true" className="sidebar-label">
+            {fullscreen.active ? "Sair da tela cheia" : "Tela cheia"}
+          </span>
+        ) : (
+          !compact && actionName
+        )}
       </Button>
       <p
         id={hintId}
@@ -62,7 +70,7 @@ export function FullscreenControl({
         <div
           className={
             compact
-              ? "absolute bottom-16 right-0 w-[min(24rem,calc(100vw-2rem))]"
+              ? `absolute bottom-16 z-10 ${floating ? "right-0 w-[min(24rem,calc(100vw-2rem))]" : "inset-x-4"}`
               : ""
           }
         >

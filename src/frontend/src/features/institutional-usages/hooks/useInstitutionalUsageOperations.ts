@@ -172,7 +172,6 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
       const confirmed = await confirmAction({
         confirmLabel: "Confirmar retorno",
         description: `O retorno do ${vehicleLabel} será registrado com ${input.returnMileage} km. Confira a quilometragem antes de continuar.`,
-        eyebrow: "Utilização da frota",
         title: "Confirmar retorno?",
         tone: "positive",
       });

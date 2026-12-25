@@ -26,7 +26,7 @@ import { AppearanceProvider } from "../appearance";
 
 const inviteName = "Quer usar o sistema em tela cheia?";
 const guide =
-  "Use o ícone no canto inferior direito ou o menu lateral, abaixo de Aparência.";
+  "Se mudar de ideia, use o ícone de tela cheia no menu ou na barra superior.";
 
 function Probe({
   initialDialog = false,

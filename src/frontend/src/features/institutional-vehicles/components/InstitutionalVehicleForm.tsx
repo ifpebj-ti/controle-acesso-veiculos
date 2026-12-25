@@ -107,9 +107,9 @@ export function InstitutionalVehicleForm({
   return (
     <section
       aria-labelledby="vehicle-form-title"
-      className="mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_14px_40px_var(--ui-shadow)]"
+      className="mt-6 overflow-hidden rounded-xl border border-line bg-surface"
     >
-      <div className="border-b border-ink/8 bg-brand-soft/30 px-5 py-5 sm:px-7">
+      <div className="border-b border-line bg-brand-soft/30 px-5 py-5 sm:px-7">
         <p className="text-xs font-bold text-brand-dark">
           Manutenção autorizada
         </p>
@@ -290,9 +290,9 @@ export function InstitutionalVehicleForm({
           message={formError}
           tone="error"
         />
-        <div className="flex flex-col-reverse gap-3 border-t border-ink/10 pt-5 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
           <button
-            className="min-h-12 rounded-xl border border-ink/20 px-5 font-bold text-ink hover:bg-cream focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/25"
+            className="ui-button ui-button--secondary"
             disabled={disabled}
             onClick={onCancel}
             type="button"
@@ -300,7 +300,7 @@ export function InstitutionalVehicleForm({
             Cancelar
           </button>
           <button
-            className="min-h-12 rounded-xl bg-primary px-7 font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+            className="ui-button ui-button--primary"
             disabled={disabled}
             type="submit"
           >

@@ -103,11 +103,14 @@ function mockProfile(profileName: ProfileName) {
   });
 }
 
-function renderPage(profileName: ProfileName = "Porteiro") {
+function renderPage(
+  profileName: ProfileName = "Porteiro",
+  state?: { plate: string },
+) {
   mockProfile(profileName);
   return render(
     <StrictMode>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: "/acessos/abertos", state }]}>
         <OpenAccessPage />
       </MemoryRouter>
     </StrictMode>,
@@ -141,6 +144,16 @@ describe("OpenAccessPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("opens on the vehicle chosen in the overview", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([record, secondRecord]);
+    renderPage("Porteiro", { plate: secondRecord.plate });
+
+    await screen.findByTestId("open-access-cards");
+    expect(screen.getByRole("searchbox")).toHaveValue(secondRecord.plate);
+    expect(exitButton(secondRecord)).toBeEnabled();
+    expect(within(mobileList()).queryByText(record.driverName)).toBeNull();
   });
 
   it.each([
@@ -603,6 +616,7 @@ describe("OpenAccessPage", () => {
     await waitFor(() => expect(listOpenAccessRecords).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(normalFeedback).toHaveFocus());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("gate-scene")).toBeInTheDocument();
   });
 
   it("keeps the dialog open for a conflict and does not retry the mutation", async () => {

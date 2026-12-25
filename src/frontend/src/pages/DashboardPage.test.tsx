@@ -17,6 +17,8 @@ import {
   type DailyOperationalSummary,
   getDailyOperationalSummary,
 } from "../features/operational-summary";
+import { listOpenAccessRecords } from "../features/access-records/services/accessRecordsService";
+import type { AccessRecord } from "../features/access-records/types";
 import { describeApiError } from "../services/api-errors";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
 import { DashboardPage } from "./DashboardPage";
@@ -34,6 +36,11 @@ vi.mock(
   "../features/operational-summary/services/operationalSummaryService",
   () => ({ getDailyOperationalSummary: vi.fn() }),
 );
+vi.mock("../features/access-records/services/accessRecordsService", () => ({
+  closeAccessRecord: vi.fn(),
+  exceptionallyCloseAccessRecord: vi.fn(),
+  listOpenAccessRecords: vi.fn(),
+}));
 vi.mock("../services/api-errors", () => ({ describeApiError: vi.fn() }));
 
 const summary: DailyOperationalSummary = {
@@ -72,6 +79,25 @@ const summary: DailyOperationalSummary = {
     { count: 3, label: "Motocicleta" },
   ],
 };
+
+function openAccess(id: number): AccessRecord {
+  return {
+    categoryName: "Visitante",
+    createdById: 1,
+    driverName: `Pessoa Fictícia ${id}`,
+    entryAtUtc: "2030-06-10T12:00:00Z",
+    exitAtUtc: null,
+    id,
+    objective: "Reunião",
+    observation: null,
+    personId: id,
+    plate: `DEM1A${String(id).padStart(2, "0")}`,
+    status: "Aberto",
+    updatedById: null,
+    vehicleId: id,
+    vehicleType: "Retroescavadeira",
+  } as AccessRecord;
+}
 
 function renderPage(profileName: ProfileName = "Porteiro") {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
@@ -114,6 +140,7 @@ describe("DashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getDailyOperationalSummary).mockResolvedValue(summary);
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
     vi.mocked(describeApiError).mockReturnValue({
       kind: "network",
       message: "Não foi possível consultar o resumo operacional.",
@@ -124,13 +151,64 @@ describe("DashboardPage", () => {
     vi.useRealTimers();
   });
 
-  it("keeps the daily context in normal flow below the desktop sidebar breakpoint", () => {
-    const { container } = renderPage();
-    const pageHeader = container.querySelector("header");
+  it("shows the vehicles on campus and leads each one to its exit", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue(
+      Array.from({ length: 11 }, (_, index) => ({
+        ...openAccess(index + 1),
+        entryAtUtc: `2030-06-10T12:${10 + index}:00Z`,
+      })),
+    );
+    renderPage();
 
-    expect(pageHeader).toHaveClass("relative", "xl:sticky", "xl:top-0");
-    expect(pageHeader).not.toHaveClass("sticky", "top-16");
+    // The API returns the oldest entry first. The screen starts by the latest.
+    const vehicle = await screen.findByRole("link", {
+      name: "Ir para a saída de DEM1A11, Pessoa Fictícia 11, Retroescavadeira",
+    });
+    expect(screen.getAllByRole("link", { name: /^Ir para a saída/ })[0]).toBe(
+      vehicle,
+    );
+    expect(vehicle).toHaveAttribute("href", "/acessos/abertos");
+    expect(
+      screen.getAllByRole("link", { name: /^Ir para a saída/ }),
+    ).toHaveLength(8);
+    expect(
+      screen.getByRole("link", { name: "Ver todos os 11 veículos" }),
+    ).toHaveAttribute("href", "/acessos/abertos");
+    expect(
+      screen.getByRole("heading", { name: "Veículos no campus (11)" }),
+    ).toBeVisible();
   });
+
+  it("keeps the daily summary when the list of vehicles fails", async () => {
+    vi.mocked(listOpenAccessRecords).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByText("Lista de veículos indisponível"),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Acessos gerais" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Atualizar veículos" }),
+    );
+    expect(
+      await screen.findByText(/Nenhum veículo no campus agora/),
+    ).toBeInTheDocument();
+  });
+
+  it.each<ProfileName>(["SetorTransporte", "Administrador"])(
+    "does not request the vehicle list for %s",
+    async (profile) => {
+      renderPage(profile);
+      await screen.findByRole("textbox", { name: "Data do resumo" });
+      expect(listOpenAccessRecords).not.toHaveBeenCalled();
+    },
+  );
 
   it.each<ProfileName>(["Porteiro", "Vigilante"])(
     "loads the same authorized summary for the %s profile",
@@ -190,10 +268,10 @@ describe("DashboardPage", () => {
       screen.getByText("Entradas e saídas por hora em 10/06/2030"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Total de acessos").nextElementSibling,
+      screen.getAllByText("Entradas")[0].nextElementSibling,
     ).toHaveTextContent("8");
     expect(
-      screen.getByText("Saídas registradas").nextElementSibling,
+      screen.getAllByText("Saídas")[0].nextElementSibling,
     ).toHaveTextContent("5");
     expect(screen.queryByText("Pessoas únicas")).not.toBeInTheDocument();
     expect(
@@ -295,9 +373,7 @@ describe("DashboardPage", () => {
 
     fireEvent.click(screen.getByText("Como ler o resumo"));
 
-    expect(
-      screen.getByText("10/06/2030", { selector: "header p" }),
-    ).toBeVisible();
+    expect(screen.getByText("segunda-feira, 10 de junho")).toBeVisible();
     expect(screen.getByText("22:30:00")).toBeVisible();
     expect(
       screen.getByText("Acessos que continuam sem saída registrada agora."),
@@ -361,7 +437,7 @@ describe("DashboardPage", () => {
     ).toBeInTheDocument();
     expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
     expect(
-      screen.getByText("Total de acessos").nextElementSibling,
+      screen.getAllByText("Entradas")[0].nextElementSibling,
     ).toHaveTextContent("12");
   });
 

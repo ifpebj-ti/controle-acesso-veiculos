@@ -18,6 +18,16 @@
   text-align: center;
 }
 
+.ui-button > svg {
+  flex: none;
+}
+
+.ui-button--large {
+  min-height: 3.5rem;
+  padding-inline: 1.5rem;
+  font-size: 1.125rem;
+}
+
 .ui-button--primary {
   color: var(--ui-primary-text);
   background: var(--ui-primary);
@@ -52,11 +62,11 @@
 /* Repeated in lists. The filled danger button is kept for the confirmation. */
 .ui-button--danger-quiet {
   color: var(--ui-danger-text);
-  background: var(--ui-surface);
+  background: transparent;
   border-color: var(--ui-danger-border);
 }
 
-.ui-button--danger-quiet:hover:not(:disabled) {
+.ui-button--danger-quiet:is(:hover, :active):not(:disabled) {
   background: var(--ui-danger-surface);
 }
 

@@ -28,8 +28,8 @@ export function MetricCard({
       data-compact-value={hasCompactValue ? "true" : undefined}
       data-tone={tone}
     >
-      <span className="institutional-metric__icon" aria-hidden="true">
-        <Icon name={icon} size={23} />
+      <span className="icon-tile">
+        <Icon name={icon} size={24} />
       </span>
       <div className="min-w-0">
         <p className="institutional-metric__label text-sm font-semibold leading-5 text-text-muted">

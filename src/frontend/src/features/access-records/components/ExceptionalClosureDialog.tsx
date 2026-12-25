@@ -171,7 +171,7 @@ export function ExceptionalClosureDialog({
         aria-describedby="exceptional-closure-guidance"
         aria-labelledby="exceptional-closure-title"
         aria-modal="true"
-        className="max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-border bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-2xl sm:rounded-xl sm:p-7"
+        className="max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-2xl sm:rounded-xl sm:p-7"
         ref={dialogRef}
         role="dialog"
       >
@@ -199,7 +199,7 @@ export function ExceptionalClosureDialog({
           </Button>
         </div>
 
-        <dl className="mt-5 grid gap-3 rounded-xl border border-border bg-surface-subtle p-4 text-sm sm:grid-cols-2">
+        <dl className="mt-5 grid gap-3 rounded-xl border border-line bg-surface-subtle p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="font-bold text-ink-soft">Placa</dt>
             <dd className="mt-1 text-ink">{record.plate}</dd>
@@ -211,7 +211,7 @@ export function ExceptionalClosureDialog({
         </dl>
 
         <p
-          className="mt-4 rounded-xl border border-border bg-surface-subtle p-4 text-sm leading-6 text-text"
+          className="mt-4 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-6 text-text"
           id="exceptional-closure-guidance"
         >
           Use esta regularização somente quando a saída não foi registrada no
@@ -328,7 +328,7 @@ export function ExceptionalClosureDialog({
 
           <ActionFeedback message={requestError} tone="error" />
 
-          <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <Button
               disabled={isSubmitting}
               onClick={onCancel}

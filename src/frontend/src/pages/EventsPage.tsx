@@ -30,10 +30,11 @@ export function EventsPage() {
   return (
     <div>
       <PageHeader
+        icon="calendar"
         action={
           canManage ? (
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+              className="ui-button ui-button--primary"
               disabled={events.pendingAction !== null}
               onClick={() => events.openForm()}
               type="button"
@@ -70,7 +71,7 @@ export function EventsPage() {
           action={
             events.status === "error" ? (
               <button
-                className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+                className="ui-button ui-button--secondary"
                 onClick={events.retry}
                 type="button"
               >
@@ -106,12 +107,8 @@ export function EventsPage() {
         periodError={events.filterError}
       />
 
-      <section className="institutional-catalog mt-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_24px_rgba(1,36,40,0.035)]">
-        <SectionHeader
-          className="px-5 pt-5 sm:px-6"
-          eyebrow="Planejamento e acompanhamento"
-          title="Eventos e autorizações cadastrados"
-        />
+      <section className="institutional-catalog mt-4">
+        <SectionHeader title="Eventos e autorizações cadastrados" />
         <EventAuthorizationCatalog
           canManage={canManage}
           onCancel={(event) => void events.cancelAuthorization(event)}
@@ -164,7 +161,7 @@ function EventAuthorizationSummary({
     },
     {
       description: "na página atual",
-      icon: "log-out" as const,
+      icon: "gate-open" as const,
       label: "Entradas utilizadas",
       tone: "teal" as MetricCardTone,
       value: visibleTotals.consumed,

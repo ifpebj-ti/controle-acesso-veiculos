@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import type { KeyboardEvent } from "react";
 import type {
   FieldErrors,
   UseFormClearErrors,
   UseFormRegister,
 } from "react-hook-form";
 
+import { ChoiceGroup } from "../../../components/ui/ChoiceGroup";
 import { TextField } from "../../../components/ui/TextField";
 import type { AccessEntryFormValues } from "../schemas/accessRecordSchemas";
 import {
@@ -24,6 +24,8 @@ interface EntryObjectiveFieldsetProps {
   selectedObjective: AccessEntryFormValues["objective"];
 }
 
+const objectiveChoices = quickAccessObjectives.map((value) => ({ value }));
+
 export function EntryObjectiveFieldset({
   clearErrors,
   errors,
@@ -35,7 +37,6 @@ export function EntryObjectiveFieldset({
   selectedObjective,
 }: EntryObjectiveFieldsetProps) {
   const previousObjective = useRef(selectedObjective);
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (selectedObjective !== previousObjective.current) {
@@ -54,96 +55,27 @@ export function EntryObjectiveFieldset({
 
   const objectiveError = errors.objective?.message;
 
-  function selectByKeyboard(index: number) {
-    const option = quickAccessObjectives[index];
-    if (!option) return;
-    clearErrors(["objective", "objectiveOther"]);
-    onSelect(option);
-    optionRefs.current[index]?.focus();
-  }
-
-  function handleOptionKeyDown(
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) {
-    if (event.key === "Enter") {
-      // Like a native radio: Enter on the chosen option submits the form.
-      // The button is used so that a pending submission still blocks a repeat.
-      if (event.repeat) event.preventDefault();
-      else if (selectedObjective === quickAccessObjectives[index]) {
-        event.preventDefault();
-        event.currentTarget.form
-          ?.querySelector<HTMLButtonElement>('button[type="submit"]')
-          ?.click();
-      }
-      return;
-    }
-
-    let nextIndex: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      nextIndex = (index + 1) % quickAccessObjectives.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      nextIndex =
-        (index - 1 + quickAccessObjectives.length) %
-        quickAccessObjectives.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = quickAccessObjectives.length - 1;
-    }
-
-    if (nextIndex === null) return;
-    event.preventDefault();
-    selectByKeyboard(nextIndex);
-  }
-
   return (
     <fieldset
       aria-describedby={objectiveError ? "objective-error" : undefined}
-      className="md:col-span-2 lg:col-span-3"
+      className="col-span-full"
     >
-      <legend className="text-sm font-semibold text-ink" id="objective-label">
+      <legend className="field-label" id="objective-label">
         Objetivo do acesso <span className="text-danger-text">*</span>
       </legend>
-      <div
-        aria-labelledby="objective-label"
-        className="mt-2 flex flex-wrap gap-2"
-        role="radiogroup"
-      >
-        {quickAccessObjectives.map((option, index) => {
-          const selected = selectedObjective === option;
-          return (
-            <button
-              aria-checked={selected}
-              aria-describedby={objectiveError ? "objective-error" : undefined}
-              aria-invalid={Boolean(objectiveError)}
-              className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold transition focus:outline-3 focus:outline-offset-2 focus:outline-focus ${
-                selected
-                  ? "border-primary bg-primary text-primary-text"
-                  : "border-border bg-surface text-text hover:border-border-strong hover:bg-surface-subtle"
-              }`}
-              key={option}
-              onBlur={onBlur}
-              onClick={() => {
-                clearErrors(["objective", "objectiveOther"]);
-                onSelect(option);
-              }}
-              onKeyDown={(event) => handleOptionKeyDown(event, index)}
-              ref={(element) => {
-                optionRefs.current[index] = element;
-                if (index === 0) fieldRef(element);
-              }}
-              role="radio"
-              tabIndex={
-                selected || (!selectedObjective && index === 0) ? 0 : -1
-              }
-              type="button"
-            >
-              {option}
-            </button>
-          );
-        })}
-      </div>
+      <ChoiceGroup
+        describedBy={objectiveError ? "objective-error" : undefined}
+        firstOptionRef={fieldRef}
+        invalid={Boolean(objectiveError)}
+        labelledBy="objective-label"
+        onBlur={onBlur}
+        onSelect={(objective) => {
+          clearErrors(["objective", "objectiveOther"]);
+          onSelect(objective);
+        }}
+        options={objectiveChoices}
+        value={selectedObjective}
+      />
 
       {objectiveError && (
         <p className="mt-2 text-sm text-danger-text" id="objective-error">

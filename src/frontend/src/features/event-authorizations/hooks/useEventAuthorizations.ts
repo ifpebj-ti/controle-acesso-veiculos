@@ -227,7 +227,6 @@ export function useEventAuthorizations() {
     const confirmed = await confirmAction({
       confirmLabel: "Cancelar autorização",
       description: `A autorização “${event.name}” deixará de aceitar novas entradas. O histórico será preservado.`,
-      eyebrow: "Autorização de evento",
       title: "Cancelar autorização?",
       tone: "danger",
     });

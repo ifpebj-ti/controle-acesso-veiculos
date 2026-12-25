@@ -8,7 +8,6 @@ describe("SectionHeader", () => {
     render(
       <SectionHeader
         description="Descrição fictícia da seção."
-        eyebrow="Contexto fictício"
         meta={<p>2 resultados</p>}
         title="Título da seção"
       />,
@@ -16,9 +15,9 @@ describe("SectionHeader", () => {
 
     expect(
       screen.getByRole("heading", { level: 2, name: "Título da seção" }),
-    ).toHaveClass("mt-3");
+    ).toBeVisible();
     expect(screen.getByText("Descrição fictícia da seção.")).toHaveClass(
-      "mt-2",
+      "mt-1",
     );
     expect(screen.getByText("2 resultados")).toBeInTheDocument();
   });

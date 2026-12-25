@@ -97,13 +97,13 @@ export function FleetDailyIndicators({
         <div className="institutional-metric-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <MetricCard
             description="saídas do dia institucional"
-            icon="car"
+            icon="gate-exit"
             label="Saídas hoje"
             value={result.totals.departures}
           />
           <MetricCard
             description="retornos do dia institucional"
-            icon="car"
+            icon="gate-open"
             label="Retornos hoje"
             value={result.totals.returns}
           />

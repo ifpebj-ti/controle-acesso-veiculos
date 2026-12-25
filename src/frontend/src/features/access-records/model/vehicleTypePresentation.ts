@@ -18,7 +18,10 @@ export function getVehiclePresentation(
   if (normalized.includes("moto")) {
     return { icon: "motorcycle", kind: "motorcycle", label };
   }
-  if (normalized.includes("micro-onibus") || normalized.includes("onibus")) {
+  if (/micro-?\s?onibus/.test(normalized)) {
+    return { icon: "minibus", kind: "bus", label };
+  }
+  if (normalized.includes("onibus")) {
     return { icon: "bus", kind: "bus", label };
   }
   if (normalized.includes("caminhonete")) {
@@ -35,6 +38,10 @@ export function getVehiclePresentation(
   }
   if (normalized.includes("automovel") || normalized.includes("carro")) {
     return { icon: "car", kind: "car", label };
+  }
+
+  if (/escavadeira|trator|maquina/.test(normalized)) {
+    return { icon: "tractor", kind: "machine", label };
   }
 
   return { icon: "vehicle", kind: "unknown", label };

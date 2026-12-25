@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import type {
   Control,
   FieldErrors,
@@ -8,10 +7,11 @@ import type {
 } from "react-hook-form";
 import { Controller } from "react-hook-form";
 
-import { SelectField } from "../../../components/ui/SelectField";
+import { ChoiceGroup } from "../../../components/ui/ChoiceGroup";
 import { TextField } from "../../../components/ui/TextField";
 import type { AccessEntryFormValues } from "../schemas/accessRecordSchemas";
 import { customEntryOption, vehicleTypeOptions } from "../model/entryOptions";
+import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 
 interface EntryVehicleTypeFieldProps {
   clearErrors: UseFormClearErrors<AccessEntryFormValues>;
@@ -22,6 +22,11 @@ interface EntryVehicleTypeFieldProps {
   setFocus: UseFormSetFocus<AccessEntryFormValues>;
 }
 
+const vehicleTypeChoices = vehicleTypeOptions.map((value) => ({
+  icon: getVehiclePresentation(value).icon,
+  value,
+}));
+
 export function EntryVehicleTypeField({
   clearErrors,
   control,
@@ -30,50 +35,37 @@ export function EntryVehicleTypeField({
   selectedVehicleType,
   setFocus,
 }: EntryVehicleTypeFieldProps) {
-  const focusCustomFieldOnClose = useRef(false);
+  const typeError = errors.vehicleType?.message;
 
   return (
-    <div>
-      <label
-        className="block text-sm font-semibold text-ink"
-        htmlFor="vehicleType"
-      >
+    <fieldset
+      aria-describedby={typeError ? "vehicleType-error" : undefined}
+      className="col-span-full"
+    >
+      <legend className="field-label" id="vehicleType-label">
         Tipo do veículo{" "}
-        <span className="font-normal text-ink-soft">(opcional)</span>
-      </label>
+        <span className="font-normal text-text-muted">(opcional)</span>
+      </legend>
       <Controller
         control={control}
         name="vehicleType"
         render={({ field }) => (
-          <SelectField
-            aria-describedby={
-              errors.vehicleType ? "vehicleType-error" : undefined
-            }
-            aria-invalid={Boolean(errors.vehicleType)}
-            className="mt-2"
-            id="vehicleType"
-            name={field.name}
+          <ChoiceGroup
+            clearable
+            describedBy={typeError ? "vehicleType-error" : undefined}
+            firstOptionRef={field.ref}
+            invalid={Boolean(typeError)}
+            labelledBy="vehicleType-label"
             onBlur={field.onBlur}
-            onCloseAutoFocus={(event) => {
-              if (!focusCustomFieldOnClose.current) return;
-              event.preventDefault();
-              focusCustomFieldOnClose.current = false;
-              setFocus("vehicleTypeOther");
-            }}
-            onValueChange={(value) => {
+            onSelect={(value) => {
               clearErrors(["vehicleType", "vehicleTypeOther"]);
-              focusCustomFieldOnClose.current =
-                value === customEntryOption &&
-                selectedVehicleType !== customEntryOption;
               field.onChange(value);
+              if (value === customEntryOption)
+                window.requestAnimationFrame(() =>
+                  setFocus("vehicleTypeOther"),
+                );
             }}
-            options={[
-              { label: "Não informado", value: "" },
-              ...vehicleTypeOptions.map((option) => ({
-                label: option,
-                value: option,
-              })),
-            ]}
+            options={vehicleTypeChoices}
             value={field.value}
           />
         )}
@@ -85,7 +77,7 @@ export function EntryVehicleTypeField({
       )}
 
       {selectedVehicleType === customEntryOption && (
-        <div className="mt-4">
+        <div className="mt-4 max-w-2xl">
           <label
             className="text-sm font-semibold text-ink"
             htmlFor="vehicleTypeOther"
@@ -113,6 +105,6 @@ export function EntryVehicleTypeField({
           )}
         </div>
       )}
-    </div>
+    </fieldset>
   );
 }

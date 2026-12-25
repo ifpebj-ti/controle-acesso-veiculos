@@ -45,7 +45,7 @@ export function EventAuthorizationSelector({
     return (
       <div
         aria-busy="true"
-        className="rounded-xl border border-border bg-surface-subtle p-5"
+        className="rounded-xl border border-line bg-surface-subtle p-5"
         role="status"
       >
         Consultando autorizações vigentes…
@@ -91,7 +91,7 @@ export function EventAuthorizationSelector({
 
   if (status === "empty") {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-surface-subtle p-5 text-sm text-text-muted">
+      <div className="rounded-xl border border-dashed border-line bg-surface-subtle p-5 text-sm text-text-muted">
         <p className="font-bold text-ink">
           Nenhuma autorização vigente disponível
         </p>
@@ -146,7 +146,7 @@ export function EventAuthorizationSelector({
             <strong className="block text-ink">
               Sem autorização de evento
             </strong>
-            <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs font-bold text-text-muted">
+            <span className="rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-xs font-bold text-text-muted">
               Padrão
             </span>
           </span>
@@ -215,7 +215,7 @@ export function EventAuthorizationSelector({
             <ul className="mt-2 grid gap-2 text-sm text-ink-soft sm:grid-cols-2">
               {event.vehicleRules.map((rule) => (
                 <li
-                  className="rounded-xl border border-border bg-surface-subtle px-3 py-2"
+                  className="rounded-xl border border-line bg-surface-subtle px-3 py-2"
                   key={rule.id}
                 >
                   {ruleDescription(rule)}

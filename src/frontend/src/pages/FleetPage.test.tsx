@@ -173,18 +173,7 @@ describe("FleetPage", () => {
     renderPage("Administrador");
 
     await screen.findByText("DEM1A23");
-    expect(
-      screen.getByText("Veículos ativos").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Tipos cadastrados").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Veículos com placa").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Identificados pelo campus").nextElementSibling,
-    ).toHaveTextContent("1");
+    expect(screen.getByText("1 veículo(s) ativo(s)")).toBeInTheDocument();
     expect(screen.getByText("Mostrando 1 de 1 veículo(s)")).toBeInTheDocument();
   });
 

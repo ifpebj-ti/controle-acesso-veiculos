@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ProfileName } from "../features/authentication";
 import {
   canProfileAccessRoute,
+  getMobileShortcuts,
   getProfileNavigation,
   profileHasCapability,
   type ProfileNavigationSection,
@@ -17,16 +18,13 @@ const profiles: readonly ProfileName[] = [
 
 function navigationSnapshot(profileName: ProfileName) {
   return getProfileNavigation(profileName).map((section) => ({
-    items: section.items?.map(({ label, to }) => ({ label, to })),
+    items: section.items.map(({ label, to }) => ({ label, to })),
     label: section.label,
-    to: section.to,
   }));
 }
 
 function navigationPaths(sections: readonly ProfileNavigationSection[]) {
-  return sections.flatMap((section) =>
-    section.to ? [section.to] : (section.items?.map(({ to }) => to) ?? []),
-  );
+  return sections.flatMap((section) => section.items.map(({ to }) => to));
 }
 
 describe("profile route and navigation metadata", () => {
@@ -53,7 +51,10 @@ describe("profile route and navigation metadata", () => {
       navigationSnapshot("Porteiro"),
     );
     expect(navigationSnapshot("Porteiro")).toEqual([
-      { items: undefined, label: "Visão geral", to: "/visao-geral" },
+      {
+        items: [{ label: "Visão geral", to: "/visao-geral" }],
+        label: "Visão geral",
+      },
       {
         items: [
           { label: "Registrar entrada", to: "/acessos/novo" },
@@ -65,7 +66,6 @@ describe("profile route and navigation metadata", () => {
           },
         ],
         label: "Operações",
-        to: undefined,
       },
       {
         items: [
@@ -77,18 +77,19 @@ describe("profile route and navigation metadata", () => {
           { label: "Eventos e autorizações", to: "/eventos" },
         ],
         label: "Consultas de apoio",
-        to: undefined,
       },
     ]);
   });
 
   it("gives Transportation supervision and management with business operations and account governance excluded", () => {
     expect(navigationSnapshot("SetorTransporte")).toEqual([
-      { items: undefined, label: "Visão geral", to: "/visao-geral" },
+      {
+        items: [{ label: "Visão geral", to: "/visao-geral" }],
+        label: "Visão geral",
+      },
       {
         items: [{ label: "Acessos em aberto", to: "/acessos/abertos" }],
         label: "Operações",
-        to: undefined,
       },
       {
         items: [
@@ -102,7 +103,6 @@ describe("profile route and navigation metadata", () => {
           { label: "Relatórios", to: "/relatorios" },
         ],
         label: "Supervisão",
-        to: undefined,
       },
       {
         items: [
@@ -114,14 +114,16 @@ describe("profile route and navigation metadata", () => {
           { label: "Condutores vinculados", to: "/condutores-vinculados" },
         ],
         label: "Gestão",
-        to: undefined,
       },
     ]);
   });
 
   it("keeps Administrator queries and technical management discoverable", () => {
     expect(navigationSnapshot("Administrador")).toEqual([
-      { items: undefined, label: "Visão geral", to: "/visao-geral" },
+      {
+        items: [{ label: "Visão geral", to: "/visao-geral" }],
+        label: "Visão geral",
+      },
       {
         items: [
           { label: "Histórico de acessos", to: "/acessos/historico" },
@@ -131,7 +133,6 @@ describe("profile route and navigation metadata", () => {
           },
         ],
         label: "Supervisão",
-        to: undefined,
       },
       {
         items: [
@@ -144,7 +145,6 @@ describe("profile route and navigation metadata", () => {
           { label: "Eventos e autorizações", to: "/eventos" },
         ],
         label: "Consultas de apoio",
-        to: undefined,
       },
       {
         items: [
@@ -153,7 +153,6 @@ describe("profile route and navigation metadata", () => {
           { label: "Relatórios", to: "/relatorios" },
         ],
         label: "Gestão técnica",
-        to: undefined,
       },
     ]);
   });
@@ -230,6 +229,19 @@ describe("profile route and navigation metadata", () => {
         expect(canProfileAccessRoute(profileName, pathname)).toBe(expected);
       }
     }
+  });
+
+  it("limits the phone shortcuts to routes that the profile may open", () => {
+    for (const profileName of profiles) {
+      const shortcuts = getMobileShortcuts(profileName);
+      expect(shortcuts).toHaveLength(4);
+      for (const { to } of shortcuts) {
+        expect(canProfileAccessRoute(profileName, to)).toBe(true);
+      }
+    }
+    expect(
+      getMobileShortcuts("SetorTransporte").map(({ to }) => to),
+    ).not.toContain("/acessos/novo");
   });
 
   it("preserves exceptional Administrator access without promoting it in navigation", () => {

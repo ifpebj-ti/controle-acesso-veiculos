@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { profileLabels } from "../../authentication";
 import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
+import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import type { UserAccount, UserAccountPage } from "../types";
 
@@ -84,7 +85,7 @@ export function UserAccountCatalog({
   if (status === "loading") {
     return (
       <ContentState
-        className="m-5 sm:m-6"
+        className="mt-4 "
         title="Carregando contas…"
         variant="loading"
       />
@@ -94,7 +95,7 @@ export function UserAccountCatalog({
   if (page.items.length === 0) {
     return (
       <ContentState
-        className="m-5 sm:m-6"
+        className="mt-4 "
         description="Ajuste os filtros ou crie uma nova conta individual."
         icon="users"
         title="Nenhuma conta encontrada"
@@ -105,7 +106,7 @@ export function UserAccountCatalog({
 
   return (
     <>
-      <div className="account-catalog-grid grid gap-3 p-4 sm:p-5 md:grid-cols-2 2xl:hidden">
+      <div className="account-catalog-grid grid gap-4 md:grid-cols-2 2xl:hidden">
         {page.items.map((account) => (
           <AccountCard
             onChangeProfile={onChangeProfile}
@@ -119,11 +120,11 @@ export function UserAccountCatalog({
           />
         ))}
       </div>
-      <div className="account-table-shell hidden overflow-x-auto 2xl:block">
+      <div className="account-table-shell hidden overflow-x-auto rounded-xl border border-line bg-surface 2xl:block">
         <table className="w-full min-w-[64rem] border-collapse text-left text-sm">
           <caption className="sr-only">Contas de acesso do sistema</caption>
           <thead>
-            <tr className="account-table-heading border-b border-border bg-surface-subtle/55 text-xs text-ink-soft">
+            <tr className="account-table-heading border-b border-line bg-surface-subtle/55 text-xs text-ink-soft">
               <th className="px-6 py-3" scope="col">
                 Usuário
               </th>
@@ -147,13 +148,13 @@ export function UserAccountCatalog({
           <tbody>
             {page.items.map((account) => (
               <tr
-                className="account-table-row border-b border-border/70 last:border-0 hover:bg-primary/[0.025]"
+                className="account-table-row border-b border-line last:border-0 hover:bg-primary/[0.025]"
                 data-account-status={account.active ? "active" : "inactive"}
                 key={account.id}
               >
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
-                    <span className="account-avatar grid size-9 shrink-0 place-items-center rounded-full bg-surface-subtle text-xs font-extrabold text-primary">
+                    <span className="person-mark size-10! text-base!">
                       {accountInitials(account.name)}
                     </span>
                     <span className="min-w-0">
@@ -212,7 +213,7 @@ export function UserAccountCatalog({
           </tbody>
         </table>
       </div>
-      <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
+      <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
         <p aria-live="polite" className="text-sm text-ink-soft">
           Mostrando {page.items.length} de {page.totalCount} conta(s)
         </p>
@@ -223,7 +224,7 @@ export function UserAccountCatalog({
       {page.totalPages > 1 && (
         <nav
           aria-label="Paginação das contas"
-          className="flex items-center justify-between gap-4 border-t border-border px-5 py-4 sm:px-6"
+          className="flex items-center justify-between gap-4 pt-4"
         >
           <Button
             disabled={page.page <= 1 || pendingAction !== null}
@@ -257,7 +258,7 @@ function ToggleButton({
   const pending = pendingAction?.endsWith(`-${account.id}`) ?? false;
   return (
     <Button
-      className="px-3 text-xs"
+      className="px-4 text-sm"
       disabled={pendingAction !== null}
       onClick={(event) => onToggle(account, event.currentTarget)}
       data-toggle-account-id={account.id}
@@ -287,56 +288,60 @@ function AccountCard({
 }) {
   return (
     <article
-      className="account-card rounded-2xl border border-border bg-surface p-4"
+      className="account-card flex min-w-0 flex-col border border-line bg-surface p-4 sm:px-5"
       data-account-status={account.active ? "active" : "inactive"}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="account-avatar grid size-10 shrink-0 place-items-center rounded-full bg-surface-subtle text-xs font-extrabold text-primary">
-            {accountInitials(account.name)}
-          </span>
-          <div className="min-w-0">
-            <strong className="block text-ink">{account.name}</strong>
-            <span className="break-all text-xs text-ink-soft">
-              {account.email}
-            </span>
-          </div>
-        </div>
-        <StatusBadge
-          label={account.active ? "Ativa" : "Desativada"}
-          tone={account.active ? "success" : "neutral"}
-        />
-      </div>
-      <div className="mt-3 border-t border-border pt-3">
-        <CredentialStatus account={account} currentTime={currentTime} />
-      </div>
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-        <span className="text-sm font-semibold text-brand-dark">
-          {profileLabels[account.profileName]}
+      <div className="flex items-start gap-4">
+        <span aria-hidden="true" className="person-mark">
+          {accountInitials(account.name)}
         </span>
-        <div className="flex flex-wrap justify-end gap-2">
-          {account.active && account.id !== currentUserId && (
-            <ProfileButton
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <strong className="break-words text-xl font-bold leading-snug text-ink">
+              {account.name}
+            </strong>
+            <StatusBadge
+              label={account.active ? "Ativa" : "Desativada"}
+              tone={account.active ? "success" : "neutral"}
+            />
+          </div>
+          <p className="font-semibold text-primary">
+            {profileLabels[account.profileName]}
+          </p>
+        </div>
+      </div>
+      <div className="fact-list mt-4">
+        <p>
+          <Icon name="mail" size={18} />
+          <span className="min-w-0">{account.email}</span>
+        </p>
+        <div>
+          <Icon name="key" size={18} />
+          <CredentialStatus account={account} currentTime={currentTime} />
+        </div>
+      </div>
+      <div className="record-actions">
+        {account.active && account.id !== currentUserId && (
+          <ProfileButton
+            account={account}
+            onChangeProfile={onChangeProfile}
+            pendingAction={pendingAction}
+          />
+        )}
+        {account.active &&
+          account.id !== currentUserId &&
+          account.authenticationMethod === "Local" && (
+            <ResetButton
               account={account}
-              onChangeProfile={onChangeProfile}
+              onResetCredential={onResetCredential}
               pendingAction={pendingAction}
             />
           )}
-          {account.active &&
-            account.id !== currentUserId &&
-            account.authenticationMethod === "Local" && (
-              <ResetButton
-                account={account}
-                onResetCredential={onResetCredential}
-                pendingAction={pendingAction}
-              />
-            )}
-          <ToggleButton
-            account={account}
-            onToggle={onToggle}
-            pendingAction={pendingAction}
-          />
-        </div>
+        <ToggleButton
+          account={account}
+          onToggle={onToggle}
+          pendingAction={pendingAction}
+        />
       </div>
     </article>
   );
@@ -351,7 +356,7 @@ function CredentialStatus({
 }) {
   if (account.authenticationMethod === "Google") {
     return (
-      <span className="text-xs text-ink-soft">
+      <span>
         {account.externalIdentityLinked
           ? "Google vinculado"
           : "Google: vínculo pendente"}
@@ -359,7 +364,7 @@ function CredentialStatus({
     );
   }
   if (!account.requiresPasswordChange) {
-    return <span className="text-xs text-ink-soft">Sem troca pendente</span>;
+    return <span>Sem troca pendente</span>;
   }
 
   const expiration = account.temporaryCredentialExpiresAtUtc;
@@ -373,7 +378,7 @@ function CredentialStatus({
         tone={expired ? "warning" : "neutral"}
       />
       {expiration && (
-        <p className="text-xs text-ink-soft">
+        <p className="text-sm">
           {expired ? "Expirou em" : "Expira em"}{" "}
           {credentialExpirationFormatter.format(new Date(expiration))}
         </p>
@@ -393,7 +398,7 @@ function ProfileButton({
 }) {
   return (
     <Button
-      className="px-3 text-xs"
+      className="px-4 text-sm"
       data-profile-account-id={account.id}
       disabled={pendingAction !== null}
       onClick={(event) => onChangeProfile(account, event.currentTarget)}
@@ -416,7 +421,7 @@ function ResetButton({
   const pending = pendingAction === `reset-${account.id}`;
   return (
     <Button
-      className="px-3 text-xs"
+      className="px-4 text-sm"
       data-reset-account-id={account.id}
       disabled={pendingAction !== null}
       onClick={(event) => onResetCredential(account, event.currentTarget)}
