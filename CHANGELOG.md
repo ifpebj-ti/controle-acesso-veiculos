@@ -16,6 +16,8 @@ from its first published release.
 - Review fleet mileage corrections before applying them. The gatehouse requests
   with a justification and Transport or an administrator decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).
+- Request, follow and decide mileage corrections on the fleet screen, and warn
+  when a departure is below the last return of the vehicle (Refs #1076).
 
 ### Changed
 

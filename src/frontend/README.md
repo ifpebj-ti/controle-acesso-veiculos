@@ -860,6 +860,9 @@ depende da promoção coordenada do backend #607. O fluxo, a reconciliação som
 por leitura e os ensaios ainda pendentes estão em
 [docs/access-correction-review.md](docs/access-correction-review.md).
 
+A correção de quilometragem da frota (#1076) usa as mesmas janelas e segue
+[docs/operations/mileage-correction-review.md](../../docs/operations/mileage-correction-review.md).
+
 Na pasta `src/frontend`:
 
 ```powershell

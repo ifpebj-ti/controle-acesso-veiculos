@@ -1,7 +1,7 @@
 # Correção de quilometragem da frota com aprovação
 
 **Rastreabilidade:** #1076, [ADR 0007](../architecture/decisions/0007-audited-access-correction-review.md).
-Backend implementado. A interface não existe e nada foi implantado.
+Backend e interface implementados. Nada foi implantado.
 
 ## Regra
 
@@ -65,11 +65,31 @@ Um retorno registrado durante a espera muda a base. A aprovação responde
 `MileageCorrectionBaseChanged`, nada é aplicado e o pedido continua pendente. O
 revisor rejeita ou o solicitante cancela. Depois, um novo pedido parte dos valores atuais.
 
+## Interface
+
+Tudo fica em `/utilizacoes-institucionais`. As permissões são do servidor e a tela só as reflete.
+
+- **Pedir:** em cada veículo em uso, na mensagem que confirma um retorno e nas viagens
+  do histórico. A janela mostra os valores registrados e avisa que nada muda antes da
+  aprovação de outra pessoa.
+- **Retorno recusado:** se o valor for menor que a saída, a tela oferece o pedido e põe
+  o valor digitado no motivo. A saída correta não é sugerida.
+- **Acompanhar:** a viagem mostra que há correção em análise. Em **Correções de
+  quilometragem**, a portaria vê os próprios pedidos e pode cancelá-los.
+- **Decidir:** Transporte e Administrador comparam o valor registrado com o proposto e
+  aprovam ou rejeitam com motivo. O próprio pedido só pode ser cancelado.
+- **Falha de rede:** **Tentar de novo** procura o pedido pela chave. Se não existir,
+  envia a mesma chave e os mesmos valores. A chave não sobrevive ao recarregar a página;
+  nesse caso, vale a regra de um pedido pendente por viagem.
+
+A portaria não recebe pedidos de outras contas. Se outra pessoa já pediu a correção da
+mesma viagem, o aviso aparece só ao enviar.
+
 ## Último retorno do veículo
 
 `GET /institutional-vehicles` inclui `lastReturnMileage`: a quilometragem do retorno
 mais recente entre as viagens concluídas, ou nulo. Uma saída com valor menor continua
-aceita. O tratamento desse caso ainda depende do Transporte.
+aceita. A tela mostra esse valor e avisa, sem bloquear. O tratamento desse caso ainda depende do Transporte.
 
 ## Limite conhecido
 
