@@ -18,7 +18,7 @@ const openAccesses = () =>
     driverName,
     categoryName,
     objective: ["Reunião", "Atendimento em setor", "Serviço ou manutenção"][index],
-    vehicleType: "Automóvel",
+    vehicleType: ["Automóvel", "Caminhonete", "Retroescavadeira"][index],
     entryAtUtc: minutes(-45 * (index + 1)),
     exitAtUtc: null,
     status: "Aberto",

@@ -172,7 +172,7 @@ async function main() {
   const keystrokes = steps.reduce(
     (total, item) => total + (item in codes || item === "Shift+Tab" ? 1 : item.length), 0);
   const views = [
-    [360, 800, "light"], [720, 450, "light"], [768, 1024, "light"],
+    [320, 640, "light"], [360, 800, "light"], [360, 800, "dark"], [720, 450, "light"], [768, 1024, "light"],
     [1440, 900, "light"], [1440, 900, "dark"],
   ].filter(([width, , theme]) => !values.only || values.only.split(",").includes(`${width}-${theme}`));
   for (const [width, height, theme] of views) {
@@ -195,9 +195,9 @@ async function main() {
       path: location.pathname,
       // The body hides horizontal overflow, so compare each field with its section.
       overflow: document.documentElement.scrollWidth > innerWidth ||
-        [...document.querySelectorAll("main :is(input, button, a, select, h1, h2, h3)")].some((item) => {
+        [...document.querySelectorAll("main :is(article, input, button, a, select, h1, h2, h3)")].some((item) => {
           const box = item.getBoundingClientRect();
-          const parent = item.closest("section, form, article")?.getBoundingClientRect();
+          const parent = item.parentElement.closest("section, form, article")?.getBoundingClientRect();
           return box.width > 1 && !item.closest(".overflow-x-auto") &&
             box.right > Math.min(innerWidth, parent?.right ?? innerWidth) + 1;
         }),
