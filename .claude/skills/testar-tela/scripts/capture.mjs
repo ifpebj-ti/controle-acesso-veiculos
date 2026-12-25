@@ -12,6 +12,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     keys: { type: "string", default: "" },
+    only: { type: "string", default: "" },
     profile: { type: "string", default: "Porteiro" },
   },
 });
@@ -19,7 +20,7 @@ const [name, output] = positionals;
 // Git Bash rewrites arguments that start with a slash, so routes come without it.
 const route = `/${name ?? ""}`;
 if (!/^\/[\w/-]+$/.test(route) || !output) {
-  console.error("Usage: capture.mjs route OUTPUT_DIR [--profile NAME] [--keys a,Enter]");
+  console.error("Usage: capture.mjs route OUTPUT_DIR [--profile NAME] [--keys a,Enter] [--only 360-light,1440-dark]");
   process.exit(2);
 }
 const chrome = [
@@ -39,8 +40,9 @@ const freePort = () =>
       server.close(() => done(port));
     });
   });
+// The first run after `npm ci` also bundles the dependencies, so allow a minute.
 async function until(check, label) {
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < 240; attempt++) {
     const value = await Promise.resolve(check()).catch(() => undefined);
     if (value) return value;
     await wait(250);
@@ -101,9 +103,11 @@ async function main() {
     (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
 
   const missing = new Set();
+  let saved = 0;
   on("Fetch.requestPaused", ({ request, requestId }) => {
     const url = new URL(request.url);
     const body = respond(request.method, url, values.profile);
+    if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/")) saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
     void send("Fetch.fulfillRequest", {
       requestId,
@@ -119,6 +123,7 @@ async function main() {
   await send("Fetch.enable", { patterns: [{ urlPattern: `${base}/api/*` }] });
 
   async function signIn() {
+    await until(() => evaluate(`Boolean(document.querySelector("h1, form"))`), "page");
     if ((await evaluate("location.pathname")) !== "/login") return;
     await evaluate(`[...document.querySelectorAll("button")]
       .find((item) => /usuário e senha/i.test(item.textContent))?.click()`);
@@ -139,21 +144,38 @@ async function main() {
     }
   }
 
-  const codes = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Escape: 27, Tab: 9 };
+  const codes = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Escape: 27, Tab: 9, Space: 32 };
   async function press(item) {
-    if (!(item in codes)) return send("Input.insertText", { text: item });
+    const shift = item === "Shift+Tab";
+    if (shift) item = "Tab";
+    if (!(item in codes)) {
+      // Real key events per character, so a focus that moves away loses text.
+      for (const text of item) {
+        await send("Input.dispatchKeyEvent", { type: "keyDown", key: text, text });
+        await send("Input.dispatchKeyEvent", { type: "keyUp", key: text });
+        await wait(30);
+      }
+      return;
+    }
+    const text = { Enter: "\r", Space: " " }[item];
     for (const type of ["keyDown", "keyUp"])
       await send("Input.dispatchKeyEvent", {
-        type, key: item, code: item, windowsVirtualKeyCode: codes[item],
+        type, key: item === "Space" ? " " : item, code: item,
+        windowsVirtualKeyCode: codes[item], modifiers: shift ? 8 : 0,
+        ...(type === "keyDown" && text ? { text } : {}),
       });
   }
 
   mkdirSync(output, { recursive: true });
   let healthy = true;
-  for (const [width, height, theme] of [
-    [360, 800, "light"], [720, 450, "light"], [768, 1024, "light"],
+  const steps = values.keys.split(",").filter(Boolean);
+  const keystrokes = steps.reduce(
+    (total, item) => total + (item in codes || item === "Shift+Tab" ? 1 : item.length), 0);
+  const views = [
+    [320, 640, "light"], [360, 800, "light"], [360, 800, "dark"], [720, 450, "light"], [768, 1024, "light"],
     [1440, 900, "light"], [1440, 900, "dark"],
-  ]) {
+  ].filter(([width, , theme]) => !values.only || values.only.split(",").includes(`${width}-${theme}`));
+  for (const [width, height, theme] of views) {
     await send("Emulation.setDeviceMetricsOverride", {
       width, height, deviceScaleFactor: 1, mobile: width < 500,
     });
@@ -164,13 +186,21 @@ async function main() {
     await wait(1500);
     await signIn();
     await wait(1200);
-    for (const item of values.keys.split(",").filter(Boolean)) {
+    saved = 0;
+    for (const item of steps) {
       await press(item);
-      await wait(item in codes ? 250 : 1000);
+      await wait(item in codes || item === "Shift+Tab" ? 250 : 1000);
     }
     const state = JSON.parse(await evaluate(`JSON.stringify({
       path: location.pathname,
-      overflow: document.documentElement.scrollWidth > innerWidth,
+      // The body hides horizontal overflow, so compare each field with its section.
+      overflow: document.documentElement.scrollWidth > innerWidth ||
+        [...document.querySelectorAll("main :is(article, input, button, a, select, h1, h2, h3)")].some((item) => {
+          const box = item.getBoundingClientRect();
+          const parent = item.parentElement.closest("section, form, article")?.getBoundingClientRect();
+          return box.width > 1 && !item.closest(".overflow-x-auto") &&
+            box.right > Math.min(innerWidth, parent?.right ?? innerWidth) + 1;
+        }),
       focus: document.activeElement.id || document.activeElement.tagName,
       height: document.documentElement.scrollHeight,
     })`));
@@ -181,7 +211,7 @@ async function main() {
     });
     const file = join(output, `${width}-${theme}.png`);
     writeFileSync(file, Buffer.from(image.data, "base64"));
-    console.log(JSON.stringify({ width, theme, ...state, file }));
+    console.log(JSON.stringify({ width, theme, ...state, keystrokes, saved, file }));
   }
   console.log(JSON.stringify({ missing: [...missing] }));
   return healthy ? 0 : 1;
