@@ -87,7 +87,7 @@ export function AccessHistoryFilters({
         {!expanded && (
           <ul
             aria-label="Filtros aplicados"
-            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-text [overflow-wrap:anywhere]"
+            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-base [overflow-wrap:anywhere]"
           >
             {appliedFilters.from && appliedFilters.to && (
               <li>
