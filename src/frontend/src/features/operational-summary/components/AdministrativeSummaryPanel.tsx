@@ -50,7 +50,6 @@ function PanelLink({ children, to }: { children: string; to: string }) {
     <Link
       className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus"
       to={to}
-      viewTransition
     >
       {children}
     </Link>
