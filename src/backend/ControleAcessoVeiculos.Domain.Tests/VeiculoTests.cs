@@ -186,6 +186,24 @@ public class VeiculoTests
     }
 
     [Fact]
+    public void TransferirParaFrota_ShouldMoveOnlyAnActiveVisitorVehicle()
+    {
+        var veiculo = new Veiculo("ABC1234", "Van", null, false);
+        var inactive = new Veiculo("DEF1234", "Van", null, false);
+        var transferredAt = veiculo.DataCriacao.AddMinutes(1);
+        inactive.Desativar(inactive.DataCriacao);
+
+        veiculo.TransferirParaFrota(transferredAt);
+
+        Assert.True(veiculo.EhInstitucional);
+        Assert.Equal("ABC1234", veiculo.Placa);
+        Assert.Equal(transferredAt, veiculo.DataAlteracao);
+        Assert.Throws<InvalidOperationException>(() => veiculo.TransferirParaFrota(transferredAt));
+        Assert.Throws<InvalidOperationException>(() =>
+            inactive.TransferirParaFrota(inactive.DataCriacao.AddMinutes(1)));
+    }
+
+    [Fact]
     public void Changes_ShouldRejectTimestampBeforeCreation()
     {
         var veiculo = new Veiculo("ABC1234", "Automóvel", null, true);

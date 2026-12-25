@@ -53,6 +53,40 @@ public sealed class InstitutionalVehicleCatalogServiceTests
         Assert.Equal(FixedNow.UtcDateTime, store.LastCreatedAtUtc);
     }
 
+    [Theory]
+    [InlineData(InstitutionalVehicleStoreRegistrationStatus.Conflict, "vehicle", "Já existe")]
+    [InlineData(InstitutionalVehicleStoreRegistrationStatus.InactiveFleetVehicle, "vehicle", "Reative")]
+    [InlineData(InstitutionalVehicleStoreRegistrationStatus.TransferNotConfirmed, "fleetTransfer", "Confirme")]
+    [InlineData(InstitutionalVehicleStoreRegistrationStatus.OpenAccess, "vehicle", "acesso aberto")]
+    [InlineData(InstitutionalVehicleStoreRegistrationStatus.LinkedToCampusDriver, "vehicle", "pré-cadastro")]
+    public async Task CreateAsync_ShouldExplainEachConflict(
+        InstitutionalVehicleStoreRegistrationStatus status, string expectedKey, string expectedText)
+    {
+        var store = new FakeStore { Refusal = status };
+        var service = new InstitutionalVehicleCatalogService(store, new FixedTimeProvider(FixedNow));
+
+        var result = await service.CreateAsync(
+            new(Plate: "ABC1D23", Identification: null, ConfirmFleetTransfer: true),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CreateInstitutionalVehicleStatus.Conflict, result.Status);
+        Assert.Contains(expectedText, Assert.Single(result.Errors[expectedKey]));
+        Assert.True(store.LastTransferConfirmed);
+    }
+
+    [Fact]
+    public async Task Lists_ShouldRequestTheMatchingState()
+    {
+        var store = new FakeStore();
+        var service = new InstitutionalVehicleCatalogService(store, new FixedTimeProvider(FixedNow));
+
+        await service.ListActiveAsync(TestContext.Current.CancellationToken);
+        await service.ListInactiveAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { true, false }, store.ListedStates);
+    }
+
     [Fact]
     public async Task CreateAsync_ShouldRejectNumericOnlyPlate()
     {
@@ -137,6 +171,9 @@ public sealed class InstitutionalVehicleCatalogServiceTests
 
     private sealed class FakeStore : IInstitutionalVehicleCatalogStore
     {
+        public InstitutionalVehicleStoreRegistrationStatus? Refusal { get; init; }
+        public bool LastTransferConfirmed { get; private set; }
+        public List<bool> ListedStates { get; } = [];
         public int CreateCalls { get; private set; }
         public InstitutionalVehicleData? LastVehicle { get; private set; }
         public int LastActorUserId { get; private set; }
@@ -147,6 +184,7 @@ public sealed class InstitutionalVehicleCatalogServiceTests
 
         public Task<InstitutionalVehicleStoreRegistration> TryCreateAsync(
             InstitutionalVehicleData vehicle,
+            bool confirmFleetTransfer,
             int actorUserId,
             DateTime createdAtUtc,
             CancellationToken cancellationToken)
@@ -155,6 +193,12 @@ public sealed class InstitutionalVehicleCatalogServiceTests
             LastVehicle = vehicle;
             LastActorUserId = actorUserId;
             LastCreatedAtUtc = createdAtUtc;
+            LastTransferConfirmed = confirmFleetTransfer;
+
+            if (Refusal is { } refusal)
+            {
+                return Task.FromResult(new InstitutionalVehicleStoreRegistration(refusal, null));
+            }
 
             return Task.FromResult(new InstitutionalVehicleStoreRegistration(
                 InstitutionalVehicleStoreRegistrationStatus.Success,
@@ -170,9 +214,13 @@ public sealed class InstitutionalVehicleCatalogServiceTests
                     createdAtUtc)));
         }
 
-        public Task<IReadOnlyList<InstitutionalVehicleRecord>> ListActiveAsync(
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<InstitutionalVehicleRecord>>([]);
+        public Task<IReadOnlyList<InstitutionalVehicleRecord>> ListAsync(
+            bool active,
+            CancellationToken cancellationToken)
+        {
+            ListedStates.Add(active);
+            return Task.FromResult<IReadOnlyList<InstitutionalVehicleRecord>>([]);
+        }
 
         public Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(
             int vehicleId,
