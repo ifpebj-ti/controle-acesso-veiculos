@@ -323,6 +323,9 @@ describe("EventsPage", () => {
     ).toBeChecked();
     const plate = screen.getByLabelText("Placa");
     await user.clear(plate);
+    await user.type(plate, "tst-1234567");
+    expect(plate).toHaveValue("TST-1234");
+    await user.clear(plate);
     await user.type(plate, "777777");
     await user.click(screen.getByRole("button", { name: "Criar autorização" }));
 

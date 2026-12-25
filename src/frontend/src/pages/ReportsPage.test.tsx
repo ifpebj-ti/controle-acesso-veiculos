@@ -213,7 +213,8 @@ describe("ReportsPage", () => {
 
     const plate = screen.getByLabelText("Placa");
     const dates = screen.getAllByDisplayValue(/^\d{4}-\d{2}-\d{2}$/);
-    await user.type(plate, "PMA");
+    await user.type(plate, "PMA-1B23456");
+    expect(plate).toHaveValue("PMA1B23");
     await user.clear(dates[0]);
     await user.type(dates[0], "2026-01-01");
     await user.click(screen.getByRole("button", { name: "Limpar filtros" }));

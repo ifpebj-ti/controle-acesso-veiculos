@@ -33,6 +33,11 @@ function toLocalInput(date: Date) {
   return local.toISOString().slice(0, 16);
 }
 
+/** Rounded up: a movement of the current minute is still inside the period. */
+function endOfCurrentMinute() {
+  return toLocalInput(new Date(Date.now() + 60_000));
+}
+
 function initialFilters(): InstitutionalUsageHistoryFilters {
   const to = new Date();
   const from = new Date(to);
@@ -75,6 +80,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     useState<InstitutionalUsageHistoryFilters>(firstFilters);
   const acceptedFilters = useRef(firstFilters);
   const requestedFilters = useRef(firstFilters);
+  const automaticEnd = useRef(firstFilters.toUtc);
   const [page, setPage] = useState<InstitutionalVehicleUsagePage | null>(null);
   const [status, setStatus] = useState<
     "idle" | "loading" | "ready" | "error" | "denied"
@@ -186,6 +192,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
 
   function clearFilters() {
     const next = initialFilters();
+    automaticEnd.current = next.toUtc;
     setFilterError(null);
     setServerFilterErrors({});
     setDraft(next);
@@ -198,6 +205,18 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     void load(next);
   }
 
+  /** Shows a movement just registered on this page. Chosen dates are kept. */
+  function refresh() {
+    if (!enabled) return;
+    const previousEnd = automaticEnd.current;
+    const nextEnd = endOfCurrentMinute();
+    const advance = (filters: InstitutionalUsageHistoryFilters) =>
+      filters.toUtc === previousEnd ? { ...filters, toUtc: nextEnd } : filters;
+    automaticEnd.current = nextEnd;
+    setDraft(advance);
+    void load(advance(acceptedFilters.current));
+  }
+
   return {
     applyFilters,
     clearFilters,
@@ -206,6 +225,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     filterError,
     goToPage,
     page,
+    refresh,
     retry: () => void load(requestedFilters.current),
     serverFilterErrors,
     setDraft: updateDraft,

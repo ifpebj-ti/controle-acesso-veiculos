@@ -668,6 +668,30 @@ describe("NewAccessPage", () => {
     expect(fireEvent.keyDown(plate, { key: "Enter" })).toBe(true);
   });
 
+  it.each([
+    ["abc 1d23", "ABC1D23"],
+    ["ABC-1234", "ABC-1234"],
+  ])(
+    "accepts the pasted plate %s and nothing beyond it",
+    async (pasted, shown) => {
+      const user = userEvent.setup();
+      renderPage();
+      const plate = screen.getByLabelText(/Placa do veículo/);
+      await user.click(plate);
+      await user.paste(pasted);
+      expect(plate).toHaveValue(shown);
+      await user.type(plate, "9X9");
+      expect(plate).toHaveValue(shown);
+    },
+  );
+
+  it("keeps the search open to a name longer than a plate", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(candidateSearch(), "Pessoa com nome comprido");
+    expect(candidateSearch()).toHaveValue("Pessoa com nome comprido");
+  });
+
   it("does not offer a malformed plate as a name", async () => {
     const user = userEvent.setup();
     renderPage();

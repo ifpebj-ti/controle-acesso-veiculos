@@ -132,7 +132,10 @@ describe("CampusDriversPage route scope", () => {
     expect(plate).toHaveAttribute("aria-invalid", "true");
     expect(addCampusDriverVehicle).not.toHaveBeenCalled();
 
-    await operator.type(plate, "qaz8r13");
+    await operator.click(plate);
+    await operator.paste(" qaz - 8r13 ");
+    await operator.type(plate, "999");
+    expect(plate).toHaveValue("QAZ8R13");
     await operator.click(
       within(panel).getByRole("combobox", { name: "Tipo do veículo" }),
     );
