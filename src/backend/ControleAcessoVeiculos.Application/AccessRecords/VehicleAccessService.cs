@@ -52,6 +52,9 @@ public sealed class VehicleAccessService(
         {
             VehicleAccessStoreRegistrationStatus.Success =>
                 RegisterVehicleEntryResult.Success(stored.AccessRecord!),
+            VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage =>
+                RegisterVehicleEntryResult.Conflict(
+                    "O veículo está em viagem da frota. Registre o retorno em Utilizações da frota."),
             VehicleAccessStoreRegistrationStatus.EventNotFound =>
                 RegisterVehicleEntryResult.Conflict("A autorização de evento não foi encontrada."),
             VehicleAccessStoreRegistrationStatus.EventInactive =>

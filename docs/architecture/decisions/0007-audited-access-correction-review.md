@@ -35,13 +35,32 @@ deve ser coordenada com Raíssa e testada antes de ativação conjunta.
    de outra correção. O revisor deve recarregar o registro e avaliar nova proposta.
 7. A primeira etapa cobre somente categoria, objetivo e observação do acesso
    geral, limites do contrato atual. Não edita horários, placa, condutor,
-   documentos, eventos, frota ou quilometragem por um payload genérico.
+   documentos, eventos, frota ou quilometragem por um payload genérico. A nota de
+   25/12/2026 abaixo trata a quilometragem.
 8. Falta de registro durante indisponibilidade pertence ao fluxo #100, que
    distingue horário observado, autoria no papel e momento da digitação. Não
    usar correção descritiva para fabricar entrada ou saída retroativa.
 
 Motorista é uma informação do acesso, não um quinto perfil autenticado. Não
 introduzir conta, login ou poder de aprovação por essa denominação.
+
+## Nota de 25/12/2026 — quilometragem da frota (#1076)
+
+José decidiu que a correção de quilometragem segue este ADR. A portaria solicita com
+justificativa. Transporte ou Administrador decide. Ninguém decide o próprio pedido e a
+portaria não aprova.
+
+A quilometragem deixa de estar excluída pelo item 7, mas não entra no pedido de acesso.
+Ela tem tipo, tabela e endpoints próprios. Horários, veículo, motorista e itinerário da
+viagem continuam fora.
+
+Um retorno registrado durante a espera muda a base. A aprovação é recusada e o pedido
+continua pendente até rejeição ou cancelamento. Pedido, decisão e retorno bloqueiam
+primeiro a viagem.
+
+Continua em aberto com o Transporte o que fazer quando a saída é menor que o último
+retorno. O backend apenas informa esse valor. O contrato está em
+[correção de quilometragem](../../operations/mileage-correction-review.md).
 
 ## Estados e invariantes de domínio
 

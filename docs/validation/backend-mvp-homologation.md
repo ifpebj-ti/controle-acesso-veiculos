@@ -512,6 +512,19 @@ seguem como etapas distintas.
 | Esperado | apenas motorista explicitamente autorizado inicia viagem; retorno exige quilometragem válida; histórico fica preservado |
 | Pergunta | quem deve registrar saída e retorno e quais dados realmente ajudam na conferência?                                      |
 
+Um veículo ou motorista com uso aberto não pode iniciar outra saída. A API responde
+409 e identifica o conflito em `errors.vehicle` ou `errors.driverId`. Se os dois
+estiverem em uso, informa o do veículo. O motorista pode sair de novo após o
+retorno. A troca de motorista durante a viagem ainda depende de validação com o
+setor de Transporte.
+
+Um veículo não pode constar em viagem e no campus ao mesmo tempo. Durante a
+viagem, a entrada comum recebe 409 em `errors.accessRecord` e orienta a registrar
+o retorno. Com acesso comum aberto, a saída da frota recebe 409 em
+`errors.vehicle` e orienta a registrar a saída do campus. Fora desses casos, a
+entrada comum de um veículo da frota continua permitida; essa permissão ainda
+precisa ser validada com o setor de Transporte.
+
 Documento do motorista é opcional no MVP. Não use essa demonstração para
 decidir CNH, categoria, validade ou escala sem o responsável institucional.
 

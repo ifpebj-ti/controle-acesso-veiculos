@@ -108,6 +108,15 @@ Um acesso fechado de papel pode anteceder um acesso atual já aberto. Intervalos
 sobrepostos são recusados. Autorização e quota do evento são revalidadas sob lock,
 com o horário de entrada observado. Replay exato não consome outra quota.
 
+A permanência observada também é comparada com as viagens da frota do mesmo
+veículo. Se os intervalos se sobrepõem, a importação recebe
+paper_fleet_usage_overlap e nada é gravado. A decisão usa os horários, não a
+situação atual: uma linha encerrada antes da saída da frota é aceita mesmo com a
+viagem ainda aberta. Sem saída observada, a permanência não tem fim, e qualquer
+viagem que termine depois da entrada anotada é tratada como contradição.
+Intervalos que apenas se encostam são aceitos. Em caso de recusa, confira a folha
+e o histórico da frota; o sistema não ajusta horários por conta própria.
+
 ### Conferência e fila
 
 ```json
@@ -132,7 +141,9 @@ integrar o campo no seu schema/componente antes de apresentar o selo.
 
 ## Transação e integridade
 
-O store usa locks transacionais por intenção, linha e veículo. Constraints únicas
+O store usa locks transacionais por intenção, linha e veículo. Depois deles,
+bloqueia a linha do veículo, como a entrada comum e a saída da frota, e só então
+a linha do evento. Constraints únicas
 protegem incidente/linha e digitador/chave. A gravação de pessoa/veículo, acesso,
 saída já anotada, proveniência e auditoria ocorre na mesma transação. A entrada
 normal conserva sua transação própria e seu relógio. O núcleo de cadastro é

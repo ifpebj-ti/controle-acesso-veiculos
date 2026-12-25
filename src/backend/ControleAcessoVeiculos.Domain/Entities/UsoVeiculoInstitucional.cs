@@ -88,6 +88,22 @@ public class UsoVeiculoInstitucional
         DataAlteracao = DateTime.UtcNow;
     }
 
+    // AtualizadoPorId identifies who registered the return and is used by reports. The
+    // correction keeps its own actors in the request, so it does not replace that author.
+    public void CorrigirQuilometragem(QuilometragemViagem valores, DateTime corrigidoEmUtc)
+    {
+        ArgumentNullException.ThrowIfNull(valores);
+        if (valores.Retorno.HasValue != QuilometragemEntrada.HasValue)
+        {
+            throw new InvalidOperationException(
+                "A correção não registra nem remove o retorno da viagem.");
+        }
+
+        QuilometragemSaida = valores.Saida;
+        QuilometragemEntrada = valores.Retorno;
+        DataAlteracao = corrigidoEmUtc;
+    }
+
     public void MarcarRetornoPendente(int atualizadoPorId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);

@@ -311,6 +311,24 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task DevelopmentOpenApiPublishesMileageCorrectionContracts()
+    {
+        using var developmentFactory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var client = developmentFactory.CreateClient();
+        using var document = JsonDocument.Parse(await client.GetStringAsync(
+            "/openapi/v1.json", TestContext.Current.CancellationToken));
+        var paths = document.RootElement.GetProperty("paths");
+        Assert.Equal(["200", "201", "400", "401", "403", "404", "409"],
+            ResponseCodes(paths, "/institutional-vehicle-usages/{usageId}/mileage-correction-requests", "post"));
+        Assert.Equal(["200", "400", "401", "403", "404", "409"],
+            ResponseCodes(paths, "/mileage-correction-requests/{id}/decision", "post"));
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("MileageCorrectionRecord", out _));
+        Assert.False(schemas.GetProperty("SubmitMileageCorrectionCommand").GetProperty("properties")
+            .TryGetProperty("actorUserId", out _));
+    }
+
+    [Fact]
     public async Task DevelopmentOpenApiPublishesAccountGovernanceResponses()
     {
         using var developmentFactory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));

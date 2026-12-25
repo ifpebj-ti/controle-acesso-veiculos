@@ -72,21 +72,10 @@ public sealed class InstitutionalVehicleCatalogStore(
 
     public async Task<IReadOnlyList<InstitutionalVehicleRecord>> ListActiveAsync(
         CancellationToken cancellationToken) =>
-        await dbContext.Veiculos
-            .AsNoTracking()
-            .Where(vehicle => vehicle.EhInstitucional && vehicle.Ativo)
-            .OrderBy(vehicle => vehicle.IdentificacaoVeiculo ?? vehicle.Placa)
-            .ThenBy(vehicle => vehicle.Id)
-            .Select(vehicle => new InstitutionalVehicleRecord(
-                vehicle.Id,
-                vehicle.Placa,
-                vehicle.IdentificacaoVeiculo,
-                vehicle.Tipo,
-                vehicle.Marca,
-                vehicle.Modelo,
-                vehicle.Cor,
-                vehicle.Ano,
-                vehicle.DataCriacao))
+        await Project(dbContext.Veiculos
+                .Where(vehicle => vehicle.EhInstitucional && vehicle.Ativo)
+                .OrderBy(vehicle => vehicle.IdentificacaoVeiculo ?? vehicle.Placa)
+                .ThenBy(vehicle => vehicle.Id))
             .ToListAsync(cancellationToken);
 
     public async Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(
@@ -132,7 +121,9 @@ public sealed class InstitutionalVehicleCatalogStore(
 
             if (!changed)
             {
-                return new(InstitutionalVehicleStoreUpdateStatus.Success, Map(entity));
+                return new(
+                    InstitutionalVehicleStoreUpdateStatus.Success,
+                    await ReadAsync(vehicleId, cancellationToken));
             }
 
             dbContext.Auditorias.Add(new Auditoria(
@@ -144,9 +135,10 @@ public sealed class InstitutionalVehicleCatalogStore(
                 dadosNovos: JsonSerializer.Serialize(new { changedFields }),
                 detalhes: "Institutional vehicle updated."));
             await dbContext.SaveChangesAsync(cancellationToken);
+            var updated = await ReadAsync(vehicleId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return new(InstitutionalVehicleStoreUpdateStatus.Success, Map(entity));
+            return new(InstitutionalVehicleStoreUpdateStatus.Success, updated);
         }
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException
@@ -206,6 +198,33 @@ public sealed class InstitutionalVehicleCatalogStore(
 
         return InstitutionalVehicleStoreStateStatus.Success;
     }
+
+    private Task<InstitutionalVehicleRecord> ReadAsync(
+        int vehicleId,
+        CancellationToken cancellationToken) =>
+        Project(dbContext.Veiculos.Where(vehicle => vehicle.Id == vehicleId))
+            .SingleAsync(cancellationToken);
+
+    private IQueryable<InstitutionalVehicleRecord> Project(IQueryable<Veiculo> vehicles) =>
+        vehicles
+            .AsNoTracking()
+            .Select(vehicle => new InstitutionalVehicleRecord(
+                vehicle.Id,
+                vehicle.Placa,
+                vehicle.IdentificacaoVeiculo,
+                vehicle.Tipo,
+                vehicle.Marca,
+                vehicle.Modelo,
+                vehicle.Cor,
+                vehicle.Ano,
+                vehicle.DataCriacao,
+                dbContext.UsosVeiculosInstitucionais
+                    .Where(usage => usage.VeiculoId == vehicle.Id &&
+                        usage.Status == StatusUsoVeiculoInstitucional.Concluido)
+                    .OrderByDescending(usage => usage.DataHoraEntrada)
+                    .ThenByDescending(usage => usage.Id)
+                    .Select(usage => usage.QuilometragemEntrada)
+                    .FirstOrDefault()));
 
     private static InstitutionalVehicleRecord Map(Veiculo vehicle) =>
         new(
