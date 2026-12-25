@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
@@ -214,6 +215,58 @@ public sealed class AuditTrailTests(ApiFactory factory)
             $"entity=Usuario&action=Alteracao&recordId={fictitiousAccount.Id}&actorUserId={administrator.Id}");
         var audit = Assert.Single(page.GetProperty("items").EnumerateArray());
         Assert.Equal(reason, audit.GetProperty("newState").GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task AccentedAccountNameSentAsRawUtf8SurvivesCreationAndAuditTrail()
+    {
+        const string accountName = "Conceição Araújo de Ávila";
+        const string reason = $"Mudança de função de {accountName}";
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        await CreateUserAsync(ProfileNames.Doorman);
+        await CreateUserAsync(ProfileNames.SecurityGuard);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, administrator.Email);
+        var email = $"accented-{Guid.NewGuid():N}@example.test";
+
+        // Browsers send raw UTF-8, while PostAsJsonAsync escapes non-ASCII characters.
+        using var creationBody = RawUtf8Json(
+            $$"""{"name":"{{accountName}}","email":"{{email}}","profileName":"{{ProfileNames.Doorman}}"}""");
+        using var creation = await client.PostAsync("/users", creationBody, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, creation.StatusCode);
+        var accountId = (await ReadStrictUtf8JsonAsync(creation)).GetProperty("id").GetInt32();
+
+        using var changeBody = RawUtf8Json(
+            $$"""{"profileName":"{{ProfileNames.SecurityGuard}}","reason":"{{reason}}"}""");
+        using var change = await client.PutAsync(
+            $"/users/{accountId}/profile", changeBody, TestContext.Current.CancellationToken);
+        change.EnsureSuccessStatusCode();
+
+        using var accounts = await client.GetAsync($"/users?search={email}", TestContext.Current.CancellationToken);
+        var account = Assert.Single((await ReadStrictUtf8JsonAsync(accounts)).GetProperty("items").EnumerateArray());
+        Assert.Equal(accountName, account.GetProperty("name").GetString());
+
+        using var audits = await client.GetAsync(
+            $"/audits?entity=Usuario&recordId={accountId}", TestContext.Current.CancellationToken);
+        var entries = (await ReadStrictUtf8JsonAsync(audits)).GetProperty("items").EnumerateArray().ToArray();
+        var changed = Assert.Single(entries, item => item.GetProperty("action").GetString() == "Alteracao");
+        Assert.Equal(reason, changed.GetProperty("newState").GetProperty("reason").GetString());
+
+        // The trail identifies the account by id; its name appears only in free text.
+        var created = Assert.Single(entries, item => item.GetProperty("action").GetString() == "Inclusao");
+        Assert.False(created.GetProperty("newState").TryGetProperty("name", out _));
+    }
+
+    private static StringContent RawUtf8Json(string json) => new(json, Encoding.UTF8, "application/json");
+
+    private static async Task<JsonElement> ReadStrictUtf8JsonAsync(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
+        var bytes = await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
+        var json = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
     }
 
     private static int[] RecordIds(JsonElement page) =>
