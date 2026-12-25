@@ -4,7 +4,7 @@
   overflow: hidden auto;
   color: var(--ui-nav-text);
   background: var(--ui-nav-surface);
-  scrollbar-color: var(--ui-nav-text-muted) transparent;
+  scrollbar-color: var(--ui-nav-hover) transparent;
   scrollbar-width: thin;
 }
 
