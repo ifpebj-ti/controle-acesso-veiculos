@@ -14,6 +14,12 @@ decide o próprio pedido. O pedido não altera a viagem e não impede o retorno.
 - A proposta mantém `retorno >= saída >= 0`.
 - Cada viagem aceita um pedido pendente.
 
+Porteiro e Vigilante solicitam em viagens abertas e logo após o retorno que
+registraram. Eles não consultam o histórico de viagens. Uma correção posterior de
+viagem concluída é solicitada por Transporte ou Administrador e decidida por outra
+pessoa com um desses perfis. Isso descreve o fluxo de uso: a API não limita o prazo do
+pedido por perfil.
+
 ## Endpoints
 
 Todos exigem sessão e respondem com `Cache-Control: no-store`.
@@ -43,7 +49,7 @@ A listagem aceita `status` (`Pendente`, `Aprovada`, `Rejeitada` ou `Cancelada`),
 
 `original` traz os valores recebidos da API. Em viagem aberta, `returnMileage` é
 nulo nos dois lados. Em viagem concluída, é preenchido nos dois. A justificativa
-tem de 10 a 500 caracteres. Repita a mesma `requestKey` só para a mesma intenção.
+tem de 10 a 500 caracteres, sem caractere nulo; um emoji simples conta como um. Repita a mesma `requestKey` só para a mesma intenção.
 
 A decisão recebe `{ "decision": "Approve", "justification": "..." }` ou `Reject`. O
 cancelamento recebe `{ "justification": "..." }`.

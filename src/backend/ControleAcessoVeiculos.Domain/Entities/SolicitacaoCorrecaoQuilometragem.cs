@@ -62,6 +62,12 @@ public sealed class SolicitacaoCorrecaoQuilometragem
     public DateTime? DecididoEmUtc { get; private set; }
     public string? MotivoDecisao { get; private set; }
 
+    // PostgreSQL counts characters, not UTF-16 units, and does not store NUL in text.
+    public static bool MotivoValido(string? motivo) =>
+        motivo is not null &&
+        !motivo.Contains('\0') &&
+        motivo.Trim().EnumerateRunes().Count() is >= 10 and <= 500;
+
     public void Aprovar(
         int revisorId,
         string motivo,
@@ -135,13 +141,14 @@ public sealed class SolicitacaoCorrecaoQuilometragem
     private static string NormalizeReason(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
-        value = value.Trim();
-        if (value.Length is < 10 or > 500)
+        if (!MotivoValido(value))
         {
-            throw new ArgumentException("O motivo deve possuir entre 10 e 500 caracteres.", nameof(value));
+            throw new ArgumentException(
+                "O motivo deve possuir entre 10 e 500 caracteres, sem caracteres nulos.",
+                nameof(value));
         }
 
-        return value;
+        return value.Trim();
     }
 
     private void RecordDecision(

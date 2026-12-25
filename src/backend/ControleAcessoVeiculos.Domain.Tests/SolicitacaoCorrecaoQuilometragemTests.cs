@@ -89,6 +89,37 @@ public sealed class SolicitacaoCorrecaoQuilometragemTests
         AssertPending(request);
     }
 
+    public static TheoryData<string, bool> ReasonLimits => new()
+    {
+        { string.Concat(Enumerable.Repeat("🚐", 9)), false },
+        { string.Concat(Enumerable.Repeat("🚐", 10)), true },
+        { string.Concat(Enumerable.Repeat("🚐", 500)), true },
+        { string.Concat(Enumerable.Repeat("🚐", 501)), false },
+        { "Motivo com \0 caractere nulo.", false },
+        { "Motivo com nulo no fim.\0", false }
+    };
+
+    [Theory]
+    [MemberData(nameof(ReasonLimits))]
+    public void ReasonsCountCharactersAndRefuseNul(string reason, bool valid)
+    {
+        if (valid)
+        {
+            var request = Create(reason: reason);
+            request.Rejeitar(20, reason, RequestedAt);
+            Assert.Equal(reason, request.Justificativa);
+            Assert.Equal(reason, request.MotivoDecisao);
+            return;
+        }
+
+        Assert.Throws<ArgumentException>(() => Create(reason: reason));
+        var pending = Create();
+        Assert.Throws<ArgumentException>(() => pending.Aprovar(20, reason, RequestedAt, Original));
+        Assert.Throws<ArgumentException>(() => pending.Rejeitar(20, reason, RequestedAt));
+        Assert.Throws<ArgumentException>(() => pending.Cancelar(10, reason, RequestedAt));
+        AssertPending(pending);
+    }
+
     [Fact]
     public void DecisionCannotPrecedeTheRequest()
     {

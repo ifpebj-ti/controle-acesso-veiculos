@@ -216,6 +216,43 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
             command with { RequestKey = Guid.NewGuid() }), "MileageCorrectionAlreadyPending");
     }
 
+    [Fact]
+    public async Task ReasonLimitsMatchTheDatabaseForEmojiAndNul()
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        static string Emoji(int count) => string.Concat(Enumerable.Repeat("🚐", count));
+
+        foreach (var length in new[] { 10, 500 })
+        {
+            var trip = await SeedTripAsync(actorId, 500, null);
+            var command = Command(500, null, 50, null);
+            foreach (var invalid in new[] { Emoji(9), Emoji(501), "Motivo com \0 caractere nulo." })
+                await AssertInvalidReasonAsync(await SubmitAsync(
+                    actorClient, trip.UsageId, command with { Justification = invalid }));
+
+            var request = await ReadAsync(await SubmitAsync(
+                actorClient, trip.UsageId, command with { Justification = Emoji(length) }));
+            Assert.Equal(Emoji(length), request.Justification);
+
+            foreach (var invalid in new[] { Emoji(9), Emoji(501), "Motivo com \0 caractere nulo." })
+            {
+                await AssertInvalidReasonAsync(await reviewerClient.PostAsJsonAsync(
+                    $"/mileage-correction-requests/{request.Id}/decision",
+                    new { decision = "Approve", justification = invalid }, Ct));
+                await AssertInvalidReasonAsync(await actorClient.PostAsJsonAsync(
+                    $"/mileage-correction-requests/{request.Id}/cancellation", new { justification = invalid }, Ct));
+            }
+
+            var decided = await ReadAsync(await reviewerClient.PostAsJsonAsync(
+                $"/mileage-correction-requests/{request.Id}/decision",
+                new { decision = "Approve", justification = Emoji(length) }, Ct));
+            Assert.Equal(Emoji(length), decided.DecisionReason);
+        }
+    }
+
     [Theory]
     [InlineData("same-request", HttpStatusCode.OK)]
     [InlineData("other-key", HttpStatusCode.Conflict)]
@@ -510,6 +547,13 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         Assert.Equal(code, body.RootElement.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("message").GetString()));
+    }
+
+    private static async Task AssertInvalidReasonAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("justification", Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject()).Name);
     }
 
     private static async Task<InstitutionalVehicleRecord> CatalogEntryAsync(HttpClient client, int vehicleId) =>
