@@ -93,6 +93,35 @@ public sealed class MileageCorrectionServiceTests
         Assert.Equal((42, decision, reason, 7, Now.UtcDateTime), store.Decision);
     }
 
+    public static TheoryData<string, bool> ReasonLimits => new()
+    {
+        { string.Concat(Enumerable.Repeat("🚐", 9)), false },
+        { string.Concat(Enumerable.Repeat("🚐", 10)), true },
+        { string.Concat(Enumerable.Repeat("🚐", 500)), true },
+        { string.Concat(Enumerable.Repeat("🚐", 501)), false },
+        { "Motivo com \0 caractere nulo.", false },
+        { "Motivo com nulo no fim.\0", false }
+    };
+
+    [Theory]
+    [MemberData(nameof(ReasonLimits))]
+    public async Task ReasonsCountCharactersAndRefuseNul(string reason, bool valid)
+    {
+        var store = new RecordingStore();
+        var submitted = await Service(store).SubmitAsync(
+            42, ValidCommand() with { Justification = reason }, 7, TestContext.Current.CancellationToken);
+        var decided = await Service(store).DecideAsync(
+            42, StatusSolicitacaoCorrecao.Aprovada, reason, 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(valid, store.Submission is not null);
+        Assert.Equal(valid, store.Decision is not null);
+        if (!valid)
+        {
+            Assert.Equal("justification", Assert.Single(submitted.Errors!).Key);
+            Assert.Equal("justification", Assert.Single(decided.Errors!).Key);
+        }
+    }
+
     private static MileageCorrectionService Service(RecordingStore store) => new(store, new FixedTimeProvider());
 
     private static SubmitMileageCorrectionCommand ValidCommand() => new(

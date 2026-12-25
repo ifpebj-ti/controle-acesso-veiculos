@@ -1,3 +1,4 @@
+using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 
 namespace ControleAcessoVeiculos.Application.InstitutionalVehicleUsages;
@@ -21,9 +22,9 @@ public sealed class MileageCorrectionService(IMileageCorrectionStore store, Time
             errors["requestKey"] = ["Informe uma chave de requisição válida."];
         }
 
-        if (!IsValidReason(command.Justification))
+        if (!SolicitacaoCorrecaoQuilometragem.MotivoValido(command.Justification))
         {
-            errors["justification"] = ["A justificativa deve possuir entre 10 e 500 caracteres."];
+            errors["justification"] = ["A justificativa deve possuir entre 10 e 500 caracteres, sem caracteres nulos."];
         }
 
         ValidateValues(command.Original, "original", errors);
@@ -70,9 +71,9 @@ public sealed class MileageCorrectionService(IMileageCorrectionStore store, Time
             errors["decision"] = ["Informe Approve ou Reject."];
         }
 
-        if (!IsValidReason(reason))
+        if (!SolicitacaoCorrecaoQuilometragem.MotivoValido(reason))
         {
-            errors["justification"] = ["O motivo deve possuir entre 10 e 500 caracteres."];
+            errors["justification"] = ["O motivo deve possuir entre 10 e 500 caracteres, sem caracteres nulos."];
         }
 
         return errors.Count > 0
@@ -80,8 +81,6 @@ public sealed class MileageCorrectionService(IMileageCorrectionStore store, Time
             : store.DecideAsync(requestId, decision, reason.Trim(), actorId,
                 timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
     }
-
-    private static bool IsValidReason(string? reason) => reason?.Trim().Length is >= 10 and <= 500;
 
     private static void ValidateValues(
         MileageCorrectionValues? values,
