@@ -92,7 +92,7 @@ export function AppSidebar({
 
       <div className="sidebar-tools">
         <AppearanceSelector className="appearance-selector--sidebar" />
-        <FullscreenControl fullscreen={fullscreen} presentation="icon" />
+        <FullscreenControl fullscreen={fullscreen} presentation="sidebar" />
       </div>
 
       <div className="sidebar-account">

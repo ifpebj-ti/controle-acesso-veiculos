@@ -13,22 +13,23 @@ interface MovementStep {
 }
 
 function DayList({
-  highlightLast = false,
+  balance = false,
   linkLabel,
   linkTo,
   steps,
   title,
 }: {
-  highlightLast?: boolean;
+  /** The last total follows from the previous three. */
+  balance?: boolean;
   linkLabel?: string;
   linkTo?: string;
   steps: MovementStep[];
   title: string;
 }) {
   return (
-    <section>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
-        <h3 className="font-bold text-text">{title}</h3>
+    <section className="day-group" data-balance={balance || undefined}>
+      <div className="flex min-h-11 flex-wrap items-center gap-x-4">
+        <h3 className="text-lg font-bold text-text">{title}</h3>
         {linkLabel && linkTo && (
           <Link
             className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus"
@@ -39,7 +40,7 @@ function DayList({
           </Link>
         )}
       </div>
-      <dl className="day-list" data-highlight-last={highlightLast || undefined}>
+      <dl className="day-list" data-balance={balance || undefined}>
         {steps.map((step) => (
           <div key={step.label}>
             <dt>{step.label}</dt>
@@ -75,9 +76,9 @@ export function DailySummaryPanel({
         </p>
       )}
 
-      <div className="mt-3 grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
+      <div className="day-groups">
         <DayList
-          highlightLast
+          balance
           linkLabel="Ver histórico"
           linkTo="/acessos/historico"
           steps={[

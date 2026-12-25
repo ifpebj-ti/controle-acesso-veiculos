@@ -216,7 +216,7 @@ describe("AppLayout", () => {
     expect(within(sidebar).getByText("IFPE Campus Belo Jardim")).toBeVisible();
   });
 
-  it("offers the phone shortcuts of the profile, except over the entry form", () => {
+  it("offers the shortcuts of the profile and marks the page that pins its own action", () => {
     const { unmount } = renderLayout("Porteiro");
     const shortcuts = within(
       screen.getByRole("navigation", { name: "Atalhos" }),
@@ -233,12 +233,17 @@ describe("AppLayout", () => {
       "aria-current",
       "page",
     );
+    expect(
+      screen.getByRole("navigation", { name: "Atalhos" }),
+    ).not.toHaveAttribute("data-pinned-action");
     unmount();
 
+    // Phones hide the marked bar. Tablets keep it inside the top bar.
     renderLayout("Porteiro", null, false, "/acessos/novo");
-    expect(
-      screen.queryByRole("navigation", { name: "Atalhos" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Atalhos" })).toHaveAttribute(
+      "data-pinned-action",
+      "true",
+    );
   });
 
   it("keeps long account identifiers compact without breaking the sidebar", () => {

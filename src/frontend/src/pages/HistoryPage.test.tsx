@@ -224,7 +224,7 @@ describe("HistoryPage", () => {
       await screen.findByText("Não foi possível consultar o histórico."),
     ).toBeInTheDocument();
     expect(screen.queryByText("DEM1A23")).not.toBeInTheDocument();
-    expect(screen.queryByText("0 registro(s)")).not.toBeInTheDocument();
+    expect(screen.queryByText("0 registros")).not.toBeInTheDocument();
     expect(
       screen.queryByText("Nenhum registro encontrado"),
     ).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ describe("HistoryPage", () => {
     expect(
       await screen.findByText("Nenhum registro encontrado"),
     ).toBeInTheDocument();
-    expect(screen.getByText("0 registro(s)")).toBeInTheDocument();
+    expect(screen.getByText("0 registros")).toBeInTheDocument();
   });
 
   it("keeps compact cards through tablet widths and reserves the table for wide desktop", async () => {
@@ -299,7 +299,7 @@ describe("HistoryPage", () => {
     );
 
     renderPage();
-    await screen.findByText("3 registro(s)");
+    await screen.findByText("3 registros");
 
     const normalCard = screen
       .getAllByText("NOR1A11")

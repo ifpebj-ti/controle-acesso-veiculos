@@ -13,11 +13,12 @@ export function FullscreenControl({
   fullscreen: FullscreenController;
   className?: string;
   /** "floating" and "icon" show only the symbol. */
-  presentation?: "button" | "floating" | "icon";
+  presentation?: "button" | "floating" | "icon" | "sidebar";
   showError?: boolean;
 }) {
   const hintId = useId();
   const compact = presentation !== "button";
+  const sidebar = presentation === "sidebar";
   const floating = presentation === "floating";
   const actionName = fullscreen.active
     ? "Sair da tela cheia"
@@ -40,7 +41,7 @@ export function FullscreenControl({
         aria-pressed={fullscreen.active}
         aria-busy={fullscreen.pending}
         aria-disabled={fullscreen.pending}
-        className={`${floating ? "shell-icon-button size-12 shrink-0 shadow-lg shadow-shadow" : compact ? "sidebar-icon-button" : "w-full"} ${fullscreen.pending ? "opacity-60" : ""}`}
+        className={`${floating ? "shell-icon-button size-12 shrink-0 shadow-lg shadow-shadow" : sidebar ? "sidebar-fullscreen" : compact ? "sidebar-icon-button" : "w-full"} ${fullscreen.pending ? "opacity-60" : ""}`}
         onClick={() => void fullscreen.toggle()}
         variant="secondary"
       >
@@ -49,7 +50,13 @@ export function FullscreenControl({
           name={fullscreen.active ? "minimize" : "maximize"}
           size={compact ? 22 : 20}
         />
-        {!compact && actionName}
+        {sidebar ? (
+          <span aria-hidden="true" className="sidebar-label">
+            {fullscreen.active ? "Sair da tela cheia" : "Tela cheia"}
+          </span>
+        ) : (
+          !compact && actionName
+        )}
       </Button>
       <p
         id={hintId}

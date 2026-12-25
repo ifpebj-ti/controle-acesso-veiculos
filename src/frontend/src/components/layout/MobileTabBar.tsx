@@ -4,18 +4,24 @@ import { useAuthenticatedSession } from "../../features/authentication";
 import { getMobileShortcuts } from "../../routes/routeMetadata";
 import { Icon } from "../ui/Icon";
 
-/** The entry form pins its own action to the bottom of the phone. */
+/**
+ * Below the thumbs on a phone, inside the top bar on a tablet. The entry form
+ * pins its own action to the bottom of the phone, so the bar gives way there.
+ */
 const routesWithPinnedAction = ["/acessos/novo"];
 
 export function MobileTabBar() {
   const { user } = useAuthenticatedSession();
   const { pathname } = useLocation();
 
-  if (routesWithPinnedAction.includes(pathname.replace(/\/+$/, "")))
-    return null;
+  const pinned = routesWithPinnedAction.includes(pathname.replace(/\/+$/, ""));
 
   return (
-    <nav aria-label="Atalhos" className="mobile-tab-bar">
+    <nav
+      aria-label="Atalhos"
+      className="mobile-tab-bar"
+      data-pinned-action={pinned || undefined}
+    >
       {getMobileShortcuts(user.profileName).map((item) => (
         <NavLink
           className={({ isActive }) =>

@@ -18,23 +18,23 @@ export function EntryAdditionalDetails({
   register,
 }: EntryAdditionalDetailsProps) {
   return (
-    <section className="border-t border-line pt-3 md:col-span-2 lg:col-span-3">
+    <section className="entry-extra" data-open={open || undefined}>
       <button
         aria-controls="additional-entry-details"
         aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left font-semibold! text-text outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="entry-extra__toggle"
         onClick={() => onOpenChange(!open)}
         type="button"
       >
         Detalhes adicionais
-        <span className="font-normal text-ink-soft">(opcional)</span>
+        <span className="font-normal text-text-muted">(opcional)</span>
         <Icon
           className={`ml-auto transition-transform ${open ? "rotate-180" : ""}`}
           name="chevron-down"
           size={20}
         />
       </button>
-      <div className="reveal mt-3" hidden={!open} id="additional-entry-details">
+      <div className="reveal pb-4" hidden={!open} id="additional-entry-details">
         <label className="text-sm font-semibold text-ink" htmlFor="observation">
           Observação
         </label>

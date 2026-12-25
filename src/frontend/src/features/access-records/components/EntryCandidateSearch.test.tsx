@@ -83,7 +83,7 @@ describe("EntryCandidateSearch", () => {
     );
     await user.click(options[1]);
     expect(
-      screen.getByText(`${other.plate} · ${other.driverName}`),
+      screen.getByText(other.driverName, { selector: "p" }),
     ).toBeInTheDocument();
   });
 
@@ -108,13 +108,13 @@ describe("EntryCandidateSearch", () => {
     expect(option).toHaveTextContent("Retorno registrado por você hoje");
     fireEvent.click(option);
     expect(
-      screen.getByText(`${daily.plate} · ${daily.driverName}`),
+      screen.getByText(daily.driverName, { selector: "p" }),
     ).toBeInTheDocument();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(700);
     });
     expect(
-      screen.queryByText(`${daily.plate} · ${daily.driverName}`),
+      screen.queryByText(daily.driverName, { selector: "p" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(/As sugestões diárias expiraram/),
@@ -193,11 +193,11 @@ describe("EntryCandidateSearch", () => {
     expect(option).toBeVisible();
     expect(search).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.getByText(`${candidate.plate} · ${candidate.driverName}`),
+      screen.getByText(candidate.driverName, { selector: "p" }),
     ).toBeVisible();
     await user.click(option);
     expect(
-      screen.getByText(`${alternate.plate} · ${alternate.driverName}`),
+      screen.getByText(alternate.driverName, { selector: "p" }),
     ).toBeVisible();
     expect(searchEntrySuggestions).toHaveBeenCalledTimes(2);
   });
@@ -282,7 +282,7 @@ describe("EntryCandidateSearch", () => {
     expect(selectionAnnouncement).toHaveAttribute("aria-live", "assertive");
     await user.click(screen.getByRole("button", { name: "Limpar seleção" }));
     expect(
-      screen.queryByText(`${candidate.plate} · ${candidate.driverName}`),
+      screen.queryByText(candidate.driverName, { selector: "p" }),
     ).not.toBeInTheDocument();
   });
 
@@ -312,7 +312,7 @@ describe("EntryCandidateSearch", () => {
     await user.keyboard("{Enter}");
     expect(onSubmit).not.toHaveBeenCalled();
     expect(
-      screen.getByText(`${candidate.plate} · ${candidate.driverName}`),
+      screen.getByText(candidate.driverName, { selector: "p" }),
     ).toBeVisible();
   });
 
@@ -332,7 +332,7 @@ describe("EntryCandidateSearch", () => {
     ).not.toBeInTheDocument();
     await user.keyboard("{Enter}");
     expect(
-      screen.getByText(`${candidate.plate} · ${candidate.driverName}`),
+      screen.getByText(candidate.driverName, { selector: "p" }),
     ).toBeVisible();
   });
 

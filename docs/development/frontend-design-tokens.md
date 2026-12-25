@@ -53,8 +53,11 @@ têm licença SIL OFL e são servidas pela própria aplicação, sem chamada ext
 
 O logotipo está em `SystemMark`. O traço da letra A é uma cancela subindo. O nome
 DAT identifica a interface; o significado institucional da sigla segue pendente na
-Issue #453. A curva de estrada do login se repete no cabeçalho das páginas
-(`PageHeader`). O movimento da cancela no login e as transições entre páginas não
+Issue #453. `text` identifica o dado e `text-muted` o rótulo
+ou a explicação; os dois tons são distantes para que o dado apareça primeiro. Os
+tamanhos `text-xs` e `text-sm` valem 13 e 15 px. A curva de estrada do login se repete no cabeçalho das páginas
+(`PageHeader`). O movimento da cancela no login, a passagem do veículo
+após registrar entrada ou saída (`GateScene`) e as transições entre páginas não
 acontecem quando o dispositivo pede menos movimento.
 
 ## Matriz de contraste
@@ -69,10 +72,10 @@ e [contraste não textual](https://www.w3.org/WAI/WCAG22/Understanding/non-text-
 
 | Combinação prevista                    |   Razão |
 | -------------------------------------- | ------: |
-| `text` / `background`                  |  9,35:1 |
-| `text` / `surface`                     | 10,11:1 |
-| `text-muted` / `background`            |  6,67:1 |
-| `text-muted` / `surface`               |  7,21:1 |
+| `text` / `background`                  | 13,36:1 |
+| `text` / `surface`                     | 14,44:1 |
+| `text-muted` / `background`            |  6,14:1 |
+| `text-muted` / `surface`               |  6,63:1 |
 | `primary-text` / `primary`             |  6,38:1 |
 | `primary-text` / `primary-hover`       |  8,55:1 |
 | `border` / `background`                |  3,97:1 |

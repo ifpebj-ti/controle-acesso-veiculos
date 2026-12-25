@@ -146,6 +146,8 @@ function StandardAppLayout({
         </div>
       </header>
 
+      <MobileTabBar />
+
       {menuOpen && (
         <div className="fixed inset-0 z-40 xl:hidden">
           <button
@@ -207,7 +209,6 @@ function StandardAppLayout({
           <Outlet />
         </div>
       </main>
-      <MobileTabBar />
     </div>
   );
 }

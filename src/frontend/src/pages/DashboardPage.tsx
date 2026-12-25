@@ -19,7 +19,6 @@ import {
 } from "../features/operational-summary";
 
 import { CampusYard } from "../features/access-records/components/CampusYard";
-import { formatSummaryDate } from "../features/operational-summary/summaryDate";
 
 function greetingForHour(hour: number) {
   if (hour < 12) return "Bom dia";
@@ -57,6 +56,12 @@ function institutionalDateTime(date: Date, timeZoneId?: string) {
       second: "2-digit",
     }).format(date),
     hour,
+    longDate: new Intl.DateTimeFormat("pt-BR", {
+      ...timeZone,
+      day: "numeric",
+      month: "long",
+      weekday: "long",
+    }).format(date),
     localDate: `${dateParts.year}-${dateParts.month}-${dateParts.day}`,
   };
 }
@@ -121,10 +126,12 @@ export function DashboardPage() {
             : `${greetingForHour(currentInstitutionalTime.hour)}, ${profileLabels[user.profileName]}.`
         }
       >
-        <div className="mt-1 flex flex-wrap gap-x-3 text-lg tabular-nums text-text-muted">
-          <p>{formatSummaryDate(currentInstitutionalTime.localDate)}</p>
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 text-lg text-text-muted">
+          <p className="first-letter:uppercase">
+            {currentInstitutionalTime.longDate}
+          </p>
           <time
-            className="font-semibold text-text"
+            className="font-display text-3xl font-bold tabular-nums text-primary"
             dateTime={now.toISOString()}
           >
             {currentInstitutionalTime.clock}
@@ -134,13 +141,7 @@ export function DashboardPage() {
 
       <FirstAccessGuide key={user.profileName} profile={user.profileName} />
 
-      <div
-        className={
-          isGatehouse
-            ? "mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]"
-            : "mt-6"
-        }
-      >
+      <div className={isGatehouse ? "mt-6 grid gap-6" : "mt-6"}>
         {isGatehouse && (
           <section aria-labelledby="campus-yard-title" className="min-w-0">
             <h2 className="mb-3 text-2xl font-bold" id="campus-yard-title">
@@ -153,15 +154,11 @@ export function DashboardPage() {
           aria-labelledby="daily-summary-title"
           className={
             isGatehouse
-              ? "min-w-0 rounded-xl border border-line bg-surface p-5"
+              ? "min-w-0 rounded-xl border border-line bg-surface px-5 pb-3 pt-5 sm:px-6"
               : ""
           }
         >
-          <div
-            className={`flex flex-col justify-between gap-3 sm:flex-row sm:items-center ${
-              isGatehouse ? "xl:flex-col xl:items-stretch" : ""
-            }`}
-          >
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <h2
               className="text-xl font-bold text-text sm:text-2xl"
               id="daily-summary-title"
@@ -216,64 +213,63 @@ export function DashboardPage() {
                 summary={operationalSummary.summary}
               />
             ))}
+          {isGatehouse && (
+            <details className="day-help group">
+              <summary className="flex min-h-12 w-fit cursor-pointer list-none items-center gap-2 rounded-lg px-1 font-semibold text-primary focus:outline-3 focus:outline-offset-[-3px] focus:outline-focus [&::-webkit-details-marker]:hidden">
+                <span>Como ler o resumo</span>
+                <Icon
+                  className="shrink-0 transition-transform group-open:rotate-180"
+                  name="chevron-down"
+                  size={18}
+                />
+              </summary>
+              <div className="pb-2 pt-3">
+                <dl className="grid gap-4 md:grid-cols-2">
+                  <div className="text-text-muted">
+                    <dt className="font-bold text-ink">Já estavam no campus</dt>
+                    <dd className="mt-1">
+                      Veículos que entraram antes da data e ainda estavam no
+                      campus quando o dia começou.
+                    </dd>
+                  </div>
+                  <div className="text-text-muted">
+                    <dt className="font-bold text-ink">
+                      {isCurrentDate
+                        ? "No campus agora"
+                        : "Ainda estavam no campus"}
+                    </dt>
+                    <dd className="mt-1">
+                      {isCurrentDate
+                        ? "Acessos que continuam sem saída registrada agora."
+                        : "Acessos que continuavam sem saída registrada ao encerrar aquele dia."}
+                    </dd>
+                  </div>
+                  <div className="text-text-muted">
+                    <dt className="font-bold text-ink">Já estavam em uso</dt>
+                    <dd className="mt-1">
+                      Veículos institucionais que saíram antes da data e ainda
+                      não tinham retornado quando o dia começou.
+                    </dd>
+                  </div>
+                  <div className="text-text-muted">
+                    <dt className="font-bold text-ink">
+                      {isCurrentDate ? "Em uso agora" : "Ainda estavam em uso"}
+                    </dt>
+                    <dd className="mt-1">
+                      {isCurrentDate
+                        ? "Veículos institucionais que continuam sem retorno registrado agora."
+                        : "Veículos institucionais que continuavam sem retorno registrado ao encerrar aquele dia."}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-4 text-text-muted">
+                  Esses indicadores não classificam atraso ou irregularidade.
+                </p>
+              </div>
+            </details>
+          )}
         </section>
       </div>
-
-      {isGatehouse && (
-        <details className="group mt-5 overflow-hidden rounded-xl border border-line bg-surface text-sm leading-6">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 font-bold text-text hover:bg-surface-subtle focus:outline-3 focus:outline-offset-[-3px] focus:outline-focus [&::-webkit-details-marker]:hidden">
-            <span>Como ler o resumo</span>
-            <Icon
-              className="ml-auto shrink-0 transition-transform group-open:rotate-180"
-              name="chevron-down"
-              size={18}
-            />
-          </summary>
-          <div className="border-t border-line p-5">
-            <dl className="grid gap-4 md:grid-cols-2">
-              <div className="text-text-muted">
-                <dt className="font-bold text-ink">Já estavam no campus</dt>
-                <dd className="mt-1">
-                  Veículos que entraram antes da data e ainda estavam no campus
-                  quando o dia começou.
-                </dd>
-              </div>
-              <div className="text-text-muted">
-                <dt className="font-bold text-ink">
-                  {isCurrentDate
-                    ? "No campus agora"
-                    : "Ainda estavam no campus"}
-                </dt>
-                <dd className="mt-1">
-                  {isCurrentDate
-                    ? "Acessos que continuam sem saída registrada agora."
-                    : "Acessos que continuavam sem saída registrada ao encerrar aquele dia."}
-                </dd>
-              </div>
-              <div className="text-text-muted">
-                <dt className="font-bold text-ink">Já estavam em uso</dt>
-                <dd className="mt-1">
-                  Veículos institucionais que saíram antes da data e ainda não
-                  tinham retornado quando o dia começou.
-                </dd>
-              </div>
-              <div className="text-text-muted">
-                <dt className="font-bold text-ink">
-                  {isCurrentDate ? "Em uso agora" : "Ainda estavam em uso"}
-                </dt>
-                <dd className="mt-1">
-                  {isCurrentDate
-                    ? "Veículos institucionais que continuam sem retorno registrado agora."
-                    : "Veículos institucionais que continuavam sem retorno registrado ao encerrar aquele dia."}
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-text-muted">
-              Esses indicadores não classificam atraso ou irregularidade.
-            </p>
-          </div>
-        </details>
-      )}
     </div>
   );
 }

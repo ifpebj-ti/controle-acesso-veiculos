@@ -59,17 +59,16 @@ export function AccessHistoryFilters({
   return (
     <form className="filter-panel" onSubmit={submit}>
       <div className="px-4 py-4 sm:px-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <div>
-              <h2 className="text-xl font-bold text-text">
-                Encontre um registro
-              </h2>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="text-xl font-bold text-text">Encontre um registro</h2>
           <div className="flex flex-wrap gap-2">
             {expanded && (
-              <Button onClick={onClear} type="button" variant="secondary">
+              <Button
+                className="border-transparent! bg-transparent! underline underline-offset-4"
+                onClick={onClear}
+                type="button"
+                variant="secondary"
+              >
                 Limpar filtros
               </Button>
             )}
@@ -88,7 +87,7 @@ export function AccessHistoryFilters({
         {!expanded && (
           <ul
             aria-label="Filtros aplicados"
-            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft [overflow-wrap:anywhere]"
+            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-text [overflow-wrap:anywhere]"
           >
             {appliedFilters.from && appliedFilters.to && (
               <li>
@@ -116,8 +115,8 @@ export function AccessHistoryFilters({
           </ul>
         )}
 
-        <fieldset className="mt-5" hidden={!expanded} id={periodId}>
-          <legend className="text-xs font-bold text-ink-soft">Período</legend>
+        <fieldset className="mt-3" hidden={!expanded} id={periodId}>
+          <legend className="field-label">Período</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {[
               ["7", "7 dias"],
@@ -142,16 +141,13 @@ export function AccessHistoryFilters({
       </div>
 
       <div
-        className="border-t border-line p-4 sm:p-5"
+        className="px-4 pb-4 sm:px-5 sm:pb-5"
         hidden={!expanded}
         id={filterId}
       >
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]">
           <div>
-            <label
-              className="text-sm font-semibold text-ink"
-              htmlFor="history-plate"
-            >
+            <label className="field-label" htmlFor="history-plate">
               Placa
             </label>
             <TextField
@@ -164,10 +160,7 @@ export function AccessHistoryFilters({
             />
           </div>
           <div>
-            <label
-              className="text-sm font-semibold text-ink"
-              htmlFor="history-driver"
-            >
+            <label className="field-label" htmlFor="history-driver">
               Condutor
             </label>
             <TextField
@@ -180,10 +173,7 @@ export function AccessHistoryFilters({
             />
           </div>
           <div>
-            <label
-              className="text-sm font-semibold text-ink"
-              htmlFor="history-status"
-            >
+            <label className="field-label" htmlFor="history-status">
               Situação
             </label>
             <SelectField
@@ -199,10 +189,7 @@ export function AccessHistoryFilters({
             />
           </div>
           <div>
-            <label
-              className="text-sm font-semibold text-ink"
-              htmlFor="history-category"
-            >
+            <label className="field-label" htmlFor="history-category">
               Categoria
             </label>
             <SelectField
@@ -216,56 +203,52 @@ export function AccessHistoryFilters({
               value={draft.categoryName}
             />
           </div>
-        </div>
-
-        <div className="mt-4 grid min-w-0 grid-cols-1 items-end gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <div className="min-w-0">
-            <label
-              className="text-sm font-semibold text-ink"
-              htmlFor="history-from"
-            >
-              Data inicial
-            </label>
-            <TextField
-              className="mt-2 block max-w-full text-sm"
-              id="history-from"
-              max={draft.toDate}
-              onChange={(event) =>
-                update({ fromDate: event.target.value, period: "custom" })
-              }
-              required
-              type="date"
-              value={draft.fromDate}
-            />
-          </div>
-          <div className="min-w-0">
-            <label
-              className="text-sm font-semibold text-ink"
-              htmlFor="history-to"
-            >
-              Data final
-            </label>
-            <TextField
-              className="mt-2 block max-w-full text-sm"
-              id="history-to"
-              min={draft.fromDate}
-              onChange={(event) =>
-                update({ toDate: event.target.value, period: "custom" })
-              }
-              required
-              type="date"
-              value={draft.toDate}
-            />
-          </div>
           <Button
             aria-disabled={requestStatus === "loading"}
-            className="w-full lg:w-auto"
+            className="w-full md:col-span-2 xl:col-span-1"
             type="submit"
           >
             <Icon aria-hidden="true" name="search" size={17} />
             {requestStatus === "loading" ? "Consultando…" : "Aplicar filtros"}
           </Button>
         </div>
+
+        {draft.period === "custom" && (
+          <div className="reveal mt-4 grid min-w-0 gap-4 md:grid-cols-2 xl:max-w-2xl">
+            <div className="min-w-0">
+              <label className="field-label" htmlFor="history-from">
+                Data inicial
+              </label>
+              <TextField
+                className="mt-2 block max-w-full text-sm"
+                id="history-from"
+                max={draft.toDate}
+                onChange={(event) =>
+                  update({ fromDate: event.target.value, period: "custom" })
+                }
+                required
+                type="date"
+                value={draft.fromDate}
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="field-label" htmlFor="history-to">
+                Data final
+              </label>
+              <TextField
+                className="mt-2 block max-w-full text-sm"
+                id="history-to"
+                min={draft.fromDate}
+                onChange={(event) =>
+                  update({ toDate: event.target.value, period: "custom" })
+                }
+                required
+                type="date"
+                value={draft.toDate}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </form>
   );

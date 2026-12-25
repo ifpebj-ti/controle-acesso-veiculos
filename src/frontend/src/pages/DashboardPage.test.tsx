@@ -163,9 +163,9 @@ describe("DashboardPage", () => {
     expect(vehicle).toHaveAttribute("href", "/acessos/abertos");
     expect(
       screen.getAllByRole("link", { name: /^Ir para a saída/ }),
-    ).toHaveLength(9);
+    ).toHaveLength(8);
     expect(
-      screen.getByRole("link", { name: "Ver mais 2 veículos" }),
+      screen.getByRole("link", { name: "Ver mais 3 veículos" }),
     ).toHaveAttribute("href", "/acessos/abertos");
   });
 
@@ -363,9 +363,7 @@ describe("DashboardPage", () => {
 
     fireEvent.click(screen.getByText("Como ler o resumo"));
 
-    expect(
-      screen.getByText("10/06/2030", { selector: "header p" }),
-    ).toBeVisible();
+    expect(screen.getByText("segunda-feira, 10 de junho")).toBeVisible();
     expect(screen.getByText("22:30:00")).toBeVisible();
     expect(
       screen.getByText("Acessos que continuam sem saída registrada agora."),

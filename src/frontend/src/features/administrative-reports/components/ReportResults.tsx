@@ -1,3 +1,4 @@
+import { formatSummaryDate } from "../../operational-summary/summaryDate";
 import type {
   AdministrativeReportKind,
   AdministrativeReportResultPage,
@@ -28,7 +29,8 @@ export function ReportResults({
           description={`${page.totalCount} registro(s) no período selecionado.`}
           meta={
             <p>
-              Período: <strong>{page.from}</strong> a <strong>{page.to}</strong>
+              Período: <strong>{formatSummaryDate(page.from)}</strong> a{" "}
+              <strong>{formatSummaryDate(page.to)}</strong>
               <span aria-hidden="true"> · </span>
               <span className="whitespace-nowrap">Fuso: {page.timeZoneId}</span>
             </p>

@@ -4,6 +4,7 @@
 @import "./styles/shell.css";
 @import "./styles/yard.css";
 @import "./styles/page-header.css";
+@import "./styles/entry.css";
 
 @theme inline {
   /* Semantic utilities for the incremental component migration. */
@@ -52,6 +53,9 @@
   --color-brand-dark: var(--ui-primary);
   --color-brand-soft: var(--ui-surface-subtle);
   --color-cream: var(--ui-background);
+  /* Barlow reads small, and the tablet stays at arm's length. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
   --font-sans:
     Barlow, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: "Barlow Semi Condensed", Barlow, "Segoe UI", sans-serif;
@@ -69,6 +73,13 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Below 16 px, phones zoom the page when a field receives focus. */
+input,
+select,
+textarea {
+  font-size: 1rem;
 }
 
 html {
@@ -96,13 +107,6 @@ body {
   border-radius: 0.25rem;
   outline: 2px solid var(--ui-focus);
   outline-offset: 4px;
-}
-
-button,
-a,
-input,
-select {
-  font: inherit;
 }
 
 button,
@@ -299,7 +303,7 @@ button:disabled {
 }
 
 .section-header__description {
-  color: color-mix(in srgb, var(--ui-text-muted) 82%, transparent);
+  color: var(--ui-text-muted);
 }
 
 .account-card {

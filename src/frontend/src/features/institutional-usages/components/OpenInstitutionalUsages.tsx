@@ -219,7 +219,9 @@ export function OpenInstitutionalUsages({
                           size={16}
                         />
                         <dt className="sr-only">Motorista</dt>
-                        <dd className="break-words">{usage.driverName}</dd>
+                        <dd className="break-words text-base font-bold text-text">
+                          {usage.driverName}
+                        </dd>
                       </div>
                       <div className="flex items-start gap-2">
                         <Icon
@@ -228,7 +230,7 @@ export function OpenInstitutionalUsages({
                           size={16}
                         />
                         <dt className="sr-only">Saída</dt>
-                        <dd>
+                        <dd className="font-semibold tabular-nums text-text">
                           {dateTimeFormatter.format(
                             new Date(usage.departureAtUtc),
                           )}

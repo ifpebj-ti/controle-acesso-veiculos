@@ -616,6 +616,7 @@ describe("OpenAccessPage", () => {
     await waitFor(() => expect(listOpenAccessRecords).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(normalFeedback).toHaveFocus());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("gate-scene")).toBeInTheDocument();
   });
 
   it("keeps the dialog open for a conflict and does not retry the mutation", async () => {

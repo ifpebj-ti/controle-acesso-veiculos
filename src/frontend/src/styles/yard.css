@@ -37,6 +37,7 @@
 
 .yard-vehicle {
   display: grid;
+  height: 100%;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -71,43 +72,120 @@
 }
 
 .yard-vehicle__time {
+  justify-self: end;
   color: var(--ui-text-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+/* The day as one account: who was in, plus entries, minus exits. */
+.day-groups {
+  display: grid;
+  gap: 0.75rem 2rem;
+  margin-top: 0.5rem;
+}
+
+.day-group {
+  min-width: 0;
+}
+
 .day-list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  padding-block: 0.25rem 0.75rem;
 }
 
 .day-list > div {
+  position: relative;
   display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.day-list > div + div {
-  border-top: 1px solid var(--ui-line);
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.25rem;
 }
 
 .day-list dt {
   color: var(--ui-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.25;
 }
 
 .day-list dd {
+  color: var(--ui-text);
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-.day-list[data-highlight-last] > div:last-child :is(dt, dd) {
-  color: var(--ui-text);
+.day-list[data-balance] dd {
+  font-size: 2.75rem;
+}
+
+.day-list[data-balance] > div:last-child :is(dt, dd) {
+  color: var(--ui-primary);
   font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .day-groups {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .day-group[data-balance] {
+    grid-column: 1 / -1;
+  }
+
+  .day-list {
+    grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  }
+
+  .day-list[data-balance] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+
+  .day-list[data-balance] > div + div::before {
+    position: absolute;
+    top: 0.25rem;
+    left: -1.75rem;
+    color: var(--ui-text-muted);
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 1.2;
+    content: "+" / "";
+  }
+
+  .day-list[data-balance] > div:nth-child(3)::before {
+    content: "−" / "";
+  }
+
+  .day-list[data-balance] > div:nth-child(4)::before {
+    content: "=" / "";
+  }
+}
+
+@media (min-width: 1280px) {
+  .day-groups {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.6fr);
+  }
+
+  .day-group[data-balance] {
+    grid-column: auto;
+  }
+
+  .day-group + .day-group {
+    padding-left: 2rem;
+    border-left: 1px solid var(--ui-line);
+  }
+}
+
+.day-help {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 0.25rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {

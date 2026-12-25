@@ -25,6 +25,7 @@ export type IconName =
   | "mail"
   | "maximize"
   | "menu"
+  | "minibus"
   | "minimize"
   | "moon"
   | "motorcycle"
@@ -99,6 +100,13 @@ const paths: Record<IconName, ReactNode> = {
     <path d="M10.3 4.4a2 2 0 0 1 3.4 0l7.8 13.3a2 2 0 0 1-1.7 3H4.2a2 2 0 0 1-1.7-3L10.3 4.4ZM12 9v4m0 3.5h.01" />
   ),
   maximize: <path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" />,
+  minibus: (
+    <g fill="currentColor" fillRule="evenodd" stroke="none">
+      <path d="M3.500 15.500V8c0-1.400 1.100-2.500 2.500-2.500h10.300c1 0 1.900.6 2.300 1.500l1.700 4.200c.1.300.2.600.2.900v3.400c0 .6-.4 1-1 1h-.6a2.500 2.500 0 0 0-4.900 0H9.900a2.500 2.500 0 0 0-4.900 0h-.5c-.6 0-1-.4-1-1ZM5.500 7.700v3.100h3.600V7.700H5.500ZM10.500 7.700v3.100h3.600V7.700h-3.600ZM15.500 7.700v3.100h2.800l-1.200-3.100h-1.600Z" />
+      <circle cx="7.450" cy="17" r="1.800" />
+      <circle cx="16.450" cy="17" r="1.800" />
+    </g>
+  ),
   minimize: <path d="M3 8h5V3M16 3v5h5M21 16h-5v5M8 21v-5H3" />,
   ambulance: (
     <g fill="currentColor" fillRule="evenodd" stroke="none">

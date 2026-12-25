@@ -120,7 +120,13 @@
   }
 
   .page-header[data-photo] > .page-header__main {
-    min-height: 10rem;
+    min-height: 7.5rem;
+  }
+
+  .page-header[data-photo]:has(> .page-header__action) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-bottom: 1.5rem;
   }
 }
 

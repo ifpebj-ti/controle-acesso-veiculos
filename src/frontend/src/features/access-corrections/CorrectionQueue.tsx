@@ -77,19 +77,37 @@ export function CorrectionQueue({
   return (
     <>
       <section
-        className="my-5 rounded-xl border border-line bg-surface p-4 sm:p-6"
+        className="my-5 rounded-xl border border-line bg-surface px-4 py-3 sm:px-5"
         aria-labelledby="correction-queue-title"
       >
-        <h2 id="correction-queue-title" className="text-xl font-bold text-text">
-          Pedidos de correção
-        </h2>
-        <p className="my-3 text-sm text-text-muted">
-          Consulte seus pedidos. Transporte e Administrador também conferem a
-          fila autorizada, sem autoaprovação.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2
+              id="correction-queue-title"
+              className="text-lg font-bold text-text"
+            >
+              Pedidos de correção
+            </h2>
+            <p className="text-sm text-text-muted">
+              Transporte e Administrador conferem os pedidos. Ninguém aprova o
+              próprio pedido.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            aria-expanded={open}
+            aria-controls="correction-queue-results"
+            onClick={() => {
+              setOpen(!open);
+              if (!open) setStatus("loading");
+            }}
+          >
+            {open ? "Recolher pedidos" : "Consultar pedidos"}
+          </Button>
+        </div>
         {unfinished.length > 0 && (
           <div
-            className="mb-4 space-y-2"
+            className="mt-3 space-y-2"
             aria-label="Rascunhos e envios em conferência nesta sessão"
           >
             {unfinished.map((intent) => (
@@ -115,17 +133,6 @@ export function CorrectionQueue({
             ))}
           </div>
         )}
-        <Button
-          variant="secondary"
-          aria-expanded={open}
-          aria-controls="correction-queue-results"
-          onClick={() => {
-            setOpen(!open);
-            if (!open) setStatus("loading");
-          }}
-        >
-          {open ? "Recolher pedidos" : "Consultar pedidos"}
-        </Button>
         {open && (
           <div
             id="correction-queue-results"

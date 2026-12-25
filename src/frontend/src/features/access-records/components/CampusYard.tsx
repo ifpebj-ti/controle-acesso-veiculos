@@ -8,7 +8,7 @@ import { useOpenAccessRecords } from "../hooks/useOpenAccessRecords";
 import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 
-const visibleVehicles = 9;
+const visibleVehicles = 8;
 
 /** Vehicles inside the campus. Each one leads to its own exit. */
 export function CampusYard({ now }: { now: Date }) {

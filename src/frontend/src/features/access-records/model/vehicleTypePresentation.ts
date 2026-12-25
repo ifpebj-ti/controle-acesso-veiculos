@@ -18,7 +18,10 @@ export function getVehiclePresentation(
   if (normalized.includes("moto")) {
     return { icon: "motorcycle", kind: "motorcycle", label };
   }
-  if (normalized.includes("micro-onibus") || normalized.includes("onibus")) {
+  if (/micro-?\s?onibus/.test(normalized)) {
+    return { icon: "minibus", kind: "bus", label };
+  }
+  if (normalized.includes("onibus")) {
     return { icon: "bus", kind: "bus", label };
   }
   if (normalized.includes("caminhonete")) {

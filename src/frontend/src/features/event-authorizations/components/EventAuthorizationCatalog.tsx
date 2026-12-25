@@ -97,7 +97,7 @@ export function EventAuthorizationCatalog({
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h3 className="break-words text-base font-bold text-ink">
+                        <h3 className="break-words text-lg font-bold text-text">
                           {event.name}
                         </h3>
                         <StatusBadge
@@ -105,8 +105,8 @@ export function EventAuthorizationCatalog({
                           tone={statusInfo.tone}
                         />
                       </div>
-                      <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-ink-soft">
-                        <Icon name="calendar" size={14} />
+                      <p className="mt-3 flex items-start gap-2 text-sm font-semibold tabular-nums text-text [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                        <Icon name="calendar" size={16} />
                         <span>
                           {dateTimeFormatter.format(
                             new Date(event.startsAtUtc),
@@ -115,22 +115,22 @@ export function EventAuthorizationCatalog({
                           {dateTimeFormatter.format(new Date(event.endsAtUtc))}
                         </span>
                       </p>
-                      <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-ink-soft">
-                        <Icon name="dashboard" size={14} />
+                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                        <Icon name="dashboard" size={16} />
                         <span className="break-words">{event.area}</span>
                       </p>
-                      <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-ink-soft">
-                        <Icon name="user" size={14} />
+                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                        <Icon name="user" size={16} />
                         <span className="break-words">{event.responsible}</span>
                       </p>
-                      <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-ink-soft">
-                        <Icon name="mail" size={14} />
+                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                        <Icon name="mail" size={16} />
                         <span className="break-all">
                           {event.responsibleContact ?? "Contato não informado"}
                         </span>
                       </p>
-                      <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-ink-soft">
-                        <Icon name="car" size={14} />
+                      <p className="mt-1.5 flex items-start gap-2 text-sm text-text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                        <Icon name="car" size={16} />
                         <span>
                           Estacionamento:{" "}
                           {eventParkingLocationLabel(event.parkingLocation)}
@@ -141,17 +141,23 @@ export function EventAuthorizationCatalog({
                   <dl className="event-authorization-card__metrics mt-4 grid grid-cols-3 gap-2 text-center">
                     <div className="rounded-xl bg-success-surface p-2.5">
                       <dt className="text-xs text-ink-soft">Previstos</dt>
-                      <dd className="mt-1 text-lg font-bold">{expected}</dd>
+                      <dd className="mt-1 font-display text-2xl font-bold">
+                        {expected}
+                      </dd>
                     </div>
                     <div className="rounded-xl bg-primary/5 p-2.5">
                       <dt className="text-xs text-ink-soft">
                         Entradas registradas
                       </dt>
-                      <dd className="mt-1 text-lg font-bold">{consumed}</dd>
+                      <dd className="mt-1 font-display text-2xl font-bold">
+                        {consumed}
+                      </dd>
                     </div>
                     <div className="rounded-xl bg-warning-surface p-2.5">
                       <dt className="text-xs text-ink-soft">Restantes</dt>
-                      <dd className="mt-1 text-lg font-bold">{remaining}</dd>
+                      <dd className="mt-1 font-display text-2xl font-bold">
+                        {remaining}
+                      </dd>
                     </div>
                   </dl>
                   <details className="event-authorization-card__rules group mt-4 rounded-xl border border-line bg-surface-subtle/55 p-3">

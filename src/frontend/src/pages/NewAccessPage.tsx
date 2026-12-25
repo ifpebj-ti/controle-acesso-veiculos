@@ -10,6 +10,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "../components/ui/Button";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
+import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
 import { SelectField } from "../components/ui/SelectField";
 import { TextField } from "../components/ui/TextField";
@@ -20,6 +21,7 @@ import {
   EntryCandidateSearch,
   EntryObjectiveFieldset,
   EntryVehicleTypeField,
+  GateScene,
   generalAccessCategories,
   registerAccessEntry,
   quickAccessObjectives,
@@ -90,7 +92,10 @@ function NewAccessWorkspace() {
   const [requestError, setRequestError] = useState<string | null>(null);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [registered, setRegistered] = useState<{
+    plate: string;
+    vehicleType?: string;
+  } | null>(null);
   const [pendingIntent, setPendingIntent] = useState<SubmitIntent | null>(null);
   const [selectedCandidate, setSelectedCandidate] =
     useState<AccessEntryCandidate | null>(null);
@@ -283,7 +288,7 @@ function NewAccessWorkspace() {
 
   async function submit(values: AccessEntryFormValues, intent: SubmitIntent) {
     setRequestError(null);
-    setSuccessNotice(null);
+    setRegistered(null);
     if (selectedCandidate) {
       const objective =
         values.objective === customEntryOption
@@ -349,7 +354,10 @@ function NewAccessWorkspace() {
       await registerAccessEntry(input);
       if (intent === "review") {
         navigate("/acessos/abertos", {
-          state: { notice: "Entrada registrada com sucesso." },
+          state: {
+            notice: "Entrada registrada com sucesso.",
+            passage: { vehicleType: input.vehicleType },
+          },
         });
         return;
       }
@@ -360,9 +368,10 @@ function NewAccessWorkspace() {
       resetEntry();
       setAdditionalDetailsOpen(false);
       setSearchGeneration((current) => current + 1);
-      setSuccessNotice(
-        "Entrada registrada. O formulário está pronto para o próximo veículo.",
-      );
+      setRegistered({
+        plate: formatVehiclePlateInput(input.plate),
+        vehicleType: input.vehicleType,
+      });
     } catch (error) {
       const validationErrors = getApiValidationErrors(error);
       const accessRecordError = validationErrors.accessRecord;
@@ -400,7 +409,7 @@ function NewAccessWorkspace() {
 
   function handleInvalidSubmission() {
     setRequestError(null);
-    setSuccessNotice(null);
+    setRegistered(null);
   }
 
   const submitAndContinue = handleSubmit(
@@ -447,17 +456,23 @@ function NewAccessWorkspace() {
         title="Registrar entrada"
       />
 
-      {successNotice && (
+      {registered && (
         <ActionFeedback
-          className="mt-4 font-semibold"
-          message={successNotice}
+          className="mt-4 text-lg! font-semibold"
+          message={`Entrada de ${registered.plate} registrada. Pronto para o próximo veículo.`}
+          scene={
+            <GateScene
+              key={searchGeneration}
+              vehicleType={registered.vehicleType}
+            />
+          }
           tone="success"
         />
       )}
 
       <form
         aria-label="Dados do acesso"
-        className="entry-form mt-6 rounded-xl border border-line bg-surface p-4 sm:p-6"
+        className="entry-form mt-4 rounded-xl border border-line bg-surface p-4 sm:p-6"
         noValidate
         onKeyDown={(event) => {
           // A key held down must never submit or run through the steps.
@@ -536,40 +551,48 @@ function NewAccessWorkspace() {
             )}
           </EntryCandidateSearch>
 
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <p className="text-xs text-text-muted md:col-span-2 lg:col-span-3">
+          <div className="entry-fields">
+            <p className="col-span-full text-sm text-text-muted">
               <span className="font-bold text-danger-text">*</span> Campo
               obrigatório
             </p>
             {selectedCandidate && objectiveField}
-            <div key="plate">
-              <label
-                className="block text-sm font-semibold text-ink"
-                htmlFor="plate"
-              >
+            <div className="entry-fields__plate" key="plate">
+              <label className="field-label" htmlFor="plate">
                 Placa do veículo <span className="text-danger-text">*</span>
               </label>
-              <TextField
-                aria-describedby={
-                  errors.plate
-                    ? "plate-format-hint plate-error"
-                    : "plate-format-hint"
+              <div
+                className="plate-field"
+                data-format={
+                  /^[A-Z]{3}-?\d{2}/.test(currentPlate)
+                    ? "previous"
+                    : "mercosur"
                 }
-                aria-invalid={Boolean(errors.plate)}
-                autoCapitalize="characters"
-                className="mt-2"
-                id="plate"
-                onInput={(event) => {
-                  event.currentTarget.value = formatVehiclePlateInput(
-                    event.currentTarget.value,
-                  );
-                }}
-                {...register("plate", {
-                  onChange: () => clearSelectedCandidateAfterEdit("plate"),
-                })}
-              />
+              >
+                <TextField
+                  aria-describedby={
+                    errors.plate
+                      ? "plate-format-hint plate-error"
+                      : "plate-format-hint"
+                  }
+                  aria-invalid={Boolean(errors.plate)}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  id="plate"
+                  placeholder="Ex.: ABC1D23"
+                  spellCheck={false}
+                  onInput={(event) => {
+                    event.currentTarget.value = formatVehiclePlateInput(
+                      event.currentTarget.value,
+                    );
+                  }}
+                  {...register("plate", {
+                    onChange: () => clearSelectedCandidateAfterEdit("plate"),
+                  })}
+                />
+              </div>
               <p
-                className="mt-1.5 text-xs text-ink-soft"
+                className="mt-1.5 text-sm text-text-muted"
                 id="plate-format-hint"
               >
                 {vehiclePlateFormatHint}
@@ -587,10 +610,7 @@ function NewAccessWorkspace() {
             </div>
 
             <div>
-              <label
-                className="block text-sm font-semibold text-ink"
-                htmlFor="driverName"
-              >
+              <label className="field-label" htmlFor="driverName">
                 Nome do condutor <span className="text-danger-text">*</span>
               </label>
               <TextField
@@ -598,6 +618,7 @@ function NewAccessWorkspace() {
                   errors.driverName ? "driverName-error" : undefined
                 }
                 aria-invalid={Boolean(errors.driverName)}
+                autoCapitalize="words"
                 autoComplete="off"
                 className="mt-2"
                 id="driverName"
@@ -613,10 +634,7 @@ function NewAccessWorkspace() {
             </div>
 
             <div>
-              <label
-                className="block text-sm font-semibold text-ink"
-                htmlFor="categoryName"
-              >
+              <label className="field-label" htmlFor="categoryName">
                 Categoria do acesso <span className="text-danger-text">*</span>
               </label>
               <Controller
@@ -648,7 +666,7 @@ function NewAccessWorkspace() {
               />
               {categorySuggested && (
                 <p
-                  className="mt-1.5 text-xs text-ink-soft"
+                  className="mt-1.5 text-sm text-text-muted"
                   id="categoryName-origin"
                 >
                   Sugerida pelo pré-cadastro. Altere se for outro acesso.
@@ -669,69 +687,75 @@ function NewAccessWorkspace() {
               selectedVehicleType={selectedVehicleType}
               setFocus={setFocus}
             />
+          </div>
 
+          <div className="entry-extras">
             <EntryAdditionalDetails
               errors={errors}
               onOpenChange={setAdditionalDetailsOpen}
               open={additionalDetailsOpen}
               register={register}
             />
+            <section
+              className="entry-extra"
+              data-open={eventSectionOpen || undefined}
+            >
+              <div className="flex min-h-14 items-center justify-between gap-3">
+                <h2 className="font-semibold text-text">
+                  Autorização de evento{" "}
+                  <span className="font-normal text-text-muted">
+                    (opcional)
+                  </span>
+                </h2>
+                <button
+                  aria-label={
+                    eventSectionOpen
+                      ? "Ocultar autorizações de evento"
+                      : selectedEvent
+                        ? "Alterar autorização vinculada"
+                        : "Vincular uma autorização de evento"
+                  }
+                  aria-controls="event-authorization-options"
+                  aria-expanded={eventSectionOpen}
+                  className="entry-extra__action"
+                  onClick={() => setEventSectionOpen((current) => !current)}
+                  type="button"
+                >
+                  {eventSectionOpen
+                    ? "Ocultar"
+                    : selectedEvent
+                      ? "Alterar"
+                      : "Vincular"}
+                </button>
+              </div>
+              {selectedEvent && !eventSectionOpen && (
+                <p className="pb-4 font-semibold text-primary">
+                  Evento vinculado: {selectedEvent.name}
+                </p>
+              )}
+
+              {eventSectionOpen && (
+                <div className="reveal pb-4" id="event-authorization-options">
+                  <EventAuthorizationSelector
+                    errorMessage={eventAuthorizations.errorMessage}
+                    events={eventAuthorizations.events}
+                    onRetry={() => void eventAuthorizations.retry()}
+                    onSelect={selectEventAuthorization}
+                    selectedId={
+                      selectedEventAuthorizationId
+                        ? Number(selectedEventAuthorizationId)
+                        : null
+                    }
+                    selectionError={errors.eventAuthorizationId?.message}
+                    status={eventAuthorizations.status}
+                  />
+                </div>
+              )}
+            </section>
           </div>
 
-          <section className="border-t border-line pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-semibold text-text">
-                Autorização de evento{" "}
-                <span className="font-normal text-ink-soft">(opcional)</span>
-              </h2>
-              <Button
-                aria-label={
-                  eventSectionOpen
-                    ? "Ocultar autorizações de evento"
-                    : selectedEvent
-                      ? "Alterar autorização vinculada"
-                      : "Vincular uma autorização de evento"
-                }
-                aria-controls="event-authorization-options"
-                aria-expanded={eventSectionOpen}
-                onClick={() => setEventSectionOpen((current) => !current)}
-                type="button"
-                variant="secondary"
-              >
-                {eventSectionOpen
-                  ? "Ocultar"
-                  : selectedEvent
-                    ? "Alterar"
-                    : "Vincular a evento"}
-              </Button>
-            </div>
-            {selectedEvent && !eventSectionOpen && (
-              <p className="mt-2 text-sm font-bold text-brand-dark">
-                Evento vinculado: {selectedEvent.name}
-              </p>
-            )}
-
-            {eventSectionOpen && (
-              <div className="reveal mt-4" id="event-authorization-options">
-                <EventAuthorizationSelector
-                  errorMessage={eventAuthorizations.errorMessage}
-                  events={eventAuthorizations.events}
-                  onRetry={() => void eventAuthorizations.retry()}
-                  onSelect={selectEventAuthorization}
-                  selectedId={
-                    selectedEventAuthorizationId
-                      ? Number(selectedEventAuthorizationId)
-                      : null
-                  }
-                  selectionError={errors.eventAuthorizationId?.message}
-                  status={eventAuthorizations.status}
-                />
-              </div>
-            )}
-          </section>
-
           {/* On phones only the main action stays pinned to the screen. */}
-          <div className="contents sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:flex sm:flex-wrap sm:gap-3 sm:rounded-b-2xl sm:border-t sm:border-line sm:bg-surface sm:px-6 sm:py-4">
+          <div className="contents sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:flex sm:flex-wrap sm:gap-3 sm:rounded-b-xl sm:border-t sm:border-line sm:bg-surface sm:px-6 sm:py-4">
             <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 py-3 sm:contents">
               {requestError && (
                 <ActionFeedback
@@ -741,17 +765,18 @@ function NewAccessWorkspace() {
                 />
               )}
               <Button
-                className="w-full sm:w-auto"
+                className="ui-button--large w-full sm:w-auto"
                 disabled={isSubmitting}
                 type="submit"
               >
+                <Icon name="gate-open" size={24} />
                 {isSubmitting && pendingIntent === "continue"
                   ? "Registrando…"
                   : "Registrar e continuar"}
               </Button>
             </div>
             <Button
-              className="mt-3 w-full sm:mt-0 sm:w-auto"
+              className="ui-button--large mt-3 w-full sm:mt-0 sm:w-auto"
               disabled={isSubmitting}
               onClick={() => void submitAndReview()}
               type="button"
@@ -762,7 +787,7 @@ function NewAccessWorkspace() {
                 : "Registrar e ver acessos"}
             </Button>
             <Button
-              className="mt-3 w-full sm:mt-0 sm:w-auto"
+              className="ui-button--large mt-3 w-full border-transparent! bg-transparent! underline underline-offset-4 sm:ml-auto sm:mt-0 sm:w-auto"
               disabled={isSubmitting}
               onClick={() => navigate("/visao-geral")}
               type="button"

@@ -13,6 +13,7 @@ import { TextField } from "../components/ui/TextField";
 import {
   AccessExitDialog,
   ExceptionalClosureDialog,
+  GateScene,
   OpenAccessList,
   type AccessRecord,
   useOpenAccessRecords,
@@ -25,8 +26,14 @@ import {
 import { MotorcycleTaxiAlert } from "../features/access-records/components/MotorcycleTaxiAlert";
 import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorcycleTaxiMonitoring";
 
+interface Passage {
+  vehicleType?: string | null;
+}
+
 interface LocationState {
   notice?: string;
+  /** Vehicle of the entry that has just been registered. */
+  passage?: Passage;
   /** Vehicle chosen on the overview. It only fills the search. */
   plate?: string;
 }
@@ -57,6 +64,9 @@ export function OpenAccessPage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [navigationNotice, setNavigationNotice] = useState(
     (location.state as LocationState | null)?.notice ?? null,
+  );
+  const [passage, setPassage] = useState<Passage | null>(
+    (location.state as LocationState | null)?.passage ?? null,
   );
   const [exitSelection, setExitSelection] = useState<ExitSelection | null>(
     null,
@@ -113,6 +123,7 @@ export function OpenAccessPage() {
 
   function dismissNotice() {
     accessRecords.clearNotice();
+    setPassage(null);
     setNavigationNotice(null);
   }
 
@@ -130,8 +141,11 @@ export function OpenAccessPage() {
 
   async function confirmExit() {
     if (!exitSelection) return;
+    setPassage(null);
     const succeeded = await accessRecords.closeRecord(exitSelection.record);
-    if (succeeded) setExitSelection(null);
+    if (!succeeded) return;
+    setPassage({ vehicleType: exitSelection.record.vehicleType });
+    setExitSelection(null);
   }
 
   function openExceptionalDialog(
@@ -139,6 +153,7 @@ export function OpenAccessPage() {
     trigger: HTMLButtonElement,
   ) {
     if (!canExceptionallyClose || accessRecords.closingId !== null) return;
+    setPassage(null);
     setExceptionalSelection({ record, trigger });
   }
 
@@ -178,6 +193,7 @@ export function OpenAccessPage() {
           focusOnChange={Boolean(accessRecords.notice)}
           message={notice}
           onDismiss={dismissNotice}
+          scene={passage && <GateScene vehicleType={passage.vehicleType} />}
           tone="success"
         />
       )}

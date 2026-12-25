@@ -112,9 +112,16 @@ migração das páginas operacionais e administrativas continuam nas etapas segu
 
 A Issue #1069 adotou o nome DAT no menu, no login e no título da aba e reorganizou
 as telas. O menu lateral é verde nos dois temas, pode ser recolhido e reúne tema,
-tela cheia, conta e saída. Em telas menores, uma barra inferior leva às quatro
-tarefas principais do perfil e o menu completo continua no topo. As rotas e
+tela cheia, conta e saída. No celular, uma barra inferior leva às quatro
+tarefas principais do perfil; no tablet, elas ficam na barra do topo. O menu completo
+continua no topo. As rotas e
 permissões continuam definidas em `routeMetadata.ts`.
+
+No formulário de entrada, a placa é digitada sobre o desenho de uma placa real, e o
+objetivo e o tipo do veículo ficam à vista, com um toque por escolha (`ChoiceGroup`).
+Tocar de novo no tipo escolhido o deixa sem informação. Depois do registro, uma
+cancela sobe no aviso de sucesso; ela só ilustra a mensagem e não atrasa a próxima
+entrada.
 
 O menu, os cabeçalhos e a visão do pátio têm estilos próprios em `src/styles`. Esta seção
 substitui a descrição de superfícies neutras do menu nos incrementos acima. O
@@ -616,8 +623,8 @@ preserva a orientação de quem navega por teclado ou leitor de tela.
 O frontend utiliza dois tons semânticos compartilhados para manter a linguagem
 visual consistente entre as páginas:
 
-- `ink` (`#004953`) identifica textos principais, títulos, controles e foco;
-- `ink-soft` (`#1A615D`) identifica descrições, metadados e textos de apoio.
+- `ink` (`#0C2E33`) identifica textos principais, títulos, controles e foco;
+- `ink-soft` (`#4A615F`) identifica descrições, metadados e textos de apoio.
 
 Os dois tons mantêm contraste superior a 4,5:1 sobre branco e sobre o fundo
 creme do sistema. Em superfícies coloridas, o componente deve usar a combinação

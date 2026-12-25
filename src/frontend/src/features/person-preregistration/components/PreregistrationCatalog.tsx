@@ -1,3 +1,4 @@
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
 import {
@@ -76,8 +77,9 @@ export function PreregistrationCatalog({
                 {affiliationLabel(person.affiliation)} ·{" "}
                 {person.active ? "Ativo" : "Inativo"}
               </p>
-              <p className="mt-1 text-sm text-text-muted">
-                {person.plate} · {person.vehicleType ?? "Tipo não informado"}
+              <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-text-muted">
+                <PlateBadge plate={person.plate} />
+                {person.vehicleType ?? "Tipo não informado"}
               </p>
             </div>
             {person.active && (

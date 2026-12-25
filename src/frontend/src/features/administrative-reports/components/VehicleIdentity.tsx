@@ -1,3 +1,5 @@
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
+
 export function VehicleIdentity({
   plate,
   vehicleIdentification,
@@ -12,7 +14,7 @@ export function VehicleIdentity({
         <div>
           <dt className="text-xs text-text-muted">Placa</dt>
           <dd className="mt-0.5 break-words font-bold text-text">
-            {plate ?? "Não informada"}
+            {plate ? <PlateBadge plate={plate} /> : "Não informada"}
           </dd>
         </div>
         <div>
