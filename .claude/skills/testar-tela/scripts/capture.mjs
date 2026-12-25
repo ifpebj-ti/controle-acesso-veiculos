@@ -281,6 +281,7 @@ async function main() {
     [412, 915, "light"],
     [720, 450, "light"],
     [768, 1024, "light"],
+    [768, 1024, "dark"],
     [844, 390, "light"],
     [1024, 768, "light"],
     [1440, 900, "light"],
