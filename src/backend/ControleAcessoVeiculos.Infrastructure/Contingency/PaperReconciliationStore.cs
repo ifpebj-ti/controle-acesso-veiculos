@@ -49,7 +49,8 @@ public sealed class PaperReconciliationStore(
             if (await (from record in db.RegistrosAcesso
                        join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
                        where vehicle.Placa == selectedPlate && record.DataHoraEntrada < until &&
-                           (record.DataHoraSaida == null || record.DataHoraSaida > data.ObservedEntryAtUtc)
+                           ((record.DataHoraSaida ?? record.DataHoraRegularizacao) == null ||
+                               (record.DataHoraSaida ?? record.DataHoraRegularizacao) > data.ObservedEntryAtUtc)
                        select record.Id).AnyAsync(cancellationToken))
                 return Conflict("paper_access_overlap");
 
