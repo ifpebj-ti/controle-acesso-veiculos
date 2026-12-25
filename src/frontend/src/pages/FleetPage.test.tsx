@@ -8,6 +8,7 @@ import {
   type ProfileName,
   useAuthenticatedSession,
 } from "../features/authentication";
+import { listOpenInstitutionalUsages } from "../features/institutional-usages/services/institutionalUsagesService";
 import {
   createInstitutionalVehicle,
   deactivateInstitutionalVehicle,
@@ -37,6 +38,11 @@ vi.mock("../features/institutional-vehicles", async (importOriginal) => {
     updateInstitutionalVehicle: vi.fn(),
   };
 });
+
+vi.mock(
+  "../features/institutional-usages/services/institutionalUsagesService",
+  () => ({ listOpenInstitutionalUsages: vi.fn() }),
+);
 
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
@@ -90,6 +96,7 @@ describe("FleetPage", () => {
       message: "Não foi possível consultar a frota.",
     });
     vi.mocked(getApiValidationErrors).mockReturnValue({});
+    vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([]);
   });
 
   it("allows operational profiles to confer the active catalog without maintenance actions", async () => {
@@ -512,7 +519,7 @@ describe("FleetPage", () => {
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Desativar" }));
-    const dialog = screen.getByRole("alertdialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("VEICULO 04");
     await user.click(
       within(dialog).getByRole("button", { name: "Manter como está" }),
@@ -538,7 +545,7 @@ describe("FleetPage", () => {
       await user.click(
         await screen.findByRole("button", { name: "Desativar" }),
       );
-      const dialog = screen.getByRole("alertdialog");
+      const dialog = await screen.findByRole("alertdialog");
       await user.click(
         within(dialog).getByRole("button", { name: "Desativar veículo" }),
       );

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
@@ -9,29 +11,50 @@ const createdAtFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
 });
 
+export type InstitutionalVehicleView = "active" | "inactive";
+
 interface InstitutionalVehicleCatalogProps {
   canManage: boolean;
+  /** Counts the times that a message brought the person to this list. */
+  focusRequest: number;
   filteredVehicles: InstitutionalVehicle[];
   onDeactivate: (vehicle: InstitutionalVehicle) => void;
   onEdit: (vehicle: InstitutionalVehicle) => void;
   onQueryChange: (query: string) => void;
+  onReactivate: (vehicle: InstitutionalVehicle) => void;
+  onRetryInactive: () => void;
+  onViewChange: (view: InstitutionalVehicleView) => void;
   pendingAction: string | null;
   query: string;
   status: "loading" | "ready" | "error";
+  /** Vehicles of the current view. */
   vehicles: InstitutionalVehicle[];
+  view: InstitutionalVehicleView;
 }
 
 export function InstitutionalVehicleCatalog({
   canManage,
   filteredVehicles,
+  focusRequest,
   onDeactivate,
   onEdit,
   onQueryChange,
+  onReactivate,
+  onRetryInactive,
+  onViewChange,
   pendingAction,
   query,
   status,
   vehicles,
+  view,
 }: InstitutionalVehicleCatalogProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const inactive = view === "inactive";
+
+  useEffect(() => {
+    if (focusRequest) titleRef.current?.focus();
+  }, [focusRequest]);
+
   return (
     <>
       <section
@@ -41,13 +64,29 @@ export function InstitutionalVehicleCatalog({
         <div className="institutional-catalog__heading flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <div>
-              <h2 className="text-2xl font-bold text-ink">
-                Veículos institucionais
+              <h2
+                className="text-2xl font-bold text-ink"
+                ref={titleRef}
+                tabIndex={-1}
+              >
+                {inactive ? "Veículos desativados" : "Veículos institucionais"}
               </h2>
               {status === "ready" && (
                 <p className="mt-1 text-sm text-ink-soft" aria-live="polite">
-                  {vehicles.length} veículo(s) ativo(s)
+                  {vehicles.length} veículo(s){" "}
+                  {inactive ? "desativado(s)" : "ativo(s)"}
                 </p>
+              )}
+              {canManage && (inactive || status === "ready") && (
+                <Button
+                  className="mt-3"
+                  disabled={pendingAction !== null}
+                  onClick={() => onViewChange(inactive ? "active" : "inactive")}
+                  type="button"
+                  variant="secondary"
+                >
+                  {inactive ? "Voltar aos ativos" : "Ver desativados"}
+                </Button>
               )}
             </div>
           </div>
@@ -81,23 +120,48 @@ export function InstitutionalVehicleCatalog({
         {status === "loading" ? (
           <ContentState
             className="mt-4 "
-            title="Carregando frota institucional…"
+            title={
+              inactive
+                ? "Carregando veículos desativados…"
+                : "Carregando frota institucional…"
+            }
             variant="loading"
           />
-        ) : status === "error" ? null : filteredVehicles.length === 0 ? (
+        ) : status === "error" ? (
+          inactive && (
+            <ContentState
+              action={
+                <Button
+                  onClick={onRetryInactive}
+                  type="button"
+                  variant="secondary"
+                >
+                  Tentar novamente
+                </Button>
+              }
+              className="mt-4"
+              title="Não foi possível carregar os veículos desativados"
+              variant="error"
+            />
+          )
+        ) : filteredVehicles.length === 0 ? (
           <ContentState
             className="mt-4 "
             description={
-              vehicles.length === 0 && canManage
-                ? "Cadastre o primeiro veículo institucional para iniciar o catálogo."
-                : vehicles.length === 0
-                  ? "O setor responsável ainda não disponibilizou veículos ativos."
-                  : "Revise o termo informado ou limpe a busca."
+              vehicles.length === 0 && inactive
+                ? "Os veículos que saírem da frota ativa aparecem aqui."
+                : vehicles.length === 0 && canManage
+                  ? "Cadastre o primeiro veículo institucional para iniciar o catálogo."
+                  : vehicles.length === 0
+                    ? "O setor responsável ainda não disponibilizou veículos ativos."
+                    : "Revise o termo informado ou limpe a busca."
             }
             icon="car"
             title={
               vehicles.length === 0
-                ? "Nenhum veículo ativo cadastrado"
+                ? inactive
+                  ? "Nenhum veículo desativado"
+                  : "Nenhum veículo ativo cadastrado"
                 : "Nenhum veículo corresponde à busca"
             }
             variant="empty"
@@ -108,9 +172,11 @@ export function InstitutionalVehicleCatalog({
               {filteredVehicles.map((vehicle) => (
                 <InstitutionalVehicleCard
                   canManage={canManage}
+                  inactive={inactive}
                   key={vehicle.id}
                   onDeactivate={onDeactivate}
                   onEdit={onEdit}
+                  onReactivate={onReactivate}
                   pendingAction={pendingAction}
                   vehicle={vehicle}
                 />
@@ -132,16 +198,20 @@ export function InstitutionalVehicleCatalog({
 
 interface InstitutionalVehicleCardProps {
   canManage: boolean;
+  inactive: boolean;
   onDeactivate: (vehicle: InstitutionalVehicle) => void;
   onEdit: (vehicle: InstitutionalVehicle) => void;
+  onReactivate: (vehicle: InstitutionalVehicle) => void;
   pendingAction: string | null;
   vehicle: InstitutionalVehicle;
 }
 
 function InstitutionalVehicleCard({
   canManage,
+  inactive,
   onDeactivate,
   onEdit,
+  onReactivate,
   pendingAction,
   vehicle,
 }: InstitutionalVehicleCardProps) {
@@ -203,7 +273,22 @@ function InstitutionalVehicleCard({
         />
       </div>
 
-      {canManage ? (
+      {canManage && inactive ? (
+        <div className="record-actions">
+          <Button
+            aria-label={`Reativar ${primaryLabel}`}
+            className="px-6"
+            disabled={pendingAction !== null}
+            onClick={() => onReactivate(vehicle)}
+            type="button"
+            variant="secondary"
+          >
+            {pendingAction === `reactivate-${vehicle.id}`
+              ? "Reativando…"
+              : "Reativar"}
+          </Button>
+        </div>
+      ) : canManage ? (
         <div className="record-actions">
           <Button
             className="px-3"
@@ -212,9 +297,11 @@ function InstitutionalVehicleCard({
             type="button"
             variant="danger-quiet"
           >
-            {pendingAction === `deactivate-${vehicle.id}`
-              ? "Desativando…"
-              : "Desativar"}
+            {pendingAction === `check-${vehicle.id}`
+              ? "Verificando…"
+              : pendingAction === `deactivate-${vehicle.id}`
+                ? "Desativando…"
+                : "Desativar"}
           </Button>
           <Button
             className="px-6"
