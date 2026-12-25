@@ -21,16 +21,24 @@ public sealed class InstitutionalDriverService(
         var driver = new InstitutionalDriverData(
             command.Name!.Trim(),
             NormalizeOptional(command.DocumentType)?.ToUpperInvariant(),
-            NormalizeOptional(command.DocumentNumber));
+            NormalizeOptional(command.DocumentNumber),
+            command.ConfirmPossibleDuplicate);
         var stored = await store.TryAuthorizeAsync(
             driver,
             actorUserId,
             timeProvider.GetUtcNow().UtcDateTime,
             cancellationToken);
 
-        return stored.Status == InstitutionalDriverStoreAuthorizationStatus.Success
-            ? AuthorizeInstitutionalDriverResult.Success(stored.Driver!)
-            : AuthorizeInstitutionalDriverResult.Conflict();
+        return stored.Status switch
+        {
+            InstitutionalDriverStoreAuthorizationStatus.Success =>
+                AuthorizeInstitutionalDriverResult.Success(stored.Driver!),
+            InstitutionalDriverStoreAuthorizationStatus.NameMatchesActiveDriver =>
+                AuthorizeInstitutionalDriverResult.PossibleDuplicate(hasActiveDriver: true),
+            InstitutionalDriverStoreAuthorizationStatus.NameMatchesInactiveDriver =>
+                AuthorizeInstitutionalDriverResult.PossibleDuplicate(hasActiveDriver: false),
+            _ => AuthorizeInstitutionalDriverResult.Conflict()
+        };
     }
 
     public Task<IReadOnlyList<InstitutionalDriverRecord>> ListActiveAsync(

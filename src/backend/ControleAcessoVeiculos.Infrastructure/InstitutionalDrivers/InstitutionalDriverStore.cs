@@ -2,6 +2,7 @@ using System.Text.Json;
 using ControleAcessoVeiculos.Application.InstitutionalDrivers;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -22,6 +23,10 @@ public sealed class InstitutionalDriverStore(
 
         try
         {
+            // Authorizations are rare; one at a time keeps simultaneous homonyms visible.
+            await dbContext.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended('institutional-driver/authorize', 0))",
+                cancellationToken);
             var person = driver.DocumentNumber is null
                 ? null
                 : await dbContext.Pessoas.SingleOrDefaultAsync(
@@ -32,6 +37,21 @@ public sealed class InstitutionalDriverStore(
             if (person is not null && !person.Ativo)
             {
                 return Conflict();
+            }
+
+            var isKnownDriver = person is not null &&
+                await dbContext.MotoristasInstitucionais.AnyAsync(
+                    item => item.PessoaId == person.Id, cancellationToken);
+            var similarDrivers = isKnownDriver
+                ? []
+                : await FindDriversWithSimilarNameAsync(person?.Nome ?? driver.Name, cancellationToken);
+            if (similarDrivers.Count > 0 && !driver.ConfirmPossibleDuplicate)
+            {
+                return new(
+                    similarDrivers.Contains(true)
+                        ? InstitutionalDriverStoreAuthorizationStatus.NameMatchesActiveDriver
+                        : InstitutionalDriverStoreAuthorizationStatus.NameMatchesInactiveDriver,
+                    null);
             }
 
             var personCreated = person is null;
@@ -84,7 +104,8 @@ public sealed class InstitutionalDriverStore(
                 actorUserId,
                 occurredAtUtc,
                 action,
-                active: true));
+                active: true,
+                possibleDuplicateConfirmed: similarDrivers.Count > 0));
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
@@ -157,12 +178,28 @@ public sealed class InstitutionalDriverStore(
         return new(DeactivateInstitutionalDriverStatus.Success);
     }
 
+    /// <summary>Returns the active state of each driver with a similar name.</summary>
+    private async Task<IReadOnlyList<bool>> FindDriversWithSimilarNameAsync(
+        string name, CancellationToken cancellationToken)
+    {
+        var drivers = await (
+            from authorization in dbContext.MotoristasInstitucionais
+            join person in dbContext.Pessoas on authorization.PessoaId equals person.Id
+            select new { person.Nome, Active = authorization.Ativo && person.Ativo })
+            .ToListAsync(cancellationToken);
+
+        return [.. drivers
+            .Where(item => PersonNamePolicy.AreSimilar(item.Nome, name))
+            .Select(item => item.Active)];
+    }
+
     private static Auditoria CreateAuthorizationAudit(
         MotoristaInstitucional authorization,
         int actorUserId,
         DateTime occurredAtUtc,
         TipoAcaoAuditoria action,
-        bool active) =>
+        bool active,
+        bool possibleDuplicateConfirmed = false) =>
         new(
             occurredAtUtc,
             action,
@@ -172,11 +209,18 @@ public sealed class InstitutionalDriverStore(
             dadosAnteriores: action == TipoAcaoAuditoria.Alteracao
                 ? JsonSerializer.Serialize(new { active = !active })
                 : null,
-            dadosNovos: JsonSerializer.Serialize(new
-            {
-                personId = authorization.PessoaId,
-                active
-            }),
+            dadosNovos: possibleDuplicateConfirmed
+                ? JsonSerializer.Serialize(new
+                {
+                    personId = authorization.PessoaId,
+                    active,
+                    possibleDuplicateConfirmed
+                })
+                : JsonSerializer.Serialize(new
+                {
+                    personId = authorization.PessoaId,
+                    active
+                }),
             detalhes: active
                 ? "Institutional driver authorization granted."
                 : "Institutional driver authorization revoked.");

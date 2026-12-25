@@ -132,6 +132,87 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
         Assert.Equal(managerId, reactivated.UpdatedById);
     }
 
+    [Theory]
+    [InlineData(ProfileNames.Administrator, true)]
+    [InlineData(ProfileNames.TransportationDepartment, false)]
+    public async Task RepeatedDriverNameRequiresConfirmation(string profileName, bool originalIsActive)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string password = "Test-only-password-123!";
+        var (_, email) = await CreateUserAsync(profileName, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var documentNumber = $"HOM{suffix}";
+
+        var first = await client.PostAsJsonAsync("/institutional-drivers",
+            new { name = $"José da Silva {suffix}", documentType = "ID", documentNumber }, ct);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var original = (await first.Content.ReadFromJsonAsync<DriverResponse>(ct))!;
+        if (!originalIsActive)
+            (await client.DeleteAsync($"/institutional-drivers/{original.Id}", ct)).EnsureSuccessStatusCode();
+
+        var repeatedName = $"  JOSE  da silva {suffix.ToUpperInvariant()} ";
+        var warned = await client.PostAsJsonAsync("/institutional-drivers", new { name = repeatedName }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, warned.StatusCode);
+        var text = await warned.Content.ReadAsStringAsync(ct);
+        Assert.DoesNotContain(documentNumber, text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(suffix, text, StringComparison.OrdinalIgnoreCase);
+        using (var body = System.Text.Json.JsonDocument.Parse(text))
+        {
+            var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
+            Assert.Equal("possibleDuplicate", error.Name);
+            Assert.Contains(originalIsActive ? "ativo" : "desativado", error.Value[0].GetString());
+        }
+
+        var confirmed = await client.PostAsJsonAsync("/institutional-drivers",
+            new { name = repeatedName, confirmPossibleDuplicate = true }, ct);
+        Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
+        var other = (await confirmed.Content.ReadFromJsonAsync<DriverResponse>(ct))!;
+        Assert.NotEqual(original.PersonId, other.PersonId);
+
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var audit = Assert.Single(await dbContext.Auditorias.AsNoTracking()
+            .Where(item => item.Entidade == nameof(MotoristaInstitucional) && item.RegistroId == other.Id)
+            .ToListAsync(ct));
+        Assert.Contains("possibleDuplicateConfirmed", audit.DadosNovos);
+        Assert.DoesNotContain(suffix, audit.DadosNovos, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ConcurrentAuthorizationsWithTheSameNameWarnTheSecondRequest()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string password = "Test-only-password-123!";
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var request = new { name = $"Motorista {Guid.NewGuid():N}" };
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
+            client.PostAsJsonAsync("/institutional-drivers", request, ct)));
+
+        Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(4, responses.Count(item => item.StatusCode == HttpStatusCode.Conflict));
+    }
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    public async Task OperatorsCannotConfirmARepeatedDriver(string profileName)
+    {
+        const string password = "Test-only-password-123!";
+        var (_, email) = await CreateUserAsync(profileName, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+
+        var response = await client.PostAsJsonAsync("/institutional-drivers",
+            new { name = "Motorista", confirmPossibleDuplicate = true }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Fact]
     public async Task AuditFailureRollsBackDriverAuthorization()
     {
