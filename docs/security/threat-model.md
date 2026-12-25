@@ -454,6 +454,22 @@ Isso não equivale a provar que o fluxo está implantado: a interface e o ensaio
 HTTPS continuam pendentes. A nova tabela não replica documento ou credencial;
 texto livre fica restrito à solicitação, sem cópia integral na auditoria.
 
+### Correção de quilometragem da frota — #1076 (25/12/2026)
+
+O fluxo usa os controles da TM-28 em tabela própria. O backend está implementado; a
+interface e a implantação estão pendentes.
+
+- **Adulteração:** reduzir a quilometragem para esconder uso do veículo. Outra pessoa
+  decide, e a trilha da viagem guarda valores anteriores e novos.
+- **Concorrência:** aprovar sobre uma viagem que já recebeu retorno. Pedido, decisão e
+  retorno bloqueiam a mesma linha, e a base divergente gera 409.
+- **Elevação de privilégio:** Porteiro ou Vigilante aprovar, ou revisor decidir o próprio
+  pedido. A política, o caso de uso e uma constraint do banco recusam.
+- **Divulgação:** operadores consultam somente os próprios pedidos. A auditoria do pedido
+  não copia justificativa nem motivo.
+- **Disponibilidade:** uma saída digitada acima do valor real impede o fechamento da viagem
+  até a decisão. É um risco residual aberto.
+
 ### Contingência em papel — incremento candidato #100/#611 (04/11/2026)
 
 A orquestração de aplicação candidata separa importação por Porteiro/Vigilante da

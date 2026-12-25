@@ -431,6 +431,8 @@ builder.Services.AddScoped<VehicleAccessService>();
 builder.Services.AddScoped<CampusDriverService>();
 builder.Services.AddScoped<ICampusDriverStore, CampusDriverStore>();
 builder.Services.AddScoped<InstitutionalVehicleUsageService>();
+builder.Services.AddScoped<IMileageCorrectionStore, MileageCorrectionStore>();
+builder.Services.AddScoped<MileageCorrectionService>();
 builder.Services.AddScoped<InstitutionalVehicleCatalogService>();
 builder.Services.AddScoped<InstitutionalDriverService>();
 builder.Services.AddScoped<EventAuthorizationService>();
@@ -531,6 +533,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapVehicleAccessEndpoints();
 app.MapPaperReconciliationEndpoints();
 app.MapAccessCorrectionReviewEndpoints();
+app.MapMileageCorrectionEndpoints();
 app.MapCampusDriverEndpoints();
 app.MapInstitutionalVehicleUsageEndpoints();
 app.MapInstitutionalVehicleCatalogEndpoints();

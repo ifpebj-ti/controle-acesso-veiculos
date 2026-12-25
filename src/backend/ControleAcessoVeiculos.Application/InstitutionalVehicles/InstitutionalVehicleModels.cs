@@ -36,7 +36,8 @@ public sealed record InstitutionalVehicleRecord(
     string? Model,
     string? Color,
     int? Year,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    int? LastReturnMileage = null);
 
 public enum CreateInstitutionalVehicleStatus
 {

@@ -1,0 +1,89 @@
+# Correção de quilometragem da frota com aprovação
+
+**Rastreabilidade:** #1076, [ADR 0007](../architecture/decisions/0007-audited-access-correction-review.md).
+Backend implementado. A interface não existe e nada foi implantado.
+
+## Regra
+
+A portaria solicita com justificativa. Transporte ou Administrador decide. Ninguém
+decide o próprio pedido. O pedido não altera a viagem e não impede o retorno.
+
+- Viagem aberta: corrige a quilometragem de saída.
+- Viagem concluída: corrige saída, retorno ou as duas.
+- A correção não registra nem remove um retorno.
+- A proposta mantém `retorno >= saída >= 0`.
+- Cada viagem aceita um pedido pendente.
+
+## Endpoints
+
+Todos exigem sessão e respondem com `Cache-Control: no-store`.
+
+| Método e rota | Autorização | Resultado |
+| --- | --- | --- |
+| `POST /institutional-vehicle-usages/{usageId}/mileage-correction-requests` | quatro perfis | 201 novo; 200 repetição idêntica |
+| `GET /mileage-correction-requests` | quatro perfis | Porteiro e Vigilante veem os próprios; Transporte e Administrador veem todos |
+| `GET /mileage-correction-requests/{id}` | mesmo escopo | 200 ou 404 |
+| `GET /mileage-correction-requests/by-key/{requestKey}` | só o solicitante | 200 ou 404 |
+| `POST /mileage-correction-requests/{id}/decision` | Transporte e Administrador, em pedido de outra pessoa | 200 |
+| `POST /mileage-correction-requests/{id}/cancellation` | só o solicitante, enquanto pendente | 200 |
+
+A listagem aceita `status` (`Pendente`, `Aprovada`, `Rejeitada` ou `Cancelada`),
+`page` de 1 a 1000000 e `pageSize` de 1 a 100.
+
+## Solicitação
+
+```json
+{
+  "requestKey": "c90b7d33-46fd-40bf-9cab-3230b650849f",
+  "original": { "departureMileage": 125000, "returnMileage": null },
+  "proposed": { "departureMileage": 12500, "returnMileage": null },
+  "justification": "Dígito repetido na saída fictícia."
+}
+```
+
+`original` traz os valores recebidos da API. Em viagem aberta, `returnMileage` é
+nulo nos dois lados. Em viagem concluída, é preenchido nos dois. A justificativa
+tem de 10 a 500 caracteres. Repita a mesma `requestKey` só para a mesma intenção.
+
+A decisão recebe `{ "decision": "Approve", "justification": "..." }` ou `Reject`. O
+cancelamento recebe `{ "justification": "..." }`.
+
+A resposta traz `original`, `proposed` e `current`. `current` são os valores atuais
+da viagem. Se um pedido pendente tem `current` diferente de `original`, ele não pode
+mais ser aprovado.
+
+## Conflitos
+
+| `code` do 409 | Situação |
+| --- | --- |
+| `MileageCorrectionAlreadyPending` | A viagem já tem um pedido pendente |
+| `MileageCorrectionBaseChanged` | A viagem mudou depois da leitura ou do pedido |
+| `MileageCorrectionAlreadyDecided` | O pedido já foi decidido ou cancelado |
+| `MileageCorrectionRequestKeyReused` | A chave identifica outro pedido |
+
+Um retorno registrado durante a espera muda a base. A aprovação responde
+`MileageCorrectionBaseChanged`, nada é aplicado e o pedido continua pendente. O
+revisor rejeita ou o solicitante cancela. Depois, um novo pedido parte dos valores atuais.
+
+## Último retorno do veículo
+
+`GET /institutional-vehicles` inclui `lastReturnMileage`: a quilometragem do retorno
+mais recente entre as viagens concluídas, ou nulo. Uma saída com valor menor continua
+aceita. O tratamento desse caso ainda depende do Transporte.
+
+## Limite conhecido
+
+Se a saída foi digitada acima do valor real, o retorno verdadeiro pode ser menor que
+ela e é recusado. A viagem só fecha depois da aprovação. Sem revisor disponível, ela
+permanece aberta e o veículo e o motorista continuam em viagem.
+
+## Dados e implantação
+
+Pedido, decisão, alteração da viagem e auditoria usam a mesma transação. A trilha da
+viagem guarda os valores anteriores e novos. A do pedido guarda ação e referência, sem
+os textos. O autor do retorno nos relatórios não muda.
+
+A migration `20261225164821_AddMileageCorrectionReview` cria a tabela
+`dbo.solicitacoes_correcao_quilometragem` e não altera viagens. O downgrade apaga os
+pedidos. Execute-o somente em banco descartável. Após uso real, exige backup e plano de
+recuperação.
