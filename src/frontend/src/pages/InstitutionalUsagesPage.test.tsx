@@ -91,6 +91,20 @@ const driver: InstitutionalDriver = {
   updatedById: null,
 };
 
+const freeVehicle: InstitutionalVehicle = {
+  ...vehicle,
+  id: 5,
+  identification: "FROTA-TESTE-05",
+  plate: "TST4B56",
+};
+
+const freeDriver: InstitutionalDriver = {
+  ...driver,
+  id: 7,
+  name: "Motorista Disponível Fictícia",
+  personId: 9,
+};
+
 const openUsage: InstitutionalVehicleUsage = {
   createdById: 3,
   departureAtUtc: "2030-06-10T11:00:00Z",
@@ -183,20 +197,23 @@ async function openAndFillDeparture(user: ReturnType<typeof userEvent.setup>) {
   );
   await selectFieldOption(
     user,
-    screen.getByLabelText("Veículo institucional"),
-    "4",
+    screen.getByLabelText(/Veículo institucional/),
+    String(freeVehicle.id),
   );
   await selectFieldOption(
     user,
-    screen.getByLabelText("Motorista autorizado"),
-    "8",
+    screen.getByLabelText(/Motorista autorizado/),
+    String(freeDriver.personId),
   );
-  const mileage = screen.getByLabelText("Quilometragem de saída");
+  const mileage = screen.getByLabelText(/Quilometragem de saída/);
   await user.clear(mileage);
   await user.type(mileage, "12500");
+  await user.click(
+    screen.getByRole("radio", { name: "Viagem para outra cidade" }),
+  );
   await user.type(
-    screen.getByLabelText("Itinerário"),
-    "Campus — destino fictício",
+    screen.getByLabelText(/Cidade de destino/),
+    "Cidade Fictícia",
   );
 }
 
@@ -204,8 +221,11 @@ describe("InstitutionalUsagesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getDailyOperationalSummary).mockResolvedValue(fleetDay);
-    vi.mocked(listInstitutionalVehicles).mockResolvedValue([vehicle]);
-    vi.mocked(listInstitutionalDrivers).mockResolvedValue([driver]);
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([
+      vehicle,
+      freeVehicle,
+    ]);
+    vi.mocked(listInstitutionalDrivers).mockResolvedValue([driver, freeDriver]);
     vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([openUsage]);
     vi.mocked(searchInstitutionalUsageHistory).mockResolvedValue(historyPage);
     vi.mocked(describeApiError).mockReturnValue({
@@ -263,7 +283,7 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(
       await screen.findByRole("button", { name: "Registrar saída" }),
     );
-    await user.click(screen.getByLabelText("Veículo institucional"));
+    await user.click(screen.getByLabelText(/Veículo institucional/));
 
     expect(
       await screen.findByRole("option", { name: /FROTA-TESTE-04/ }),
@@ -285,9 +305,9 @@ describe("InstitutionalUsagesPage", () => {
     await waitFor(() =>
       expect(registerInstitutionalDeparture).toHaveBeenCalledWith({
         departureMileage: 12500,
-        driverId: driver.personId,
-        itinerary: "Campus — destino fictício",
-        vehicleId: vehicle.id,
+        driverId: freeDriver.personId,
+        itinerary: "Viagem para outra cidade: Cidade Fictícia",
+        vehicleId: freeVehicle.id,
       }),
     );
     expect(
@@ -344,16 +364,16 @@ describe("InstitutionalUsagesPage", () => {
       screen.getAllByRole("button", { name: "Registrar saída" })[1],
     );
 
-    const itinerary = screen.getByLabelText("Itinerário");
+    const itinerary = screen.getByLabelText(/Cidade de destino/);
     const error = await screen.findByText(
       "O itinerário fictício não é válido.",
     );
     expect(itinerary).toHaveAttribute("aria-invalid", "true");
     expect(itinerary).toHaveAttribute(
       "aria-describedby",
-      "usage-itinerary-error",
+      "usage-itinerary-detail-error",
     );
-    expect(error).toHaveAttribute("id", "usage-itinerary-error");
+    expect(error).toHaveAttribute("id", "usage-itinerary-detail-error");
   });
 
   it("validates and confirms a return before calling the API", async () => {
@@ -549,6 +569,7 @@ describe("InstitutionalUsagesPage", () => {
     await screen.findAllByText(openUsage.driverName);
     const plate = screen.getByLabelText("Placa");
     await user.type(plate, "INVALIDA");
+    expect(plate).toHaveValue("INVALID");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
 
     const message = await screen.findByText("A placa informada não é válida.");

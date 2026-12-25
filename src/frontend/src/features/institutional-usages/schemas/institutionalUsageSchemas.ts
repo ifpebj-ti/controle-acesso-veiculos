@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import {
+  composeItinerary,
+  findItineraryOption,
+  itineraryMaxLength,
+} from "../model/itineraryOptions";
+
 const validDate = z
   .string()
   .refine((value) => !Number.isNaN(Date.parse(value)));
@@ -33,25 +39,44 @@ export const institutionalVehicleUsagePageSchema = z.object({
   totalPages: z.number().int().nonnegative(),
 });
 
-export const institutionalDepartureFormSchema = z.object({
-  vehicleId: z.coerce
-    .number<number>()
-    .int()
-    .positive("Selecione um veículo institucional."),
-  driverId: z.coerce
-    .number<number>()
-    .int()
-    .positive("Selecione um motorista autorizado."),
-  departureMileage: z.coerce
-    .number<number>()
-    .int("A quilometragem deve ser inteira.")
-    .nonnegative("A quilometragem não pode ser negativa."),
-  itinerary: z
-    .string()
-    .trim()
-    .min(1, "Informe o itinerário.")
-    .max(500, "O itinerário deve possuir até 500 caracteres."),
-});
+export const institutionalDepartureFormSchema = z
+  .object({
+    vehicleId: z.coerce
+      .number<number>()
+      .int()
+      .positive("Selecione um veículo institucional."),
+    driverId: z.coerce
+      .number<number>()
+      .int()
+      .positive("Selecione um motorista autorizado."),
+    departureMileage: z.coerce
+      .number<number>()
+      .int("A quilometragem deve ser inteira.")
+      .nonnegative("A quilometragem não pode ser negativa."),
+    itineraryDetail: z.string(),
+    itineraryOption: z.string().min(1, "Escolha o itinerário."),
+  })
+  .superRefine((values, context) => {
+    const option = findItineraryOption(values.itineraryOption);
+    if (!option) return;
+    if (option.detailRequired && !values.itineraryDetail.trim()) {
+      context.addIssue({
+        code: "custom",
+        message: option.detailError,
+        path: ["itineraryDetail"],
+      });
+    }
+    if (
+      composeItinerary(option.value, values.itineraryDetail).length >
+      itineraryMaxLength
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: `O itinerário deve possuir até ${itineraryMaxLength} caracteres.`,
+        path: ["itineraryDetail"],
+      });
+    }
+  });
 
 export function institutionalReturnFormSchema(departureMileage: number) {
   return z.object({

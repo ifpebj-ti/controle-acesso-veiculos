@@ -1,6 +1,7 @@
 import type { InstitutionalDriver } from "../../institutional-drivers";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
+import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
@@ -144,9 +145,11 @@ export function InstitutionalUsageHistory({
             className={fieldClass}
             disabled={disabled}
             id="usage-history-plate"
-            maxLength={10}
             onChange={(event) =>
-              onChange({ ...draft, plate: event.target.value })
+              onChange({
+                ...draft,
+                plate: formatVehiclePlateInput(event.target.value),
+              })
             }
             placeholder="Ex.: TST1A23"
             value={draft.plate}

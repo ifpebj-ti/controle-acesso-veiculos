@@ -26,8 +26,11 @@ export function InstitutionalUsagesPage() {
     "review-institutional-fleet",
   );
   const catalogs = useInstitutionalUsageCatalogs();
-  const operations = useInstitutionalUsageOperations(canOperate);
   const history = useInstitutionalUsageHistory(canReview);
+  const operations = useInstitutionalUsageOperations(
+    canOperate,
+    history.refresh,
+  );
 
   if (
     catalogs.status === "denied" ||
@@ -53,7 +56,7 @@ export function InstitutionalUsagesPage() {
         action={
           canOperate ? (
             <button
-              className="ui-button ui-button--primary"
+              className={`ui-button ${operations.departureOpen ? "ui-button--secondary" : "ui-button--primary"}`}
               disabled={
                 catalogs.status !== "ready" || operations.pendingAction !== null
               }
@@ -129,6 +132,7 @@ export function InstitutionalUsagesPage() {
           formError={operations.formError}
           onCancel={operations.closeDeparture}
           onSubmit={operations.saveDeparture}
+          openUsages={operations.usages}
           serverErrors={operations.serverErrors}
           vehicles={catalogs.vehicles}
         />

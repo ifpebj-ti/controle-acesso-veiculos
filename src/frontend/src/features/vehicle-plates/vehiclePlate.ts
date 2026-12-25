@@ -4,6 +4,9 @@ export const vehiclePlateFormatError =
 export const vehiclePlateFormatHint =
   "Use ABC-1234 (padrão antigo) ou ABC1D23 (Mercosul).";
 
+/** Letters and digits in both accepted formats, without the hyphen. */
+const vehiclePlateLength = 7;
+
 const legacyPlatePattern = /^[A-Z]{3}[0-9]{4}$/;
 const mercosurPlatePattern = /^[A-Z]{3}[0-9][A-Z][0-9]{2}$/;
 
@@ -18,8 +21,14 @@ export function isValidVehiclePlate(value: string) {
   );
 }
 
+/**
+ * For every field that takes only a plate. The limit counts after removing
+ * separators, so a plate pasted with a hyphen or spaces still fits.
+ */
 export function formatVehiclePlateInput(value: string) {
-  const normalized = normalizeVehiclePlate(value);
+  const normalized = normalizeVehiclePlate(value)
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .slice(0, vehiclePlateLength);
   return legacyPlatePattern.test(normalized)
     ? `${normalized.slice(0, 3)}-${normalized.slice(3)}`
     : normalized;

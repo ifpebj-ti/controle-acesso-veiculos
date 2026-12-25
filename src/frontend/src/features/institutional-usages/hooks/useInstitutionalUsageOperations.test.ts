@@ -141,6 +141,67 @@ describe("useInstitutionalUsageOperations", () => {
     expect(result.current.pendingAction).toBeNull();
   });
 
+  it.each(["updates", "keeps"] as const)(
+    "%s who is away after another gatehouse caused a conflict",
+    async (outcome) => {
+      vi.mocked(registerInstitutionalDeparture).mockRejectedValueOnce(
+        new Error("conflict"),
+      );
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: "conflict",
+        message: "Conflito fictício.",
+        status: 409,
+      });
+      vi.mocked(getApiValidationErrors).mockReturnValue({
+        driverId: "Este motorista já está em viagem.",
+      });
+      const { result } = renderHook(() =>
+        useInstitutionalUsageOperations(true),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      act(() => result.current.openDeparture());
+      const current = [usage, { ...usage, id: 8, driverId: 9 }];
+      if (outcome === "updates")
+        vi.mocked(listOpenInstitutionalUsages).mockResolvedValueOnce(current);
+      else
+        vi.mocked(listOpenInstitutionalUsages).mockRejectedValueOnce(
+          new Error("offline"),
+        );
+
+      await act(async () => result.current.saveDeparture(departure));
+
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+      expect(result.current).toMatchObject({
+        departureOpen: true,
+        serverErrors: { driverId: "Este motorista já está em viagem." },
+        status: "ready",
+        usages: outcome === "updates" ? current : [usage],
+      });
+    },
+  );
+
+  it("names the vehicle and driver of a saved return and reports the movement", async () => {
+    const onMovement = vi.fn();
+    vi.mocked(registerInstitutionalReturn).mockResolvedValue(usage);
+    const { result } = renderHook(() =>
+      useInstitutionalUsageOperations(true, onMovement),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    for (const [identity, label] of [
+      [{ plate: "TST1234" }, "TST-1234"],
+      [{ vehicleIdentification: "FROTA-DEMO" }, "FROTA-DEMO"],
+      [{ vehicleIdentification: null }, "veículo 1"],
+    ] as const) {
+      act(() => result.current.openReturn({ ...usage, ...identity }));
+      await act(async () => result.current.saveReturn({ returnMileage: 320 }));
+      expect(result.current.notice).toBe(
+        `Retorno de ${label} registrado, com Condutor fictício. A viagem ficou salva no histórico da frota.`,
+      );
+    }
+    expect(onMovement).toHaveBeenCalledTimes(3);
+  });
+
   it("keeps the selected return available after a transient failure", async () => {
     vi.mocked(registerInstitutionalReturn).mockRejectedValueOnce(
       new Error("network"),
