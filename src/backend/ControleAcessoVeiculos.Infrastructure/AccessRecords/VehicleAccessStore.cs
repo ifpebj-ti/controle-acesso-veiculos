@@ -1,6 +1,7 @@
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -152,10 +153,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                     VehicleAccessStoreRegistrationStatus.EventVehicleNotAuthorized);
             }
 
-            var consumedQuantity = await dbContext.RegistrosAcesso.CountAsync(
-                record => record.AutorizacaoVeiculoEventoId == eventVehicleRule.Id,
+            var occupiedQuantity = await GetMaximumOccupancyAsync(
+                eventVehicleRule.Id,
+                entryAtUtc,
+                observedExitAtUtc,
                 cancellationToken);
-            if (consumedQuantity >= eventVehicleRule.Quantidade)
+            if (occupiedQuantity >= eventVehicleRule.Quantidade)
             {
                 return Conflict(VehicleAccessStoreRegistrationStatus.EventQuotaExceeded);
             }
@@ -263,6 +266,32 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 person,
                 category,
                 eventAuthorization));
+    }
+
+    /// <summary>Requires the event row lock, which serializes every entry linked to its rules.</summary>
+    private async Task<int> GetMaximumOccupancyAsync(
+        int eventVehicleRuleId,
+        DateTime entryAtUtc,
+        DateTime? exitAtUtc,
+        CancellationToken cancellationToken)
+    {
+        // An exceptional closure may have no observed exit; the regularization then frees the slot.
+        var stays = await dbContext.RegistrosAcesso
+            .AsNoTracking()
+            .Where(record => record.AutorizacaoVeiculoEventoId == eventVehicleRuleId)
+            .Select(record => new
+            {
+                record.DataHoraEntrada,
+                Fim = record.DataHoraSaida ?? record.DataHoraRegularizacao
+            })
+            .Where(stay => (stay.Fim == null || stay.Fim > entryAtUtc) &&
+                (exitAtUtc == null || stay.DataHoraEntrada <= exitAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return EventOccupancyPolicy.MaximumSimultaneous(
+            stays.Select(stay => new EventStay(stay.DataHoraEntrada, stay.Fim)),
+            entryAtUtc,
+            exitAtUtc);
     }
 
     public async Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(

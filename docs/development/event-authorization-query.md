@@ -34,6 +34,23 @@ O GET exige a autorização de leitura existente. O acréscimo não transforma
 cancelamento em exclusão nem reativa evento. A seleção opcional de evento no
 registro de entrada deve continuar pedindo explicitamente `active=true`.
 
+## Ocupação das regras (#1080)
+
+Decisão de José de 25/12/2026, ainda a confirmar com o Transporte (#162): a
+quantidade limita os veículos presentes ao mesmo tempo. A saída libera a vaga e o
+retorno a ocupa de novo, até o fim do evento. Cada item de `vehicleRules` informa:
+
+| Campo               | Significado                                                      |
+| ------------------- | ---------------------------------------------------------------- |
+| `quantity`          | Veículos autorizados ao mesmo tempo                              |
+| `presentQuantity`   | Veículos da regra com acesso aberto agora                        |
+| `remainingQuantity` | Vagas livres agora: `quantity - presentQuantity`, nunca negativo |
+| `totalEntries`      | Entradas já registradas, incluindo repetições                    |
+| `consumedQuantity`  | Igual a `totalEntries`; mantido para clientes anteriores à #1080 |
+
+`consumedQuantity` pode ultrapassar `quantity`. Não use esse campo para calcular
+vagas.
+
 ## Validação e integração
 
 A regressão HTTP/PostgreSQL cria três autorizações fictícias, cancela uma e

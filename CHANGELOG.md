@@ -16,6 +16,8 @@ from its first published release.
 
 ### Changed
 
+- Limit event quotas to vehicles present at the same time, so an authorized
+  vehicle can leave and return until the event ends (Refs #1080).
 - Replace the direct access correction form, which the API already rejects by
   default, with an audited request and review flow (Refs #610).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).

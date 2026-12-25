@@ -517,12 +517,15 @@ decidir CNH, categoria, validade ou escala sem o responsável institucional.
 
 ### Cenário 5 — autorização de evento
 
-| Campo    | Valor                                                                                                             |
-| -------- | ----------------------------------------------------------------------------------------------------------------- |
-| Perfil   | SetorTransporte para gestão; Porteiro para consulta e entrada                                                     |
-| Ação     | criar evento vigente, consultar, registrar entrada vinculada e verificar consumo da regra                         |
-| Esperado | evento ativo e vigente; placa específica tem precedência; cota não é excedida; saída não devolve a vaga consumida |
-| Pergunta | o setor normalmente conhece placas, tipos/quantidades ou ambos?                                                   |
+| Campo    | Valor                                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Perfil   | SetorTransporte para gestão; Porteiro para consulta e entrada                                                                                                                               |
+| Ação     | criar evento vigente, consultar, registrar entrada vinculada, sair, entrar de novo e verificar as vagas livres                                                                              |
+| Esperado | evento ativo e vigente; placa específica tem precedência; cota de veículos presentes ao mesmo tempo não é excedida; a saída libera a vaga e o mesmo veículo pode voltar até o fim do evento |
+| Pergunta | o setor normalmente conhece placas, tipos/quantidades ou ambos?                                                                                                                             |
+
+A ocupação simultânea é decisão de José de 25/12/2026 (#1080) e ainda deve ser
+confirmada com o Transporte (#162).
 
 Pernoite informa uma autorização administrativa, mas não abre portão
 automaticamente nem cria um bloqueio fixo às 23h.

@@ -48,13 +48,19 @@ public sealed record EventAuthorizationData(
     string? Notes,
     IReadOnlyList<EventVehicleRuleData> VehicleRules);
 
+/// <param name="ConsumedQuantity">Every entry ever linked to the rule; kept for existing clients, equal to TotalEntries.</param>
+/// <param name="RemainingQuantity">Free slots now: Quantity minus PresentQuantity, never negative.</param>
+/// <param name="PresentQuantity">Vehicles with an open access linked to the rule.</param>
+/// <param name="TotalEntries">Every entry linked to the rule, including repeated ones.</param>
 public sealed record EventVehicleRuleRecord(
     int Id,
     string VehicleType,
     int Quantity,
     string? Plate,
     int ConsumedQuantity,
-    int RemainingQuantity);
+    int RemainingQuantity,
+    int PresentQuantity,
+    int TotalEntries);
 
 public sealed record EventAuthorizationRecord(
     int Id,

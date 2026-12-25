@@ -93,7 +93,7 @@ public sealed class EventAuthorizationStore(
         var rules = await LoadRulesAsync(
             entities.Select(entity => entity.Id).ToArray(),
             cancellationToken);
-        var consumedQuantities = await LoadConsumedQuantitiesAsync(
+        var usages = await LoadUsagesAsync(
             rules.Values.SelectMany(items => items).Select(rule => rule.Id).ToArray(),
             cancellationToken);
 
@@ -101,7 +101,7 @@ public sealed class EventAuthorizationStore(
             entities.Select(entity => Map(
                 entity,
                 rules.GetValueOrDefault(entity.Id, []),
-                consumedQuantities)).ToArray(),
+                usages)).ToArray(),
             criteria.Page,
             criteria.PageSize,
             totalCount,
@@ -135,12 +135,12 @@ public sealed class EventAuthorizationStore(
                 .Where(rule => rule.EventoAcessoId == eventId)
                 .OrderBy(rule => rule.Id)
                 .ToListAsync(cancellationToken);
-            var consumedQuantities = await LoadConsumedQuantitiesAsync(
+            var usages = await LoadUsagesAsync(
                 currentRules.Select(rule => rule.Id).ToArray(),
                 cancellationToken);
             var rulesChanged = !RulesMatch(currentRules, data.VehicleRules);
 
-            if (rulesChanged && consumedQuantities.Values.Any(count => count > 0))
+            if (rulesChanged && usages.Values.Any(usage => usage.TotalEntries > 0))
             {
                 return new(EventAuthorizationStoreStatus.Conflict, null);
             }
@@ -165,7 +165,7 @@ public sealed class EventAuthorizationStore(
             {
                 return new(
                     EventAuthorizationStoreStatus.Success,
-                    Map(entity, currentRules, consumedQuantities));
+                    Map(entity, currentRules, usages));
             }
 
             IReadOnlyList<AutorizacaoVeiculoEvento> resultingRules = currentRules;
@@ -210,7 +210,7 @@ public sealed class EventAuthorizationStore(
 
             return new(
                 EventAuthorizationStoreStatus.Success,
-                Map(entity, resultingRules, consumedQuantities));
+                Map(entity, resultingRules, usages));
         }
         catch (DbUpdateException exception) when (IsConstraintViolation(exception))
         {
@@ -295,7 +295,7 @@ public sealed class EventAuthorizationStore(
             rule.Quantity,
             rule.Plate)).ToArray();
 
-    private async Task<Dictionary<int, int>> LoadConsumedQuantitiesAsync(
+    private async Task<Dictionary<int, RuleUsage>> LoadUsagesAsync(
         IReadOnlyCollection<int> ruleIds,
         CancellationToken cancellationToken)
     {
@@ -309,8 +309,16 @@ public sealed class EventAuthorizationStore(
             .Where(record => record.AutorizacaoVeiculoEventoId.HasValue &&
                 ruleIds.Contains(record.AutorizacaoVeiculoEventoId.Value))
             .GroupBy(record => record.AutorizacaoVeiculoEventoId!.Value)
-            .Select(group => new { RuleId = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(item => item.RuleId, item => item.Count, cancellationToken);
+            .Select(group => new
+            {
+                RuleId = group.Key,
+                TotalEntries = group.Count(),
+                Present = group.Count(record => record.Status == StatusRegistroAcesso.Aberto)
+            })
+            .ToDictionaryAsync(
+                item => item.RuleId,
+                item => new RuleUsage(item.TotalEntries, item.Present),
+                cancellationToken);
     }
 
     private static bool RulesMatch(
@@ -339,7 +347,7 @@ public sealed class EventAuthorizationStore(
     private static EventAuthorizationRecord Map(
         EventoAcesso entity,
         IEnumerable<AutorizacaoVeiculoEvento> rules,
-        IReadOnlyDictionary<int, int>? consumedQuantities = null) =>
+        IReadOnlyDictionary<int, RuleUsage>? usages = null) =>
         new(
             entity.Id,
             entity.Nome,
@@ -356,17 +364,24 @@ public sealed class EventAuthorizationStore(
             entity.DataCriacao,
             entity.AtualizadoPorId,
             entity.DataAlteracao,
-            rules.Select(rule => new EventVehicleRuleRecord(
-                rule.Id,
-                rule.TipoVeiculo,
-                rule.Quantidade,
-                rule.Placa,
-                consumedQuantities?.GetValueOrDefault(rule.Id, 0) ?? 0,
-                Math.Max(
-                    0,
-                    rule.Quantidade -
-                        (consumedQuantities?.GetValueOrDefault(rule.Id, 0) ?? 0))))
-                .ToArray());
+            rules.Select(rule => MapRule(
+                rule,
+                usages?.GetValueOrDefault(rule.Id) ?? default)).ToArray());
+
+    private static EventVehicleRuleRecord MapRule(
+        AutorizacaoVeiculoEvento rule,
+        RuleUsage usage) =>
+        new(
+            rule.Id,
+            rule.TipoVeiculo,
+            rule.Quantidade,
+            rule.Placa,
+            usage.TotalEntries,
+            Math.Max(0, rule.Quantidade - usage.Present),
+            usage.Present,
+            usage.TotalEntries);
+
+    private readonly record struct RuleUsage(int TotalEntries, int Present);
 
     private static Auditoria CreateAudit(
         EventoAcesso entity,

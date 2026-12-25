@@ -108,6 +108,11 @@ Um acesso fechado de papel pode anteceder um acesso atual já aberto. Intervalos
 sobrepostos são recusados. Autorização e quota do evento são revalidadas sob lock,
 com o horário de entrada observado. Replay exato não consome outra quota.
 
+A quota do evento compara a ocupação simultânea máxima da regra no intervalo
+observado com a quantidade autorizada (#1080). Sem saída observada, o intervalo
+fica aberto. Um encerramento excepcional sem horário de saída ocupa a vaga até o
+momento da regularização. Uma saída e uma entrada no mesmo instante não se sobrepõem.
+
 ### Conferência e fila
 
 ```json
