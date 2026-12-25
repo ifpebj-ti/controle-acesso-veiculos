@@ -6,8 +6,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -215,7 +216,7 @@ async function fillRequiredFields(
 }
 
 async function chooseCustomObjective(user: TestUser, value: string) {
-  const otherOption = screen.getByRole("radio", { name: "Outro" });
+  const otherOption = objectives().getByRole("radio", { name: "Outro" });
   await user.click(otherOption);
   expect(otherOption).toBeChecked();
   const field = await screen.findByLabelText(/Outro objetivo/);
@@ -228,6 +229,25 @@ async function fillObservation(user: TestUser, value: string) {
   const field = screen.getByLabelText("Observação");
   await user.type(field, value);
   return field;
+}
+
+function objectives() {
+  return within(screen.getByRole("radiogroup", { name: /Objetivo do acesso/ }));
+}
+
+function vehicleTypes() {
+  return within(screen.getByRole("radiogroup", { name: /Tipo do veículo/ }));
+}
+
+async function chooseVehicleType(user: UserEvent, name: string) {
+  await user.click(vehicleTypes().getByRole("radio", { name }));
+}
+
+function expectVehicleType(name: string | null) {
+  const chosen = vehicleTypes().queryAllByRole("radio", { checked: true });
+  expect(chosen.map((option) => option.textContent)).toEqual(
+    name === null ? [] : [name],
+  );
 }
 
 describe("NewAccessPage", () => {
@@ -265,7 +285,7 @@ describe("NewAccessPage", () => {
       await user.type(search, "ALT");
       await user.click(await screen.findByRole("option", { name: /ALT4B56/ }));
       expect(
-        screen.queryByRole("radio", { checked: true }),
+        objectives().queryByRole("radio", { checked: true }),
       ).not.toBeInTheDocument();
       expect(
         screen.getByRole("checkbox", { name: /Confirmei quem/ }),
@@ -276,7 +296,7 @@ describe("NewAccessPage", () => {
       await user.click(save);
       expect(registerAccessEntry).not.toHaveBeenCalled();
       await confirmCurrentDriverIfPresent(user);
-      await user.click(screen.getByRole("radio", { name: "Outro" }));
+      await user.click(objectives().getByRole("radio", { name: "Outro" }));
       const other = screen.getByLabelText(/Outro objetivo/);
       expect(other).toHaveValue("");
       await user.type(other, "Visita nova");
@@ -677,9 +697,7 @@ describe("NewAccessPage", () => {
     expect(screen.getByLabelText(/Nome do condutor/)).toHaveValue(
       recurringCandidate.driverName,
     );
-    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
-      "Automóvel",
-    );
+    expectVehicleType("Automóvel");
     await user.click(
       screen.getByRole("radio", { name: "Atendimento em setor" }),
     );
@@ -722,9 +740,7 @@ describe("NewAccessPage", () => {
     await user.clear(plate);
     await user.type(plate, "REC1A24");
     expect(screen.getByLabelText(/Nome do condutor/)).toHaveValue("");
-    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
-      "Não informado",
-    );
+    expectVehicleType(null);
     expect(
       screen.queryByRole("button", { name: "Limpar seleção" }),
     ).not.toBeInTheDocument();
@@ -793,9 +809,7 @@ describe("NewAccessPage", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("");
     expect(screen.getByLabelText(/Nome do condutor/)).toHaveValue("");
-    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
-      "Não informado",
-    );
+    expectVehicleType(null);
     await waitFor(() => expect(candidateSearch()).toHaveFocus());
     expect(
       screen.queryByRole("button", { name: "Limpar seleção" }),
@@ -816,30 +830,34 @@ describe("NewAccessPage", () => {
     // Await the option with real timers. jsdom also schedules animation frames via setTimeout.
     fireEvent.change(search, { target: { value: "REC" } });
     await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
-    expect(screen.getByText(/REC1A23 · Condutor recorrente/)).toBeVisible();
+    expect(
+      screen.getByText("Condutor recorrente fictício", { selector: "p" }),
+    ).toBeVisible();
 
     await user.click(search);
     fireEvent.change(search, { target: { value: "ALT" } });
     const alternateOption = await screen.findByRole("option", {
       name: /ALT4B56/,
     });
-    expect(screen.getByText(/REC1A23 · Condutor recorrente/)).toBeVisible();
+    expect(
+      screen.getByText("Condutor recorrente fictício", { selector: "p" }),
+    ).toBeVisible();
     expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("REC1A23");
 
     await user.click(alternateOption);
     await waitFor(() => {
       expect(
-        screen.queryByText(/REC1A23 · Condutor recorrente/),
+        screen.queryByText("Condutor recorrente fictício", { selector: "p" }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByText(/ALT4B56 · Outra pessoa recorrente/),
+        screen.getByText(/^Outra pessoa recorrente/, { selector: "p" }),
       ).toBeVisible();
     });
     expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("ALT4B56");
     expect(screen.getByLabelText(/Nome do condutor/)).toHaveValue(
       alternateCandidate.driverName,
     );
-    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent("Van");
+    expectVehicleType("Van");
   });
 
   it("clears a previous vehicle type when a candidate has no type", async () => {
@@ -849,11 +867,7 @@ describe("NewAccessPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await selectFieldOption(
-      user,
-      screen.getByLabelText(/Tipo do veículo/),
-      "Van",
-    );
+    await chooseVehicleType(user, "Van");
     const search = screen.getByRole("combobox", {
       name: "Buscar por placa ou nome do condutor",
     });
@@ -861,9 +875,7 @@ describe("NewAccessPage", () => {
     fireEvent.change(search, { target: { value: "SEM" } });
     await user.click(await screen.findByRole("option", { name: /SEM6C78/ }));
 
-    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
-      "Não informado",
-    );
+    expectVehicleType(null);
     expect(
       screen.queryByLabelText(/Outro tipo de veículo/),
     ).not.toBeInTheDocument();
@@ -1008,11 +1020,7 @@ describe("NewAccessPage", () => {
       screen.getByLabelText(/Nome do condutor/),
       "Pessoa fictícia",
     );
-    await selectFieldOption(
-      user,
-      screen.getByLabelText(/Tipo do veículo/),
-      "Automóvel",
-    );
+    await chooseVehicleType(user, "Automóvel");
     await user.click(
       screen.getByRole("radio", { name: "Participação em atividade" }),
     );
@@ -1223,9 +1231,7 @@ describe("NewAccessPage", () => {
     await user.type(driver, "Outra pessoa fictícia");
     expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("REC1A23");
     expect(screen.getByText(/a placa foi mantida/)).toBeVisible();
-    expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
-      "Automóvel",
-    );
+    expectVehicleType("Automóvel");
     await user.click(
       screen.getByRole("radio", { name: "Atendimento em setor" }),
     );
@@ -1336,10 +1342,14 @@ describe("NewAccessPage", () => {
     expect(
       (
         await screen.findByText(
-          "Entrada registrada. O formulário está pronto para o próximo veículo.",
+          "Entrada de DEM1A23 registrada. Pronto para o próximo veículo.",
         )
       ).closest('[role="status"]'),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("gate-scene")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(plateField).toHaveValue("");
     expect(driverField).toHaveValue("");
     expect(objectiveField).not.toBeChecked();
@@ -1374,7 +1384,7 @@ describe("NewAccessPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Registrar e continuar" }),
     );
-    await screen.findByText(/formulário está pronto/);
+    await screen.findByText(/Pronto para o próximo veículo/);
 
     expect(
       screen.getByRole("button", {
@@ -1412,7 +1422,7 @@ describe("NewAccessPage", () => {
     await user.keyboard("{Enter}");
 
     expect(
-      (await screen.findByText(/formulário está pronto/)).closest(
+      (await screen.findByText(/Pronto para o próximo veículo/)).closest(
         '[role="status"]',
       ),
     ).toBeInTheDocument();
@@ -1442,7 +1452,7 @@ describe("NewAccessPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Registrar e continuar" }),
     );
-    await screen.findByText(/formulário está pronto/);
+    await screen.findByText(/Pronto para o próximo veículo/);
 
     await user.type(plateField, "TST-2B34");
     await user.type(driverField, "Outra pessoa fictícia");
@@ -1457,7 +1467,7 @@ describe("NewAccessPage", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(
-      screen.queryByText(/formulário está pronto/),
+      screen.queryByText(/Pronto para o próximo veículo/),
     ).not.toBeInTheDocument();
     expect(plateField).toHaveValue("TST2B34");
     expect(driverField).toHaveValue("Outra pessoa fictícia");
@@ -1496,11 +1506,7 @@ describe("NewAccessPage", () => {
         screen.getByLabelText(/Nome do condutor/),
         "Pessoa fictícia",
       );
-      await selectFieldOption(
-        user,
-        screen.getByLabelText(/Tipo do veículo/),
-        "Automóvel",
-      );
+      await chooseVehicleType(user, "Automóvel");
       await user.click(
         screen.getByRole("radio", { name: "Participação em atividade" }),
       );
@@ -1514,9 +1520,7 @@ describe("NewAccessPage", () => {
       expect(screen.getByLabelText(/Nome do condutor/)).toHaveValue(
         "Pessoa fictícia",
       );
-      expect(screen.getByLabelText(/Tipo do veículo/)).toHaveTextContent(
-        "Automóvel",
-      );
+      expectVehicleType("Automóvel");
       expect(
         screen.getByRole("radio", { name: "Participação em atividade" }),
       ).toBeChecked();
@@ -1526,7 +1530,7 @@ describe("NewAccessPage", () => {
       expect(eventRadio).toBeChecked();
       expect(registerAccessEntry).toHaveBeenCalledTimes(1);
       expect(
-        screen.queryByText(/formulário está pronto/),
+        screen.queryByText(/Pronto para o próximo veículo/),
       ).not.toBeInTheDocument();
     },
   );
@@ -1607,7 +1611,7 @@ describe("NewAccessPage", () => {
     expect(registerAccessEntry).toHaveBeenCalledTimes(1);
 
     resolveRequest?.(createdRecord);
-    await screen.findByText(/formulário está pronto/);
+    await screen.findByText(/Pronto para o próximo veículo/);
   });
 
   it("keeps invalid data in the browser and identifies required fields", async () => {
@@ -1714,11 +1718,7 @@ describe("NewAccessPage", () => {
       renderPage();
 
       await fillRequiredFields(user, "TIP-1A23");
-      await selectFieldOption(
-        user,
-        screen.getByLabelText(/Tipo do veículo/),
-        vehicleType,
-      );
+      await chooseVehicleType(user, vehicleType);
       await user.click(
         screen.getByRole("button", { name: "Registrar e continuar" }),
       );
@@ -1741,11 +1741,7 @@ describe("NewAccessPage", () => {
       "Pessoa fictícia",
     );
     await chooseCustomObjective(user, "Visita técnica fictícia");
-    await selectFieldOption(
-      user,
-      screen.getByLabelText(/Tipo do veículo/),
-      "Outro",
-    );
+    await chooseVehicleType(user, "Outro");
     const customVehicleType = await screen.findByLabelText(
       /Outro tipo de veículo/,
     );
@@ -1775,14 +1771,10 @@ describe("NewAccessPage", () => {
       screen.getByLabelText(/Nome do condutor/),
       "Pessoa fictícia",
     );
-    await user.click(screen.getByRole("radio", { name: "Outro" }));
+    await user.click(objectives().getByRole("radio", { name: "Outro" }));
     const objectiveOther = await screen.findByLabelText(/Outro objetivo/);
     await waitFor(() => expect(objectiveOther).toHaveFocus());
-    await selectFieldOption(
-      user,
-      screen.getByLabelText(/Tipo do veículo/),
-      "Outro",
-    );
+    await chooseVehicleType(user, "Outro");
     const vehicleTypeOther = await screen.findByLabelText(
       /Outro tipo de veículo/,
     );
@@ -1809,25 +1801,36 @@ describe("NewAccessPage", () => {
     const user = userEvent.setup();
     renderPage({ strictMode: true });
 
-    const vehicleType = screen.getByLabelText(/Tipo do veículo/);
-    vehicleType.focus();
-    await user.keyboard("{Enter}Outro{Enter}");
+    const first = vehicleTypes().getByRole("radio", { name: "Automóvel" });
+    const custom = vehicleTypes().getByRole("radio", { name: "Outro" });
+    first.focus();
+    await user.keyboard("{End}");
 
     const vehicleTypeOther = await screen.findByLabelText(
       /Outro tipo de veículo/,
     );
-    expect(vehicleTypeOther).toHaveFocus();
+    await waitFor(() => expect(vehicleTypeOther).toHaveFocus());
     await user.type(vehicleTypeOther, "Triciclo fictício");
 
     await user.tab({ shift: true });
-    expect(vehicleType).toHaveFocus();
-    await user.keyboard("{Enter}Automóvel{Enter}");
+    expect(custom).toHaveFocus();
+    await user.keyboard("{Home}");
 
-    expect(vehicleType).toHaveFocus();
-    expect(vehicleType).toHaveAttribute("data-value", vehicleTypeOptions[0]);
+    expect(first).toHaveFocus();
+    expectVehicleType("Automóvel");
     expect(
       screen.queryByLabelText(/Outro tipo de veículo/),
     ).not.toBeInTheDocument();
+  });
+
+  it("leaves the optional vehicle type empty after a second tap", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await chooseVehicleType(user, "Van");
+    expectVehicleType("Van");
+    await chooseVehicleType(user, "Van");
+    expectVehicleType(null);
   });
 
   it("associates API errors with the active custom fields", async () => {
@@ -1851,11 +1854,7 @@ describe("NewAccessPage", () => {
       user,
       "Objetivo fictício",
     );
-    await selectFieldOption(
-      user,
-      screen.getByLabelText(/Tipo do veículo/),
-      "Outro",
-    );
+    await chooseVehicleType(user, "Outro");
     const vehicleTypeOther = await screen.findByLabelText(
       /Outro tipo de veículo/,
     );
@@ -1910,11 +1909,7 @@ describe("NewAccessPage", () => {
       user,
       "Objetivo fictício personalizado",
     );
-    await selectFieldOption(
-      user,
-      screen.getByLabelText(/Tipo do veículo/),
-      "Outro",
-    );
+    await chooseVehicleType(user, "Outro");
     const vehicleTypeOther = await screen.findByLabelText(
       /Outro tipo de veículo/,
     );
@@ -1957,7 +1952,7 @@ describe("NewAccessPage", () => {
     const previous = screen.getByRole("radio", {
       name: "Embarque ou desembarque",
     });
-    const custom = screen.getByRole("radio", { name: "Outro" });
+    const custom = objectives().getByRole("radio", { name: "Outro" });
     previous.focus();
 
     await user.keyboard("{Home}");
@@ -2028,7 +2023,7 @@ describe("NewAccessPage", () => {
         }),
       ).toHaveFocus(),
     );
-    await screen.findByText(/formulário está pronto/);
+    await screen.findByText(/Pronto para o próximo veículo/);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(
       screen.queryByText("Selecione o objetivo do acesso."),

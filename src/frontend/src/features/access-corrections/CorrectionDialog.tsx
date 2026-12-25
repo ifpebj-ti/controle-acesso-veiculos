@@ -79,7 +79,7 @@ export function CorrectionDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-border bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-3xl sm:rounded-xl sm:p-7"
+        className="max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-3xl sm:rounded-xl sm:p-7"
       >
         <div className="flex items-start justify-between gap-4">
           <h2

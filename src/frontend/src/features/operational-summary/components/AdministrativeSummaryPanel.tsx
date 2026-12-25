@@ -1,45 +1,25 @@
-import { getAccessCategoryLabel } from "../../access-records/model/accessCategories";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Icon, type IconName } from "../../../components/ui/Icon";
-import {
-  MetricCard,
-  type MetricCardTone,
-} from "../../../components/ui/MetricCard";
 import { SectionPanel } from "../../../components/ui/SectionPanel";
+import { getAccessCategoryLabel } from "../../access-records/model/accessCategories";
+import { accessCategoryIcon } from "../../access-records/model/accessCategoryIcons";
+import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
 import type {
   DailyAccessTotals,
   DailyOperationalSummary,
-  HourlyAccessTotals,
   NamedOperationalCount,
 } from "../types";
+import { DayRoad } from "./DayRoad";
+import { HourlyMovement } from "./HourlyMovement";
+import { MovementBars } from "./MovementBars";
 
 interface AdministrativeSummaryPanelProps {
+  currentHour: number;
+  isCurrentDate: boolean;
   summary: DailyOperationalSummary;
 }
-
-interface MetricData {
-  description: string;
-  icon: IconName;
-  label: string;
-  tone: MetricCardTone;
-  value: number | string;
-}
-
-interface DistributionItem extends NamedOperationalCount {
-  color: string;
-  percentage: number;
-}
-
-const chartColors = [
-  // The order keeps neighbors apart for color-blind readers. See design-tokens.
-  "var(--ui-data-1)",
-  "var(--ui-data-2)",
-  "var(--ui-data-3)",
-  "var(--ui-data-4)",
-  "var(--ui-data-5)",
-  "var(--ui-data-6)",
-];
 
 const percentageFormatter = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 1,
@@ -65,266 +45,68 @@ function formatShortDate(value: string) {
   return shortDateFormatter.format(parseLocalDate(value));
 }
 
-function formatCompactDate(value: string) {
-  return compactDateFormatter.format(parseLocalDate(value));
-}
-
-function PanelLink({ to }: { to: string }) {
+function PanelLink({ children, to }: { children: string; to: string }) {
   return (
     <Link
-      className="rounded-md text-xs font-semibold text-primary underline-offset-4 hover:underline focus:outline-3 focus:outline-offset-2 focus:outline-focus"
+      className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus"
       to={to}
+      viewTransition
     >
-      Ver todos
+      {children}
     </Link>
   );
 }
 
-function EmptyChart({ children }: { children: string }) {
+function EmptyChart({ children }: { children: ReactNode }) {
   return (
-    <div
-      className="m-5 flex min-h-44 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface-subtle/45 px-5 text-center text-sm text-text-muted"
+    <p
+      className="grid min-h-44 place-items-center text-center text-text-muted"
       role="status"
     >
-      <span
-        aria-hidden="true"
-        className="grid size-10 place-items-center rounded-full bg-surface text-primary"
-      >
-        <Icon name="dashboard" size={20} />
-      </span>
-      <p className="max-w-sm leading-6">{children}</p>
-    </div>
+      {children}
+    </p>
   );
 }
 
-function ChartLegend() {
-  return (
-    <ul
-      aria-label="Legenda do gráfico"
-      className="mb-4 flex flex-wrap justify-end gap-3 text-xs text-text-muted"
-    >
-      <li className="flex items-center gap-1.5">
-        <span
-          aria-hidden="true"
-          className="size-2.5 rounded-full bg-[var(--ui-data-1)]"
-        />
-        Entradas
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span
-          aria-hidden="true"
-          className="size-2.5 rounded-full bg-[var(--ui-data-2)]"
-        />
-        Saídas
-      </li>
-    </ul>
-  );
-}
+const hasMovement = (values: { entries: number; exits: number }[]) =>
+  values.some(({ entries, exits }) => entries + exits > 0);
 
-function HourlyAccessChart({
-  localDate,
-  values,
-}: {
-  localDate: string;
-  values: HourlyAccessTotals[];
-}) {
-  const total = values.reduce(
-    (result, item) => result + item.entries + item.exits,
-    0,
-  );
-
-  if (total === 0) {
-    return (
-      <EmptyChart>
-        {`Nenhuma entrada ou saída foi registrada em ${formatShortDate(localDate)}.`}
-      </EmptyChart>
-    );
-  }
-
-  const maximum = Math.max(
-    1,
-    ...values.flatMap((item) => [item.entries, item.exits]),
-  );
-  const toPoints = (selector: (item: HourlyAccessTotals) => number) =>
-    values
-      .map((item, index) => {
-        const x =
-          values.length === 1 ? 300 : (index / (values.length - 1)) * 600;
-        const y = 188 - (selector(item) / maximum) * 148;
-        return `${x},${y}`;
-      })
-      .join(" ");
-
-  return (
-    <figure className="p-4 sm:p-5">
-      <ChartLegend />
-      <div className="analytics-flow-chart relative h-56 overflow-hidden rounded-lg border">
-        <svg
-          aria-hidden="true"
-          className="absolute inset-0 size-full"
-          preserveAspectRatio="none"
-          viewBox="0 0 600 220"
-        >
-          <polyline
-            fill="none"
-            points={toPoints((item) => item.entries)}
-            stroke="var(--ui-data-1)"
-            strokeLinejoin="round"
-            strokeWidth="3"
-          />
-          <polyline
-            fill="none"
-            points={toPoints((item) => item.exits)}
-            stroke="var(--ui-data-2)"
-            strokeLinejoin="round"
-            strokeWidth="3"
-          />
-          {values.flatMap((item, index) => {
-            const x = (index / (values.length - 1)) * 600;
-            return (
-              [
-                [item.entries, "var(--ui-data-1)"],
-                [item.exits, "var(--ui-data-2)"],
-              ] as const
-            )
-              .filter(([count]) => count > 0)
-              .map(([count, color]) => (
-                <circle
-                  cx={x}
-                  cy={188 - (count / maximum) * 148}
-                  fill={color}
-                  key={`${item.hour}-${color}`}
-                  r="4"
-                  stroke="var(--ui-surface)"
-                  strokeWidth="2"
-                />
-              ));
-          })}
-        </svg>
-        <div className="absolute inset-x-3 bottom-2 flex justify-between text-[0.65rem] text-text-muted">
-          <span>0h</span>
-          <span>6h</span>
-          <span>12h</span>
-          <span>18h</span>
-          <span>23h</span>
-        </div>
-      </div>
-      <table className="sr-only">
-        <caption>
-          Entradas e saídas por hora em {formatShortDate(localDate)}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Hora</th>
-            <th scope="col">Entradas</th>
-            <th scope="col">Saídas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {values.map((item) => (
-            <tr key={item.hour}>
-              <th scope="row">{item.hour}h</th>
-              <td>{item.entries}</td>
-              <td>{item.exits}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
-  );
-}
-
-function DistributionChart({
-  centerLabel,
+/** One row per item, from the most to the least frequent. */
+function Distribution({
   emptyMessage,
   values,
 }: {
-  centerLabel: string;
   emptyMessage: string;
-  values: NamedOperationalCount[];
+  values: (NamedOperationalCount & { icon: IconName })[];
 }) {
-  const total = values.reduce((result, item) => result + item.count, 0);
-
-  if (total === 0) return <EmptyChart>{emptyMessage}</EmptyChart>;
-
-  const items: DistributionItem[] = values
-    .filter((item) => item.count > 0)
-    .map((item, index) => ({
-      ...item,
-      // Beyond the palette a neutral is used, so no color names two items.
-      color: chartColors[index] ?? "var(--ui-disabled-border)",
-      percentage: (item.count / total) * 100,
-    }));
-  const gradient = items.reduce<{ cursor: number; stops: string[] }>(
-    (result, item) => {
-      const start = result.cursor;
-      const end = start + item.percentage;
-      const gap = items.length > 1 ? Math.min(0.8, item.percentage / 3) : 0;
-      return {
-        cursor: end,
-        stops: [
-          ...result.stops,
-          `${item.color} ${start}% ${end - gap}%`,
-          `var(--ui-surface) ${end - gap}% ${end}%`,
-        ],
-      };
-    },
-    { cursor: 0, stops: [] },
-  );
+  const items = values
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.count - a.count);
+  if (items.length === 0) return <EmptyChart>{emptyMessage}</EmptyChart>;
+  const total = items.reduce((sum, { count }) => sum + count, 0);
 
   return (
-    <figure className="grid items-center gap-5 p-5 sm:grid-cols-[8.5rem_1fr]">
-      <div
-        aria-hidden="true"
-        className="relative mx-auto size-32 rounded-full"
-        style={{ background: `conic-gradient(${gradient.stops.join(", ")})` }}
-      >
-        <span className="absolute inset-[24%] grid place-content-center rounded-full bg-surface text-center shadow-[inset_0_1px_2px_rgba(1,36,40,0.06)]">
-          <strong className="whitespace-nowrap text-sm font-semibold leading-tight text-text">
-            {centerLabel}
-          </strong>
-          <small className="mt-1 text-xs tabular-nums text-text-muted">
-            {total}
-          </small>
-        </span>
-      </div>
-      <dl className="grid min-w-0 gap-2 text-xs sm:text-sm">
-        {items.map((item) => (
-          <div
-            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/35 pb-2 last:border-0 last:pb-0"
-            key={item.label}
-          >
-            <span
-              aria-hidden="true"
-              className="size-2 rounded-full"
-              style={{ backgroundColor: item.color }}
-            />
-            <dt className="break-words text-text-muted">{item.label}</dt>
-            <dd className="text-right font-medium tabular-nums text-text-muted">
-              {item.count} ({percentageFormatter.format(item.percentage)}%)
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="sr-only">
-        {items
-          .map(
-            (item) =>
-              `${item.label}: ${item.count}, ${percentageFormatter.format(item.percentage)} por cento`,
-          )
-          .join("; ")}
-      </p>
-    </figure>
+    <dl className="share-list">
+      {items.map(({ count, icon, label }) => (
+        <div key={label}>
+          <dt>
+            <Icon name={icon} size={32} />
+            {label}
+          </dt>
+          <dd>
+            {count} ({percentageFormatter.format((count / total) * 100)}%)
+          </dd>
+          <dd aria-hidden="true" className="share-list__track">
+            <span style={{ width: `${(count / total) * 100}%` }} />
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-function DailyAccessChart({ values }: { values: DailyAccessTotals[] }) {
-  const total = values.reduce(
-    (result, item) => result + item.entries + item.exits,
-    0,
-  );
-
-  if (total === 0) {
+function RecentDays({ values }: { values: DailyAccessTotals[] }) {
+  if (!hasMovement(values)) {
     const firstDate = values[0]?.localDate;
     const lastDate = values.at(-1)?.localDate;
     return (
@@ -336,71 +118,23 @@ function DailyAccessChart({ values }: { values: DailyAccessTotals[] }) {
     );
   }
 
-  const maximum = Math.max(
-    1,
-    ...values.flatMap((item) => [item.entries, item.exits]),
-  );
-
   return (
-    <figure className="p-4 sm:p-5">
-      <ChartLegend />
-      <div className="@container pb-1">
-        <div
-          aria-hidden="true"
-          className="flex h-52 items-end gap-0.5 @md:gap-1"
-        >
-          {values.map((item, index) => (
-            <div
-              className="flex h-full min-w-0 flex-1 flex-col justify-end"
-              key={item.localDate}
-            >
-              <div className="flex h-[10rem] items-end justify-center gap-0.5 @md:gap-1">
-                <span
-                  className="w-[34%] rounded-t-sm bg-[var(--ui-data-1)]"
-                  style={{ height: `${(item.entries / maximum) * 100}%` }}
-                />
-                <span
-                  className="w-[34%] rounded-t-sm bg-[var(--ui-data-2)]"
-                  style={{ height: `${(item.exits / maximum) * 100}%` }}
-                />
-              </div>
-              {/* Narrow panels label every other day, always including the last. */}
-              <span
-                className={`mt-2 flex justify-center whitespace-nowrap text-[0.62rem] text-text-muted ${
-                  (values.length - 1 - index) % 2 ? "@max-md:invisible" : ""
-                }`}
-              >
-                {formatCompactDate(item.localDate)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <table className="sr-only">
-        <caption>Entradas e saídas nos 14 dias do período apresentado</caption>
-        <thead>
-          <tr>
-            <th scope="col">Data</th>
-            <th scope="col">Entradas</th>
-            <th scope="col">Saídas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {values.map((item) => (
-            <tr key={item.localDate}>
-              <th scope="row">{formatShortDate(item.localDate)}</th>
-              <td>{item.entries}</td>
-              <td>{item.exits}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
+    <MovementBars
+      emptyMessage=""
+      points={values.map(({ entries, exits, localDate }, index) => ({
+        current: index === values.length - 1,
+        entries,
+        exits,
+        label: compactDateFormatter.format(parseLocalDate(localDate)),
+        name: formatShortDate(localDate),
+      }))}
+      table={{
+        caption: "Entradas e saídas nos 14 dias do período apresentado",
+        columns: ["Data", "Entradas por dia", "Saídas por dia"],
+      }}
+      whenBusiest={() => "em"}
+    />
   );
-}
-
-function selectedDateDescription(localDate: string) {
-  return `Dados de ${formatShortDate(localDate)}`;
 }
 
 function recentPeriodDescription(values: DailyAccessTotals[]) {
@@ -411,96 +145,76 @@ function recentPeriodDescription(values: DailyAccessTotals[]) {
 }
 
 export function AdministrativeSummaryPanel({
+  currentHour,
+  isCurrentDate,
   summary,
 }: AdministrativeSummaryPanelProps) {
-  const metricCards: MetricData[] = [
-    {
-      description: "na data selecionada",
-      icon: "log-out",
-      label: "Total de acessos",
-      tone: "forest",
-      value: summary.generalAccess.entries,
-    },
-    {
-      description: "na data selecionada",
-      icon: "log-out",
-      label: "Saídas registradas",
-      tone: "leaf",
-      value: summary.generalAccess.exits,
-    },
-    {
-      description: "sem saída registrada",
-      icon: "car",
-      label: "Veículos no campus",
-      tone: "sage",
-      value: summary.generalAccess.openAtEnd,
-    },
-    {
-      description: "sem retorno registrado",
-      icon: "bus",
-      label: "Frota em uso",
-      tone: "teal",
-      value: summary.institutionalUsages.openAtEnd,
-    },
-  ];
-  const selectedPeriod = selectedDateDescription(summary.localDate);
+  const localDate = formatShortDate(summary.localDate);
+  const selectedPeriod = `Dados de ${localDate}`;
+  const historyLink = <PanelLink to="/acessos/historico">Ver todos</PanelLink>;
 
   return (
-    <div className="administrative-summary mt-5">
-      <div className="institutional-metric-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metricCards.map((metric) => (
-          <MetricCard key={metric.label} {...metric} />
-        ))}
-      </div>
+    <div className="administrative-summary mt-4">
+      <DayRoad
+        isCurrentDate={isCurrentDate}
+        link={{
+          label: `Frota em uso: ${summary.institutionalUsages.openAtEnd}`,
+          to: "/utilizacoes-institucionais",
+        }}
+        title="Acessos do dia"
+        totals={summary.generalAccess}
+      />
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <SectionPanel
-          action={<PanelLink to="/acessos/historico" />}
+          action={historyLink}
           description={selectedPeriod}
-          icon="dashboard"
           title="Fluxo de acessos"
         >
-          <HourlyAccessChart
-            localDate={summary.localDate}
-            values={summary.hourlyAccess}
-          />
+          {hasMovement(summary.hourlyAccess) ? (
+            <HourlyMovement
+              caption={`Entradas e saídas por hora em ${localDate}`}
+              currentHour={isCurrentDate ? currentHour : undefined}
+              values={summary.hourlyAccess}
+            />
+          ) : (
+            <EmptyChart>
+              {`Nenhuma entrada ou saída foi registrada em ${localDate}.`}
+            </EmptyChart>
+          )}
         </SectionPanel>
         <SectionPanel
-          action={<PanelLink to="/acessos/historico" />}
+          action={historyLink}
           description={selectedPeriod}
-          icon="dashboard"
           title="Tipos de acesso"
         >
-          <DistributionChart
-            centerLabel="Acessos"
-            emptyMessage={`Nenhuma categoria de acesso foi contabilizada em ${formatShortDate(summary.localDate)}.`}
+          <Distribution
+            emptyMessage={`Nenhuma categoria de acesso foi contabilizada em ${localDate}.`}
             values={summary.accessCategories.map((item) => ({
-              ...item,
+              count: item.count,
+              icon: accessCategoryIcon(item.label),
               label: getAccessCategoryLabel(item.label),
             }))}
           />
         </SectionPanel>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <SectionPanel
-          action={<PanelLink to="/acessos/historico" />}
+          action={historyLink}
           description={recentPeriodDescription(summary.recentDailyAccess)}
-          icon="calendar"
           title="Acessos por dia"
         >
-          <DailyAccessChart values={summary.recentDailyAccess} />
+          <RecentDays values={summary.recentDailyAccess} />
         </SectionPanel>
         <SectionPanel
-          action={<PanelLink to="/frota" />}
+          action={<PanelLink to="/frota">Ver frota</PanelLink>}
           description={selectedPeriod}
-          icon="car"
           title="Veículos por tipo"
         >
-          <DistributionChart
-            centerLabel="Veículos"
-            emptyMessage={`Nenhum tipo de veículo foi contabilizado nos acessos de ${formatShortDate(summary.localDate)}.`}
-            values={summary.vehicleTypes}
+          <Distribution
+            emptyMessage={`Nenhum tipo de veículo foi contabilizado nos acessos de ${localDate}.`}
+            values={summary.vehicleTypes.map((item) => ({
+              ...item,
+              icon: getVehiclePresentation(item.label).icon,
+            }))}
           />
         </SectionPanel>
       </div>

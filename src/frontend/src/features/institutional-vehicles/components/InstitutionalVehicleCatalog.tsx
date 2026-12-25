@@ -2,8 +2,6 @@ import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
-import { MetricCard } from "../../../components/ui/MetricCard";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
 import type { InstitutionalVehicle } from "../types";
 
@@ -34,69 +32,14 @@ export function InstitutionalVehicleCatalog({
   status,
   vehicles,
 }: InstitutionalVehicleCatalogProps) {
-  const vehiclesWithPlate = vehicles.filter((vehicle) => vehicle.plate).length;
-  const vehiclesWithIdentification = vehicles.filter(
-    (vehicle) => vehicle.identification,
-  ).length;
-  const vehicleTypes = new Set(
-    vehicles.flatMap((vehicle) => {
-      const vehicleType = vehicle.vehicleType
-        ?.trim()
-        .toLocaleLowerCase("pt-BR");
-      return vehicleType ? [vehicleType] : [];
-    }),
-  ).size;
-
   return (
     <>
-      {status === "ready" && (
-        <section
-          aria-label="Resumo da frota institucional"
-          className="institutional-metric-grid mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <MetricCard
-            description="disponíveis no catálogo"
-            icon="car"
-            label="Veículos ativos"
-            tone="forest"
-            value={vehicles.length}
-          />
-          <MetricCard
-            description="categorias informadas"
-            icon="dashboard"
-            label="Tipos cadastrados"
-            tone="leaf"
-            value={vehicleTypes}
-          />
-          <MetricCard
-            description="com placa cadastrada"
-            icon="vehicle"
-            label="Veículos com placa"
-            tone="sage"
-            value={vehiclesWithPlate}
-          />
-          <MetricCard
-            description="com identificação interna"
-            icon="clipboard"
-            label="Identificados pelo campus"
-            tone="teal"
-            value={vehiclesWithIdentification}
-          />
-        </section>
-      )}
-
       <section
         aria-busy={status === "loading"}
-        className="institutional-catalog mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_12px_35px_var(--ui-shadow)]"
+        className="institutional-catalog mt-6"
       >
-        <div className="institutional-catalog__heading flex flex-col gap-4 border-b border-ink/8 bg-brand-soft/20 p-5 sm:p-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="institutional-catalog__heading flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-12 shrink-0 place-items-center rounded-xl rounded-bl-md bg-surface text-primary shadow-sm"
-            >
-              <Icon name="car" size={25} />
-            </span>
             <div>
               <h2 className="text-2xl font-bold text-ink">
                 Veículos institucionais
@@ -110,7 +53,7 @@ export function InstitutionalVehicleCatalog({
           </div>
 
           {status === "ready" && vehicles.length > 0 && (
-            <div className="institutional-catalog__search w-full max-w-md rounded-xl p-3">
+            <div className="institutional-catalog__search w-full max-w-md">
               <label
                 className="text-sm font-semibold text-ink"
                 htmlFor="fleet-search"
@@ -137,13 +80,13 @@ export function InstitutionalVehicleCatalog({
 
         {status === "loading" ? (
           <ContentState
-            className="m-5 sm:m-6"
+            className="mt-4 "
             title="Carregando frota institucional…"
             variant="loading"
           />
         ) : status === "error" ? null : filteredVehicles.length === 0 ? (
           <ContentState
-            className="m-5 sm:m-6"
+            className="mt-4 "
             description={
               vehicles.length === 0 && canManage
                 ? "Cadastre o primeiro veículo institucional para iniciar o catálogo."
@@ -161,7 +104,7 @@ export function InstitutionalVehicleCatalog({
           />
         ) : (
           <>
-            <div className="institutional-catalog__grid grid gap-4 p-5 sm:p-6 md:grid-cols-2 2xl:grid-cols-3">
+            <div className="institutional-catalog__grid grid gap-4  md:grid-cols-2 2xl:grid-cols-3">
               {filteredVehicles.map((vehicle) => (
                 <InstitutionalVehicleCard
                   canManage={canManage}
@@ -175,7 +118,7 @@ export function InstitutionalVehicleCatalog({
             </div>
             <p
               aria-live="polite"
-              className="institutional-catalog__footer border-t border-border px-5 py-4 text-sm text-ink-soft sm:px-6"
+              className="institutional-catalog__footer text-sm text-ink-soft pt-4"
             >
               Mostrando {filteredVehicles.length} de {vehicles.length}{" "}
               veículo(s)
@@ -209,25 +152,12 @@ function InstitutionalVehicleCard({
 
   return (
     <article
-      className="fleet-vehicle-card flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4 shadow-[0_8px_22px_rgba(1,36,40,0.04)] sm:p-5"
+      className="fleet-vehicle-card flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 sm:p-5"
       data-vehicle-kind={presentation.kind}
     >
-      <div className="flex items-center justify-between gap-3">
-        <StatusBadge label="Ativo" tone="success" />
-        <span className="text-xs font-bold text-text-muted">
-          Frota institucional
-        </span>
-      </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-[6.5rem_1fr]">
-        <span
-          aria-hidden="true"
-          className="fleet-vehicle-card__visual grid min-h-28 place-items-center rounded-2xl text-primary"
-        >
-          <Icon name={presentation.icon} size={58} strokeWidth={1.5} />
-        </span>
-
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
         <div className="min-w-0">
-          <p className="fleet-vehicle-card__identifier break-words font-mono text-xl font-bold text-ink">
+          <p className="fleet-vehicle-card__identifier break-words text-xl font-bold text-ink">
             {vehicle.plate ? (
               <PlateBadge plate={vehicle.plate} />
             ) : (
@@ -235,20 +165,20 @@ function InstitutionalVehicleCard({
             )}
           </p>
           {vehicle.plate && vehicle.identification && (
-            <p className="mt-1 break-words text-sm font-semibold text-brand-dark">
+            <p className="mt-2 break-words text-lg font-bold text-text">
               {vehicle.identification}
             </p>
           )}
-          <p className="mt-1 min-h-5 text-sm text-ink-soft">
+          <p className="mt-0.5 text-text-muted">
             {description || "Marca e modelo não informados"}
           </p>
-          <dl className="fleet-vehicle-card__details mt-3 grid gap-2 text-xs text-ink-soft">
-            <div className="flex items-center gap-2">
+          <dl className="fact-list mt-3">
+            <div>
               <Icon name={presentation.icon} size={16} />
               <dt className="sr-only">Tipo</dt>
               <dd>{presentation.label}</dd>
             </div>
-            <div className="flex items-center gap-2">
+            <div>
               <Icon name="car" size={16} />
               <dt className="sr-only">Cor e ano</dt>
               <dd>
@@ -256,7 +186,7 @@ function InstitutionalVehicleCard({
                   "Cor e ano não informados"}
               </dd>
             </div>
-            <div className="flex items-center gap-2">
+            <div>
               <Icon name="calendar" size={16} />
               <dt className="sr-only">Cadastrado em</dt>
               <dd>
@@ -266,34 +196,38 @@ function InstitutionalVehicleCard({
             </div>
           </dl>
         </div>
+        <Icon
+          className="shrink-0 text-text-muted"
+          name={presentation.icon}
+          size={72}
+        />
       </div>
 
       {canManage ? (
-        <div className="fleet-vehicle-card__actions mt-auto grid gap-2 min-[26rem]:grid-cols-2 pt-5">
+        <div className="record-actions">
           <Button
-            className="w-full"
-            disabled={pendingAction !== null}
-            onClick={() => onEdit(vehicle)}
-            type="button"
-            variant="secondary"
-          >
-            <Icon name="wrench" size={17} /> Editar
-          </Button>
-          <Button
-            className="w-full"
+            className="px-3"
             disabled={pendingAction !== null}
             onClick={() => onDeactivate(vehicle)}
             type="button"
             variant="danger-quiet"
           >
-            <Icon name="x" size={17} />
             {pendingAction === `deactivate-${vehicle.id}`
               ? "Desativando…"
               : "Desativar"}
           </Button>
+          <Button
+            className="px-6"
+            disabled={pendingAction !== null}
+            onClick={() => onEdit(vehicle)}
+            type="button"
+            variant="secondary"
+          >
+            Editar
+          </Button>
         </div>
       ) : (
-        <p className="mt-auto pt-5 text-xs font-semibold text-brand-dark">
+        <p className="mt-auto pt-4 text-sm text-text-muted">
           Consulta para conferência operacional
         </p>
       )}

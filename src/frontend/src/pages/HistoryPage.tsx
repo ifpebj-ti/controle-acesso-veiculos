@@ -102,6 +102,7 @@ function HistoryContent() {
   return (
     <div>
       <PageHeader
+        icon="history"
         action={
           <Link
             className="ui-button ui-button--secondary"
@@ -110,7 +111,7 @@ function HistoryContent() {
             Consultar transcrições de contingência
           </Link>
         }
-        description="Consulte os registros de entrada e saída de veículos, com possibilidade de filtros e detalhamento das informações."
+        description="Consulte entradas e saídas, filtre e abra os detalhes."
         title="Histórico de acessos"
       />
 
@@ -138,7 +139,7 @@ function HistoryContent() {
         />
       )}
 
-      <section className="institutional-catalog mt-5 overflow-hidden rounded-[2rem] border border-border bg-surface">
+      <section className="institutional-catalog mt-5">
         <AccessHistoryFilters
           appliedFilters={history.appliedFilters}
           draft={history.draft}

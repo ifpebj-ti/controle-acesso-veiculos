@@ -57,7 +57,7 @@ export function AddCampusVehicleForm({
   return (
     <section
       aria-label="Vincular outro veículo"
-      className="mt-6 rounded-2xl border border-border bg-surface p-5 text-text sm:p-6"
+      className="mt-6 rounded-xl border border-line bg-surface p-5 text-text sm:p-6"
       ref={panel}
     >
       <h2 className="text-xl font-semibold">Vincular outro veículo</h2>

@@ -124,7 +124,7 @@ export function AccessHistoryResults({
 
   if (requestStatus === "error") {
     return (
-      <div className="border-t border-border p-5 sm:p-6">
+      <div className="mt-5">
         <ContentState
           action={
             <Button onClick={onRetry} type="button" variant="secondary">
@@ -140,14 +140,14 @@ export function AccessHistoryResults({
 
   if (requestStatus === "loading") {
     return (
-      <div className="border-t border-border p-5 sm:p-6" aria-busy="true">
+      <div className="mt-5" aria-busy="true">
         <ContentState title="Carregando histórico…" variant="loading" />
       </div>
     );
   }
 
   return (
-    <div className="border-t border-border/55 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+    <div className="mt-5">
       {records.length === 0 ? (
         <ContentState
           description="Ajuste o período ou limpe os filtros para tentar novamente."
@@ -160,19 +160,19 @@ export function AccessHistoryResults({
           <div className="grid gap-3 md:grid-cols-2 2xl:hidden">
             {records.map((record) => (
               <article
-                className="history-record-card border border-border bg-surface-subtle"
+                className="history-record-card border border-line"
                 key={record.id}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <VehicleTypeIndicator
-                      iconSize={22}
+                      iconSize={40}
                       showLabel={false}
                       vehicleType={record.vehicleType}
                     />
                     <div className="min-w-0 [overflow-wrap:anywhere]">
                       <PlateBadge plate={record.plate} />
-                      <span className="mt-1 block text-xs text-ink-soft">
+                      <span className="mt-1 block text-sm text-text-muted">
                         {getAccessCategoryLabel(record.categoryName)} • #
                         {record.id}
                       </span>
@@ -180,10 +180,10 @@ export function AccessHistoryResults({
                   </div>
                   <StatusBadge {...closureStatus(record)} />
                 </div>
-                <p className="mt-4 text-sm font-semibold leading-relaxed text-ink-soft [overflow-wrap:anywhere]">
+                <p className="mt-3 text-lg font-bold leading-snug text-text [overflow-wrap:anywhere]">
                   {record.driverName}
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-ink-soft [overflow-wrap:anywhere]">
+                <p className="mt-0.5 text-base text-text-muted [overflow-wrap:anywhere]">
                   {record.objective}
                 </p>
                 {linkedEventName(record) && (
@@ -192,22 +192,22 @@ export function AccessHistoryResults({
                     {linkedEventName(record)}
                   </p>
                 )}
-                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-xs leading-relaxed">
+                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm">
                   <div>
-                    <dt className="font-bold text-ink-soft">Entrada</dt>
-                    <dd className="mt-1 text-ink-soft">
+                    <dt className="text-text-muted">Entrada</dt>
+                    <dd className="font-semibold tabular-nums text-text">
                       {dateFormatter.format(new Date(record.entryAtUtc))}
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-bold text-ink-soft">Permanência</dt>
-                    <dd className="mt-1 text-ink-soft">
+                    <dt className="text-text-muted">Permanência</dt>
+                    <dd className="font-semibold tabular-nums text-text">
                       {stayDuration(record)}
                     </dd>
                   </div>
                 </dl>
                 <ExceptionalClosureDetails record={record} />
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <Button
                     aria-label={`Ver detalhes do registro ${record.plate} de ${record.driverName}`}
                     className="history-record-card-action w-full"
@@ -221,7 +221,7 @@ export function AccessHistoryResults({
                   {onCorrect && (
                     <Button
                       aria-label={`Solicitar correção do registro ${record.plate} de ${record.driverName}`}
-                      className="history-record-card-action w-full"
+                      className="history-record-card-action w-full border-transparent! bg-transparent! underline underline-offset-4"
                       onClick={(event) =>
                         onCorrect(record, event.currentTarget)
                       }
@@ -243,7 +243,7 @@ export function AccessHistoryResults({
                 Histórico de acessos retornado pela API
               </caption>
               <thead>
-                <tr className="history-table-heading border-b border-border bg-surface-subtle text-xs text-text-muted">
+                <tr className="history-table-heading border-b border-line bg-surface-subtle text-xs text-text-muted">
                   <th className="px-3 py-3" scope="col">
                     Data e veículo
                   </th>
@@ -267,7 +267,7 @@ export function AccessHistoryResults({
               <tbody>
                 {records.map((record) => (
                   <tr
-                    className="history-table-row border-b border-border/45 align-middle last:border-0 hover:bg-surface-subtle"
+                    className="history-table-row border-b border-line align-middle last:border-0 hover:bg-surface-subtle"
                     key={record.id}
                   >
                     <td className="px-3 py-4">
@@ -288,7 +288,7 @@ export function AccessHistoryResults({
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-4 text-ink-soft">
+                    <td className="px-3 py-4 text-base font-semibold text-text">
                       {record.driverName}
                     </td>
                     <td className="px-3 py-4 text-ink-soft">
@@ -300,7 +300,7 @@ export function AccessHistoryResults({
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-4 text-ink-soft">
+                    <td className="px-3 py-4 font-semibold tabular-nums text-text">
                       {stayDuration(record)}
                       {record.exitAtUtc && !isExceptionalClosure(record) && (
                         <span className="mt-1 block whitespace-nowrap text-xs text-ink-soft">
@@ -351,11 +351,12 @@ export function AccessHistoryResults({
         </>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p aria-live="polite" className="font-bold text-ink">
-          {result?.totalCount ?? 0} registro(s)
+          {result?.totalCount ?? 0}{" "}
+          {result?.totalCount === 1 ? "registro" : "registros"}
         </p>
-        <p className="text-xs text-ink-soft">
+        <p className="text-sm text-text-muted">
           Página {result?.page ?? 1} de {Math.max(1, result?.totalPages ?? 1)}
         </p>
       </div>

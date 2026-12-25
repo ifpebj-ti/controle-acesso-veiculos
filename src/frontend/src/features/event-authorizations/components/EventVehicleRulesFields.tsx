@@ -78,7 +78,7 @@ export function EventVehicleRulesFields({
         rulesMessage && "event-rules-error",
       )}
       aria-invalid={Boolean(rulesMessage)}
-      className="event-rules-section rounded-2xl border border-border bg-surface-subtle/35 p-4 sm:p-5"
+      className="event-rules-section rounded-xl border border-line bg-surface-subtle/35 p-4 sm:p-5"
     >
       <legend className="px-2 text-lg font-bold text-ink">
         <span className="inline-flex items-center gap-2">
@@ -116,7 +116,7 @@ export function EventVehicleRulesFields({
             <fieldset
               aria-describedby={broadServerError ? broadErrorId : undefined}
               aria-invalid={Boolean(broadServerError)}
-              className="event-rule-card rounded-2xl border border-border bg-surface p-4"
+              className="event-rule-card rounded-xl border border-line bg-surface p-4"
               key={field.id}
             >
               <legend className="px-2 text-sm font-bold text-ink">

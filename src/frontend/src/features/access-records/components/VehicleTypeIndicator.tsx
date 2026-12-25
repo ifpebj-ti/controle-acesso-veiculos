@@ -10,7 +10,7 @@ interface VehicleTypeIndicatorProps {
 
 export function VehicleTypeIndicator({
   className = "",
-  iconSize = 22,
+  iconSize = 32,
   showLabel = true,
   vehicleType,
 }: VehicleTypeIndicatorProps) {

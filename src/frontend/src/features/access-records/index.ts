@@ -5,6 +5,7 @@ export { EntryCandidateSearch } from "./components/EntryCandidateSearch";
 export { EntryAdditionalDetails } from "./components/EntryAdditionalDetails";
 export { EntryObjectiveFieldset } from "./components/EntryObjectiveFieldset";
 export { EntryVehicleTypeField } from "./components/EntryVehicleTypeField";
+export { GateScene } from "./components/GateScene";
 export { OpenAccessList } from "./components/OpenAccessList";
 export { useOpenAccessRecords } from "./hooks/useOpenAccessRecords";
 export {

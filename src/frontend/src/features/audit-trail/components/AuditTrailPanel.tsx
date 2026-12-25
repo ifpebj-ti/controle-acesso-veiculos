@@ -35,7 +35,6 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
       <div className="sr-only">
         <SectionHeader
           description="Consulte ações registradas pelo sistema sem alterar ou excluir a autoria histórica."
-          eyebrow="Consulta administrativa"
           title="Trilha de auditoria"
           titleId="audit-trail-title"
         />
@@ -43,13 +42,7 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
 
       <AuditTrailSummary page={audit.page} status={audit.status} />
 
-      <section className="institutional-catalog mt-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_24px_rgba(1,36,40,0.035)]">
-        <SectionHeader
-          className="px-5 pt-5 sm:px-6"
-          description="Consulte ações registradas pelo sistema sem alterar ou excluir a autoria histórica."
-          eyebrow="Consulta administrativa"
-          title="Filtros da trilha de auditoria"
-        />
+      <section className="institutional-catalog mt-4">
         <AuditTrailFilters
           disabled={audit.status === "loading"}
           draft={audit.draft}
@@ -64,7 +57,7 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
         <ContentState
           action={
             <button
-              className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+              className="ui-button ui-button--secondary"
               onClick={audit.retry}
               type="button"
             >
@@ -76,7 +69,7 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
           variant="error"
         />
       ) : (
-        <div className="institutional-catalog mt-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_24px_rgba(1,36,40,0.035)]">
+        <div className="institutional-catalog mt-4">
           <AuditTrailResults
             onPageChange={audit.goToPage}
             page={audit.page}
@@ -116,7 +109,7 @@ function AuditTrailSummary({
     },
     {
       description: "na página atual",
-      icon: "clipboard" as const,
+      icon: "wrench" as const,
       label: "Alterações",
       tone: "amber" as MetricCardTone,
       value: countOnPage("Alteracao"),

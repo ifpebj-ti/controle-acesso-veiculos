@@ -218,3 +218,39 @@ describe("AuditTrailFilters", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe("AuditTrailFilters extra section", () => {
+  const show = (
+    filters: Partial<FilterValues> = {},
+    errors: AuditTrailFilterErrors = {},
+  ) =>
+    render(
+      <AuditTrailFilters
+        disabled={false}
+        draft={{ ...initialDraft, ...filters }}
+        errors={errors}
+        onApply={vi.fn()}
+        onChange={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+  it("keeps the technical filters aside until they are asked for", async () => {
+    show();
+    expect(screen.getByLabelText("Ação")).toBeVisible();
+    expect(screen.getByLabelText("Entidade")).not.toBeVisible();
+
+    await userEvent.click(screen.getByText("Mais filtros"));
+    expect(screen.getByLabelText("Entidade")).toBeVisible();
+  });
+
+  it("says how many closed filters are in use", () => {
+    show({ actorUserId: 4, systemOnly: false });
+    expect(screen.getByText("Mais filtros (2 em uso)")).toBeVisible();
+  });
+
+  it("opens the section of a refused field", () => {
+    show({ entity: "x" }, { entity: "Entidade inválida." });
+    expect(screen.getByText("Entidade inválida.")).toBeVisible();
+  });
+});

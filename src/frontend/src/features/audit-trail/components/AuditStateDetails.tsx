@@ -12,35 +12,33 @@ export function AuditStateDetails({
 }) {
   const fields = auditStateFields(entity, value);
   return (
-    <details className="audit-entry-card__disclosure rounded-xl border border-border bg-surface p-3">
-      <summary className="cursor-pointer text-sm font-bold text-primary">
-        {label}
-      </summary>
+    <details className="audit-entry__disclosure">
+      <summary>{label}</summary>
       {value === null ? (
-        <p className="mt-3 text-sm text-ink-soft">Não informado</p>
+        <p className="text-ink-soft">Não informado</p>
       ) : (
         <>
           {fields.length > 0 ? (
-            <dl className="mt-3 grid gap-3 text-sm">
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
               {fields.map((field) => (
                 <div className="min-w-0" key={field.key}>
                   <dt className="font-semibold text-ink">{field.label}</dt>
-                  <dd className="mt-1 text-ink-soft">{field.value}</dd>
+                  <dd className="text-ink-soft">{field.value}</dd>
                 </div>
               ))}
             </dl>
           ) : (
-            <p className="mt-3 text-sm text-ink-soft">
+            <p className="text-ink-soft">
               Conteúdo disponível nos dados originais.
             </p>
           )}
-          <details className="audit-entry-card__disclosure mt-3 rounded-lg border border-border p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-primary">
+          <details className="audit-entry__disclosure mt-2">
+            <summary>
               Dados originais — {label.toLocaleLowerCase("pt-BR")}
             </summary>
             <pre
               aria-label={`Dados originais — ${label.toLocaleLowerCase("pt-BR")}`}
-              className="audit-entry-card__raw mt-3 rounded-lg bg-surface-subtle p-3 text-xs text-ink"
+              className="audit-entry__raw mt-1 rounded-lg bg-surface-subtle p-3 text-xs text-ink"
               tabIndex={0}
             >
               {JSON.stringify(value, null, 2)}

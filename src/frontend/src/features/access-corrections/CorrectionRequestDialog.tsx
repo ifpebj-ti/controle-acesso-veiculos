@@ -178,7 +178,7 @@ export function CorrectionRequestDialog({
           tone="success"
         />
       )}
-      <div className="mt-5 border-t border-border pt-4">
+      <div className="mt-5 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Fechar
         </Button>

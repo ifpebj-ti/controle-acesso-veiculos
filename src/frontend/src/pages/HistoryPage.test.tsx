@@ -224,7 +224,7 @@ describe("HistoryPage", () => {
       await screen.findByText("Não foi possível consultar o histórico."),
     ).toBeInTheDocument();
     expect(screen.queryByText("DEM1A23")).not.toBeInTheDocument();
-    expect(screen.queryByText("0 registro(s)")).not.toBeInTheDocument();
+    expect(screen.queryByText("0 registros")).not.toBeInTheDocument();
     expect(
       screen.queryByText("Nenhum registro encontrado"),
     ).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ describe("HistoryPage", () => {
     expect(
       await screen.findByText("Nenhum registro encontrado"),
     ).toBeInTheDocument();
-    expect(screen.getByText("0 registro(s)")).toBeInTheDocument();
+    expect(screen.getByText("0 registros")).toBeInTheDocument();
   });
 
   it("keeps compact cards through tablet widths and reserves the table for wide desktop", async () => {
@@ -299,7 +299,7 @@ describe("HistoryPage", () => {
     );
 
     renderPage();
-    await screen.findByText("3 registro(s)");
+    await screen.findByText("3 registros");
 
     const normalCard = screen
       .getAllByText("NOR1A11")
@@ -398,6 +398,24 @@ describe("HistoryPage", () => {
     );
   });
 
+  it("shows the records first on a phone, with the filters one tap away", async () => {
+    vi.stubGlobal("innerWidth", 360);
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Nenhum registro encontrado");
+
+    const toggle = screen.getByRole("button", { name: "Mostrar filtros" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("list", { name: "Filtros aplicados" }),
+    ).toBeVisible();
+
+    await user.click(toggle);
+    expect(screen.getByRole("textbox", { name: "Condutor" })).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps applied criteria and unsent edits separate when filters are collapsed", async () => {
     vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
     const user = userEvent.setup();
@@ -436,7 +454,7 @@ describe("HistoryPage", () => {
 
     expect(
       screen.getByRole("heading", { name: "Histórico de acessos", level: 1 }),
-    ).not.toHaveClass("font-display");
+    ).toBeVisible();
 
     const visitorShortcut = screen.getByRole("button", { name: "Visitante" });
     expect(visitorShortcut).toHaveAttribute("aria-pressed", "false");

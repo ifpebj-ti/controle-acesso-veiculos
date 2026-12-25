@@ -26,6 +26,7 @@ export function PasswordChangePage() {
   return (
     <div className="min-w-0 pb-8">
       <PageHeader
+        icon="lock"
         description={
           isMandatory
             ? "Substitua a credencial temporária por uma senha permanente antes de acessar o sistema."
@@ -35,18 +36,8 @@ export function PasswordChangePage() {
       />
 
       <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,0.75fr)]">
-        <Card
-          aria-labelledby="password-change-form-title"
-          className="password-change-form-panel"
-          role="region"
-        >
-          <div className="password-change-form-heading flex items-start gap-3 border-b pb-5">
-            <span
-              aria-hidden="true"
-              className="password-change-heading-icon grid size-11 shrink-0 place-items-center rounded-full"
-            >
-              <Icon name="lock" size={21} />
-            </span>
+        <Card aria-labelledby="password-change-form-title" role="region">
+          <div className="flex items-start gap-3 border-b border-line pb-5">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-primary">
                 Proteção da conta
@@ -69,14 +60,8 @@ export function PasswordChangePage() {
           </div>
         </Card>
 
-        <aside className="password-change-guidance min-w-0 self-start overflow-hidden rounded-2xl border p-5 sm:p-6">
+        <aside className="min-w-0 self-start overflow-hidden rounded-xl border border-line bg-surface p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="password-change-guidance__icon grid size-10 shrink-0 place-items-center rounded-full"
-            >
-              <Icon name="shield" size={20} />
-            </span>
             <div>
               <p className="text-sm font-semibold text-primary">
                 Depois da alteração
@@ -86,7 +71,7 @@ export function PasswordChangePage() {
               </h2>
             </div>
           </div>
-          <div className="password-change-guidance__body mt-5 border-t pt-5">
+          <div className="mt-5 border-t border-line pt-5">
             <p className="text-sm leading-6 text-text-muted">
               Por segurança, todas as sessões anteriores serão encerradas. Você
               voltará à tela de entrada para acessar o sistema com a nova senha.

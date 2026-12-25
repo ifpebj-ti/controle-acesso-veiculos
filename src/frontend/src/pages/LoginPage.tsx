@@ -8,14 +8,15 @@ import {
 
 import { Brand } from "../components/ui/Brand";
 import { Button } from "../components/ui/Button";
-import { Icon } from "../components/ui/Icon";
 import { SessionLoadingState } from "../components/ui/SessionLoadingState";
+import { SystemMark } from "../components/ui/SystemMark";
 import {
   startGoogleAuthentication,
   type SessionEndReason,
   useSession,
 } from "../features/authentication";
 import { AdministrativeLoginForm } from "../features/authentication/components/AdministrativeLoginForm";
+import { GatehousePhoto } from "../features/authentication/components/GatehousePhoto";
 import { GoogleBrandIcon } from "../features/authentication/components/GoogleBrandIcon";
 import { useAuthenticationProviders } from "../features/authentication/hooks/useAuthenticationProviders";
 import { getLoginDestination } from "../routes/loginDestination";
@@ -276,30 +277,21 @@ export function LoginPage() {
 
   return (
     <main className="login-page relative min-h-dvh overflow-x-hidden bg-background text-text">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1 bg-primary"
-      />
-
       <div className="login-shell relative z-10 flex min-h-dvh w-full items-stretch">
-        <section className="login-composition grid min-h-dvh w-full overflow-hidden bg-surface-raised lg:grid-cols-[minmax(34rem,54%)_minmax(28rem,46%)]">
-          <div className="login-form-panel order-2 flex min-h-full flex-col bg-surface-subtle px-6 py-8 sm:px-12 sm:py-10 lg:order-1 lg:px-[clamp(4rem,7vw,9rem)] lg:py-12">
-            <Brand className="login-brand hidden w-fit max-w-[19rem] lg:flex" />
-
-            <div className="login-form-content my-auto py-8 sm:py-9 lg:py-8">
-              <header>
-                <p className="mb-3 text-sm font-bold uppercase tracking-[0.16em] text-primary">
-                  Controle de acesso
-                </p>
+        <section className="login-composition grid min-h-dvh w-full overflow-hidden bg-surface lg:grid-cols-[minmax(32rem,1fr)_minmax(28rem,46%)]">
+          <div className="login-form-panel order-2 flex min-h-full flex-col px-6 py-8 sm:px-12 sm:py-10 lg:order-1 lg:px-[clamp(4rem,8vw,10rem)] lg:py-12">
+            <div className="login-form-content my-auto">
+              <SystemMark size="large" />
+              <header className="mt-10">
                 <h1
-                  className="font-display text-4xl font-bold leading-tight text-text sm:text-5xl"
+                  className="font-display text-3xl font-bold leading-tight text-text sm:text-4xl"
                   id="login-view-title"
                 >
                   {isAdministrativeAccessOpen
                     ? "Acesso administrativo"
                     : "Bem-vindo(a)!"}
                 </h1>
-                <p className="mt-4 max-w-xl text-base leading-7 text-text-muted">
+                <p className="mt-2 text-lg leading-7 text-text-muted">
                   {isAdministrativeAccessOpen
                     ? "Entre com e-mail e senha. Exclusivo para contas do perfil Administrador."
                     : "Entre para acompanhar os acessos ao campus."}
@@ -308,7 +300,7 @@ export function LoginPage() {
 
               {loginStatusMessage && (
                 <div
-                  className="mt-7 w-full max-w-xl rounded-xl border border-danger-border bg-danger-surface px-4 py-3 text-sm font-medium text-danger-text"
+                  className="mt-6 w-full rounded-xl border border-danger-border bg-danger-surface px-4 py-3 text-sm font-medium text-danger-text"
                   id="login-status-message"
                   ref={statusMessageRef}
                   role="alert"
@@ -320,11 +312,11 @@ export function LoginPage() {
 
               {!isAdministrativeAccessOpen ? (
                 <>
-                  <div className="login-provider-options mt-7 w-full max-w-xl">
+                  <div className="mt-7">
                     {providersState.status === "loading" && (
                       <div
                         aria-live="polite"
-                        className="rounded-xl border border-border bg-surface px-4 py-4 text-sm text-text-muted"
+                        className="rounded-xl border border-line bg-surface px-4 py-4 text-sm text-text-muted"
                         role="status"
                       >
                         Verificando as opções de acesso…
@@ -336,7 +328,7 @@ export function LoginPage() {
                         <div>
                           <Button
                             aria-busy={isGoogleRedirecting}
-                            className="login-google-action"
+                            className="ui-button--large w-full"
                             disabled={
                               isGoogleRedirecting ||
                               status !== "unauthenticated" ||
@@ -363,7 +355,7 @@ export function LoginPage() {
                         <div>
                           <Button
                             aria-describedby="google-unavailable-message"
-                            className="login-google-action"
+                            className="ui-button--large w-full"
                             disabled
                             id="google-login"
                           >
@@ -403,10 +395,7 @@ export function LoginPage() {
                   </div>
                 </>
               ) : (
-                <section
-                  aria-labelledby="login-view-title"
-                  className="mt-7 w-full max-w-xl"
-                >
+                <section aria-labelledby="login-view-title" className="mt-7">
                   <AdministrativeLoginForm
                     externalDescriptionId={
                       loginStatusMessage ? "login-status-message" : undefined
@@ -421,49 +410,38 @@ export function LoginPage() {
                   />
                 </section>
               )}
-            </div>
-
-            {!isAdministrativeAccessOpen && (
-              <div className="login-administrative-entry mt-6 w-full max-w-xl border-t border-border pt-5">
-                <p className="text-xs text-text-muted">Acesso administrativo</p>
-                <button
-                  className="mt-1 inline-flex min-h-11 items-center rounded-lg pr-2 text-sm font-semibold text-primary underline underline-offset-4 focus:outline-none focus-visible:ring-3 focus-visible:ring-focus"
-                  id="administrative-access-toggle"
-                  disabled={
-                    isGoogleRedirecting ||
-                    status === "authenticating" ||
-                    isGoogleCallbackReturn
-                  }
-                  onClick={openAdministrativeAccess}
-                  ref={administrativeAccessRef}
-                  type="button"
-                >
-                  Entrar com usuário e senha
-                </button>
-              </div>
-            )}
-
-            <div className="login-support flex items-center gap-3 border-t border-border pt-5 text-xs leading-5 text-text-muted">
-              <span
-                aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-success-surface text-success-text"
-              >
-                <Icon name="lock" size={18} />
-              </span>
-              <p>
+              {!isAdministrativeAccessOpen && (
+                <div className="mt-6 flex flex-wrap items-center gap-x-2 border-t border-line pt-4">
+                  <p className="text-sm text-text-muted">
+                    Acesso administrativo
+                  </p>
+                  <button
+                    className="inline-flex min-h-11 items-center rounded-lg pr-2 text-sm font-semibold text-primary underline underline-offset-4 focus:outline-none focus-visible:ring-3 focus-visible:ring-focus"
+                    id="administrative-access-toggle"
+                    disabled={
+                      isGoogleRedirecting ||
+                      status === "authenticating" ||
+                      isGoogleCallbackReturn
+                    }
+                    onClick={openAdministrativeAccess}
+                    ref={administrativeAccessRef}
+                    type="button"
+                  >
+                    Entrar com usuário e senha
+                  </button>
+                </div>
+              )}
+              <p className="mt-4 text-sm leading-6 text-text-muted">
                 O acesso é permitido somente a contas previamente autorizadas
                 pelo Administrador.
               </p>
             </div>
+
+            <Brand className="mt-10 w-fit max-w-[17rem]" />
           </div>
 
-          <div className="login-visual relative isolate order-1 flex min-h-[24rem] flex-col justify-between overflow-hidden px-7 pb-20 pt-7 text-visual-text sm:min-h-[30rem] sm:px-10 sm:pb-40 sm:pt-10 lg:order-2 lg:min-h-dvh lg:px-12 lg:py-12 lg:pl-40">
-            <img
-              alt=""
-              className="login-visual-photo"
-              src="/brand/campus-gatehouse.jpg"
-            />
-            <div aria-hidden="true" className="login-visual-photo-overlay" />
+          <div className="login-visual relative order-1 flex overflow-hidden lg:order-2">
+            <GatehousePhoto />
             <svg
               aria-hidden="true"
               className="login-visual-divider login-visual-divider--desktop"
@@ -512,28 +490,6 @@ export function LoginPage() {
                 d="M24 132C94 184 166 184 250 164C330 141 380 88 440 98C520 110 605 176 680 180C790 182 900 170 976 140"
               />
             </svg>
-
-            <div className="login-mobile-brand relative z-10 w-fit max-w-[17rem] lg:hidden">
-              <Brand decorative />
-            </div>
-
-            <div className="relative z-10 mt-auto pb-8 lg:mt-0 lg:pb-0">
-              <p className="login-visual-eyebrow text-xs font-bold uppercase tracking-[0.18em]">
-                Controle de Acesso de Veículos
-              </p>
-              <p className="mt-3 max-w-md text-2xl font-bold leading-8 lg:text-3xl lg:leading-10">
-                Uma rotina{" "}
-                <span className="login-visual-highlight">mais clara</span> para
-                quem cuida da portaria.
-              </p>
-            </div>
-
-            <div className="relative z-10 hidden border-t border-visual-text/30 pt-5 sm:block">
-              <p className="max-w-md text-sm font-medium leading-6 text-visual-text/90">
-                Registre e acompanhe as movimentações de veículos do campus em
-                um único lugar.
-              </p>
-            </div>
           </div>
         </section>
       </div>

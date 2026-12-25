@@ -208,9 +208,9 @@ export function EventAuthorizationForm({
   return (
     <section
       aria-labelledby="event-form-title"
-      className="event-form-shell mt-6 overflow-hidden rounded-2xl border border-border bg-surface"
+      className="event-form-shell mt-6 overflow-hidden rounded-xl border border-line bg-surface"
     >
-      <div className="event-form-heading border-b border-border bg-success-surface/60 px-5 py-5 sm:px-7">
+      <div className="event-form-heading border-b border-line bg-success-surface/60 px-5 py-5 sm:px-7">
         <p className="text-xs font-bold text-brand-dark">
           Autorização antecipada
         </p>
@@ -388,7 +388,7 @@ export function EventAuthorizationForm({
               );
             })()}
           </div>
-          <label className="flex min-h-20 items-start gap-3 self-end rounded-xl border border-border bg-surface-subtle/55 px-4 py-3 text-sm text-ink">
+          <label className="flex min-h-20 items-start gap-3 self-end rounded-xl border border-line bg-surface-subtle/55 px-4 py-3 text-sm text-ink">
             <input
               className="peer sr-only"
               disabled={disabled}
@@ -464,7 +464,7 @@ export function EventAuthorizationForm({
           })()}
         </div>
         <ActionFeedback message={formError} tone="error" />
-        <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
           <Button disabled={disabled} onClick={onCancel} variant="secondary">
             Fechar formulário
           </Button>

@@ -8,11 +8,13 @@ fica no cabeçalho junto aos ajustes existentes. Não integra o formulário de
 entrada de veículos, não aparece no login e não é requisito para operar.
 
 Na revisão da #622, a solicitante pediu também um ícone sempre acessível fora do
-menu. Um atalho de 48×48 CSS px fica no canto inferior direito de todas as páginas
-autenticadas, respeitando as áreas seguras do dispositivo. O nome acessível alterna
+menu. Um atalho de 48×48 CSS px fica no canto inferior direito das páginas
+autenticadas sem menu, como a troca de senha, respeitando as áreas seguras do dispositivo. O nome acessível alterna
 entre “Ativar tela cheia” e “Desativar tela cheia”; o título do botão também informa
 a ação. Menu, atalho e convite usam a mesma instância do controlador, sem chamadas
 concorrentes. Não há controle adicional no login.
+Na #1069, as demais páginas passaram a mostrar esse ícone na barra superior, em
+telas menores, e no menu lateral, no computador. Os dois ficam sempre visíveis.
 
 Há espaço reservado no fim do conteúdo para as últimas ações não ficarem atrás do
 atalho. Durante um diálogo/menu móvel ou mensagem flutuante visível, o atalho é
@@ -78,8 +80,8 @@ sessão, autorização, formulários ou a Fullscreen API existente. Não usa mod
 timer para ativar tela cheia, ativação automática ou bloqueio de Escape/zoom.
 
 O convite não recebe foco ao aparecer. “Agora não” mostra uma orientação
-temporária no próprio contexto: “Use o ícone no canto inferior direito ou o menu
-lateral, abaixo de Aparência.” A região tem anúncio educado e funciona
+temporária no próprio contexto: “Se mudar de ideia, use o ícone
+de tela cheia no menu ou na barra superior.” A região tem anúncio educado e funciona
 com o menu móvel recolhido, sem abri-lo automaticamente. Aceitar também devolve
 foco ao contexto após a transição quando a pessoa continua na ação; não captura
 foco de outro campo. Após aceitar/dispensar, o foco vai ao título estável da página,

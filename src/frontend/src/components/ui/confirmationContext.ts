@@ -5,7 +5,6 @@ export type ConfirmationTone = "danger" | "positive";
 export interface ConfirmationOptions {
   confirmLabel: string;
   description: string;
-  eyebrow?: string;
   title: string;
   tone?: ConfirmationTone;
 }

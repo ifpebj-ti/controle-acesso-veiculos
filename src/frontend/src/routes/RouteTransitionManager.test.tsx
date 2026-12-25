@@ -142,17 +142,15 @@ afterEach(() => {
 
 describe("route metadata", () => {
   it.each(routeTitles)("defines the title for %s", (pathname, pageTitle) => {
-    expect(getRouteTitle(pathname, "Administrador")).toBe(
-      `${pageTitle} | Controle de Acesso de Veículos`,
-    );
+    expect(getRouteTitle(pathname, "Administrador")).toBe(`${pageTitle} | DAT`);
   });
 
   it("provides titles for access denied and not found states", () => {
     expect(getRouteTitle("/administracao", "Vigilante")).toBe(
-      "Acesso negado | Controle de Acesso de Veículos",
+      "Acesso negado | DAT",
     );
     expect(getRouteTitle("/rota-inexistente", "Administrador")).toBe(
-      "Página não encontrada | Controle de Acesso de Veículos",
+      "Página não encontrada | DAT",
     );
   });
 });
@@ -164,7 +162,7 @@ describe("RouteTransitionManager", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Bem-vindo" })).toHaveFocus(),
     );
-    expect(document.title).toBe("Entrar | Controle de Acesso de Veículos");
+    expect(document.title).toBe("Entrar | DAT");
   });
 
   it("sets the title and focuses the main heading on a direct route", async () => {
@@ -176,9 +174,7 @@ describe("RouteTransitionManager", () => {
 
     await waitFor(() => expect(heading).toHaveFocus());
     expect(heading).toHaveAttribute("tabindex", "-1");
-    expect(document.title).toBe(
-      "Histórico de acessos | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Histórico de acessos | DAT");
   });
 
   it("updates title and focus across links, back, and forward navigation", async () => {
@@ -195,16 +191,14 @@ describe("RouteTransitionManager", () => {
       name: "Histórico de acessos",
     });
     await waitFor(() => expect(historyHeading).toHaveFocus());
-    expect(document.title).toBe(
-      "Histórico de acessos | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Histórico de acessos | DAT");
 
     await user.click(screen.getByRole("button", { name: "Voltar" }));
     const restoredOverviewHeading = screen.getByRole("heading", {
       name: "Visão geral",
     });
     await waitFor(() => expect(restoredOverviewHeading).toHaveFocus());
-    expect(document.title).toBe("Visão geral | Controle de Acesso de Veículos");
+    expect(document.title).toBe("Visão geral | DAT");
 
     await user.click(screen.getByRole("button", { name: "Avançar" }));
     await waitFor(() =>
@@ -275,9 +269,7 @@ describe("RouteTransitionManager", () => {
       name: "Histórico de acessos",
     });
     await waitFor(() => expect(historyHeading).toHaveFocus());
-    expect(document.title).toBe(
-      "Histórico de acessos | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Histórico de acessos | DAT");
   });
 
   it("does not steal focus during updates within the current route", async () => {
@@ -296,9 +288,7 @@ describe("RouteTransitionManager", () => {
     expect(
       screen.getByText("Filtro atual: placa fictícia"),
     ).toBeInTheDocument();
-    expect(document.title).toBe(
-      "Histórico de acessos | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Histórico de acessos | DAT");
   });
 
   it("uses the not found title and focus target", async () => {
@@ -309,9 +299,7 @@ describe("RouteTransitionManager", () => {
 
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
-    expect(document.title).toBe(
-      "Página não encontrada | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Página não encontrada | DAT");
   });
 
   it("uses the access denied title and focuses its heading", async () => {
@@ -320,8 +308,6 @@ describe("RouteTransitionManager", () => {
 
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
-    expect(document.title).toBe(
-      "Acesso negado | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Acesso negado | DAT");
   });
 });

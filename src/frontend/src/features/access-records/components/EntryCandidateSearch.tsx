@@ -5,6 +5,8 @@ import {
   formatVehiclePlateInput,
   isValidVehiclePlate,
 } from "../../vehicle-plates/vehiclePlate";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
+import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { TextField } from "../../../components/ui/TextField";
@@ -267,85 +269,89 @@ export function EntryCandidateSearch({
 
   return (
     <section aria-labelledby={`${inputId}-title`}>
-      <h2 className="text-lg font-bold text-ink" id={`${inputId}-title`}>
-        <label htmlFor={inputId}>Buscar por placa ou nome</label>
-      </h2>
-      <p className="sr-only" id={guidanceId}>
-        {open && status === "ready"
-          ? "Selecione o condutor para conferir os dados."
-          : "A busca começa com 3 caracteres."}
-      </p>
-      <div className="relative mt-2">
-        <Icon
-          className="pointer-events-none absolute left-4 top-6 z-10 -translate-y-1/2 text-ink-soft"
-          name="search"
-          size={20}
-        />
-        <TextField
-          aria-activedescendant={activeOptionId}
-          aria-label="Buscar por placa ou nome do condutor"
-          aria-autocomplete="list"
-          aria-controls={listId}
-          aria-describedby={`${guidanceId} ${statusId}`}
-          aria-expanded={open && status === "ready"}
-          autoFocus
-          autoComplete="off"
-          className="pl-12!"
-          enterKeyHint="search"
-          id={inputId}
-          maxLength={80}
-          onBlur={() => setOpen(false)}
-          onChange={(event) => handleQueryChange(event.target.value)}
-          onFocus={() => {
-            focusSequence.current += 1;
-            setOpen(true);
-          }}
-          onPointerDown={() => {
-            focusSequence.current += 1;
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder="Ex.: DEM1A23"
-          role="combobox"
-          type="search"
-          value={query}
-        />
+      <div className="entry-search-band">
+        <h2 className="font-display text-2xl font-bold" id={`${inputId}-title`}>
+          <label htmlFor={inputId}>Buscar por placa ou nome</label>
+        </h2>
+        <p className="sr-only" id={guidanceId}>
+          {open && status === "ready"
+            ? "Selecione o condutor para conferir os dados."
+            : "A busca começa com 3 caracteres."}
+        </p>
+        <div className="relative mt-2">
+          <Icon
+            className="pointer-events-none absolute left-4 top-7 z-10 -translate-y-1/2 text-text-muted"
+            name="search"
+            size={24}
+          />
+          <TextField
+            aria-activedescendant={activeOptionId}
+            aria-label="Buscar por placa ou nome do condutor"
+            aria-autocomplete="list"
+            aria-controls={listId}
+            aria-describedby={`${guidanceId} ${statusId}`}
+            aria-expanded={open && status === "ready"}
+            autoFocus
+            autoComplete="off"
+            className="entry-search-input"
+            enterKeyHint="search"
+            id={inputId}
+            maxLength={80}
+            onBlur={() => setOpen(false)}
+            onChange={(event) => handleQueryChange(event.target.value)}
+            onFocus={() => {
+              focusSequence.current += 1;
+              setOpen(true);
+            }}
+            onPointerDown={() => {
+              focusSequence.current += 1;
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Ex.: DEM1A23"
+            role="combobox"
+            type="search"
+            value={query}
+          />
 
-        {open && status === "ready" && (
-          <ul
-            className="absolute z-20 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-lg"
-            id={listId}
-            role="listbox"
-          >
-            {results.map((candidate, index) => {
-              const optionId = `${listId}-option-${candidate.vehicleId}-${candidate.personId}`;
-              return (
-                <li
-                  aria-selected={activeIndex === index}
-                  className={`cursor-pointer rounded-xl px-3 py-3 text-left outline-none transition ${
-                    activeIndex === index
-                      ? "bg-surface-subtle"
-                      : "hover:bg-surface-subtle"
-                  }`}
-                  id={optionId}
-                  key={`${candidate.vehicleId}-${candidate.personId}`}
-                  onClick={() => selectCandidate(candidate)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  role="option"
-                >
-                  <span className="flex flex-wrap items-baseline gap-x-2 text-ink [overflow-wrap:anywhere]">
-                    <strong>{candidate.plate}</strong>
-                    <span>{candidate.driverName}</span>
-                  </span>
-                  <span className="mt-1 block text-sm text-ink-soft [overflow-wrap:anywhere]">
-                    {describeVehicle(candidate)} · {sourceLabel(candidate)}
-                    {candidate.hasOpenAccess && " · Acesso já em aberto"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+          {open && status === "ready" && (
+            <ul
+              className="absolute z-20 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-lg"
+              id={listId}
+              role="listbox"
+            >
+              {results.map((candidate, index) => {
+                const optionId = `${listId}-option-${candidate.vehicleId}-${candidate.personId}`;
+                return (
+                  <li
+                    aria-selected={activeIndex === index}
+                    className={`cursor-pointer rounded-xl px-3 py-3 text-left outline-none transition ${
+                      activeIndex === index
+                        ? "bg-surface-subtle"
+                        : "hover:bg-surface-subtle"
+                    }`}
+                    id={optionId}
+                    key={`${candidate.vehicleId}-${candidate.personId}`}
+                    onClick={() => selectCandidate(candidate)}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    role="option"
+                  >
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-text [overflow-wrap:anywhere]">
+                      <PlateBadge plate={candidate.plate} />
+                      <span className="font-semibold">
+                        {candidate.driverName}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-sm text-ink-soft [overflow-wrap:anywhere]">
+                      {describeVehicle(candidate)} · {sourceLabel(candidate)}
+                      {candidate.hasOpenAccess && " · Acesso já em aberto"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
 
       <p
@@ -398,11 +404,19 @@ export function EntryCandidateSearch({
       )}
 
       {selectedCandidate && (
-        <div className="reveal mt-4 rounded-xl border border-border-strong bg-surface-subtle p-4">
+        <div className="reveal mt-4 rounded-xl border border-primary bg-surface-subtle p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
-              <p className="font-bold text-ink">
-                {selectedCandidate.plate} · {selectedCandidate.driverName}
+              <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <PlateBadge plate={selectedCandidate.plate} />
+                <VehicleTypeIndicator
+                  iconSize={44}
+                  showLabel={false}
+                  vehicleType={selectedCandidate.vehicleType}
+                />
+              </div>
+              <p className="text-xl font-bold text-text">
+                {selectedCandidate.driverName}
               </p>
               <p className="mt-0.5 text-sm text-ink-soft">
                 {sourceLabel(selectedCandidate)}

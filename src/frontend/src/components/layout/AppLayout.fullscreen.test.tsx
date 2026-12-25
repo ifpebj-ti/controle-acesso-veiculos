@@ -91,7 +91,9 @@ describe("authenticated layout fullscreen scope (mocked API)", () => {
       "Texto não enviado",
     );
     await user.click(
-      screen.getByRole("button", { name: "Entrar em tela cheia" }),
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Entrar em tela cheia",
+      }),
     );
     await user.click(
       screen.getByRole("button", { name: "Abrir portal fictício" }),
@@ -129,7 +131,9 @@ describe("authenticated layout fullscreen scope (mocked API)", () => {
     ).not.toBeInTheDocument();
     expect(mock.exit).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "Sair da tela cheia" }),
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Sair da tela cheia",
+      }),
     ).toBeInTheDocument();
     await user.click(
       screen.getByRole("link", { name: "Histórico de acessos" }),
@@ -137,13 +141,12 @@ describe("authenticated layout fullscreen scope (mocked API)", () => {
     expect(
       screen.getByRole("heading", { name: "Histórico fictício" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Desativar tela cheia" }),
-    ).toBeInTheDocument();
     expect(mock.request).toHaveBeenCalledOnce();
     expect(mock.exit).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "Sair da tela cheia" }),
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Sair da tela cheia",
+      }),
     ).toBeInTheDocument();
   });
   it("keeps only the floating control in the mandatory-password layout", async () => {

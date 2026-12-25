@@ -74,15 +74,12 @@ function ConfirmationDialog({
         aria-describedby="confirmation-dialog-description"
         aria-labelledby="confirmation-dialog-title"
         aria-modal="true"
-        className="mx-auto max-h-[calc(100dvh-3rem)] w-full min-w-0 max-w-lg overflow-y-auto break-words rounded-2xl border border-border bg-surface-raised p-5 text-text shadow-lg shadow-shadow sm:p-6"
+        className="mx-auto max-h-[calc(100dvh-3rem)] w-full min-w-0 max-w-lg overflow-y-auto break-words rounded-xl border border-line bg-surface-raised p-5 text-text shadow-lg shadow-shadow sm:p-6"
         ref={dialogRef}
         role="alertdialog"
       >
-        <p className="text-sm font-semibold text-text-muted">
-          {options.eyebrow ?? "Confirme a ação"}
-        </p>
         <h2
-          className="mt-2 text-2xl font-semibold leading-tight text-text"
+          className="text-2xl font-bold leading-tight text-text"
           id="confirmation-dialog-title"
         >
           {options.title}
@@ -94,7 +91,7 @@ function ConfirmationDialog({
           {options.description}
         </p>
 
-        <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+        <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
           <Button
             variant="secondary"
             onClick={onCancel}

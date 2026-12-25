@@ -13,6 +13,7 @@ import { TextField } from "../components/ui/TextField";
 import {
   AccessExitDialog,
   ExceptionalClosureDialog,
+  GateScene,
   OpenAccessList,
   type AccessRecord,
   useOpenAccessRecords,
@@ -25,8 +26,16 @@ import {
 import { MotorcycleTaxiAlert } from "../features/access-records/components/MotorcycleTaxiAlert";
 import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorcycleTaxiMonitoring";
 
+interface Passage {
+  vehicleType?: string | null;
+}
+
 interface LocationState {
   notice?: string;
+  /** Vehicle of the entry that has just been registered. */
+  passage?: Passage;
+  /** Vehicle chosen on the overview. It only fills the search. */
+  plate?: string;
 }
 
 interface ExitSelection {
@@ -49,10 +58,15 @@ export function OpenAccessPage() {
   const { user } = useAuthenticatedSession();
   const location = useLocation();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(
+    () => (location.state as LocationState | null)?.plate ?? "",
+  );
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [navigationNotice, setNavigationNotice] = useState(
     (location.state as LocationState | null)?.notice ?? null,
+  );
+  const [passage, setPassage] = useState<Passage | null>(
+    (location.state as LocationState | null)?.passage ?? null,
   );
   const [exitSelection, setExitSelection] = useState<ExitSelection | null>(
     null,
@@ -109,6 +123,7 @@ export function OpenAccessPage() {
 
   function dismissNotice() {
     accessRecords.clearNotice();
+    setPassage(null);
     setNavigationNotice(null);
   }
 
@@ -126,8 +141,11 @@ export function OpenAccessPage() {
 
   async function confirmExit() {
     if (!exitSelection) return;
+    setPassage(null);
     const succeeded = await accessRecords.closeRecord(exitSelection.record);
-    if (succeeded) setExitSelection(null);
+    if (!succeeded) return;
+    setPassage({ vehicleType: exitSelection.record.vehicleType });
+    setExitSelection(null);
   }
 
   function openExceptionalDialog(
@@ -135,6 +153,7 @@ export function OpenAccessPage() {
     trigger: HTMLButtonElement,
   ) {
     if (!canExceptionallyClose || accessRecords.closingId !== null) return;
+    setPassage(null);
     setExceptionalSelection({ record, trigger });
   }
 
@@ -155,10 +174,11 @@ export function OpenAccessPage() {
         <MotorcycleTaxiAlert access={accessRecords} onOpenAccessPage />
       )}
       <PageHeader
+        icon="car"
         action={
           canProfileAccessRoute(user.profileName, "/acessos/novo") ? (
             <Link className="ui-button ui-button--primary" to="/acessos/novo">
-              <Icon name="plus" size={18} /> Registrar entrada
+              <Icon name="gate-open" size={20} /> Registrar entrada
             </Link>
           ) : undefined
         }
@@ -173,6 +193,7 @@ export function OpenAccessPage() {
           focusOnChange={Boolean(accessRecords.notice)}
           message={notice}
           onDismiss={dismissNotice}
+          scene={passage && <GateScene vehicleType={passage.vehicleType} />}
           tone="success"
         />
       )}
@@ -202,7 +223,7 @@ export function OpenAccessPage() {
           accessRecords.isRefreshing || accessRecords.status === "loading"
         }
         aria-labelledby="open-access-list-title"
-        className="mt-6 rounded-2xl border border-border bg-surface"
+        className="mt-6 rounded-xl border border-line bg-surface"
       >
         <div className="p-4 sm:p-6">
           <h2 className="sr-only" id="open-access-list-title">

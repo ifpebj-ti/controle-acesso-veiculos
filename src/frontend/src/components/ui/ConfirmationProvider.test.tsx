@@ -14,7 +14,6 @@ function ConfirmationHarness({ onConfirm }: { onConfirm: () => void }) {
       confirmLabel: "Desativar item",
       description:
         "O item fictício deixará a lista ativa. O histórico será preservado.",
-      eyebrow: "Catálogo de teste",
       title: "Desativar item?",
       tone: "danger",
     });

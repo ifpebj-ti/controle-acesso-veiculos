@@ -2,7 +2,6 @@ import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
-import { MetricCard, type MetricCardTone } from "../components/ui/MetricCard";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
@@ -50,10 +49,11 @@ export function InstitutionalUsagesPage() {
   return (
     <div>
       <PageHeader
+        icon="van"
         action={
           canOperate ? (
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+              className="ui-button ui-button--primary"
               disabled={
                 catalogs.status !== "ready" || operations.pendingAction !== null
               }
@@ -76,7 +76,7 @@ export function InstitutionalUsagesPage() {
 
       {catalogs.status === "error" && catalogs.errorMessage && (
         <div
-          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
           role="alert"
         >
           <p>
@@ -85,7 +85,7 @@ export function InstitutionalUsagesPage() {
             {catalogs.errorMessage}
           </p>
           <button
-            className="min-h-10 rounded-xl border border-amber-300 px-4 font-bold"
+            className="ui-button ui-button--secondary"
             onClick={() => void catalogs.load()}
             type="button"
           >
@@ -109,7 +109,7 @@ export function InstitutionalUsagesPage() {
         <ContentState
           action={
             <button
-              className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+              className="ui-button ui-button--secondary"
               onClick={() => void operations.load()}
               type="button"
             >
@@ -140,25 +140,6 @@ export function InstitutionalUsagesPage() {
           movementRevision={operations.movementRevision}
         />
       )}
-
-      <InstitutionalUsageSummary
-        activeVehicles={
-          catalogs.status === "ready" ? catalogs.vehicles.length : undefined
-        }
-        authorizedDrivers={
-          catalogs.status === "ready" ? catalogs.drivers.length : undefined
-        }
-        openUsages={
-          canOperate && operations.status === "ready"
-            ? operations.usages.length
-            : undefined
-        }
-        periodUsages={
-          canReview && history.status === "ready"
-            ? history.page?.totalCount
-            : undefined
-        }
-      />
 
       {canOperate && (
         <OpenInstitutionalUsages
@@ -194,76 +175,5 @@ export function InstitutionalUsagesPage() {
         />
       )}
     </div>
-  );
-}
-
-function InstitutionalUsageSummary({
-  activeVehicles,
-  authorizedDrivers,
-  openUsages,
-  periodUsages,
-}: {
-  activeVehicles?: number;
-  authorizedDrivers?: number;
-  openUsages?: number;
-  periodUsages?: number;
-}) {
-  const metrics = [
-    openUsages === undefined
-      ? null
-      : {
-          description: "aguardando retorno",
-          icon: "car" as const,
-          label: "Veículos em uso",
-          tone: "forest" as MetricCardTone,
-          value: openUsages,
-        },
-    periodUsages === undefined
-      ? null
-      : {
-          description: "no período filtrado",
-          icon: "history" as const,
-          label: "Utilizações registradas",
-          tone: "teal" as MetricCardTone,
-          value: periodUsages,
-        },
-    activeVehicles === undefined
-      ? null
-      : {
-          description: "disponíveis no catálogo",
-          icon: "bus" as const,
-          label: "Veículos ativos",
-          tone: "leaf" as MetricCardTone,
-          value: activeVehicles,
-        },
-    authorizedDrivers === undefined
-      ? null
-      : {
-          description: "aptos para a frota",
-          icon: "users" as const,
-          label: "Motoristas autorizados",
-          tone: "sage" as MetricCardTone,
-          value: authorizedDrivers,
-        },
-  ].filter((metric) => metric !== null);
-
-  if (metrics.length === 0) return null;
-
-  return (
-    <section
-      aria-label="Resumo das utilizações da frota"
-      className={`institutional-metric-grid mt-3 grid gap-3 sm:grid-cols-2 ${metrics.length === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
-    >
-      {metrics.map((metric) => (
-        <MetricCard
-          description={metric.description}
-          icon={metric.icon}
-          key={metric.label}
-          label={metric.label}
-          tone={metric.tone}
-          value={metric.value}
-        />
-      ))}
-    </section>
   );
 }

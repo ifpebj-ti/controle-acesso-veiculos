@@ -15,7 +15,7 @@ import type { FullscreenController } from "./useFullscreen";
 import { useGuidanceTimeout } from "./useGuidanceTimeout";
 
 const menuGuidance =
-  "Use o ícone no canto inferior direito ou o menu lateral, abaixo de Aparência.";
+  "Se mudar de ideia, use o ícone de tela cheia no menu ou na barra superior.";
 
 function Invitation({
   session,
@@ -147,7 +147,7 @@ function Invitation({
   return (
     <section
       aria-labelledby={headingId}
-      className="mb-5 rounded-2xl border border-border bg-surface p-4 text-text sm:p-5"
+      className="mb-5 rounded-xl border border-line bg-surface p-4 text-text sm:p-5"
       onMouseEnter={() => {
         if (phase === "guidance") setPointerInside(true);
       }}
