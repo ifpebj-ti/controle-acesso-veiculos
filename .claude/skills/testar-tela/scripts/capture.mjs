@@ -214,6 +214,7 @@ async function main() {
     ArrowUp: 38,
     Enter: 13,
     Escape: 27,
+    Backspace: 8,
     Tab: 9,
     Space: 32,
   };
@@ -279,6 +280,7 @@ async function main() {
     [412, 915, "light"],
     [720, 450, "light"],
     [768, 1024, "light"],
+    [768, 1024, "dark"],
     [844, 390, "light"],
     [1024, 768, "light"],
     [1440, 900, "light"],

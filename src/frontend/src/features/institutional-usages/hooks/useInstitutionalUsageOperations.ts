@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useConfirmation } from "../../../components/ui/confirmationContext";
+import {
+  useConfirmation,
+  type ConfirmationOptions,
+} from "../../../components/ui/confirmationContext";
 import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
 import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
+import { formatKilometres } from "../mileage-corrections/mileageFormat";
 import {
   listOpenInstitutionalUsages,
   registerInstitutionalDeparture,
@@ -17,6 +21,36 @@ import type {
   InstitutionalUsageServerErrors,
   InstitutionalVehicleUsage,
 } from "../types";
+
+/** One question for every return, worded for what was typed. */
+function returnQuestion(
+  vehicle: string,
+  departureMileage: number,
+  returnMileage: number,
+): ConfirmationOptions {
+  if (returnMileage === departureMileage)
+    return {
+      cancelLabel: "Corrigir o número",
+      confirmLabel: "Sim, não rodou",
+      description: `É a mesma quilometragem da saída do ${vehicle}. Confirme só se o veículo não rodou.`,
+      title: `O painel ainda mostra ${formatKilometres(returnMileage)}?`,
+      tone: "positive",
+    };
+  if (returnMileage < departureMileage)
+    return {
+      cancelLabel: "Corrigir o número",
+      confirmLabel: "Sim, registrar retorno",
+      description: `É menos que na saída do ${vehicle}, registrada com ${formatKilometres(departureMileage)}. Se o painel mostra isso mesmo, registre: o veículo e o motorista ficam livres e o Transporte revisa a quilometragem depois.`,
+      title: `O painel mostra ${formatKilometres(returnMileage)}?`,
+      tone: "positive",
+    };
+  return {
+    confirmLabel: "Confirmar retorno",
+    description: `O retorno do ${vehicle} será registrado com ${returnMileage} km. Confira a quilometragem antes de continuar.`,
+    title: "Confirmar retorno?",
+    tone: "positive",
+  };
+}
 
 export function useInstitutionalUsageOperations(
   enabled: boolean,
@@ -212,18 +246,22 @@ export function useInstitutionalUsageOperations(
     try {
       const vehicleLabel =
         usage.plate ?? usage.vehicleIdentification ?? "veículo";
-      const confirmed = await confirmAction({
-        confirmLabel: "Confirmar retorno",
-        description: `O retorno do ${vehicleLabel} será registrado com ${input.returnMileage} km. Confira a quilometragem antes de continuar.`,
-        title: "Confirmar retorno?",
-        tone: "positive",
-      });
+      // The list may be newer than the trip that opened the form.
+      const { departureMileage } =
+        usages.find((item) => item.id === usage.id) ?? usage;
+      const disputed = input.returnMileage < departureMileage;
+      const confirmed = await confirmAction(
+        returnQuestion(vehicleLabel, departureMileage, input.returnMileage),
+      );
       if (!confirmed) return;
 
       setNotice(null);
       setErrorMessage(null);
       resetFormMessages();
-      const completed = await registerInstitutionalReturn(usage.id, input);
+      const completed = await registerInstitutionalReturn(
+        usage.id,
+        disputed ? { ...input, departureMileageDisputed: true } : input,
+      );
       recordMovement();
       setReturningUsage(null);
       const refreshed = await load(
@@ -235,7 +273,11 @@ export function useInstitutionalUsageOperations(
           ? formatVehiclePlateInput(usage.plate)
           : (usage.vehicleIdentification ?? `veículo ${usage.vehicleId}`);
         setNotice(
-          `Retorno de ${returned} registrado, com ${usage.driverName}. A viagem ficou salva no histórico da frota.`,
+          `Retorno de ${returned} registrado, com ${usage.driverName}. ${
+            disputed
+              ? "O veículo e o motorista estão livres. O Transporte revisa a quilometragem depois."
+              : "A viagem ficou salva no histórico da frota."
+          }`,
           completed,
         );
       }

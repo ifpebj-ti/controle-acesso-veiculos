@@ -393,7 +393,7 @@ describe("useInstitutionalUsageOperations", () => {
         expect(result.current.formError).toMatch(/quilometragem destacada/);
         expect(confirm).toHaveBeenCalledWith(
           expect.objectContaining({
-            description: expect.stringContaining("retorno do veículo"),
+            description: expect.stringContaining("saída do veículo"),
           }),
         );
         act(() => result.current.closeReturn());

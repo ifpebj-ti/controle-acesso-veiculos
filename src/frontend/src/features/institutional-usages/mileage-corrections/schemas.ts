@@ -94,12 +94,23 @@ export function sameMileage(first: MileageValues, second: MileageValues) {
   );
 }
 
-/** A pending request made for values that the trip no longer has. */
-export function isOutdated(request: MileageCorrection) {
-  return (
-    request.status === "Pendente" &&
-    !sameMileage(request.current, request.original)
-  );
+/**
+ * A pending request that the server no longer approves. A return registered
+ * meanwhile does not stop the correction of the departure, unless it is below
+ * the proposed one.
+ */
+export function isOutdated({
+  current,
+  original,
+  proposed,
+  status,
+}: MileageCorrection) {
+  if (status !== "Pendente" || sameMileage(current, original)) return false;
+  const onlyReturned =
+    original.returnMileage === null &&
+    current.returnMileage !== null &&
+    current.departureMileage === original.departureMileage;
+  return !(onlyReturned && current.returnMileage! >= proposed.departureMileage);
 }
 
 export function validateMileageDraft(
@@ -130,10 +141,18 @@ export function validateMileageDraft(
     if (
       proposed.returnMileage !== null &&
       proposed.returnMileage < proposed.departureMileage
-    )
-      errors.returnMileage =
-        "A quilometragem de retorno não pode ser menor que a de saída.";
-    else if (sameMileage(proposed, original))
+    ) {
+      // Which one is wrong is not known, so ask first for the usual one.
+      if (
+        original.returnMileage !== null &&
+        original.returnMileage < original.departureMileage
+      )
+        errors.departureMileage =
+          "A saída ainda está maior que o retorno. Corrija o valor errado.";
+      else
+        errors.returnMileage =
+          "A quilometragem de retorno não pode ser menor que a de saída.";
+    } else if (sameMileage(proposed, original))
       errors.departureMileage =
         original.returnMileage === null
           ? "Digite o valor correto. Este é o que já está registrado."

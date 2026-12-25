@@ -90,11 +90,25 @@ const usage = (returned) => ({
   itinerary: "Belo Jardim a Caruaru, visita técnica fictícia",
   returnAtUtc: returned ? minutes(-20) : null,
   returnMileage: returned ? 12_410 : null,
+  mileageUnderReview: false,
   status: returned ? "Concluido" : "EmUso",
   createdById: 1,
   updatedById: null,
 });
-/** Porteiro has none, Vigilante asked for one and the others review two. */
+/** The return below the departure was accepted at night. */
+const disputedUsage = () => ({
+  ...usage(true),
+  id: 3,
+  vehicleId: 3,
+  plate: "OFI3C33",
+  vehicleIdentification: "Frota 3",
+  driverName: "Motorista Fictícia Dois",
+  departureAtUtc: minutes(-900),
+  returnAtUtc: minutes(-700),
+  returnMileage: 12_100,
+  mileageUnderReview: true,
+});
+/** Porteiro has none, Vigilante asked for one and the others review three. */
 const mileageRequests = (profileName) => {
   if (profileName === "Porteiro") return [];
   const own = profileName === "Vigilante";
@@ -117,15 +131,26 @@ const mileageRequests = (profileName) => {
     decidedAtUtc: null,
     decisionReason: null,
   };
-  // The return arrived while this one waited, so it cannot be approved.
+  // The return arrived below the proposed departure, so this one is too late.
   const outdated = {
     ...request,
     id: 6,
     usageId: 2,
     requestKey: "5c2f0d0e-7f0b-4b8e-9d5f-0d4e3f6a1b2c",
+    proposed: { departureMileage: 12_500, returnMileage: null },
     current: { departureMileage: 12_300, returnMileage: 12_410 },
   };
-  return own ? [request] : [request, outdated];
+  // The departure can still be corrected after this return.
+  const returned = {
+    ...request,
+    id: 5,
+    usageId: 3,
+    plate: "OFI3C33",
+    driverName: "Motorista Fictícia Dois",
+    requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
+    current: { departureMileage: 12_300, returnMileage: 12_100 },
+  };
+  return own ? [request] : [request, outdated, returned];
 };
 const pageOf = (items) => ({
   items,
@@ -265,6 +290,22 @@ const fleetReport = () => [
     departureRecordedBy: actor,
     returnRecordedBy: actor,
   },
+  {
+    id: 3,
+    plate: "OFI3C33",
+    vehicleIdentification: "Frota 3",
+    driverName: "Motorista Fictícia Dois",
+    departureAtUtc: minutes(-900),
+    departureMileage: 12_300,
+    returnAtUtc: minutes(-700),
+    returnMileage: 12_100,
+    distance: null,
+    mileageUnderReview: true,
+    itinerary: "Rota de alunos",
+    status: "Concluido",
+    departureRecordedBy: actor,
+    returnRecordedBy: actor,
+  },
 ];
 
 export const sessionHeaders = () => ({
@@ -331,8 +372,18 @@ export function respond(method, url, profileName, body) {
     "GET /institutional-drivers": drivers,
     "GET /institutional-vehicles": vehicles,
     "GET /institutional-vehicle-usages/open": () => [usage(false)],
-    "GET /institutional-vehicle-usages/history": () => pageOf([usage(true)]),
-    "POST /institutional-vehicle-usages/1/returns": () => usage(true),
+    "GET /institutional-vehicle-usages/history": () =>
+      pageOf(
+        [usage(true), disputedUsage()].filter(
+          ({ mileageUnderReview }) =>
+            mileageUnderReview || !url.searchParams.get("mileageUnderReview"),
+        ),
+      ),
+    "POST /institutional-vehicle-usages/1/returns": () => ({
+      ...usage(true),
+      ...body,
+      mileageUnderReview: Boolean(body.departureMileageDisputed),
+    }),
     "GET /mileage-correction-requests": () =>
       pageOf(
         mileageRequests(profileName).filter(

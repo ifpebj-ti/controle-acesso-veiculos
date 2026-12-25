@@ -2,14 +2,19 @@ import { formatKilometres } from "./mileageFormat";
 import type { MileageCorrection } from "./schemas";
 
 export function MileageComparison({
-  request: { original, proposed },
+  request: { current, original, proposed },
 }: {
   request: MileageCorrection;
 }) {
+  // A return registered after the request is kept by the approval.
+  const keptReturn =
+    original.returnMileage === null ? current.returnMileage : null;
   const rows = [
     ["Saída", original.departureMileage, proposed.departureMileage],
     ...(original.returnMileage === null
-      ? []
+      ? keptReturn === null
+        ? []
+        : [["Retorno", keptReturn, keptReturn] as const]
       : [["Retorno", original.returnMileage, proposed.returnMileage] as const]),
   ] as const;
 

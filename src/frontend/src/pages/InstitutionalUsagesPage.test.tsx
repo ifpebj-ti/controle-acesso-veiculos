@@ -62,6 +62,7 @@ vi.mock(
   }),
 );
 vi.mock("../features/institutional-usages/mileage-corrections/service", () => ({
+  countTripsUnderReview: async () => 0,
   searchMileageCorrections: async () => ({
     items: [],
     page: 1,
@@ -414,7 +415,7 @@ describe("InstitutionalUsagesPage", () => {
     );
   });
 
-  it("does not confirm or submit a return with a lower mileage", async () => {
+  it("asks for a missing mileage and goes back to a lower one before sending", async () => {
     vi.mocked(registerInstitutionalReturn).mockResolvedValue({
       ...openUsage,
       returnAtUtc: "2030-06-10T13:00:00Z",
@@ -427,8 +428,9 @@ describe("InstitutionalUsagesPage", () => {
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
     const mileage = screen.getByLabelText(/Quilometragem no retorno/);
-    expect(mileage).toHaveValue(null);
+    expect(mileage).toHaveValue("12500");
     expect(mileage).toHaveAccessibleDescription(/Na saída: 12\.500 km/);
+    await user.clear(mileage);
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
     expect(
       await screen.findByText("Informe a quilometragem no retorno."),
@@ -436,13 +438,14 @@ describe("InstitutionalUsagesPage", () => {
     await user.type(mileage, "12499");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
 
-    expect(
-      await screen.findByText(
-        "A quilometragem de retorno não pode ser inferior à de saída.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    const question = await screen.findByRole("alertdialog", {
+      name: "O painel mostra 12.499 km?",
+    });
+    await user.click(
+      within(question).getByRole("button", { name: "Corrigir o número" }),
+    );
     expect(registerInstitutionalReturn).not.toHaveBeenCalled();
+    await waitFor(() => expect(mileage).toHaveFocus());
 
     await user.clear(mileage);
     await user.type(mileage, "12540");

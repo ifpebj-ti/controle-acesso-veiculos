@@ -296,8 +296,15 @@ describe("ReportsPage", () => {
         completed,
         { ...active, id: 13, status: "PendenteRetorno" },
         { ...completed, id: 14, status: "Corrigido" },
+        {
+          ...completed,
+          distance: null,
+          id: 15,
+          mileageUnderReview: true,
+          returnMileage: 120,
+        },
       ],
-      totalCount: 4,
+      totalCount: 5,
     });
 
     renderPage();
@@ -315,6 +322,11 @@ describe("ReportsPage", () => {
     const activeCard = screen.getByText("Utilização #11").closest("li");
     const completedCard = screen.getByText("Utilização #12").closest("li");
 
+    for (const layout of [
+      screen.getByText("Utilização #15").closest("li"),
+      within(table).getByRole("row", { name: /Registro #15/ }),
+    ])
+      expect(layout).toHaveTextContent("Distância: quilometragem em revisão");
     expect(activeCard).toHaveTextContent("Não informada");
     expect(activeRow).toHaveTextContent("Sem placa");
     for (const layout of [activeCard, activeRow]) {

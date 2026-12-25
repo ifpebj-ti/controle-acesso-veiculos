@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -47,7 +47,16 @@ export function InstitutionalUsagesPage() {
   );
   const catalogs = useInstitutionalUsageCatalogs();
   const history = useInstitutionalUsageHistory(canReview);
-  const mileage = useMileageCorrections(canOperate || canReview);
+  const goToTrips = useRef(false);
+  useEffect(() => {
+    // The filters are taller than a phone, so go past them to the answer.
+    if (!goToTrips.current || history.status === "loading") return;
+    goToTrips.current = false;
+    const results = document.getElementById("institutional-history-results");
+    results?.focus({ preventScroll: true });
+    results?.scrollIntoView?.({ block: "start" });
+  }, [history.status]);
+  const mileage = useMileageCorrections(canOperate || canReview, canReview);
   const [mileageDialog, setMileageDialog] = useState<MileageDialog | null>(
     null,
   );
@@ -97,9 +106,8 @@ export function InstitutionalUsagesPage() {
   function correctMileage(
     usage: InstitutionalVehicleUsage,
     trigger: HTMLElement,
-    refusedReturn?: number,
   ) {
-    mileage.begin(usage, refusedReturn);
+    mileage.begin(usage);
     setMileageDialog({ trigger, usageId: usage.id });
   }
 
@@ -251,12 +259,8 @@ export function InstitutionalUsagesPage() {
           formError={operations.formError}
           onCloseReturn={operations.closeReturn}
           onOpenReturn={operations.openReturn}
-          onRefusedReturn={(usage, typedMileage, trigger) =>
-            correctMileage(usage, trigger, typedMileage)
-          }
           onReturn={operations.saveReturn}
           pendingAction={operations.pendingAction}
-          pendingCorrections={new Set(pendingByTrip.keys())}
           renderMileageAction={renderMileageAction}
           returningUsage={operations.returningUsage}
           serverErrors={operations.serverErrors}
@@ -272,9 +276,14 @@ export function InstitutionalUsagesPage() {
           intents={mileage.intents}
           onOpen={reviewMileage}
           onResume={correctMileage}
+          onShowUnderReview={() => {
+            goToTrips.current = true;
+            history.showUnderReview();
+          }}
           pending={mileage.pending}
           pendingStatus={mileage.pendingStatus}
           revision={mileage.revision}
+          underReview={mileage.underReview}
           userId={user.id}
         />
       )}

@@ -91,13 +91,11 @@ export function MileageRequestForm({
       title="Corrigir quilometragem"
     >
       <p className="mt-3 text-text">
-        {vehicleName(usage)}· {usage.driverName}
+        {vehicleName(usage)} · {usage.driverName}
       </p>
       <p className="mt-3 rounded-xl border border-line bg-surface-subtle p-4 text-text">
         <strong>Nada muda agora.</strong> A viagem só é corrigida depois que
         outra pessoa, do Transporte ou da Administração, aprovar o pedido.
-        {intent.refusedReturn !== null &&
-          ` O retorno com ${formatKilometres(intent.refusedReturn)} só pode ser registrado depois da aprovação.`}
       </p>
       <form className="mt-5 grid gap-5" noValidate onSubmit={submit}>
         <div className="grid gap-5 sm:grid-cols-2">

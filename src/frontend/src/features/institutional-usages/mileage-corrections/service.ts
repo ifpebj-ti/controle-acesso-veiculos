@@ -7,6 +7,11 @@ import type {
 import { CorrectionReviewContractError } from "../../access-corrections/service";
 import { api } from "../../../services/api";
 import {
+  asRequestFilters,
+  underReviewFilters,
+} from "../model/usageHistoryFilters";
+import { searchInstitutionalUsageHistory } from "../services/institutionalUsagesService";
+import {
   mileageCorrectionPageSchema,
   mileageCorrectionSchema,
   type MileageCorrection,
@@ -71,6 +76,15 @@ export async function searchMileageCorrections(
   const parsed = mileageCorrectionPageSchema.safeParse(response.data);
   if (!parsed.success) throw new CorrectionReviewContractError();
   return parsed.data;
+}
+
+/** Counts the same trips that the history shows with this filter. */
+export async function countTripsUnderReview() {
+  const { totalCount } = await searchInstitutionalUsageHistory({
+    ...asRequestFilters(underReviewFilters()),
+    pageSize: 1,
+  });
+  return totalCount;
 }
 
 export async function decideMileageCorrection(

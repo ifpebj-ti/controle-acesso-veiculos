@@ -81,7 +81,7 @@ const pendingRequest: MileageCorrection = {
 };
 
 let openTrips: unknown[];
-let historyTrips: unknown[];
+let historyTrips: (typeof completedTrip & { mileageUnderReview?: boolean })[];
 let stored: MileageCorrection[];
 let received: MileageCorrection | null;
 
@@ -182,7 +182,9 @@ const send = (user: User, name = "Enviar pedido") =>
 
 async function typeReturn(user: User, value: string) {
   await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-  await user.type(screen.getByLabelText(/Quilometragem no retorno/), value);
+  const field = screen.getByLabelText(/Quilometragem no retorno/);
+  await user.clear(field);
+  await user.type(field, value);
   await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
 }
 
@@ -203,8 +205,18 @@ beforeEach(() => {
     if (url === "/institutional-drivers") return { data: [] };
     if (url === "/institutional-vehicle-usages/open")
       return { data: openTrips };
-    if (url === "/institutional-vehicle-usages/history")
-      return { data: pageOf(historyTrips) };
+    if (url === "/institutional-vehicle-usages/history") {
+      const { mileageUnderReview } = config?.params as {
+        mileageUnderReview?: true;
+      };
+      return {
+        data: pageOf(
+          historyTrips.filter(
+            (trip) => !mileageUnderReview || trip.mileageUnderReview,
+          ),
+        ),
+      };
+    }
     if (url === requests) {
       const status = (config?.params as { status?: string } | undefined)
         ?.status;
@@ -329,63 +341,6 @@ describe("asking for a mileage correction", () => {
       )[0],
     );
     expect(dialog().getByLabelText(/correta de retorno/)).toHaveValue(12_540);
-  });
-
-  it("offers it when the return is below the departure, keeping what was typed", async () => {
-    const { user } = await openPage();
-    await typeReturn(user, "12350");
-    expect(screen.getByLabelText(/Quilometragem no retorno/)).toBeInvalid();
-    await user.click(
-      screen.getByRole("button", { name: "Pedir correção da saída" }),
-    );
-
-    expect(dialog().getByLabelText(/Motivo/)).toHaveValue(
-      "No retorno, o painel mostra 12350 km, menos que a saída registrada de 12500 km.",
-    );
-    // The right departure is not known, so it is never guessed.
-    expect(dialog().getByLabelText(/correta de saída/)).toHaveValue(12_500);
-    await fill(user, /correta de saída/, "12300");
-    await send(user);
-
-    expect(
-      await screen.findByText(/A correção da saída já foi pedida/),
-    ).toBeVisible();
-    expect(screen.getByLabelText(/Quilometragem no retorno/)).toHaveValue(
-      12_350,
-    );
-    expect(bodies(returns)).toEqual([]);
-  });
-
-  it("offers it when only the server knows the present departure", async () => {
-    const { user } = await openPage();
-    vi.mocked(api.post).mockImplementationOnce(() => {
-      openTrips = [{ ...openTrip, departureMileage: 12_600 }];
-      return Promise.reject(
-        httpFailure(400, { errors: { returnMileage: ["Retorno recusado."] } }),
-      );
-    });
-    await typeReturn(user, "12540");
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Confirmar retorno",
-      }),
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Pedir correção da saída" }),
-    );
-    expect(dialog().getByLabelText(/correta de saída/)).toHaveValue(12_600);
-  });
-
-  it("warns that a return makes a waiting request unusable, without stopping it", async () => {
-    stored = [pendingRequest];
-    const { user } = await openPage("SetorTransporte");
-    await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    expect(
-      screen.getByText(/a correção terá de ser pedida de novo/),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Confirmar retorno" }),
-    ).toBeEnabled();
   });
 });
 
@@ -702,14 +657,14 @@ describe("deciding on a mileage correction", () => {
     stored = [
       {
         ...pendingRequest,
-        current: { departureMileage: 12_500, returnMileage: 12_540 },
+        current: { departureMileage: 12_500, returnMileage: 12_250 },
       },
     ];
     const { user } = await openPage("SetorTransporte");
     await openReview(user);
     expect(
       dialog().getByText(/Ele não pode mais ser aprovado/),
-    ).toHaveTextContent("saída 12.500 km, retorno 12.540 km");
+    ).toHaveTextContent("saída 12.500 km, retorno 12.250 km");
     expect(
       dialog().queryByRole("button", { name: "Aprovar correção" }),
     ).toBeNull();
@@ -726,7 +681,7 @@ describe("deciding on a mileage correction", () => {
       stored = [
         {
           ...pendingRequest,
-          current: { departureMileage: 12_500, returnMileage: 12_540 },
+          current: { departureMileage: 12_500, returnMileage: 12_250 },
         },
       ];
       return Promise.reject(conflict("MileageCorrectionBaseChanged"));
@@ -949,5 +904,195 @@ describe("last return on the departure form", () => {
     await user.clear(mileage);
     await user.type(mileage, "12400");
     expect(mileage).toHaveAccessibleDescription("Último retorno: 12.400 km");
+  });
+});
+
+describe("returning with the departure already typed", () => {
+  const answerReturn = (trip: object) =>
+    vi.mocked(api.post).mockImplementation((url, body) => {
+      if (url !== returns) return accept(url, body);
+      openTrips = [];
+      return Promise.resolve({ data: { ...completedTrip, ...trip } });
+    });
+  const openReturn = (user: User) =>
+    user.click(screen.getByRole("button", { name: "Registrar retorno" }));
+  const question = (name: string) => screen.findByRole("alertdialog", { name });
+
+  it("starts at the end of the departure, so that only the last digits change", async () => {
+    const { user } = await openPage();
+    answerReturn({});
+    await openReturn(user);
+    const field: HTMLInputElement = screen.getByLabelText(
+      /Quilometragem no retorno/,
+    );
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("12500");
+    await waitFor(() => expect(field.selectionStart).toBe(5));
+    expect(field.selectionEnd).toBe(5);
+
+    await user.keyboard("{Backspace}{Backspace}40{Enter}");
+    await question("Confirmar retorno?");
+    await user.keyboard("{Tab}{Enter}");
+    await screen.findByText(/A viagem ficou salva no histórico/);
+    expect(bodies(returns)).toEqual([{ returnMileage: 12_540 }]);
+  });
+
+  it("asks about an unchanged number once, and accepts a trip of 0 km", async () => {
+    const { user } = await openPage();
+    answerReturn({ returnMileage: 12_500 });
+    await openReturn(user);
+    await user.keyboard("{Enter}");
+    await question("O painel ainda mostra 12.500 km?");
+    // A second Enter goes back to the number instead of registering it.
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Quilometragem no retorno/)).toHaveFocus(),
+    );
+    expect(bodies(returns)).toEqual([]);
+
+    await user.keyboard("{Enter}");
+    await user.click(
+      within(await question("O painel ainda mostra 12.500 km?")).getByRole(
+        "button",
+        { name: "Sim, não rodou" },
+      ),
+    );
+    await screen.findByText(/^Retorno de TST1A23 registrado/);
+    expect(bodies(returns)).toEqual([{ returnMileage: 12_500 }]);
+  });
+
+  it("registers a return below the departure and then offers the correction", async () => {
+    const { user } = await openPage();
+    answerReturn({ mileageUnderReview: true, returnMileage: 12_350 });
+    await typeReturn(user, "12350");
+    const asked = await question("O painel mostra 12.350 km?");
+    expect(asked).toHaveTextContent("registrada com 12.500 km");
+    await user.click(
+      within(asked).getByRole("button", { name: "Sim, registrar retorno" }),
+    );
+
+    expect(
+      await screen.findByText(/O veículo e o motorista estão livres/),
+    ).toBeVisible();
+    expect(bodies(returns)).toEqual([
+      { departureMileageDisputed: true, returnMileage: 12_350 },
+    ]);
+    expect(screen.getByText("Quilometragem em revisão")).toBeVisible();
+    expect(
+      await screen.findByText("Nenhum veículo institucional em uso"),
+    ).toBeVisible();
+
+    await user.click(
+      screen.getByRole("button", { name: "Corrigir quilometragem de TST1A23" }),
+    );
+    // The right departure is not known, so it is never guessed.
+    expect(dialog().getByLabelText(/correta de saída/)).toHaveValue(12_500);
+    expect(dialog().getByLabelText(/correta de retorno/)).toHaveValue(12_350);
+    expect(dialog().getByLabelText(/Motivo/)).toHaveValue(
+      "No retorno, o painel mostrava 12350 km, menos que a saída registrada de 12500 km.",
+    );
+    await send(user);
+    expect(
+      dialog().getByLabelText(/correta de saída/),
+    ).toHaveAccessibleDescription(/ainda está maior que o retorno/);
+    await fill(user, /correta de saída/, "12300");
+    await send(user);
+    await screen.findByText(/^Pedido de correção enviado\./);
+    expect(bodies(tripRequests)).toEqual([
+      expect.objectContaining({
+        original: { departureMileage: 12_500, returnMileage: 12_350 },
+        proposed: { departureMileage: 12_300, returnMileage: 12_350 },
+      }),
+    ]);
+  });
+
+  it("compares with the present departure after the server refuses", async () => {
+    const { user } = await openPage();
+    vi.mocked(api.post).mockImplementationOnce(() => {
+      openTrips = [{ ...openTrip, departureMileage: 12_600 }];
+      return Promise.reject(
+        httpFailure(400, { errors: { returnMileage: ["Retorno recusado."] } }),
+      );
+    });
+    await typeReturn(user, "12540");
+    await user.click(
+      within(await question("Confirmar retorno?")).getByRole("button", {
+        name: "Confirmar retorno",
+      }),
+    );
+    const field = screen.getByLabelText(/Quilometragem no retorno/);
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(/12\.600 km.*Retorno recusado/),
+    );
+    expect(field).toHaveValue("12540");
+    await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
+    expect(await question("O painel mostra 12.540 km?")).toHaveTextContent(
+      "registrada com 12.600 km",
+    );
+  });
+
+  it("leads Transporte from the count to the trips under review", async () => {
+    openTrips = [];
+    const disputed = {
+      ...completedTrip,
+      mileageUnderReview: true,
+      returnMileage: 12_350,
+    };
+    historyTrips = [
+      disputed,
+      { ...completedTrip, driverName: "Outra Pessoa Fictícia", id: 13 },
+    ];
+    const { user } = await openPage("SetorTransporte");
+    expect(
+      await queue().findByText("1 viagem com quilometragem em revisão."),
+    ).toBeVisible();
+    await user.click(queue().getByRole("button", { name: "Ver viagens" }));
+
+    await waitFor(() =>
+      expect(screen.queryAllByText("Outra Pessoa Fictícia")).toHaveLength(0),
+    );
+    const history = within(
+      screen.getByRole("region", { name: "Histórico de utilizações" }),
+    );
+    expect(
+      history.getByRole("group", { name: "Viagens encontradas" }),
+    ).toHaveFocus();
+    expect(history.getByLabelText("Quilometragem")).toHaveTextContent(
+      "Em revisão",
+    );
+    expect(
+      history.getAllByText("Quilometragem em revisão").length,
+    ).toBeGreaterThan(0);
+    expect(history.queryByText(/-\d+ km/)).toBeNull();
+
+    await selectFieldOption(user, history.getByLabelText("Quilometragem"), "");
+    await user.click(history.getByRole("button", { name: "Aplicar filtros" }));
+    expect(
+      (await history.findAllByText("Outra Pessoa Fictícia")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("still lets Transporte approve the departure after the return", async () => {
+    stored = [
+      {
+        ...pendingRequest,
+        current: { departureMileage: 12_500, returnMileage: 12_350 },
+      },
+    ];
+    openTrips = [];
+    const { user } = await openPage("SetorTransporte");
+    await user.click(queue().getByRole("button", { name: "Ver pedidos" }));
+    await user.click(
+      await queue().findByRole("button", { name: "Ver pedido #31" }),
+    );
+    expect(
+      dialog().getByRole("row", { name: "Saída 12.500 km 12.300 km" }),
+    ).toBeVisible();
+    expect(
+      dialog().getByRole("row", { name: "Retorno 12.350 km Sem alteração" }),
+    ).toBeVisible();
+    expect(
+      dialog().getByRole("button", { name: "Aprovar correção" }),
+    ).toBeEnabled();
   });
 });

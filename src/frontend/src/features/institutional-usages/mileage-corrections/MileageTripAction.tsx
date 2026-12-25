@@ -3,6 +3,9 @@ import type { InstitutionalVehicleUsage } from "../types";
 import { vehicleName } from "./mileageFormat";
 import type { MileageCorrection } from "./schemas";
 
+const badgeClass =
+  "rounded-lg border border-warning-border bg-warning-surface px-3 py-1 text-sm font-semibold text-warning-text";
+
 /** What can be done about the mileage of one trip, next to that trip. */
 export function MileageTripAction({
   onCorrect,
@@ -17,11 +20,9 @@ export function MileageTripAction({
 }) {
   const trip = vehicleName(usage);
 
-  return pending ? (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="rounded-lg border border-warning-border bg-warning-surface px-3 py-1 text-sm font-semibold text-warning-text">
-        Correção de quilometragem em análise
-      </span>
+  const action = pending ? (
+    <>
+      <span className={badgeClass}>Correção de quilometragem em análise</span>
       <Button
         aria-label={`Ver pedido de correção de ${trip}`}
         className="border-transparent! bg-transparent! px-0! underline underline-offset-4"
@@ -30,7 +31,7 @@ export function MileageTripAction({
       >
         Ver pedido
       </Button>
-    </div>
+    </>
   ) : (
     <Button
       aria-label={`Corrigir quilometragem de ${trip}`}
@@ -40,5 +41,14 @@ export function MileageTripAction({
     >
       Corrigir quilometragem
     </Button>
+  );
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {usage.mileageUnderReview && (
+        <span className={badgeClass}>Quilometragem em revisão</span>
+      )}
+      {action}
+    </div>
   );
 }

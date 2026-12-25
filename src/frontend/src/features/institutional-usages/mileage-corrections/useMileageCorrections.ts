@@ -12,6 +12,7 @@ import {
   type MileageDraftErrors,
 } from "./schemas";
 import {
+  countTripsUnderReview,
   findOwnMileageCorrection,
   searchMileageCorrections,
   submitMileageCorrection,
@@ -24,32 +25,27 @@ export interface MileageIntent {
   /** Frozen on the first attempt, so that a new attempt is the same request. */
   payload?: MileageCorrectionSubmission;
   phase: "draft" | "outdated" | "sending" | "uncertain";
-  /** The return shown by the panel, refused for being below the departure. */
-  refusedReturn: number | null;
   requestKey: string;
   usage: InstitutionalVehicleUsage;
 }
 
 const pendingPageSize = 100;
 
-function createIntent(
-  usage: InstitutionalVehicleUsage,
-  refusedReturn: number | null,
-): MileageIntent {
+function createIntent(usage: InstitutionalVehicleUsage): MileageIntent {
   return {
     draft: {
       departureMileage: String(usage.departureMileage),
       justification:
-        refusedReturn === null
-          ? ""
-          : `No retorno, o painel mostra ${refusedReturn} km, menos que a saída registrada de ${usage.departureMileage} km.`,
+        usage.returnMileage !== null &&
+        usage.returnMileage < usage.departureMileage
+          ? `No retorno, o painel mostrava ${usage.returnMileage} km, menos que a saída registrada de ${usage.departureMileage} km.`
+          : "",
       returnMileage:
         usage.returnMileage === null ? "" : String(usage.returnMileage),
     },
     error: null,
     fieldErrors: {},
     phase: "draft",
-    refusedReturn,
     requestKey: crypto.randomUUID(),
     usage,
   };
@@ -59,7 +55,7 @@ function createIntent(
  * Requests written or being sent on this page, by trip, and the ones waiting
  * for a decision. Closing the window does not lose an unconfirmed request.
  */
-export function useMileageCorrections(enabled: boolean) {
+export function useMileageCorrections(enabled: boolean, canReview: boolean) {
   const [intents, setIntents] = useState<
     Readonly<Record<number, MileageIntent>>
   >({});
@@ -70,6 +66,8 @@ export function useMileageCorrections(enabled: boolean) {
     "loading" | "ready" | "error"
   >("loading");
   const [revision, setRevision] = useState(0);
+  /** Absent while unknown and for who cannot read the history. */
+  const [underReview, setUnderReview] = useState<number>();
 
   useEffect(() => {
     if (!enabled) return;
@@ -90,6 +88,23 @@ export function useMileageCorrections(enabled: boolean) {
     };
   }, [enabled, revision]);
 
+  useEffect(() => {
+    if (!canReview) return;
+    let current = true;
+    void countTripsUnderReview().then(
+      (count) => {
+        if (current) setUnderReview(count);
+      },
+      () => {
+        // A number that may be old would hide a trip. The filter still works.
+        if (current) setUnderReview(undefined);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [canReview, revision]);
+
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   function store(usageId: number, intent: MileageIntent | null) {
@@ -105,20 +120,15 @@ export function useMileageCorrections(enabled: boolean) {
     if (intent) store(usageId, { ...intent, ...changes });
   }
 
-  function begin(
-    usage: InstitutionalVehicleUsage,
-    refusedReturn: number | null = null,
-  ) {
+  function begin(usage: InstitutionalVehicleUsage) {
     const existing = intentsRef.current[usage.id];
     const reusable =
       existing &&
       (existing.phase === "sending" ||
         existing.phase === "uncertain" ||
         (existing.phase === "draft" &&
-          (refusedReturn === null ||
-            existing.refusedReturn === refusedReturn) &&
           sameMileage(mileageOf(existing.usage), mileageOf(usage))));
-    if (!reusable) store(usage.id, createIntent(usage, refusedReturn));
+    if (!reusable) store(usage.id, createIntent(usage));
   }
 
   function change(usageId: number, field: keyof MileageDraft, value: string) {
@@ -204,5 +214,6 @@ export function useMileageCorrections(enabled: boolean) {
     refresh,
     revision,
     submit,
+    underReview,
   };
 }

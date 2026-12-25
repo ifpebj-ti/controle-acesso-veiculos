@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { ReactNode } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
@@ -31,18 +31,10 @@ function vehicleLabel(usage: InstitutionalVehicleUsage) {
   );
 }
 
-type RefusedReturnHandler = (
-  usage: InstitutionalVehicleUsage,
-  typedMileage: number,
-  trigger: HTMLElement,
-) => void;
-
 interface ReturnFormProps {
   busy: boolean;
-  correctionPending: boolean;
   formError: string | null;
   onCancel: () => void;
-  onRefusedReturn: RefusedReturnHandler;
   onSubmit: (input: InstitutionalReturnInput) => Promise<void>;
   serverErrors: InstitutionalUsageServerErrors;
   usage: InstitutionalVehicleUsage;
@@ -50,16 +42,13 @@ interface ReturnFormProps {
 
 function ReturnForm({
   busy,
-  correctionPending,
   formError,
   onCancel,
-  onRefusedReturn,
   onSubmit,
   serverErrors,
   usage,
 }: ReturnFormProps) {
   const {
-    control,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
@@ -68,21 +57,22 @@ function ReturnForm({
     unknown,
     InstitutionalReturnFormValues
   >({
-    defaultValues: { returnMileage: "" },
-    resolver: zodResolver(
-      institutionalReturnFormSchema(usage.departureMileage),
-    ),
+    defaultValues: { returnMileage: String(usage.departureMileage) },
+    resolver: zodResolver(institutionalReturnFormSchema),
   });
   const disabled = busy || isSubmitting;
   const message = errors.returnMileage?.message ?? serverErrors.returnMileage;
-  const typed = useWatch({ control, name: "returnMileage" }).trim();
-  const typedMileage = Number(typed);
-  const belowDeparture =
-    Boolean(message) &&
-    typed !== "" &&
-    Number.isInteger(typedMileage) &&
-    typedMileage >= 0 &&
-    typedMileage < usage.departureMileage;
+  const fieldId = `usage-return-${usage.id}`;
+  const wasDisabled = useRef(false);
+
+  useEffect(() => {
+    // Back from the question or from a refusal, the number is what to fix.
+    if (wasDisabled.current && !disabled)
+      window.requestAnimationFrame(() =>
+        document.getElementById(fieldId)?.focus(),
+      );
+    wasDisabled.current = disabled;
+  }, [disabled, fieldId]);
 
   return (
     <form
@@ -105,16 +95,21 @@ function ReturnForm({
         disabled={disabled}
         id={`usage-return-${usage.id}`}
         inputMode="numeric"
-        min={usage.departureMileage}
-        type="number"
+        // A number field cannot place the caret.
+        onFocus={({ currentTarget: field }) =>
+          window.requestAnimationFrame(() =>
+            field.setSelectionRange(field.value.length, field.value.length),
+          )
+        }
+        type="text"
         {...register("returnMileage")}
       />
       <p
         className="mt-1.5 text-sm text-text-muted"
         id={`usage-return-${usage.id}-hint`}
       >
-        Na saída: {usage.departureMileage.toLocaleString("pt-BR")} km. Digite o
-        que o painel mostra agora.
+        Na saída: {usage.departureMileage.toLocaleString("pt-BR")} km, já
+        preenchida. Troque os últimos dígitos pelos do painel.
       </p>
       {message && (
         <p
@@ -123,31 +118,6 @@ function ReturnForm({
         >
           {message}
         </p>
-      )}
-      {correctionPending ? (
-        <p className="mt-4 rounded-xl border border-warning-border bg-warning-surface p-3 text-sm text-warning-text">
-          {belowDeparture
-            ? "A correção da saída já foi pedida. Espere a decisão para registrar este retorno."
-            : "Há uma correção de quilometragem em análise. O retorno pode ser registrado agora, mas a correção terá de ser pedida de novo."}
-        </p>
-      ) : (
-        belowDeparture && (
-          <div className="mt-4 grid justify-items-start gap-3 rounded-xl border border-warning-border bg-warning-surface p-3 text-sm text-warning-text">
-            <p>
-              O painel mostra mesmo {typedMileage.toLocaleString("pt-BR")} km?
-              Então a saída pode ter sido registrada errada.
-            </p>
-            <Button
-              disabled={disabled}
-              onClick={(event) =>
-                onRefusedReturn(usage, typedMileage, event.currentTarget)
-              }
-              variant="secondary"
-            >
-              Pedir correção da saída
-            </Button>
-          </div>
-        )
       )}
       <ActionFeedback
         className="mt-4 font-semibold"
@@ -175,11 +145,8 @@ interface OpenInstitutionalUsagesProps {
   formError: string | null;
   onCloseReturn: () => void;
   onOpenReturn: (usage: InstitutionalVehicleUsage) => void;
-  onRefusedReturn: RefusedReturnHandler;
   onReturn: (input: InstitutionalReturnInput) => Promise<void>;
   pendingAction: string | null;
-  /** Trips with a mileage correction waiting for a decision. */
-  pendingCorrections: ReadonlySet<number>;
   renderMileageAction: (usage: InstitutionalVehicleUsage) => ReactNode;
   returningUsage: InstitutionalVehicleUsage | null;
   serverErrors: InstitutionalUsageServerErrors;
@@ -192,10 +159,8 @@ export function OpenInstitutionalUsages({
   formError,
   onCloseReturn,
   onOpenReturn,
-  onRefusedReturn,
   onReturn,
   pendingAction,
-  pendingCorrections,
   renderMileageAction,
   returningUsage,
   serverErrors,
@@ -313,10 +278,8 @@ export function OpenInstitutionalUsages({
                 {returningUsage?.id === usage.id ? (
                   <ReturnForm
                     busy={pendingAction !== null}
-                    correctionPending={pendingCorrections.has(usage.id)}
                     formError={formError}
                     onCancel={onCloseReturn}
-                    onRefusedReturn={onRefusedReturn}
                     onSubmit={onReturn}
                     serverErrors={serverErrors}
                     usage={usage}

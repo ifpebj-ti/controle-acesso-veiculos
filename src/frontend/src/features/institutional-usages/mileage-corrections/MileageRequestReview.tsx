@@ -124,7 +124,7 @@ export function MileageRequestReview({
       title={`Pedido de correção #${request.id}`}
     >
       <p className="mt-3 text-text">
-        {vehicleName(request)}· {request.driverName}
+        {vehicleName(request)} · {request.driverName}
       </p>
       <p className="mt-1 text-sm text-text-muted">
         {own

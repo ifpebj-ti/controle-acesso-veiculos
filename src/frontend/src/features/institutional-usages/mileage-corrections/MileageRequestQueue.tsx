@@ -35,10 +35,13 @@ interface MileageRequestQueueProps {
   intents: Readonly<Record<number, MileageIntent>>;
   onOpen: (request: MileageCorrection, trigger: HTMLElement) => void;
   onResume: (usage: InstitutionalVehicleUsage, trigger: HTMLElement) => void;
+  onShowUnderReview: () => void;
   pending: MileageCorrection[];
   pendingStatus: "loading" | "ready" | "error";
   /** Changes whenever a request may have changed. */
   revision: number;
+  /** Trips returned with a disputed departure, when known. */
+  underReview?: number;
   userId: number;
 }
 
@@ -47,9 +50,11 @@ export function MileageRequestQueue({
   intents,
   onOpen,
   onResume,
+  onShowUnderReview,
   pending,
   pendingStatus,
   revision,
+  underReview = 0,
   userId,
 }: MileageRequestQueueProps) {
   const [open, setOpen] = useState(false);
@@ -135,6 +140,19 @@ export function MileageRequestQueue({
           {open ? "Recolher pedidos" : "Ver pedidos"}
         </Button>
       </div>
+      {underReview > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-3">
+          <p className="min-w-0 flex-1 basis-64 font-semibold text-text">
+            {underReview}{" "}
+            {underReview === 1
+              ? "viagem com quilometragem em revisão."
+              : "viagens com quilometragem em revisão."}
+          </p>
+          <Button onClick={onShowUnderReview} variant="secondary">
+            Ver viagens
+          </Button>
+        </div>
+      )}
       {unconfirmed.map(({ usage }) => (
         <div
           className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-surface p-3 text-warning-text"
@@ -204,7 +222,7 @@ export function MileageRequestQueue({
                     >
                       <div className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
                         <p className="font-bold">
-                          {vehicleName(request)}· {request.driverName}
+                          {vehicleName(request)} · {request.driverName}
                         </p>
                         <p className="tabular-nums">{change(request)}</p>
                         <p className="text-sm text-text-muted">
