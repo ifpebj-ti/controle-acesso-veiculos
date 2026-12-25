@@ -60,7 +60,7 @@ function ReturnForm({
 
   return (
     <form
-      className="mt-4 rounded-2xl border border-brand-dark/15 bg-brand-soft/20 p-4"
+      className="mt-4 rounded-xl border border-brand-dark/15 bg-brand-soft/20 p-4"
       noValidate
       onSubmit={handleSubmit(onSubmit)}
     >
@@ -151,12 +151,9 @@ export function OpenInstitutionalUsages({
     <section
       aria-busy={status === "loading"}
       aria-labelledby="open-institutional-title"
-      className="institutional-catalog mt-7 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_12px_35px_var(--ui-shadow)]"
+      className="institutional-catalog mt-7"
     >
-      <div className="usage-active-heading flex flex-wrap items-start gap-3 border-b border-ink/10 px-5 py-5 sm:px-6">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-success-surface text-primary">
-          <Icon name="car" size={23} />
-        </span>
+      <div className="usage-active-heading flex flex-wrap items-start gap-3 pb-4">
         <div>
           <h2 className="text-xl font-bold" id="open-institutional-title">
             Veículos em uso
@@ -180,17 +177,14 @@ export function OpenInstitutionalUsages({
           Carregando veículos em uso…
         </div>
       ) : status !== "ready" ? null : usages.length === 0 ? (
-        <div className="m-5 rounded-2xl border border-dashed border-ink/20 bg-cream/40 p-10 text-center sm:m-6">
-          <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-brand-soft/45">
-            <Icon name="bus" />
-          </span>
+        <div className="mt-4 rounded-xl border border-dashed border-line bg-cream/40 p-10 text-center">
           <p className="mt-4 font-bold">Nenhum veículo institucional em uso</p>
           <p className="mt-1 text-sm text-ink-soft">
             Uma saída registrada aparecerá aqui até a confirmação do retorno.
           </p>
         </div>
       ) : (
-        <div className="usage-active-grid grid gap-4 p-5 sm:p-6 xl:grid-cols-2">
+        <div className="usage-active-grid grid gap-4  xl:grid-cols-2">
           {usages.map((usage) => {
             const vehicle = vehicles.find(
               (item) => item.id === usage.vehicleId,
@@ -199,33 +193,20 @@ export function OpenInstitutionalUsages({
 
             return (
               <article
-                className="usage-active-card rounded-2xl border border-border bg-surface p-5 shadow-[0_8px_22px_rgba(1,36,40,0.04)]"
+                className="usage-active-card rounded-xl border border-line bg-surface p-5"
                 data-vehicle-kind={presentation.kind}
                 key={usage.id}
               >
-                <div className="grid gap-4 sm:grid-cols-[5.5rem_1fr]">
-                  <span
-                    aria-hidden="true"
-                    className="usage-active-card__visual grid min-h-24 place-items-center rounded-2xl text-primary"
-                  >
-                    <Icon
-                      name={presentation.icon}
-                      size={46}
-                      strokeWidth={1.5}
-                    />
-                  </span>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="break-words font-mono text-lg font-bold text-ink">
+                      <h3 className="break-words text-lg font-bold text-ink">
                         {usage.plate ? (
                           <PlateBadge plate={usage.plate} />
                         ) : (
                           vehicleLabel(usage)
                         )}
                       </h3>
-                      <span className="rounded-full border border-success-border bg-success-surface px-3 py-1 text-xs font-bold text-success-text">
-                        Em uso
-                      </span>
                     </div>
                     <p className="mt-1 text-xs font-semibold text-ink-soft">
                       {presentation.label}
@@ -264,6 +245,11 @@ export function OpenInstitutionalUsages({
                       </div>
                     </dl>
                   </div>
+                  <Icon
+                    className="shrink-0 text-text-muted"
+                    name={presentation.icon}
+                    size={72}
+                  />
                 </div>
                 {returningUsage?.id === usage.id ? (
                   <ReturnForm
@@ -281,7 +267,7 @@ export function OpenInstitutionalUsages({
                     onClick={() => onOpenReturn(usage)}
                     type="button"
                   >
-                    <Icon name="log-out" size={17} /> Registrar retorno
+                    <Icon name="gate-open" size={20} /> Registrar retorno
                   </Button>
                 )}
               </article>

@@ -48,7 +48,7 @@ export function AuditTrailFilters({
 
   return (
     <form
-      className="audit-filter-panel mt-4 grid gap-4 border-t border-border bg-surface-subtle/45 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4"
+      className="filter-panel mt-4 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
       onSubmit={(event) => {
         event.preventDefault();
         onApply();

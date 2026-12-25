@@ -84,7 +84,7 @@ export function UserAccountCatalog({
   if (status === "loading") {
     return (
       <ContentState
-        className="m-5 sm:m-6"
+        className="mt-4 "
         title="Carregando contas…"
         variant="loading"
       />
@@ -94,7 +94,7 @@ export function UserAccountCatalog({
   if (page.items.length === 0) {
     return (
       <ContentState
-        className="m-5 sm:m-6"
+        className="mt-4 "
         description="Ajuste os filtros ou crie uma nova conta individual."
         icon="users"
         title="Nenhuma conta encontrada"
@@ -105,7 +105,7 @@ export function UserAccountCatalog({
 
   return (
     <>
-      <div className="account-catalog-grid grid gap-3 p-4 sm:p-5 md:grid-cols-2 2xl:hidden">
+      <div className="account-catalog-grid grid gap-3  md:grid-cols-2 2xl:hidden">
         {page.items.map((account) => (
           <AccountCard
             onChangeProfile={onChangeProfile}
@@ -123,7 +123,7 @@ export function UserAccountCatalog({
         <table className="w-full min-w-[64rem] border-collapse text-left text-sm">
           <caption className="sr-only">Contas de acesso do sistema</caption>
           <thead>
-            <tr className="account-table-heading border-b border-border bg-surface-subtle/55 text-xs text-ink-soft">
+            <tr className="account-table-heading border-b border-line bg-surface-subtle/55 text-xs text-ink-soft">
               <th className="px-6 py-3" scope="col">
                 Usuário
               </th>
@@ -147,7 +147,7 @@ export function UserAccountCatalog({
           <tbody>
             {page.items.map((account) => (
               <tr
-                className="account-table-row border-b border-border/70 last:border-0 hover:bg-primary/[0.025]"
+                className="account-table-row border-b border-line last:border-0 hover:bg-primary/[0.025]"
                 data-account-status={account.active ? "active" : "inactive"}
                 key={account.id}
               >
@@ -212,7 +212,7 @@ export function UserAccountCatalog({
           </tbody>
         </table>
       </div>
-      <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
+      <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
         <p aria-live="polite" className="text-sm text-ink-soft">
           Mostrando {page.items.length} de {page.totalCount} conta(s)
         </p>
@@ -223,7 +223,7 @@ export function UserAccountCatalog({
       {page.totalPages > 1 && (
         <nav
           aria-label="Paginação das contas"
-          className="flex items-center justify-between gap-4 border-t border-border px-5 py-4 sm:px-6"
+          className="flex items-center justify-between gap-4 pt-4"
         >
           <Button
             disabled={page.page <= 1 || pendingAction !== null}
@@ -287,7 +287,7 @@ function AccountCard({
 }) {
   return (
     <article
-      className="account-card rounded-2xl border border-border bg-surface p-4"
+      className="account-card rounded-xl border border-line bg-surface p-4"
       data-account-status={account.active ? "active" : "inactive"}
     >
       <div className="flex items-start justify-between gap-3">
@@ -307,10 +307,10 @@ function AccountCard({
           tone={account.active ? "success" : "neutral"}
         />
       </div>
-      <div className="mt-3 border-t border-border pt-3">
+      <div className="mt-3 border-t border-line pt-3">
         <CredentialStatus account={account} currentTime={currentTime} />
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
         <span className="text-sm font-semibold text-brand-dark">
           {profileLabels[account.profileName]}
         </span>

@@ -77,7 +77,7 @@ export function CorrectionQueue({
   return (
     <>
       <section
-        className="institutional-catalog my-5 rounded-2xl border border-border bg-surface p-4 sm:p-6"
+        className="my-5 rounded-xl border border-line bg-surface p-4 sm:p-6"
         aria-labelledby="correction-queue-title"
       >
         <h2 id="correction-queue-title" className="text-xl font-bold text-text">
@@ -94,7 +94,7 @@ export function CorrectionQueue({
           >
             {unfinished.map((intent) => (
               <div
-                className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 text-sm text-text"
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3 text-sm text-text"
                 key={intent.record.id}
               >
                 <span>
@@ -196,7 +196,7 @@ export function CorrectionQueue({
                     {result.items.map((request) => (
                       <li
                         key={request.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4 text-text"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4 text-text"
                       >
                         <div className="min-w-0 [overflow-wrap:anywhere]">
                           <p className="font-semibold">

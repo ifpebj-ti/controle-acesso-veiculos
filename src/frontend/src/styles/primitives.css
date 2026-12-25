@@ -18,6 +18,16 @@
   text-align: center;
 }
 
+.ui-button > svg {
+  flex: none;
+}
+
+.ui-button--large {
+  min-height: 3.5rem;
+  padding-inline: 1.5rem;
+  font-size: 1.125rem;
+}
+
 .ui-button--primary {
   color: var(--ui-primary-text);
   background: var(--ui-primary);

@@ -157,7 +157,7 @@ function ReactivationSession({
         aria-describedby="account-reactivation-description"
         aria-labelledby="account-reactivation-title"
         aria-modal="true"
-        className="max-h-[90svh] w-full overflow-y-auto rounded-t-3xl bg-surface p-5 text-text shadow-2xl sm:mx-auto sm:max-w-xl sm:rounded-3xl sm:p-7"
+        className="max-h-[90svh] w-full overflow-y-auto rounded-t-xl bg-surface p-5 text-text shadow-2xl sm:mx-auto sm:max-w-xl sm:rounded-xl sm:p-7"
         ref={dialogRef}
         role="dialog"
         tabIndex={-1}
@@ -254,7 +254,7 @@ function ReactivationSession({
             tone={flow.phase === "completed" ? "success" : "error"}
             message={flow.message === flow.reasonError ? null : flow.message}
           />
-          <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-border pt-4">
+          <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-line pt-4">
             <Button
               variant="secondary"
               disabled={busy}

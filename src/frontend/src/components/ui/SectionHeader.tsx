@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 interface SectionHeaderProps {
   className?: string;
   description?: string;
-  eyebrow: string;
   meta?: ReactNode;
   title: string;
   titleId?: string;
@@ -12,22 +11,20 @@ interface SectionHeaderProps {
 export function SectionHeader({
   className = "",
   description,
-  eyebrow,
   meta,
   title,
   titleId,
 }: SectionHeaderProps) {
   return (
     <div className={`section-header ${className}`}>
-      <p className="section-header__eyebrow text-sm font-semibold">{eyebrow}</p>
       <h2
-        className="section-header__title mt-3 break-words text-xl font-semibold leading-tight"
+        className="section-header__title break-words text-2xl font-bold leading-tight"
         id={titleId}
       >
         {title}
       </h2>
       {description && (
-        <p className="section-header__description mt-2 max-w-3xl text-sm leading-6">
+        <p className="section-header__description mt-1 max-w-3xl text-sm leading-6">
           {description}
         </p>
       )}

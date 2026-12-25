@@ -27,6 +27,8 @@ import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorc
 
 interface LocationState {
   notice?: string;
+  /** Vehicle chosen on the overview. It only fills the search. */
+  plate?: string;
 }
 
 interface ExitSelection {
@@ -49,7 +51,9 @@ export function OpenAccessPage() {
   const { user } = useAuthenticatedSession();
   const location = useLocation();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(
+    () => (location.state as LocationState | null)?.plate ?? "",
+  );
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [navigationNotice, setNavigationNotice] = useState(
     (location.state as LocationState | null)?.notice ?? null,
@@ -155,10 +159,11 @@ export function OpenAccessPage() {
         <MotorcycleTaxiAlert access={accessRecords} onOpenAccessPage />
       )}
       <PageHeader
+        icon="car"
         action={
           canProfileAccessRoute(user.profileName, "/acessos/novo") ? (
             <Link className="ui-button ui-button--primary" to="/acessos/novo">
-              <Icon name="plus" size={18} /> Registrar entrada
+              <Icon name="gate-open" size={20} /> Registrar entrada
             </Link>
           ) : undefined
         }
@@ -202,7 +207,7 @@ export function OpenAccessPage() {
           accessRecords.isRefreshing || accessRecords.status === "loading"
         }
         aria-labelledby="open-access-list-title"
-        className="mt-6 rounded-2xl border border-border bg-surface"
+        className="mt-6 rounded-xl border border-line bg-surface"
       >
         <div className="p-4 sm:p-6">
           <h2 className="sr-only" id="open-access-list-title">

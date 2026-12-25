@@ -75,12 +75,9 @@ export function InstitutionalUsageHistory({
     <section
       aria-busy={status === "loading"}
       aria-labelledby="institutional-history-title"
-      className="institutional-catalog mt-7 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_12px_35px_var(--ui-shadow)]"
+      className="institutional-catalog mt-7"
     >
-      <div className="usage-history-heading flex items-start gap-3 px-5 py-5 sm:px-6">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-brand-soft/30 text-primary">
-          <Icon name="history" size={22} />
-        </span>
+      <div className="usage-history-heading flex items-start gap-3 pb-4">
         <div>
           <h2 className="text-xl font-bold" id="institutional-history-title">
             Histórico de utilizações
@@ -92,7 +89,7 @@ export function InstitutionalUsageHistory({
       </div>
 
       <form
-        className="usage-history-filters grid gap-4 border-y border-ink/10 bg-brand-soft/20 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4"
+        className="filter-panel grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
         onSubmit={(event) => {
           event.preventDefault();
           onApply();
@@ -283,14 +280,14 @@ export function InstitutionalUsageHistory({
         </div>
         <div className="flex items-end gap-2 sm:col-span-2">
           <button
-            className="min-h-11 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-text disabled:bg-disabled-surface disabled:text-disabled-text"
+            className="ui-button ui-button--primary flex-1"
             disabled={disabled}
             type="submit"
           >
             Aplicar filtros
           </button>
           <button
-            className="min-h-11 rounded-xl border border-ink/20 px-4 text-sm font-bold disabled:opacity-60"
+            className="ui-button ui-button--secondary"
             disabled={disabled}
             onClick={onClear}
             type="button"
@@ -317,12 +314,12 @@ export function InstitutionalUsageHistory({
 
       {status === "error" && errorMessage ? (
         <div
-          className="m-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-900 sm:m-6"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-900"
           role="alert"
         >
           <p>{errorMessage}</p>
           <button
-            className="mt-4 min-h-10 rounded-xl border border-red-300 px-4 font-bold"
+            className="ui-button ui-button--secondary mt-4"
             onClick={onRetry}
             type="button"
           >
@@ -336,10 +333,7 @@ export function InstitutionalUsageHistory({
       ) : status === "ready" && page ? (
         <>
           {page.items.length === 0 ? (
-            <div className="m-5 rounded-2xl border border-dashed border-ink/20 bg-cream/40 p-10 text-center sm:m-6">
-              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-brand-soft/45">
-                <Icon name="history" />
-              </span>
+            <div className="mt-4 rounded-xl border border-dashed border-line bg-cream/40 p-10 text-center">
               <p className="mt-4 font-bold">Nenhuma utilização encontrada</p>
               <p className="mt-1 text-sm text-ink-soft">
                 Revise os filtros e consulte novamente.
@@ -347,7 +341,7 @@ export function InstitutionalUsageHistory({
             </div>
           ) : (
             <>
-              <div className="grid gap-4 p-5 sm:p-6 2xl:hidden">
+              <div className="mt-4 grid gap-4 2xl:hidden">
                 {page.items.map((usage) => {
                   const distance =
                     usage.returnMileage === null
@@ -355,7 +349,7 @@ export function InstitutionalUsageHistory({
                       : usage.returnMileage - usage.departureMileage;
                   return (
                     <article
-                      className="usage-history-card rounded-2xl border border-ink/10 bg-cream/25 p-5"
+                      className="usage-history-card rounded-xl border border-line bg-cream/25 p-5"
                       key={usage.id}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -415,7 +409,7 @@ export function InstitutionalUsageHistory({
                     Histórico de utilizações da frota institucional
                   </caption>
                   <thead>
-                    <tr className="usage-history-table-heading border-y border-border bg-surface-subtle text-xs text-ink-soft">
+                    <tr className="usage-history-table-heading border-y border-line bg-surface-subtle text-xs text-ink-soft">
                       <th className="px-5 py-3" scope="col">
                         Data e hora
                       </th>
@@ -449,7 +443,7 @@ export function InstitutionalUsageHistory({
                       );
                       return (
                         <tr
-                          className="usage-history-table-row border-b border-border last:border-0"
+                          className="usage-history-table-row border-b border-line last:border-0"
                           key={usage.id}
                         >
                           <td className="px-5 py-4 whitespace-nowrap text-ink-soft">
@@ -463,7 +457,7 @@ export function InstitutionalUsageHistory({
                                 <Icon name={presentation.icon} size={19} />
                               </span>
                               <span>
-                                <strong className="block font-mono text-ink">
+                                <strong className="block text-ink">
                                   {usageVehicleLabel(usage)}
                                 </strong>
                                 <small className="text-ink-soft">
@@ -520,7 +514,7 @@ export function InstitutionalUsageHistory({
               </div>
             </>
           )}
-          <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
+          <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
             <p aria-live="polite" className="text-sm text-ink-soft">
               {page.totalCount} utilização(ões) encontrada(s)
             </p>
@@ -531,10 +525,10 @@ export function InstitutionalUsageHistory({
           {page.totalPages > 1 && (
             <nav
               aria-label="Paginação do histórico institucional"
-              className="flex items-center justify-between border-t border-ink/10 px-5 py-4 sm:px-6"
+              className="flex items-center justify-between pt-4"
             >
               <button
-                className="min-h-10 rounded-xl border border-ink/20 px-4 text-sm font-bold disabled:opacity-40"
+                className="ui-button ui-button--secondary"
                 disabled={page.page <= 1}
                 onClick={() => onPageChange(page.page - 1)}
                 type="button"
@@ -542,7 +536,7 @@ export function InstitutionalUsageHistory({
                 Anterior
               </button>
               <button
-                className="min-h-10 rounded-xl border border-ink/20 px-4 text-sm font-bold disabled:opacity-40"
+                className="ui-button ui-button--secondary"
                 disabled={page.page >= page.totalPages}
                 onClick={() => onPageChange(page.page + 1)}
                 type="button"

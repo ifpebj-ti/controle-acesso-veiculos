@@ -81,7 +81,7 @@ export function AccessExitDialog({
         aria-describedby="access-exit-description"
         aria-labelledby="access-exit-title"
         aria-modal="true"
-        className="w-full rounded-t-xl border border-border bg-surface p-5 shadow-xl sm:mx-auto sm:max-w-lg sm:rounded-xl sm:p-7"
+        className="w-full rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:mx-auto sm:max-w-lg sm:rounded-xl sm:p-7"
         ref={dialogRef}
         role="dialog"
       >
@@ -102,7 +102,7 @@ export function AccessExitDialog({
 
         <ActionFeedback className="mt-4" message={errorMessage} tone="error" />
 
-        <div className="mt-6 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+        <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
           <Button
             disabled={pending}
             onClick={onCancel}

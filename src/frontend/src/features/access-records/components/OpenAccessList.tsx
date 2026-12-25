@@ -59,14 +59,14 @@ export function OpenAccessList({
 
           return (
             <article
-              className="flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4"
+              className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4"
               key={record.id}
             >
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <PlateBadge plate={record.plate} />
                 <span className="flex min-w-0 items-center gap-2 text-sm text-text-muted">
                   <VehicleTypeIndicator
-                    iconSize={22}
+                    iconSize={40}
                     showLabel={false}
                     vehicleType={record.vehicleType}
                   />
@@ -107,7 +107,7 @@ export function OpenAccessList({
                   onClick={(event) => onExit(record, event.currentTarget)}
                   type="button"
                 >
-                  <Icon name="log-out" size={18} />
+                  <Icon name="gate-exit" size={18} />
                   {closingId === record.id && closingOperation === "normal"
                     ? "Registrando saída…"
                     : "Registrar saída"}
@@ -136,7 +136,7 @@ export function OpenAccessList({
       </div>
 
       <div
-        className="open-access-table-shell mt-4 hidden overflow-hidden rounded-xl border border-border 2xl:block"
+        className="open-access-table-shell mt-4 hidden overflow-hidden rounded-xl border border-line 2xl:block"
         data-testid="open-access-table"
       >
         <table className="w-full table-fixed border-collapse text-left text-sm">
@@ -144,7 +144,7 @@ export function OpenAccessList({
             Acessos em aberto retornados pela API
           </caption>
           <thead>
-            <tr className="open-access-table-heading border-b border-border bg-surface-subtle text-sm text-text-muted">
+            <tr className="open-access-table-heading border-b border-line bg-surface-subtle text-sm text-text-muted">
               <th className="w-[11%] px-3 py-3" scope="col">
                 Tipo
               </th>
@@ -172,7 +172,7 @@ export function OpenAccessList({
             {records.map((record) => {
               return (
                 <tr
-                  className="open-access-table-row border-b border-border align-middle last:border-0 hover:bg-surface-subtle"
+                  className="open-access-table-row border-b border-line align-middle last:border-0 hover:bg-surface-subtle"
                   key={record.id}
                 >
                   <td className="px-3 py-4">
@@ -207,7 +207,7 @@ export function OpenAccessList({
                         onClick={(event) => onExit(record, event.currentTarget)}
                         type="button"
                       >
-                        <Icon name="log-out" size={17} />
+                        <Icon name="gate-exit" size={17} />
                         {closingId === record.id &&
                         closingOperation === "normal"
                           ? "Registrando…"

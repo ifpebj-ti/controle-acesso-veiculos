@@ -28,15 +28,15 @@ export function FleetReportResults({
 }) {
   return (
     <>
-      <ul className="grid gap-3 p-5 sm:p-6 min-[1800px]:hidden">
+      <ul className="grid gap-3  min-[1800px]:hidden">
         {items.map((item) => {
           const status = statusPresentation(item.status);
           return (
             <li
-              className="overflow-hidden rounded-2xl border border-border bg-surface"
+              className="overflow-hidden rounded-xl border border-line bg-surface"
               key={item.id}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle px-4 py-3 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-subtle px-4 py-3 sm:px-5">
                 <p className="text-xs font-semibold text-text-muted">
                   Utilização #{item.id}
                 </p>
@@ -79,7 +79,7 @@ export function FleetReportResults({
                   </p>
                 </div>
               </div>
-              <div className="grid gap-1 border-t border-border bg-surface-subtle px-4 py-3 text-sm text-text-muted sm:px-5 sm:grid-cols-2">
+              <div className="grid gap-1 border-t border-line bg-surface-subtle px-4 py-3 text-sm text-text-muted sm:px-5 sm:grid-cols-2">
                 <p>
                   <strong>Saída registrada por:</strong>{" "}
                   {formatReportActor(item.departureRecordedBy)}
@@ -94,8 +94,8 @@ export function FleetReportResults({
         })}
       </ul>
 
-      <div className="hidden px-5 pb-5 pt-4 sm:px-6 min-[1800px]:block">
-        <table className="w-full table-fixed overflow-hidden rounded-xl border-separate border-spacing-0 border border-border text-left text-xs leading-5">
+      <div className="hidden pt-4 min-[1800px]:block">
+        <table className="w-full table-fixed overflow-hidden rounded-xl border-separate border-spacing-0 border border-line text-left text-xs leading-5">
           <caption className="sr-only">
             Relatório de utilizações da frota institucional
           </caption>
@@ -182,7 +182,7 @@ function ReportHeading({
 }) {
   return (
     <th
-      className={`border-b border-r border-border px-4 py-3 font-bold last:border-r-0 ${className}`}
+      className={`border-b border-r border-line px-4 py-3 font-bold last:border-r-0 ${className}`}
       scope="col"
     >
       {children}
@@ -192,7 +192,7 @@ function ReportHeading({
 
 function ReportCell({ children }: { children: ReactNode }) {
   return (
-    <td className="break-words border-b border-r border-border px-4 py-4 text-text last:border-r-0">
+    <td className="break-words border-b border-r border-line px-4 py-4 text-text last:border-r-0">
       {children}
     </td>
   );

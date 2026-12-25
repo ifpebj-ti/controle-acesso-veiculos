@@ -56,14 +56,14 @@ export function EventAuthorizationCatalog({
     <div aria-busy={status === "loading"}>
       {status === "loading" ? (
         <ContentState
-          className="m-5 sm:m-6"
+          className="mt-4 "
           title="Carregando autorizações de eventos…"
           variant="loading"
         />
       ) : status === "error" ? null : page && page.items.length === 0 ? (
         <>
           <ContentState
-            className="m-5 sm:m-6"
+            className="mt-4 "
             description="Revise os filtros ou cadastre uma nova autorização."
             icon="calendar"
             title="Nenhuma autorização encontrada"
@@ -73,7 +73,7 @@ export function EventAuthorizationCatalog({
         </>
       ) : page ? (
         <>
-          <div className="event-catalog-grid grid gap-4 p-5 sm:grid-cols-2 sm:p-6 2xl:grid-cols-3">
+          <div className="event-catalog-grid grid gap-4 sm:grid-cols-2  2xl:grid-cols-3">
             {page.items.map((event) => {
               const statusInfo = eventStatus(event);
               const expected = event.vehicleRules.reduce(
@@ -90,14 +90,11 @@ export function EventAuthorizationCatalog({
               );
               return (
                 <article
-                  className="event-authorization-card flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4"
+                  className="event-authorization-card flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4"
                   data-event-status={statusInfo.key}
                   key={event.id}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="event-authorization-card__icon grid size-11 shrink-0 place-items-center rounded-xl bg-success-surface text-primary">
-                      <Icon name="calendar" size={22} />
-                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="break-words text-base font-bold text-ink">
@@ -157,7 +154,7 @@ export function EventAuthorizationCatalog({
                       <dd className="mt-1 text-lg font-bold">{remaining}</dd>
                     </div>
                   </dl>
-                  <details className="event-authorization-card__rules group mt-4 rounded-xl border border-border bg-surface-subtle/55 p-3">
+                  <details className="event-authorization-card__rules group mt-4 rounded-xl border border-line bg-surface-subtle/55 p-3">
                     <summary className="cursor-pointer list-none text-sm font-bold text-primary marker:hidden">
                       <span className="flex items-center justify-between gap-3">
                         Ver regras de veículos
@@ -171,7 +168,7 @@ export function EventAuthorizationCatalog({
                     <ul className="mt-3 space-y-2 text-sm">
                       {event.vehicleRules.map((rule) => (
                         <li
-                          className="flex flex-wrap justify-between gap-2 rounded-lg border border-border bg-surface p-2.5"
+                          className="flex flex-wrap justify-between gap-2 rounded-lg border border-line bg-surface p-2.5"
                           key={rule.id}
                         >
                           <span className="font-semibold">
@@ -232,7 +229,7 @@ export function EventAuthorizationCatalog({
           {page.totalPages > 1 && (
             <nav
               aria-label="Paginação de autorizações"
-              className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-5"
+              className="flex flex-wrap items-center justify-between gap-3 pt-4"
             >
               <Button
                 disabled={page.page <= 1 || pendingAction !== null}
@@ -260,7 +257,7 @@ export function EventAuthorizationCatalog({
 
 function EventCatalogFooter({ page }: { page: EventAuthorizationPage }) {
   return (
-    <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
+    <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
       <p aria-live="polite" className="text-sm text-ink-soft">
         Mostrando {page.items.length} de {page.totalCount} autorização(ões)
       </p>

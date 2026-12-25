@@ -42,16 +42,10 @@ export function ReportFilters({
   return (
     <form
       aria-labelledby="report-filters-title"
-      className="event-filter-panel mt-5 grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
+      className="filter-panel mt-5 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
       onSubmit={submit}
     >
-      <div className="event-filter-panel__heading flex items-start gap-3 sm:col-span-2 xl:col-span-4">
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-success-surface text-primary"
-        >
-          <Icon name="search" size={20} />
-        </span>
+      <div className="flex items-start gap-3 sm:col-span-2 xl:col-span-4">
         <div>
           <h2 className="font-bold text-ink" id="report-filters-title">
             Encontrar registros

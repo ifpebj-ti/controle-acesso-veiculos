@@ -17,6 +17,8 @@ import {
   type DailyOperationalSummary,
   getDailyOperationalSummary,
 } from "../features/operational-summary";
+import { listOpenAccessRecords } from "../features/access-records/services/accessRecordsService";
+import type { AccessRecord } from "../features/access-records/types";
 import { describeApiError } from "../services/api-errors";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
 import { DashboardPage } from "./DashboardPage";
@@ -34,6 +36,11 @@ vi.mock(
   "../features/operational-summary/services/operationalSummaryService",
   () => ({ getDailyOperationalSummary: vi.fn() }),
 );
+vi.mock("../features/access-records/services/accessRecordsService", () => ({
+  closeAccessRecord: vi.fn(),
+  exceptionallyCloseAccessRecord: vi.fn(),
+  listOpenAccessRecords: vi.fn(),
+}));
 vi.mock("../services/api-errors", () => ({ describeApiError: vi.fn() }));
 
 const summary: DailyOperationalSummary = {
@@ -72,6 +79,25 @@ const summary: DailyOperationalSummary = {
     { count: 3, label: "Motocicleta" },
   ],
 };
+
+function openAccess(id: number): AccessRecord {
+  return {
+    categoryName: "Visitante",
+    createdById: 1,
+    driverName: `Pessoa Fictícia ${id}`,
+    entryAtUtc: "2030-06-10T12:00:00Z",
+    exitAtUtc: null,
+    id,
+    objective: "Reunião",
+    observation: null,
+    personId: id,
+    plate: `DEM1A${String(id).padStart(2, "0")}`,
+    status: "Aberto",
+    updatedById: null,
+    vehicleId: id,
+    vehicleType: "Retroescavadeira",
+  } as AccessRecord;
+}
 
 function renderPage(profileName: ProfileName = "Porteiro") {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
@@ -114,6 +140,7 @@ describe("DashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getDailyOperationalSummary).mockResolvedValue(summary);
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
     vi.mocked(describeApiError).mockReturnValue({
       kind: "network",
       message: "Não foi possível consultar o resumo operacional.",
@@ -124,13 +151,54 @@ describe("DashboardPage", () => {
     vi.useRealTimers();
   });
 
-  it("keeps the daily context in normal flow below the desktop sidebar breakpoint", () => {
-    const { container } = renderPage();
-    const pageHeader = container.querySelector("header");
+  it("shows the vehicles on campus and leads each one to its exit", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue(
+      Array.from({ length: 11 }, (_, index) => openAccess(index + 1)),
+    );
+    renderPage();
 
-    expect(pageHeader).toHaveClass("relative", "xl:sticky", "xl:top-0");
-    expect(pageHeader).not.toHaveClass("sticky", "top-16");
+    const vehicle = await screen.findByRole("link", {
+      name: "Ir para a saída de DEM1A01, Pessoa Fictícia 1, Retroescavadeira",
+    });
+    expect(vehicle).toHaveAttribute("href", "/acessos/abertos");
+    expect(
+      screen.getAllByRole("link", { name: /^Ir para a saída/ }),
+    ).toHaveLength(9);
+    expect(
+      screen.getByRole("link", { name: "Ver mais 2 veículos" }),
+    ).toHaveAttribute("href", "/acessos/abertos");
   });
+
+  it("keeps the daily summary when the list of vehicles fails", async () => {
+    vi.mocked(listOpenAccessRecords).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByText("Lista de veículos indisponível"),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Acessos gerais" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Atualizar veículos" }),
+    );
+    expect(
+      await screen.findByText(/Nenhum veículo no campus agora/),
+    ).toBeInTheDocument();
+  });
+
+  it.each<ProfileName>(["SetorTransporte", "Administrador"])(
+    "does not request the vehicle list for %s",
+    async (profile) => {
+      renderPage(profile);
+      await screen.findByRole("textbox", { name: "Data do resumo" });
+      expect(listOpenAccessRecords).not.toHaveBeenCalled();
+    },
+  );
 
   it.each<ProfileName>(["Porteiro", "Vigilante"])(
     "loads the same authorized summary for the %s profile",

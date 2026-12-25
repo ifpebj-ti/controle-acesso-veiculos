@@ -1,7 +1,7 @@
 import { getAccessCategoryLabel } from "../../access-records/model/accessCategories";
 import { Link } from "react-router-dom";
 
-import { Icon, type IconName } from "../../../components/ui/Icon";
+import type { IconName } from "../../../components/ui/Icon";
 import {
   MetricCard,
   type MetricCardTone,
@@ -83,15 +83,9 @@ function PanelLink({ to }: { to: string }) {
 function EmptyChart({ children }: { children: string }) {
   return (
     <div
-      className="m-5 flex min-h-44 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface-subtle/45 px-5 text-center text-sm text-text-muted"
+      className="m-5 flex min-h-44 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line bg-surface-subtle/45 px-5 text-center text-sm text-text-muted"
       role="status"
     >
-      <span
-        aria-hidden="true"
-        className="grid size-10 place-items-center rounded-full bg-surface text-primary"
-      >
-        <Icon name="dashboard" size={20} />
-      </span>
       <p className="max-w-sm leading-6">{children}</p>
     </div>
   );
@@ -279,7 +273,7 @@ function DistributionChart({
         className="relative mx-auto size-32 rounded-full"
         style={{ background: `conic-gradient(${gradient.stops.join(", ")})` }}
       >
-        <span className="absolute inset-[24%] grid place-content-center rounded-full bg-surface text-center shadow-[inset_0_1px_2px_rgba(1,36,40,0.06)]">
+        <span className="absolute inset-[24%] grid place-content-center rounded-full bg-surface text-center">
           <strong className="whitespace-nowrap text-sm font-semibold leading-tight text-text">
             {centerLabel}
           </strong>
@@ -291,7 +285,7 @@ function DistributionChart({
       <dl className="grid min-w-0 gap-2 text-xs sm:text-sm">
         {items.map((item) => (
           <div
-            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/35 pb-2 last:border-0 last:pb-0"
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-line pb-2 last:border-0 last:pb-0"
             key={item.label}
           >
             <span
@@ -457,7 +451,6 @@ export function AdministrativeSummaryPanel({
         <SectionPanel
           action={<PanelLink to="/acessos/historico" />}
           description={selectedPeriod}
-          icon="dashboard"
           title="Fluxo de acessos"
         >
           <HourlyAccessChart
@@ -468,7 +461,6 @@ export function AdministrativeSummaryPanel({
         <SectionPanel
           action={<PanelLink to="/acessos/historico" />}
           description={selectedPeriod}
-          icon="dashboard"
           title="Tipos de acesso"
         >
           <DistributionChart
@@ -486,7 +478,6 @@ export function AdministrativeSummaryPanel({
         <SectionPanel
           action={<PanelLink to="/acessos/historico" />}
           description={recentPeriodDescription(summary.recentDailyAccess)}
-          icon="calendar"
           title="Acessos por dia"
         >
           <DailyAccessChart values={summary.recentDailyAccess} />
@@ -494,7 +485,6 @@ export function AdministrativeSummaryPanel({
         <SectionPanel
           action={<PanelLink to="/frota" />}
           description={selectedPeriod}
-          icon="car"
           title="Veículos por tipo"
         >
           <DistributionChart

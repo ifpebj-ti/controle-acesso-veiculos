@@ -29,6 +29,9 @@ const periodFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
 });
 
+// On a phone the open filters fill the whole screen and hide the records.
+const startsExpanded = () => window.innerWidth >= 640;
+
 export function AccessHistoryFilters({
   appliedFilters,
   draft,
@@ -38,7 +41,7 @@ export function AccessHistoryFilters({
   onDraftChange,
   onPeriodChange,
 }: AccessHistoryFiltersProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(startsExpanded);
   const filterId = useId();
   const periodId = `${filterId}-periodo`;
   function submit(event: FormEvent) {
@@ -54,21 +57,12 @@ export function AccessHistoryFilters({
   }
 
   return (
-    <form onSubmit={submit}>
-      <div className="history-filter-heading border-b border-border bg-surface-subtle px-5 py-5 sm:px-6">
+    <form className="filter-panel" onSubmit={submit}>
+      <div className="px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-surface text-primary shadow-sm"
-            >
-              <Icon name="search" size={22} />
-            </span>
             <div>
-              <p className="text-xs font-bold text-brand-dark">
-                Filtros da consulta
-              </p>
-              <h2 className="mt-1 text-2xl font-bold text-text">
+              <h2 className="text-xl font-bold text-text">
                 Encontre um registro
               </h2>
             </div>
@@ -134,7 +128,7 @@ export function AccessHistoryFilters({
             ].map(([value, label]) => (
               <Button
                 aria-pressed={draft.period === value}
-                className="rounded-full text-xs"
+                className="text-sm"
                 key={value}
                 onClick={() => onPeriodChange(value as PeriodPreset)}
                 type="button"
@@ -147,7 +141,11 @@ export function AccessHistoryFilters({
         </fieldset>
       </div>
 
-      <div className="p-5 sm:p-6" hidden={!expanded} id={filterId}>
+      <div
+        className="border-t border-line p-4 sm:p-5"
+        hidden={!expanded}
+        id={filterId}
+      >
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div>
             <label
@@ -220,7 +218,7 @@ export function AccessHistoryFilters({
           </div>
         </div>
 
-        <div className="history-period-filter mt-4 grid min-w-0 grid-cols-1 items-end gap-4 rounded-xl border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="mt-4 grid min-w-0 grid-cols-1 items-end gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <label
               className="text-sm font-semibold text-ink"

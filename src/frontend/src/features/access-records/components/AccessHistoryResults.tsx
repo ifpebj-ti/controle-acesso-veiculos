@@ -124,7 +124,7 @@ export function AccessHistoryResults({
 
   if (requestStatus === "error") {
     return (
-      <div className="border-t border-border p-5 sm:p-6">
+      <div className="mt-5">
         <ContentState
           action={
             <Button onClick={onRetry} type="button" variant="secondary">
@@ -140,14 +140,14 @@ export function AccessHistoryResults({
 
   if (requestStatus === "loading") {
     return (
-      <div className="border-t border-border p-5 sm:p-6" aria-busy="true">
+      <div className="mt-5" aria-busy="true">
         <ContentState title="Carregando histórico…" variant="loading" />
       </div>
     );
   }
 
   return (
-    <div className="border-t border-border/55 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+    <div className="mt-5">
       {records.length === 0 ? (
         <ContentState
           description="Ajuste o período ou limpe os filtros para tentar novamente."
@@ -160,13 +160,13 @@ export function AccessHistoryResults({
           <div className="grid gap-3 md:grid-cols-2 2xl:hidden">
             {records.map((record) => (
               <article
-                className="history-record-card border border-border bg-surface-subtle"
+                className="history-record-card border border-line"
                 key={record.id}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <VehicleTypeIndicator
-                      iconSize={22}
+                      iconSize={40}
                       showLabel={false}
                       vehicleType={record.vehicleType}
                     />
@@ -192,7 +192,7 @@ export function AccessHistoryResults({
                     {linkedEventName(record)}
                   </p>
                 )}
-                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-xs leading-relaxed">
+                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-xs leading-relaxed">
                   <div>
                     <dt className="font-bold text-ink-soft">Entrada</dt>
                     <dd className="mt-1 text-ink-soft">
@@ -243,7 +243,7 @@ export function AccessHistoryResults({
                 Histórico de acessos retornado pela API
               </caption>
               <thead>
-                <tr className="history-table-heading border-b border-border bg-surface-subtle text-xs text-text-muted">
+                <tr className="history-table-heading border-b border-line bg-surface-subtle text-xs text-text-muted">
                   <th className="px-3 py-3" scope="col">
                     Data e veículo
                   </th>
@@ -267,7 +267,7 @@ export function AccessHistoryResults({
               <tbody>
                 {records.map((record) => (
                   <tr
-                    className="history-table-row border-b border-border/45 align-middle last:border-0 hover:bg-surface-subtle"
+                    className="history-table-row border-b border-line align-middle last:border-0 hover:bg-surface-subtle"
                     key={record.id}
                   >
                     <td className="px-3 py-4">
@@ -351,7 +351,7 @@ export function AccessHistoryResults({
         </>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p aria-live="polite" className="font-bold text-ink">
           {result?.totalCount ?? 0} registro(s)
         </p>

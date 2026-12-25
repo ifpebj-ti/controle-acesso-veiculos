@@ -312,7 +312,7 @@ export function EntryCandidateSearch({
 
         {open && status === "ready" && (
           <ul
-            className="absolute z-20 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-lg"
+            className="absolute z-20 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-lg"
             id={listId}
             role="listbox"
           >
@@ -398,7 +398,7 @@ export function EntryCandidateSearch({
       )}
 
       {selectedCandidate && (
-        <div className="reveal mt-4 rounded-xl border border-border-strong bg-surface-subtle p-4">
+        <div className="reveal mt-4 rounded-xl border border-line-strong bg-surface-subtle p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
               <p className="font-bold text-ink">

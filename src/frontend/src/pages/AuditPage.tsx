@@ -12,6 +12,7 @@ export function AuditPage() {
   return (
     <>
       <PageHeader
+        icon="shield"
         description="Consulte as ações registradas e preserve a autoria e o histórico das operações."
         title="Trilha de auditoria"
       />

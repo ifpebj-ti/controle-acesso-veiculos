@@ -142,15 +142,47 @@ describe("InstitutionalDriversPage", () => {
 
     await screen.findByText(driver.name);
     expect(
-      screen.getByText("Total autorizado").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Último cadastro").nextElementSibling,
-    ).toHaveTextContent("04/09/2026");
-    expect(
       screen.getByText("Mostrando 1 de 1 motorista(s)"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/CPF|CNH/)).not.toBeInTheDocument();
+  });
+
+  it("recovers the catalog after a failed request", async () => {
+    vi.mocked(listInstitutionalDrivers).mockRejectedValueOnce(new Error());
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByText("Não foi possível consultar os motoristas."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    expect(await screen.findByText(driver.name)).toBeInTheDocument();
+  });
+
+  it("hides the catalog when the server denies access", async () => {
+    vi.mocked(listInstitutionalDrivers).mockRejectedValue(new Error());
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      message: "Seu perfil não pode consultar motoristas.",
+    });
+    renderPage("Porteiro");
+
+    expect(
+      await screen.findByText("Seu perfil não pode consultar motoristas."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("explains an empty catalog to a consultation profile", async () => {
+    vi.mocked(listInstitutionalDrivers).mockResolvedValue([]);
+    renderPage("Porteiro");
+
+    expect(
+      await screen.findByText(
+        "O setor responsável ainda não disponibilizou motoristas ativos.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("associates a local document-pair error with the invalid field", async () => {
@@ -211,6 +243,33 @@ describe("InstitutionalDriversPage", () => {
       "aria-describedby",
       "driver-documentNumber-error",
     );
+  });
+
+  it("points to the field named by the API and ignores unknown ones", async () => {
+    vi.mocked(authorizeInstitutionalDriver).mockRejectedValue(
+      new Error("validation"),
+    );
+    vi.mocked(getApiValidationErrors).mockReturnValue({
+      name: "Nome fictício recusado.",
+      unknownField: "Campo que a tela não conhece.",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(driver.name);
+    await user.click(screen.getByRole("button", { name: "Nova autorização" }));
+    await user.type(screen.getByLabelText("Nome completo"), "Pessoa de Teste");
+    await user.click(
+      screen.getByRole("button", { name: "Autorizar motorista" }),
+    );
+
+    expect(
+      await screen.findByText("Nome fictício recusado."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome completo")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.queryByText(/não conhece/)).not.toBeInTheDocument();
   });
 
   it("removes an earlier success message before a later authorization fails", async () => {

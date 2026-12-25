@@ -1,0 +1,128 @@
+/* The two gatehouse tasks. Tiles on phones, buttons on wider screens. */
+.gate-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.gate-actions > .ui-button {
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem;
+}
+
+.gate-actions > .ui-button > svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+@media (min-width: 640px) {
+  .gate-actions {
+    display: flex;
+  }
+
+  .gate-actions > .ui-button {
+    flex-direction: row;
+    gap: 0.625rem;
+    padding: 0.625rem 1.5rem;
+  }
+}
+
+/* The yard: every vehicle inside the campus, told apart by its plate. */
+.yard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: 0.75rem;
+}
+
+.yard-vehicle {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  padding: 0.875rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 0.75rem;
+  background: var(--ui-surface);
+}
+
+.yard-vehicle:hover {
+  border-color: var(--ui-primary);
+  background: var(--ui-surface-subtle);
+}
+
+.yard-vehicle:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.yard-vehicle__shape {
+  margin-block: -0.5rem;
+  justify-self: end;
+  color: var(--ui-text-muted);
+}
+
+.yard-vehicle__driver {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.yard-vehicle__time {
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day-list {
+  display: grid;
+}
+
+.day-list > div {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.day-list > div + div {
+  border-top: 1px solid var(--ui-line);
+}
+
+.day-list dt {
+  color: var(--ui-text-muted);
+}
+
+.day-list dd {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.day-list[data-highlight-last] > div:last-child :is(dt, dd) {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .yard-vehicle {
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease;
+  }
+
+  /* The vehicle rolls forward when the row that leads to its exit is aimed. */
+  .yard-vehicle > svg {
+    transition: translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .yard-vehicle:is(:hover, :focus-visible) > svg {
+    translate: 0.375rem;
+  }
+}

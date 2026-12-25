@@ -12,7 +12,7 @@ interface MovementStep {
   value: number;
 }
 
-function MovementPanel({
+function DayList({
   highlightLast = false,
   linkLabel,
   linkTo,
@@ -26,24 +26,22 @@ function MovementPanel({
   title: string;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-border bg-surface">
-      <div className="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 pt-4">
-        <h3 className="text-lg font-bold text-text">{title}</h3>
+    <section>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+        <h3 className="font-bold text-text">{title}</h3>
         {linkLabel && linkTo && (
           <Link
             className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus"
             to={linkTo}
+            viewTransition
           >
             {linkLabel}
           </Link>
         )}
       </div>
-      <dl
-        className="day-movement"
-        data-highlight-last={highlightLast || undefined}
-      >
+      <dl className="day-list" data-highlight-last={highlightLast || undefined}>
         {steps.map((step) => (
-          <div className="day-movement__step" key={step.label}>
+          <div key={step.label}>
             <dt>{step.label}</dt>
             <dd>{step.value}</dd>
           </div>
@@ -69,7 +67,7 @@ export function DailySummaryPanel({
     <>
       {totalMovements === 0 && (
         <p
-          className="mt-4 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-text-muted"
+          className="mt-4 rounded-xl border border-line bg-surface-subtle p-4 text-sm text-text-muted"
           role="status"
         >
           Nenhuma movimentação foi contabilizada nesta data. Os registros
@@ -77,8 +75,8 @@ export function DailySummaryPanel({
         </p>
       )}
 
-      <div className="mt-4 grid gap-4">
-        <MovementPanel
+      <div className="mt-3 grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
+        <DayList
           highlightLast
           linkLabel="Ver histórico"
           linkTo="/acessos/historico"
@@ -95,41 +93,39 @@ export function DailySummaryPanel({
           ]}
           title="Acessos gerais"
         />
-        <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-          <MovementPanel
-            linkLabel="Ver utilizações"
-            linkTo="/utilizacoes-institucionais"
-            steps={[
-              {
-                label: "Já estavam em uso",
-                value: institutionalUsages.openAtStart,
-              },
-              {
-                label: "Saídas da frota",
-                value: institutionalUsages.departures,
-              },
-              {
-                label: "Retornos da frota",
-                value: institutionalUsages.returns,
-              },
-              {
-                label: isCurrentDate ? "Em uso agora" : "Ainda estavam em uso",
-                value: institutionalUsages.openAtEnd,
-              },
-            ]}
-            title="Frota institucional"
-          />
-          <MovementPanel
-            steps={[
-              { label: "Entradas vinculadas", value: eventAccess.entries },
-              {
-                label: "Eventos com entradas",
-                value: eventAccess.eventsWithEntries,
-              },
-            ]}
-            title="Eventos"
-          />
-        </div>
+        <DayList
+          linkLabel="Ver utilizações"
+          linkTo="/utilizacoes-institucionais"
+          steps={[
+            {
+              label: "Já estavam em uso",
+              value: institutionalUsages.openAtStart,
+            },
+            {
+              label: "Saídas da frota",
+              value: institutionalUsages.departures,
+            },
+            {
+              label: "Retornos da frota",
+              value: institutionalUsages.returns,
+            },
+            {
+              label: isCurrentDate ? "Em uso agora" : "Ainda estavam em uso",
+              value: institutionalUsages.openAtEnd,
+            },
+          ]}
+          title="Frota institucional"
+        />
+        <DayList
+          steps={[
+            { label: "Entradas vinculadas", value: eventAccess.entries },
+            {
+              label: "Eventos com entradas",
+              value: eventAccess.eventsWithEntries,
+            },
+          ]}
+          title="Eventos"
+        />
       </div>
     </>
   );

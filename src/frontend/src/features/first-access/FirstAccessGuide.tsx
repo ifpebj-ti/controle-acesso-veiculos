@@ -52,7 +52,7 @@ export function FirstAccessGuide({ profile }: { profile: ProfileName }) {
     }
   });
   const navigation = getProfileNavigation(profile).flatMap(
-    (section) => section.items ?? [],
+    (section) => section.items,
   );
 
   function toggleGuide() {
@@ -73,6 +73,11 @@ export function FirstAccessGuide({ profile }: { profile: ProfileName }) {
         aria-expanded={expanded}
         onClick={toggleGuide}
         type="button"
+        className={
+          seen
+            ? "border-transparent! bg-transparent! px-0! text-primary! underline underline-offset-4"
+            : ""
+        }
         variant="secondary"
       >
         {seen ? "Guia rápido" : "Comece por aqui: guia rápido"}
@@ -87,7 +92,7 @@ export function FirstAccessGuide({ profile }: { profile: ProfileName }) {
             if (!item) return null;
             return (
               <li
-                className="min-w-0 rounded-lg border border-border p-3"
+                className="min-w-0 rounded-lg border border-line p-3"
                 key={path}
               >
                 <Link

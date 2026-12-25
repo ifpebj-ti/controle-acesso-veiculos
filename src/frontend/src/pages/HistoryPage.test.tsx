@@ -398,6 +398,24 @@ describe("HistoryPage", () => {
     );
   });
 
+  it("shows the records first on a phone, with the filters one tap away", async () => {
+    vi.stubGlobal("innerWidth", 360);
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Nenhum registro encontrado");
+
+    const toggle = screen.getByRole("button", { name: "Mostrar filtros" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("list", { name: "Filtros aplicados" }),
+    ).toBeVisible();
+
+    await user.click(toggle);
+    expect(screen.getByRole("textbox", { name: "Condutor" })).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps applied criteria and unsent edits separate when filters are collapsed", async () => {
     vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
     const user = userEvent.setup();
@@ -436,7 +454,7 @@ describe("HistoryPage", () => {
 
     expect(
       screen.getByRole("heading", { name: "Histórico de acessos", level: 1 }),
-    ).not.toHaveClass("font-display");
+    ).toBeVisible();
 
     const visitorShortcut = screen.getByRole("button", { name: "Visitante" });
     expect(visitorShortcut).toHaveAttribute("aria-pressed", "false");

@@ -14,6 +14,7 @@ function renderLayout(
   profileName: ProfileName = "Porteiro",
   sessionNotice: "renewal-unavailable" | null = null,
   requiresPasswordChange = false,
+  initialPath = "/visao-geral",
 ) {
   const logout = vi.fn();
   const view = render(
@@ -38,7 +39,7 @@ function renderLayout(
       >
         <MemoryRouter
           initialEntries={[
-            requiresPasswordChange ? "/conta/senha" : "/visao-geral",
+            requiresPasswordChange ? "/conta/senha" : initialPath,
           ]}
         >
           <Routes>
@@ -108,12 +109,12 @@ describe("AppLayout", () => {
     expect(menuToggle).toHaveAccessibleName("Expandir menu lateral");
     expect(menuToggle).toHaveAttribute("aria-expanded", "false");
     expect(menuToggle).toHaveFocus();
-    expect(screen.getByRole("main")).not.toHaveClass("xl:pl-72");
+    expect(screen.getByRole("main")).not.toHaveClass("xl:pl-64");
 
     await user.keyboard("{Enter}");
     expect(menuToggle).toHaveAccessibleName("Recolher menu lateral");
     expect(menuToggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("main")).toHaveClass("xl:pl-72");
+    expect(screen.getByRole("main")).toHaveClass("xl:pl-64");
   });
 
   it.each<ProfileName>([
@@ -185,56 +186,59 @@ describe("AppLayout", () => {
 
     expect(screen.getByRole("complementary")).toHaveClass("hidden", "xl:block");
     expect(screen.getByRole("banner")).toHaveClass("xl:hidden");
-    expect(screen.getByRole("main")).toHaveClass("xl:pl-72");
+    expect(screen.getByRole("main")).toHaveClass("xl:pl-64");
   });
 
-  it("keeps the compact system identity above the account without moving the remaining content", () => {
+  it("signs the menu with the system name and keeps the account after the navigation", () => {
     renderLayout("Porteiro");
 
     const sidebar = screen.getByRole("complementary");
-    const account = within(sidebar).getByText("operador@example.test");
+    const systemName = within(sidebar).getByText("DAT");
     const navigation = within(sidebar).getByRole("navigation");
+    const account = within(sidebar).getByText("operador@example.test");
     const logout = within(sidebar).getByRole("button", { name: "Sair" });
-    const systemIdentity = sidebar.querySelector(".sidebar-system-identity");
-    const institutionalBrand = sidebar.querySelector(
-      ".sidebar-institutional-brand",
-    );
-
-    expect(systemIdentity).toHaveClass("mb-9", "h-12");
-    expect(
-      within(sidebar).queryByRole("img", {
-        name: "Instituto Federal de Pernambuco, Campus Belo Jardim",
-      }),
-    ).not.toBeInTheDocument();
-    expect(systemIdentity).toBeInTheDocument();
 
     expect(
-      (systemIdentity as Element).compareDocumentPosition(account) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      account.compareDocumentPosition(navigation) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      logout.compareDocumentPosition(institutionalBrand as Element) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(systemIdentity).not.toHaveTextContent(
-      "Sistema de acesso e cadastro veicular",
-    );
-    expect(systemIdentity?.querySelector("img")).toHaveAttribute(
-      "src",
-      "/favicon.png",
-    );
-    expect(systemIdentity?.querySelector("img")).toHaveClass("size-12");
-    expect(institutionalBrand?.querySelector("img")).toHaveAttribute(
-      "src",
-      "/brand/ifpe-horizontal.png",
-    );
-    expect(institutionalBrand?.querySelector("img")).toHaveClass("h-8");
-    expect(within(sidebar).getByText("operador@example.test")).toBeVisible();
+      within(sidebar).getByText("Controle de acesso de veículos"),
+    ).toBeVisible();
+    for (const [first, second] of [
+      [systemName, navigation],
+      [navigation, account],
+      [account, logout],
+    ]) {
+      expect(
+        first.compareDocumentPosition(second) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(account).toBeVisible();
     expect(within(sidebar).getByText("Porteiro")).toBeVisible();
+    expect(within(sidebar).getByText("IFPE Campus Belo Jardim")).toBeVisible();
+  });
+
+  it("offers the phone shortcuts of the profile, except over the entry form", () => {
+    const { unmount } = renderLayout("Porteiro");
+    const shortcuts = within(
+      screen.getByRole("navigation", { name: "Atalhos" }),
+    );
+    expect(
+      shortcuts.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/visao-geral",
+      "/acessos/novo",
+      "/acessos/abertos",
+      "/acessos/historico",
+    ]);
+    expect(shortcuts.getByRole("link", { name: "Início" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    unmount();
+
+    renderLayout("Porteiro", null, false, "/acessos/novo");
+    expect(
+      screen.queryByRole("navigation", { name: "Atalhos" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps long account identifiers compact without breaking the sidebar", () => {
@@ -248,7 +252,7 @@ describe("AppLayout", () => {
 
     expect(accountIdentifier).toHaveClass("truncate");
     expect(accountIdentifier).not.toHaveClass("break-all");
-    expect(profile).toHaveClass("text-text");
+    expect(profile).toBeVisible();
   });
 
   it("announces an unavailable session renewal assertively", () => {
@@ -347,11 +351,9 @@ describe("AppLayout", () => {
     const dialog = screen.getByRole("dialog", { name: "Menu principal" });
 
     expect(
-      within(dialog).getByRole("button", { name: "Supervisão" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    expect(
-      within(dialog).getByRole("button", { name: "Gestão" }),
-    ).toHaveAttribute("aria-expanded", "true");
+      within(dialog).getByRole("list", { name: "Supervisão" }),
+    ).toBeVisible();
+    expect(within(dialog).getByRole("list", { name: "Gestão" })).toBeVisible();
     expect(
       within(dialog).getByRole("link", { name: "Histórico de acessos" }),
     ).toBeVisible();
@@ -377,33 +379,24 @@ describe("AppLayout", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("announces collapsible groups and preserves a clear active item", async () => {
+  it("names every navigation group and preserves a clear active item", async () => {
     const user = userEvent.setup();
     renderLayout("Porteiro");
 
     await user.click(screen.getByRole("button", { name: "Abrir menu" }));
     const dialog = screen.getByRole("dialog", { name: "Menu principal" });
-    const operations = within(dialog).getByRole("button", {
-      name: "Operações",
-    });
-    const controlledId = operations.getAttribute("aria-controls");
 
-    expect(operations).toHaveAttribute("aria-expanded", "true");
-    expect(controlledId).toBeTruthy();
-    expect(document.getElementById(controlledId!)).toBeInTheDocument();
+    expect(
+      within(
+        within(dialog).getByRole("list", { name: "Operações" }),
+      ).getAllByRole("link"),
+    ).toHaveLength(4);
+    expect(
+      within(dialog).getByRole("list", { name: "Consultas de apoio" }),
+    ).toBeVisible();
     expect(
       within(dialog).getByRole("link", { name: "Visão geral" }),
     ).toHaveAttribute("aria-current", "page");
-
-    operations.focus();
-    await user.keyboard("{Enter}");
-    expect(operations).toHaveAttribute("aria-expanded", "false");
-    expect(document.getElementById(controlledId!)).not.toBeInTheDocument();
-    expect(operations).toHaveFocus();
-
-    await user.keyboard(" ");
-    expect(operations).toHaveAttribute("aria-expanded", "true");
-    expect(document.getElementById(controlledId!)).toBeInTheDocument();
   });
 
   it("keeps exceptional general operations out of Administrator navigation", async () => {
@@ -414,13 +407,13 @@ describe("AppLayout", () => {
     const dialog = screen.getByRole("dialog", { name: "Menu principal" });
 
     expect(
-      within(dialog).getByRole("button", { name: "Supervisão" }),
+      within(dialog).getByRole("list", { name: "Supervisão" }),
     ).toBeVisible();
     expect(
-      within(dialog).getByRole("button", { name: "Consultas de apoio" }),
+      within(dialog).getByRole("list", { name: "Consultas de apoio" }),
     ).toBeVisible();
     expect(
-      within(dialog).getByRole("button", { name: "Gestão técnica" }),
+      within(dialog).getByRole("list", { name: "Gestão técnica" }),
     ).toBeVisible();
     expect(
       within(dialog).getByRole("link", { name: "Usuários e permissões" }),
@@ -468,13 +461,11 @@ describe("AppLayout", () => {
     await waitFor(() => expect(destinationHeading).toHaveFocus());
     expect(
       screen.getByRole("link", { name: "Histórico de acessos" }),
-    ).toHaveClass("sidebar-primary-item--active");
+    ).toHaveClass("sidebar-link--active");
     expect(
       screen.queryByRole("dialog", { name: "Menu principal" }),
     ).not.toBeInTheDocument();
-    expect(document.title).toBe(
-      "Histórico de acessos | Controle de Acesso de Veículos",
-    );
+    expect(document.title).toBe("Histórico de acessos | DAT");
   });
 
   it("has no serious automated accessibility violations", async () => {

@@ -58,6 +58,7 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
   return (
     <div>
       <PageHeader
+        icon="users"
         action={
           <Button
             disabled={
@@ -88,7 +89,7 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
           action={
             accounts.status === "error" ? (
               <button
-                className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+                className="ui-button ui-button--secondary"
                 onClick={accounts.retry}
                 type="button"
               >
@@ -136,12 +137,11 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
         data-account-catalog-focus
         tabIndex={-1}
         aria-label="Contas do sistema"
-        className="institutional-catalog mt-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_24px_rgba(1,36,40,0.035)]"
+        className="institutional-catalog mt-4"
       >
         <SectionHeader
-          className="px-5 pb-5 pt-5 sm:px-6 sm:pb-6 sm:pt-6"
+          className="pb-4"
           description="Pesquise por nome ou e-mail. Desativar revoga o acesso na próxima requisição protegida, mas preserva registros e autoria."
-          eyebrow="Administração de acessos"
           title="Contas do sistema"
         />
         <UserAccountCatalog
@@ -158,7 +158,7 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
         />
       </section>
 
-      <aside className="admin-guidance mt-6 rounded-2xl border border-warning-border bg-warning-surface p-5 text-sm leading-6 text-ink-soft sm:p-6">
+      <aside className="admin-guidance mt-6 rounded-xl border border-warning-border bg-warning-surface p-5 text-sm leading-6 text-ink-soft sm:p-6">
         <h2 className="font-bold text-xl text-ink">Orientação importante</h2>
         <p className="mt-2">
           Ao criar uma conta ou redefinir uma credencial, entregue a credencial

@@ -28,7 +28,7 @@ export function ApplicationVersion({ className }: { className?: string }) {
 
 export function ApplicationFooter() {
   return (
-    <footer className="application-footer border-t border-border bg-background text-center text-sm text-text-muted">
+    <footer className="application-footer border-t border-line bg-background text-center text-sm text-text-muted">
       <ApplicationVersion />
     </footer>
   );

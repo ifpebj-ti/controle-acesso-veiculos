@@ -442,6 +442,7 @@ function NewAccessWorkspace() {
   return (
     <div>
       <PageHeader
+        icon="gate-open"
         description="Busque quem já veio ou preencha os dados abaixo."
         title="Registrar entrada"
       />
@@ -456,7 +457,7 @@ function NewAccessWorkspace() {
 
       <form
         aria-label="Dados do acesso"
-        className="entry-form mt-6 rounded-2xl border border-border bg-surface p-4 sm:p-6"
+        className="entry-form mt-6 rounded-xl border border-line bg-surface p-4 sm:p-6"
         noValidate
         onKeyDown={(event) => {
           // A key held down must never submit or run through the steps.
@@ -483,7 +484,7 @@ function NewAccessWorkspace() {
             selectedCandidate={selectedCandidate}
           >
             {selectedCandidate && (
-              <div className="mt-4 grid gap-3 border-t border-border pt-4 text-sm leading-6">
+              <div className="mt-4 grid gap-3 border-t border-line pt-4 text-sm leading-6">
                 <label className="flex items-start gap-3 text-base font-semibold text-text">
                   <input
                     aria-required
@@ -677,7 +678,7 @@ function NewAccessWorkspace() {
             />
           </div>
 
-          <section className="border-t border-border pt-4">
+          <section className="border-t border-line pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold text-text">
                 Autorização de evento{" "}
@@ -730,8 +731,8 @@ function NewAccessWorkspace() {
           </section>
 
           {/* On phones only the main action stays pinned to the screen. */}
-          <div className="contents sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:flex sm:flex-wrap sm:gap-3 sm:rounded-b-2xl sm:border-t sm:border-border sm:bg-surface sm:px-6 sm:py-4">
-            <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface px-4 py-3 sm:contents">
+          <div className="contents sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:flex sm:flex-wrap sm:gap-3 sm:rounded-b-2xl sm:border-t sm:border-line sm:bg-surface sm:px-6 sm:py-4">
+            <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 py-3 sm:contents">
               {requestError && (
                 <ActionFeedback
                   className="mb-3 sm:mb-0 sm:basis-full"

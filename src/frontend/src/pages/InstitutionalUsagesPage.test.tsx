@@ -679,17 +679,8 @@ describe("InstitutionalUsagesPage", () => {
 
     await screen.findAllByText(openUsage.driverName);
     expect(
-      screen.getAllByText("Veículos em uso")[0].nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Utilizações registradas").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Veículos ativos").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Motoristas autorizados").nextElementSibling,
-    ).toHaveTextContent("1");
+      screen.getByText("1 veículo(s) aguardando retorno"),
+    ).toBeInTheDocument();
     const daily = within(screen.getByRole("region", { name: "Hoje na frota" }));
     expect(
       (await daily.findByText("Saídas hoje")).nextElementSibling,

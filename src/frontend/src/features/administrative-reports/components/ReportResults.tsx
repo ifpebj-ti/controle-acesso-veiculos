@@ -21,12 +21,11 @@ export function ReportResults({
   return (
     <section
       aria-labelledby="report-results-title"
-      className="institutional-catalog mt-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_24px_rgba(1,36,40,0.035)]"
+      className="institutional-catalog mt-5"
     >
-      <div className="px-5 pt-5 sm:px-6">
+      <div className="mb-4">
         <SectionHeader
           description={`${page.totalCount} registro(s) no período selecionado.`}
-          eyebrow="Resultados da consulta"
           meta={
             <p>
               Período: <strong>{page.from}</strong> a <strong>{page.to}</strong>

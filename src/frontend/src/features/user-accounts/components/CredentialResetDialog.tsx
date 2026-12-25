@@ -101,7 +101,7 @@ export function CredentialResetDialog({
         aria-describedby="credential-reset-description"
         aria-labelledby="credential-reset-title"
         aria-modal="true"
-        className="w-full rounded-t-[2rem] bg-surface p-5 shadow-2xl sm:mx-auto sm:max-w-xl sm:rounded-[2rem] sm:p-7"
+        className="w-full rounded-t-xl bg-surface p-5 shadow-2xl sm:mx-auto sm:max-w-xl sm:rounded-xl sm:p-7"
         ref={dialogRef}
         role="dialog"
       >
@@ -166,16 +166,16 @@ export function CredentialResetDialog({
           )}
           {errorMessage && (
             <div
-              className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
               role="alert"
             >
               {errorMessage}
             </div>
           )}
 
-          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-ink/10 pt-5 sm:flex-row sm:justify-end">
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <button
-              className="min-h-12 rounded-xl border border-ink/20 px-5 font-bold text-ink hover:bg-cream focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-wait disabled:opacity-50"
+              className="ui-button ui-button--secondary"
               disabled={busy}
               onClick={onCancel}
               ref={cancelButtonRef}
@@ -184,7 +184,7 @@ export function CredentialResetDialog({
               Cancelar
             </button>
             <button
-              className="min-h-12 rounded-xl bg-primary px-6 font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text"
+              className="ui-button ui-button--primary"
               disabled={busy}
               type="submit"
             >

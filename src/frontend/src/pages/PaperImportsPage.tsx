@@ -63,6 +63,7 @@ function PaperImports() {
   return (
     <div className="space-y-6">
       <PageHeader
+        icon="clipboard"
         title="Transcrições de contingência"
         description="Consulte os horários anotados na folha e a situação da conferência."
       />
@@ -120,7 +121,7 @@ function PaperImports() {
                 <li key={item.accessRecordId}>
                   <Card>
                     <h2 className="break-words font-bold">
-                      {item.driverName} · {item.plate || "Sem placa"}
+                      {item.driverName}, {item.plate || "sem placa"}
                     </h2>
                     <p>
                       {item.reviewStatus} · Linha {item.lineNumber}

@@ -19,7 +19,7 @@ export function CorrectionComparison({
         <section
           key={label}
           aria-label={label}
-          className="min-w-0 rounded-xl border border-border bg-surface-subtle p-4 [overflow-wrap:anywhere]"
+          className="min-w-0 rounded-xl border border-line bg-surface-subtle p-4 [overflow-wrap:anywhere]"
         >
           <h3 className="font-bold text-text">{label}</h3>
           <dl className="mt-3 space-y-2 text-text">

@@ -147,7 +147,7 @@ export function MotorcycleTaxiAlert({
       </div>
       {overdue > 0 && !onOpenAccessPage && (
         <Link
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-current px-3 py-2 text-center text-sm font-semibold hover:bg-warning-text hover:text-warning-surface focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto"
+          className="ui-button ui-button--secondary w-full sm:w-auto"
           to="/acessos/abertos"
         >
           Ver acessos em aberto

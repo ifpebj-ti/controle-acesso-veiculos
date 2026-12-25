@@ -18,7 +18,7 @@ export function EntryAdditionalDetails({
   register,
 }: EntryAdditionalDetailsProps) {
   return (
-    <section className="border-t border-border pt-3 md:col-span-2 lg:col-span-3">
+    <section className="border-t border-line pt-3 md:col-span-2 lg:col-span-3">
       <button
         aria-controls="additional-entry-details"
         aria-expanded={open}

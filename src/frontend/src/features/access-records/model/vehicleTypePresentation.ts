@@ -37,5 +37,9 @@ export function getVehiclePresentation(
     return { icon: "car", kind: "car", label };
   }
 
+  if (/escavadeira|trator|maquina/.test(normalized)) {
+    return { icon: "tractor", kind: "machine", label };
+  }
+
   return { icon: "vehicle", kind: "unknown", label };
 }

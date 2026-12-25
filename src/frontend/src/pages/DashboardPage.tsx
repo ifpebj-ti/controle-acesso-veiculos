@@ -5,6 +5,7 @@ import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ContentState } from "../components/ui/ContentState";
 import { Button } from "../components/ui/Button";
 import { Icon } from "../components/ui/Icon";
+import { PageHeader } from "../components/ui/PageHeader";
 import {
   profileLabels,
   useAuthenticatedSession,
@@ -17,6 +18,7 @@ import {
   useOperationalSummary,
 } from "../features/operational-summary";
 
+import { CampusYard } from "../features/access-records/components/CampusYard";
 import { formatSummaryDate } from "../features/operational-summary/summaryDate";
 
 function greetingForHour(hour: number) {
@@ -91,99 +93,134 @@ export function DashboardPage() {
 
   return (
     <div className="min-w-0">
-      <header className="dashboard-hero relative z-10 flex min-w-0 flex-col gap-5 px-5 pb-7 pt-5 sm:px-7 lg:flex-row lg:items-center lg:justify-between xl:sticky xl:top-0">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-tight sm:text-3xl">
-            {isAdministrator
-              ? "Visão geral administrativa"
-              : `${greetingForHour(currentInstitutionalTime.hour)}, ${profileLabels[user.profileName]}.`}
-          </h1>
-          <div className="mt-1 flex flex-wrap gap-x-3 text-base tabular-nums">
-            <p>{formatSummaryDate(currentInstitutionalTime.localDate)}</p>
-            <time className="font-bold" dateTime={now.toISOString()}>
-              {currentInstitutionalTime.clock}
-            </time>
-          </div>
+      <PageHeader
+        action={
+          isGatehouse ? (
+            <div className="gate-actions">
+              <Link
+                className="ui-button ui-button--primary ui-button--large"
+                to="/acessos/novo"
+                viewTransition
+              >
+                <Icon name="gate-open" size={24} /> Registrar entrada
+              </Link>
+              <Link
+                className="ui-button ui-button--secondary ui-button--large"
+                to="/acessos/abertos"
+                viewTransition
+              >
+                <Icon name="gate-exit" size={24} /> Registrar saída
+              </Link>
+            </div>
+          ) : undefined
+        }
+        photo
+        title={
+          isAdministrator
+            ? "Visão geral administrativa"
+            : `${greetingForHour(currentInstitutionalTime.hour)}, ${profileLabels[user.profileName]}.`
+        }
+      >
+        <div className="mt-1 flex flex-wrap gap-x-3 text-lg tabular-nums text-text-muted">
+          <p>{formatSummaryDate(currentInstitutionalTime.localDate)}</p>
+          <time
+            className="font-semibold text-text"
+            dateTime={now.toISOString()}
+          >
+            {currentInstitutionalTime.clock}
+          </time>
         </div>
-
-        {isGatehouse && (
-          <div className="grid gap-3 sm:flex sm:flex-wrap">
-            <Link
-              className="ui-button dashboard-hero__primary"
-              to="/acessos/novo"
-            >
-              <Icon name="plus" size={20} /> Registrar entrada
-            </Link>
-            <Link
-              className="ui-button dashboard-hero__secondary"
-              to="/acessos/abertos"
-            >
-              <Icon name="log-out" size={20} /> Registrar saída
-            </Link>
-          </div>
-        )}
-      </header>
+      </PageHeader>
 
       <FirstAccessGuide key={user.profileName} profile={user.profileName} />
 
-      <section aria-labelledby="daily-summary-title" className="mt-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <h2
-            className="text-xl font-bold text-text sm:text-2xl"
-            id="daily-summary-title"
+      <div
+        className={
+          isGatehouse
+            ? "mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]"
+            : "mt-6"
+        }
+      >
+        {isGatehouse && (
+          <section aria-labelledby="campus-yard-title" className="min-w-0">
+            <h2 className="mb-3 text-2xl font-bold" id="campus-yard-title">
+              Veículos no campus
+            </h2>
+            <CampusYard now={now} />
+          </section>
+        )}
+        <section
+          aria-labelledby="daily-summary-title"
+          className={
+            isGatehouse
+              ? "min-w-0 rounded-xl border border-line bg-surface p-5"
+              : ""
+          }
+        >
+          <div
+            className={`flex flex-col justify-between gap-3 sm:flex-row sm:items-center ${
+              isGatehouse ? "xl:flex-col xl:items-stretch" : ""
+            }`}
           >
-            {isTransportation && "Painel do Setor de Transporte"}
-            {isAdministrator && "Painel administrativo"}
-            {isGatehouse && "Resumo do dia"}
-          </h2>
-          <SummaryDateFilter
-            date={operationalSummary.dateInput}
-            error={operationalSummary.dateError}
-            onBlur={operationalSummary.validateDate}
-            onChange={operationalSummary.changeDate}
-          />
-        </div>
-
-        {operationalSummary.status === "loading" && (
-          <ContentState
-            className="mt-6"
-            title="Carregando resumo operacional…"
-            variant="loading"
-          />
-        )}
-
-        {operationalSummary.status === "error" && (
-          <ContentState
-            action={
-              <Button
-                variant="secondary"
-                onClick={operationalSummary.retry}
-                type="button"
-              >
-                Tentar novamente
-              </Button>
-            }
-            className="mt-6"
-            description={operationalSummary.errorMessage ?? undefined}
-            title="Resumo indisponível"
-            variant="error"
-          />
-        )}
-
-        {operationalSummary.status === "ready" &&
-          operationalSummary.summary &&
-          (showsConsolidatedIndicators ? (
-            <AdministrativeSummaryPanel summary={operationalSummary.summary} />
-          ) : (
-            <DailySummaryPanel
-              isCurrentDate={isCurrentDate}
-              summary={operationalSummary.summary}
+            <h2
+              className="text-xl font-bold text-text sm:text-2xl"
+              id="daily-summary-title"
+            >
+              {isTransportation && "Painel do Setor de Transporte"}
+              {isAdministrator && "Painel administrativo"}
+              {isGatehouse && "Resumo do dia"}
+            </h2>
+            <SummaryDateFilter
+              date={operationalSummary.dateInput}
+              error={operationalSummary.dateError}
+              onBlur={operationalSummary.validateDate}
+              onChange={operationalSummary.changeDate}
             />
-          ))}
-      </section>
+          </div>
+
+          {operationalSummary.status === "loading" && (
+            <ContentState
+              className="mt-6"
+              title="Carregando resumo operacional…"
+              variant="loading"
+            />
+          )}
+
+          {operationalSummary.status === "error" && (
+            <ContentState
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={operationalSummary.retry}
+                  type="button"
+                >
+                  Tentar novamente
+                </Button>
+              }
+              className="mt-6"
+              description={operationalSummary.errorMessage ?? undefined}
+              title="Resumo indisponível"
+              variant="error"
+            />
+          )}
+
+          {operationalSummary.status === "ready" &&
+            operationalSummary.summary &&
+            (showsConsolidatedIndicators ? (
+              <AdministrativeSummaryPanel
+                summary={operationalSummary.summary}
+              />
+            ) : (
+              <DailySummaryPanel
+                isCurrentDate={isCurrentDate}
+                summary={operationalSummary.summary}
+              />
+            ))}
+        </section>
+      </div>
 
       {isGatehouse && (
-        <details className="group mt-5 overflow-hidden rounded-xl border border-border bg-surface text-sm leading-6">
+        <details className="group mt-5 overflow-hidden rounded-xl border border-line bg-surface text-sm leading-6">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 font-bold text-text hover:bg-surface-subtle focus:outline-3 focus:outline-offset-[-3px] focus:outline-focus [&::-webkit-details-marker]:hidden">
             <span>Como ler o resumo</span>
             <Icon
@@ -192,7 +229,7 @@ export function DashboardPage() {
               size={18}
             />
           </summary>
-          <div className="border-t border-border p-5">
+          <div className="border-t border-line p-5">
             <dl className="grid gap-4 md:grid-cols-2">
               <div className="text-text-muted">
                 <dt className="font-bold text-ink">Já estavam no campus</dt>

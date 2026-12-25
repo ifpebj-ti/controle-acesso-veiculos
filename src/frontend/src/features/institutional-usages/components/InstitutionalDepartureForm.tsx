@@ -89,9 +89,9 @@ export function InstitutionalDepartureForm({
   return (
     <section
       aria-labelledby="institutional-departure-title"
-      className="mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_14px_40px_var(--ui-shadow)]"
+      className="mt-6 overflow-hidden rounded-xl border border-line bg-surface"
     >
-      <div className="border-b border-ink/8 bg-brand-soft/30 px-5 py-5 sm:px-7">
+      <div className="border-b border-line bg-brand-soft/30 px-5 py-5 sm:px-7">
         <p className="text-xs font-bold text-brand-dark">
           Movimentação da frota
         </p>
@@ -115,7 +115,7 @@ export function InstitutionalDepartureForm({
       >
         {(vehicles.length === 0 || drivers.length === 0) && (
           <p
-            className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 lg:col-span-2"
+            className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 lg:col-span-2"
             role="status"
           >
             Para registrar uma saída, é necessário ter ao menos um veículo e um
@@ -227,9 +227,9 @@ export function InstitutionalDepartureForm({
           message={formError}
           tone="error"
         />
-        <div className="flex flex-col-reverse gap-3 border-t border-ink/10 pt-5 sm:flex-row sm:justify-end lg:col-span-2">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end lg:col-span-2">
           <button
-            className="min-h-12 rounded-xl border border-ink/20 px-5 font-bold disabled:opacity-60"
+            className="ui-button ui-button--secondary"
             disabled={disabled}
             onClick={onCancel}
             type="button"
@@ -237,7 +237,7 @@ export function InstitutionalDepartureForm({
             Fechar formulário
           </button>
           <button
-            className="min-h-12 rounded-xl bg-primary px-7 font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+            className="ui-button ui-button--primary"
             disabled={disabled || vehicles.length === 0 || drivers.length === 0}
             type="submit"
           >

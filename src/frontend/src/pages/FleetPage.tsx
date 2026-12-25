@@ -203,7 +203,6 @@ export function FleetPage() {
     const confirmed = await confirmAction({
       confirmLabel: "Desativar veículo",
       description: `O veículo ${label} deixará de aparecer na lista ativa. O histórico de utilizações será preservado.`,
-      eyebrow: "Catálogo da frota",
       title: "Desativar veículo?",
       tone: "danger",
     });
@@ -239,10 +238,11 @@ export function FleetPage() {
   return (
     <div>
       <PageHeader
+        icon="bus"
         action={
           canManageFleet ? (
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+              className="ui-button ui-button--primary"
               disabled={pendingAction !== null}
               onClick={() => openForm({ mode: "create" })}
               type="button"
@@ -253,7 +253,7 @@ export function FleetPage() {
         }
         description={
           canManageFleet
-            ? "Mantenha os dados dos veículos ativos usados pelo campus. Motoristas e movimentações pertencem a fluxos separados."
+            ? "Mantenha os dados dos veículos ativos usados pelo campus."
             : "Consulte a identificação já cadastrada antes da movimentação; a manutenção é feita pelo setor responsável."
         }
         title={
@@ -279,7 +279,7 @@ export function FleetPage() {
           action={
             status === "error" ? (
               <button
-                className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+                className="ui-button ui-button--secondary"
                 onClick={() => void loadVehicles()}
                 type="button"
               >

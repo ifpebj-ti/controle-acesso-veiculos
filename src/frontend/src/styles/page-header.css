@@ -1,0 +1,133 @@
+/* Title on the left, a scene of the campus on the right, one road between. */
+.page-header {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.page-header__main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 6.5rem;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1rem 5.75rem 1rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--ui-surface);
+  overflow-wrap: break-word;
+}
+
+.page-header h1 {
+  width: fit-content;
+  outline-offset: 2px;
+}
+
+.page-header__scene {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 5.75rem;
+  overflow: hidden;
+  color: var(--ui-nav-text);
+  background: var(--ui-nav-surface);
+}
+
+.page-header__scene > svg:first-of-type {
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 3.25rem;
+  height: 100%;
+}
+
+.page-header__scene > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 58%;
+}
+
+.page-header__icon {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  translate: 0 -50%;
+}
+
+.page-header__ground {
+  fill: var(--ui-surface);
+}
+
+.page-header__verge {
+  fill: var(--ui-road-verge);
+}
+
+.page-header__lane {
+  fill: none;
+  stroke: var(--ui-primary);
+  stroke-width: 2;
+  stroke-dasharray: 9 9;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (min-width: 768px) {
+  .page-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.5rem;
+    overflow: hidden;
+    padding: 0 13.5rem 0 1.5rem;
+    border-radius: 0.75rem;
+    background: var(--ui-surface);
+  }
+
+  .page-header__main {
+    position: static;
+    min-height: 6.75rem;
+    padding: 1rem 0;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .page-header__scene {
+    width: 12rem;
+  }
+
+  .page-header__scene > svg:first-of-type {
+    width: 6.5rem;
+  }
+
+  .page-header__icon {
+    right: 1.5rem;
+    width: 3.75rem;
+    height: 3.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-header[data-photo] {
+    padding-right: 24rem;
+  }
+
+  .page-header__scene[data-photo] {
+    width: 23rem;
+  }
+
+  .page-header[data-photo] > .page-header__main {
+    min-height: 10rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .page-header:has(> .page-header__action) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-bottom: 1.25rem;
+  }
+}

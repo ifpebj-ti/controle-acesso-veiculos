@@ -29,19 +29,13 @@ export function EventAuthorizationFilterForm({
 
   return (
     <form
-      className="event-filter-panel mt-4 grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-[1.2fr_1fr_1fr_.7fr_auto] xl:items-end"
+      className="filter-panel mt-4 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-[1.2fr_1fr_1fr_.7fr_auto] xl:items-end"
       onSubmit={(event) => {
         event.preventDefault();
         onApply();
       }}
     >
-      <div className="event-filter-panel__heading flex items-start gap-3 sm:col-span-2 xl:col-span-5">
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-success-surface text-primary"
-        >
-          <Icon name="search" size={20} />
-        </span>
+      <div className="flex items-start gap-3 sm:col-span-2 xl:col-span-5">
         <div>
           <h2 className="font-bold text-ink">Encontrar uma autorização</h2>
           <p className="mt-0.5 text-sm text-ink-soft">

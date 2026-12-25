@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Icon, type IconName } from "./Icon";
+import type { IconName } from "./Icon";
 
 export type MetricCardTone =
   "amber" | "forest" | "leaf" | "red" | "sage" | "teal";
@@ -15,7 +15,6 @@ interface MetricCardProps {
 
 export function MetricCard({
   description,
-  icon,
   label,
   tone = "forest",
   value,
@@ -28,9 +27,6 @@ export function MetricCard({
       data-compact-value={hasCompactValue ? "true" : undefined}
       data-tone={tone}
     >
-      <span className="institutional-metric__icon" aria-hidden="true">
-        <Icon name={icon} size={23} />
-      </span>
       <div className="min-w-0">
         <p className="institutional-metric__label text-sm font-semibold leading-5 text-text-muted">
           {label}

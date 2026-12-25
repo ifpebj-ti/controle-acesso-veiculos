@@ -93,7 +93,7 @@ function ProposalDialog({
       <p className="mt-4 text-sm text-text-muted">
         Registro #{record.id} · {record.plate} · {record.driverName}
       </p>
-      <p className="mt-3 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-text">
+      <p className="mt-3 rounded-xl border border-line bg-surface-subtle p-4 text-sm text-text">
         O envio cria um pedido pendente. Somente a aprovação altera o registro.
         A saída normal continua disponível. Você pode fechar esta janela e
         continuar a operação. Rascunhos serão perdidos ao recarregar a página ou
@@ -210,7 +210,7 @@ function ProposalDialog({
           </p>
         </div>
         <CorrectionFeedback message={intent.error} tone="error" />
-        <div className="flex flex-wrap gap-3 border-t border-border pt-4">
+        <div className="flex flex-wrap gap-3 border-t border-line pt-4">
           <Button variant="secondary" onClick={onClose}>
             Fechar
           </Button>

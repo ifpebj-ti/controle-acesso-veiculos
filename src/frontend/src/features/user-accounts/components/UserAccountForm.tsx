@@ -86,9 +86,9 @@ export function UserAccountForm({
   return (
     <section
       aria-labelledby="account-form-title"
-      className="account-form-shell mt-6 overflow-hidden rounded-2xl border border-border bg-surface"
+      className="account-form-shell mt-6 overflow-hidden rounded-xl border border-line bg-surface"
     >
-      <div className="account-form-heading border-b border-border bg-success-surface/60 px-5 py-5 sm:px-7">
+      <div className="account-form-heading border-b border-line bg-success-surface/60 px-5 py-5 sm:px-7">
         <p className="text-xs font-bold text-brand-dark">Acesso individual</p>
         <h2
           className="mt-3 font-bold text-2xl text-ink"
@@ -198,7 +198,7 @@ export function UserAccountForm({
           message={formError}
           tone="error"
         />
-        <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
           <Button disabled={disabled} onClick={onCancel} variant="secondary">
             Cancelar
           </Button>

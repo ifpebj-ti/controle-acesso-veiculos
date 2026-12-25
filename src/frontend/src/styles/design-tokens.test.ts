@@ -160,6 +160,10 @@ describe("semantic design tokens", () => {
         ["warning-text", "warning-surface"],
         ["danger-text", "danger-surface"],
         ["disabled-text", "disabled-surface"],
+        ["nav-text", "nav-surface"],
+        ["nav-text", "nav-hover"],
+        ["nav-text-muted", "nav-surface"],
+        ["nav-active-text", "nav-active"],
       ] as const;
       const nonTextPairs = [
         ["border", "background"],
@@ -173,6 +177,7 @@ describe("semantic design tokens", () => {
         ["warning-border", "warning-surface"],
         ["danger-border", "danger-surface"],
         ["disabled-border", "disabled-surface"],
+        ["nav-focus", "nav-surface"],
       ] as const;
 
       for (const [foreground, background] of textPairs) {

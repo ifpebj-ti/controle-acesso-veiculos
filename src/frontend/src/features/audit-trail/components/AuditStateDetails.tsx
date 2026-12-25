@@ -12,7 +12,7 @@ export function AuditStateDetails({
 }) {
   const fields = auditStateFields(entity, value);
   return (
-    <details className="audit-entry-card__disclosure rounded-xl border border-border bg-surface p-3">
+    <details className="audit-entry-card__disclosure rounded-xl border border-line bg-surface p-3">
       <summary className="cursor-pointer text-sm font-bold text-primary">
         {label}
       </summary>
@@ -34,7 +34,7 @@ export function AuditStateDetails({
               Conteúdo disponível nos dados originais.
             </p>
           )}
-          <details className="audit-entry-card__disclosure mt-3 rounded-lg border border-border p-3">
+          <details className="audit-entry-card__disclosure mt-3 rounded-lg border border-line p-3">
             <summary className="cursor-pointer text-sm font-semibold text-primary">
               Dados originais — {label.toLocaleLowerCase("pt-BR")}
             </summary>
