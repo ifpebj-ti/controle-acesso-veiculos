@@ -38,6 +38,8 @@ from its first published release.
 
 ### Fixed
 
+- Fill an empty vehicle type with the value informed on a new entry or campus
+  driver registration. A stored type is never replaced (Refs #1079).
 - Refuse a general entry while the vehicle is on a fleet trip and a fleet
   departure while it has an open access, including concurrent requests. Paper
   imports report `paper_fleet_usage_overlap` when the observed stay contradicts

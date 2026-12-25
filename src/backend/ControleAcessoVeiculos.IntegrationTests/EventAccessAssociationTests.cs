@@ -264,6 +264,36 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             "cancelada");
     }
 
+    [Fact]
+    public async Task FilledTypeDecidesTheQuotaOfTheNextTrips()
+    {
+        using var client = await CreateAdministratorClientAsync();
+        var plate = NewPlate();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            db.Veiculos.Add(new Veiculo(plate, null, null, false));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var eventAuthorization = await CreateEventAsync(
+            client,
+            [
+                new { vehicleType = "Van", quantity = 1, plate = (string?)null },
+                new { vehicleType = "Automóvel", quantity = 1, plate = (string?)null }
+            ]);
+
+        var first = await EnterAsync(client, plate, "Van", eventAuthorization.Id);
+        await ExitAsync(client, first.Id);
+
+        // Declaring another type later must not move the vehicle to the other quota.
+        var second = await EnterAsync(client, plate, "Automóvel", eventAuthorization.Id);
+        Assert.Equal(first.EventVehicleRuleId, second.EventVehicleRuleId);
+        await AssertConflictAsync(
+            await RegisterEntryAsync(client, NewPlate(), "Van", eventAuthorization.Id),
+            "cota");
+    }
+
     private static string NewPlate() => TestPlate.From(Guid.NewGuid().ToString("N"));
 
     private static void AssertUsage(

@@ -168,6 +168,23 @@ public class VeiculoTests
         Assert.Throws<InvalidOperationException>(() => veiculo.Reativar(reactivatedAt));
     }
 
+    [Theory]
+    [InlineData(null, " Van ", true, "Van")]
+    [InlineData(" ", "Van", true, "Van")]
+    [InlineData(null, null, false, null)]
+    [InlineData(null, " ", false, null)]
+    [InlineData("Automóvel", "Van", false, "Automóvel")]
+    public void PreencherTipo_ShouldOnlyFillAnEmptyType(
+        string? stored, string? informed, bool expected, string? expectedType)
+    {
+        var veiculo = new Veiculo("ABC1234", stored, null, false);
+        var changedAt = veiculo.DataCriacao.AddMinutes(1);
+
+        Assert.Equal(expected, veiculo.PreencherTipo(informed, changedAt));
+        Assert.Equal(expectedType, veiculo.Tipo);
+        Assert.Equal(expected ? changedAt : null, veiculo.DataAlteracao);
+    }
+
     [Fact]
     public void Changes_ShouldRejectTimestampBeforeCreation()
     {
