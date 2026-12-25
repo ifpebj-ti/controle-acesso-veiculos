@@ -104,7 +104,6 @@ export function DailySummaryPanel({
             <Link
               className="ml-auto inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus"
               to="/utilizacoes-institucionais"
-              viewTransition
             >
               Ver utilizações
             </Link>

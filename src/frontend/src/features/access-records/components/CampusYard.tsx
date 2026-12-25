@@ -87,7 +87,6 @@ function YardVehicles({
                 className="yard-vehicle"
                 state={{ plate: record.plate }}
                 to="/acessos/abertos"
-                viewTransition
               >
                 <span>
                   <PlateBadge plate={record.plate} />
@@ -112,7 +111,6 @@ function YardVehicles({
         <Link
           className={`${access.records.length > visibleVehicles ? "" : "sm:hidden "}mt-3 inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline underline-offset-4 focus:outline-3 focus:outline-offset-2 focus:outline-focus`}
           to="/acessos/abertos"
-          viewTransition
         >
           Ver todos os {access.records.length} veículos
         </Link>
