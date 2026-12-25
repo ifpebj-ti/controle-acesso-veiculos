@@ -37,7 +37,6 @@ function SidebarLink({
       }
       onClick={onNavigate}
       to={to}
-      viewTransition
     >
       <Icon name={icon} size={20} />
       <span className="sidebar-label">{label}</span>
