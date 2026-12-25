@@ -332,6 +332,23 @@ public sealed class EventAuthorizationServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_ShouldCompareVersionInMicroseconds()
+    {
+        var store = new FakeStore();
+        var version = new DateTimeOffset(2026, 8, 30, 9, 0, 0, TimeSpan.FromHours(-3)).AddTicks(1234567);
+
+        await CreateService(store).UpdateAsync(
+            10,
+            new UpdateEventAuthorizationCommand("Evento", "Responsável", "responsavel@example.test",
+                FixedNow.AddDays(1), FixedNow.AddDays(2), "Campus", false, "Externo", [new("Automóvel", 1)],
+                ExpectedVersionUtc: version),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(FixedNow.UtcDateTime.AddTicks(1234560), store.LastData!.ExpectedVersionUtc);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ShouldRejectNonPositiveId()
     {
         var store = new FakeStore();

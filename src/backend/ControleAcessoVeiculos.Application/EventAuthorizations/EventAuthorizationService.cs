@@ -1,7 +1,6 @@
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Domain.Policies;
-using System.Net.Mail;
 
 namespace ControleAcessoVeiculos.Application.EventAuthorizations;
 
@@ -19,7 +18,7 @@ public sealed class EventAuthorizationService(
         CreateEventAuthorizationCommand command,
         int actorUserId,
         CancellationToken cancellationToken = default) =>
-        SaveAsync(command, null, actorUserId, cancellationToken);
+        SaveAsync(command, null, null, actorUserId, cancellationToken);
 
     public Task<EventAuthorizationOperationResult> UpdateAsync(
         int eventId,
@@ -41,6 +40,7 @@ public sealed class EventAuthorizationService(
                 command.ResponsibleEmail,
                 command.ResponsiblePhone),
             eventId,
+            command.ExpectedVersionUtc,
             actorUserId,
             cancellationToken);
 
@@ -128,6 +128,7 @@ public sealed class EventAuthorizationService(
     private async Task<EventAuthorizationOperationResult> SaveAsync(
         CreateEventAuthorizationCommand command,
         int? eventId,
+        DateTimeOffset? expectedVersionUtc,
         int actorUserId,
         CancellationToken cancellationToken)
     {
@@ -160,7 +161,8 @@ public sealed class EventAuthorizationService(
             command.VehicleRules!.Select(rule => new EventVehicleRuleData(
                 rule.VehicleType!.Trim().ToUpperInvariant(),
                 rule.Quantity,
-                NormalizePlate(rule.Plate))).ToArray());
+                NormalizePlate(rule.Plate))).ToArray(),
+            ToStoredPrecision(expectedVersionUtc));
         var occurredAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         var stored = eventId.HasValue
             ? await store.TryUpdateAsync(
@@ -301,7 +303,7 @@ public sealed class EventAuthorizationService(
             return ResolveLegacyContact(command.ResponsibleContact, isUpdate, errors);
         }
 
-        if (email is not null && !IsValidEmail(email))
+        if (email is not null && !EventContactPolicy.IsEmail(email))
         {
             errors["responsibleEmail"] =
                 [$"Informe um e-mail válido com até {EventContactPolicy.MaximumEmailLength} caracteres."];
@@ -329,8 +331,7 @@ public sealed class EventAuthorizationService(
             return default;
         }
 
-        var email = IsValidEmail(contact) ? contact : null;
-        var phone = EventContactPolicy.NormalizePhone(contact);
+        var (email, phone) = EventContactPolicy.Classify(contact);
 
         // On update the store still accepts an older contact when it is sent back unchanged.
         if (email is null && phone is null && !isUpdate)
@@ -341,10 +342,11 @@ public sealed class EventAuthorizationService(
         return (contact, email, phone);
     }
 
-    private static bool IsValidEmail(string value) =>
-        value.Length <= EventContactPolicy.MaximumEmailLength &&
-        MailAddress.TryCreate(value, out var address) &&
-        string.Equals(address.Address, value, StringComparison.OrdinalIgnoreCase);
+    // PostgreSQL keeps microseconds, while the response to a write still carries 100 ns ticks.
+    private static DateTime? ToStoredPrecision(DateTimeOffset? value) =>
+        value is { } version
+            ? version.UtcDateTime.AddTicks(-(version.UtcTicks % TimeSpan.TicksPerMicrosecond))
+            : null;
 
     private static EventAuthorizationOperationResult Invalid(string key, string message) =>
         new(

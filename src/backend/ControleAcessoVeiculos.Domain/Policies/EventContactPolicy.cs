@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.RegularExpressions;
 
 namespace ControleAcessoVeiculos.Domain.Policies;
@@ -8,6 +9,18 @@ public static partial class EventContactPolicy
 
     // PostgreSQL enforces the same pattern in ck_eventos_acesso_telefone_responsavel.
     public const string StoredPhonePattern = @"^\+55[1-9][1-9](9[0-9]{8}|[2-5][0-9]{7})$";
+
+    public static bool IsEmail(string value) =>
+        value.Length <= MaximumEmailLength &&
+        MailAddress.TryCreate(value, out var address) &&
+        string.Equals(address.Address, value, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reads a single contact as an e-mail or a phone; both are null when it is neither.</summary>
+    public static (string? Email, string? Phone) Classify(string? contact)
+    {
+        var text = contact?.Trim() ?? string.Empty;
+        return IsEmail(text) ? (text, null) : (null, NormalizePhone(text));
+    }
 
     /// <summary>
     /// Converts a Brazilian landline or mobile number with area code to +55 followed by digits only.

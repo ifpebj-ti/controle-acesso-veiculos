@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -10,6 +11,7 @@ using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
 
@@ -179,7 +181,11 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task SeparateContactsAreStoredReturnedAndKeptOutOfAuditAndLogs()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        // Captures every logger category, at the levels the application enables.
+        using var logs = new AllCategoriesLogProvider();
+        await using var application = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs)));
+        using var client = await LoginAsync(ProfileNames.Administrator, application.CreateClient());
         var name = $"Evento {Guid.NewGuid():N}";
         var start = DateTime.UtcNow.AddMinutes(-5);
         var response = await client.PostAsJsonAsync("/event-authorizations",
@@ -217,7 +223,9 @@ public sealed class EventEditingTests(ApiFactory factory)
         }
 
         var recorded = string.Join('\n', audits.Select(item => $"{item.DadosAnteriores}{item.DadosNovos}{item.Detalhes}")) +
-            string.Join('\n', factory.RequestLogs.Messages);
+            string.Join('\n', logs.Messages);
+        Assert.Contains(logs.Categories, category => category.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+        Assert.Contains(logs.Categories, category => category.StartsWith("ControleAcessoVeiculos", StringComparison.Ordinal));
         foreach (var value in new[] { Email, "outro@example.test", "99999-0000", "81999990000", "3726-1234", "8137261234" })
         {
             Assert.DoesNotContain(value, recorded, StringComparison.OrdinalIgnoreCase);
@@ -241,6 +249,81 @@ public sealed class EventEditingTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
         AssertContact((await kept.Content.ReadFromJsonAsync<EventAuthorizationRecord>(Ct))!, "3726-1234", null, null);
         AssertContact(await PutOkAsync(client, created, new { responsiblePhone = Phone }), Phone, null, Phone);
+    }
+
+    [Fact]
+    public async Task ContactWrittenByThePreviousVersionReplacesTheStoredChannels()
+    {
+        using var client = await LoginAsync(ProfileNames.Administrator);
+        var created = await CreateAsync(client, Rule("Van", 1));
+        await PutOkAsync(client, created, new { responsibleEmail = Email, responsiblePhone = Phone });
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE dbo.eventos_acesso SET contato_responsavel = '(81) 98888-7777' WHERE id = {created.Id}", Ct);
+
+        AssertContact(await FindAsync(client, created.Name), "(81) 98888-7777", null, "+5581988887777");
+        AssertContact(await PutOkAsync(client, created, new { responsibleContact = "(81) 98888-7777" }),
+            "(81) 98888-7777", null, "+5581988887777");
+
+        // Saving the same phone through the new fields repairs the columns and is not a contact change.
+        AssertContact(await PutOkAsync(client, created, new { responsiblePhone = "81 98888-7777" }),
+            "+5581988887777", null, "+5581988887777");
+        var stored = await db.EventosAcesso.AsNoTracking().SingleAsync(item => item.Id == created.Id, Ct);
+        Assert.Equal((null, "+5581988887777"), (stored.EmailResponsavel, stored.TelefoneResponsavel));
+        var audit = await db.Auditorias.AsNoTracking()
+            .Where(item => item.Entidade == nameof(EventoAcesso) && item.RegistroId == created.Id)
+            .OrderByDescending(item => item.Id).FirstAsync(Ct);
+        using var before = JsonDocument.Parse(audit.DadosAnteriores!);
+        using var after = JsonDocument.Parse(audit.DadosNovos!);
+        Assert.False(before.RootElement.GetProperty("hadResponsibleEmail").GetBoolean());
+        Assert.True(before.RootElement.GetProperty("hadResponsiblePhone").GetBoolean());
+        Assert.False(after.RootElement.GetProperty("responsibleContactChanged").GetBoolean());
+    }
+
+    [Fact]
+    public async Task SecondEditorWithAnOldVersionIsRefusedBeforeOtherChecks()
+    {
+        using var client = await LoginAsync(ProfileNames.Administrator);
+        var start = DateTime.UtcNow.AddMinutes(-5);
+        var response = await client.PostAsJsonAsync("/event-authorizations",
+            Payload($"Evento {Guid.NewGuid():N}", start, start.AddDays(1), new { responsibleEmail = Email }, Rule("Van", 2)), Ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        // Keep the text of the write response, which has more digits than PostgreSQL stores.
+        var original = (await ReadVersionsAsync(response)).Created;
+        var created = await FindAsync(client, (await response.Content.ReadFromJsonAsync<EventAuthorizationRecord>(Ct))!.Name);
+        await EnterAsync(client, created.Id, NewPlate(), "Van");
+
+        var first = await PutAsync(client, created.Id, Versioned(created, original, Rule("Van", 3)));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var second = (await ReadVersionsAsync(first)).Updated!;
+
+        // This list would also be refused for removing a used rule; the version comes first.
+        await AssertVersionRefusedAsync(await PutAsync(client, created.Id, Versioned(created, original, Rule("Moto", 1))));
+        Assert.Equal(3, Assert.Single((await FindAsync(client, created.Name)).VehicleRules).Quantity);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await PutAsync(client, created.Id, Versioned(created, second, Rule("Van", 4)))).StatusCode);
+        // Older clients do not send the version and keep the previous behaviour.
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(client, created.Id, Payload(created, Rule("Van", 5)))).StatusCode);
+    }
+
+    [Fact]
+    public async Task ConcurrentEditorsWithTheSameVersionSaveOnlyOnce()
+    {
+        using var client = await LoginAsync(ProfileNames.Administrator);
+        var created = await CreateAsync(client, Rule("Van", 1));
+        Assert.Null(created.UpdatedAtUtc);
+        var version = created.CreatedAtUtc.ToString("O");
+
+        var responses = await Task.WhenAll(Enumerable.Range(2, 4).Select(quantity =>
+            PutAsync(client, created.Id, Versioned(created, version, Rule("Van", quantity)))));
+
+        Assert.Single(responses, item => item.StatusCode == HttpStatusCode.OK);
+        foreach (var refused in responses.Where(item => item.StatusCode != HttpStatusCode.OK))
+        {
+            await AssertVersionRefusedAsync(refused);
+        }
     }
 
     [Theory]
@@ -274,6 +357,31 @@ public sealed class EventEditingTests(ApiFactory factory)
         Assert.Equal(key, error.Name);
         Assert.Contains(expectedText, error.Value[0].GetString());
         Assert.Contains(expectedText, body.RootElement.GetProperty("message").GetString());
+    }
+
+    private static async Task AssertVersionRefusedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
+        Assert.Equal("version", error.Name);
+        Assert.Equal("Outra pessoa alterou este evento. Recarregue para ver a versão atual antes de salvar.",
+            error.Value[0].GetString());
+    }
+
+    private static async Task<(string Created, string? Updated)> ReadVersionsAsync(HttpResponseMessage response)
+    {
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return (body.RootElement.GetProperty("createdAtUtc").GetString()!,
+            body.RootElement.GetProperty("updatedAtUtc").GetString());
+    }
+
+    private static Dictionary<string, object> Versioned(
+        EventAuthorizationRecord source, string version, params object[] rules)
+    {
+        var payload = Payload(source, rules);
+        payload["expectedVersionUtc"] = version;
+        return payload;
     }
 
     private static void AssertContact(EventAuthorizationRecord item, string? contact, string? email, string? phone) =>
@@ -368,7 +476,7 @@ public sealed class EventEditingTests(ApiFactory factory)
     private static async Task ExitAsync(HttpClient client, int accessId) =>
         (await client.PostAsync($"/access-records/{accessId}/exit", null, Ct)).EnsureSuccessStatusCode();
 
-    private async Task<HttpClient> LoginAsync(string profileName)
+    private async Task<HttpClient> LoginAsync(string profileName, HttpClient? target = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -387,12 +495,38 @@ public sealed class EventEditingTests(ApiFactory factory)
         db.Usuarios.Add(new Usuario(email, hash, person.Id, profile.Id));
         await db.SaveChangesAsync(Ct);
 
-        var client = factory.CreateClient();
+        var client = target ?? factory.CreateClient();
         var login = await client.PostAsJsonAsync("/auth/login", new { email, password = Password }, Ct);
         login.EnsureSuccessStatusCode();
         using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync(Ct));
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
         return client;
+    }
+
+    private sealed class AllCategoriesLogProvider : ILoggerProvider
+    {
+        private readonly ConcurrentQueue<(string Category, string Message)> _entries = new();
+
+        public IEnumerable<string> Messages => _entries.Select(entry => entry.Message);
+
+        public IEnumerable<string> Categories => _entries.Select(entry => entry.Category).Distinct();
+
+        public ILogger CreateLogger(string categoryName) => new Logger(categoryName, _entries);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Logger(string category, ConcurrentQueue<(string, string)> entries) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                Func<TState, Exception?, string> formatter) =>
+                entries.Enqueue((category, $"{formatter(state, exception)}\n{exception}"));
+        }
     }
 }

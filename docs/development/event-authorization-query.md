@@ -99,9 +99,17 @@ A recusa responde 409, sem placa nem contato no texto:
 }
 ```
 
-As chaves são `vehicleRules[i]`, com a posição na lista enviada;
+As chaves são `version`, para edição desatualizada; `vehicleRules[i]`, com a posição na lista enviada;
 `removedVehicleRules[id]`, com o `id` da regra que saiu da lista; `period`; e `event`,
 para evento cancelado.
+
+### Edições simultâneas
+
+O `PUT` aceita `expectedVersionUtc`, opcional: o `updatedAtUtc` recebido ou, se for
+nulo, o `createdAtUtc`. Devolva o texto exatamente como veio; converter para `Date` no
+navegador perde os microssegundos e causa recusa. A comparação ocorre com o evento
+bloqueado, antes das demais regras. Se outra pessoa já salvou, a resposta é 409 com a
+chave `version`. Sem o campo, não há verificação, como nos clientes anteriores.
 
 ### Migration
 
@@ -110,8 +118,23 @@ e copia o contato existente para a coluna correta. `contato_responsavel` permane
 continua preenchido, o que mantém a versão anterior da aplicação funcionando. O
 downgrade junta os dois canais em `contato_responsavel`, separados por ` / `, e um novo
 upgrade os separa. Se a soma passar de 254 caracteres, só o e-mail permanece; faça o
-backup antes do downgrade. Um contato editado pela versão anterior com o schema novo
-não atualiza as colunas novas e precisa ser conferido ao voltar para esta versão.
+backup antes do downgrade.
+
+Para voltar a aplicação, prefira trocar só a imagem e manter o schema novo. Depois do
+downgrade, a versão anterior não consegue salvar um evento com os dois canais até que
+o contato seja digitado de novo, porque o texto unido não é e-mail nem telefone.
+
+A versão anterior grava só `contato_responsavel`. Quando ele difere do canal principal
+(e-mail, senão telefone), é considerado o mais recente: a API ignora as colunas
+desatualizadas e lê o canal a partir dele. O próximo salvamento com os campos novos
+corrige as colunas. Se a versão anterior editou contatos com o schema novo, execute
+isto antes de um downgrade, para que a junção não use canais desatualizados:
+
+```sql
+UPDATE dbo.eventos_acesso
+SET email_responsavel = NULL, telefone_responsavel = NULL
+WHERE contato_responsavel IS DISTINCT FROM COALESCE(email_responsavel, telefone_responsavel);
+```
 
 ## Validação e integração
 

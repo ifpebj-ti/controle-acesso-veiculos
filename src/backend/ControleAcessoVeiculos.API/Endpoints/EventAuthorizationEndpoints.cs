@@ -35,7 +35,7 @@ public static class EventAuthorizationEndpoints
             .WithName("UpdateEventAuthorization")
             .WithSummary("Atualiza uma autorização de evento")
             .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
-                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa errors por regra.")
+                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa errors por regra. Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada.")
             .Produces<EventAuthorizationRecord>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -132,7 +132,8 @@ public static class EventAuthorizationEndpoints
                 request.VehicleRules?.Select(ToInput).ToArray(),
                 request.Notes,
                 request.ResponsibleEmail,
-                request.ResponsiblePhone),
+                request.ResponsiblePhone,
+                request.ExpectedVersionUtc),
             actorUserId,
             cancellationToken);
 
@@ -234,7 +235,8 @@ public sealed record EventAuthorizationRequest(
     IReadOnlyList<EventVehicleRuleRequest>? VehicleRules,
     string? Notes = null,
     string? ResponsibleEmail = null,
-    string? ResponsiblePhone = null);
+    string? ResponsiblePhone = null,
+    DateTimeOffset? ExpectedVersionUtc = null);
 
 public sealed record EventVehicleRuleRequest(
     string? VehicleType,

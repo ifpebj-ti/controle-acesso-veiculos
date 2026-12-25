@@ -33,7 +33,8 @@ public sealed record UpdateEventAuthorizationCommand(
     IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
     string? Notes = null,
     string? ResponsibleEmail = null,
-    string? ResponsiblePhone = null);
+    string? ResponsiblePhone = null,
+    DateTimeOffset? ExpectedVersionUtc = null);
 
 public sealed record EventVehicleRuleData(
     string VehicleType,
@@ -41,6 +42,7 @@ public sealed record EventVehicleRuleData(
     string? Plate);
 
 /// <param name="LegacyContact">Single contact sent by clients that do not know e-mail and phone; null otherwise.</param>
+/// <param name="ExpectedVersionUtc">Last change the editor saw, in microseconds; null skips the check.</param>
 public sealed record EventAuthorizationData(
     string Name,
     string Responsible,
@@ -53,7 +55,8 @@ public sealed record EventAuthorizationData(
     bool OvernightAllowed,
     LocalEstacionamentoEvento ParkingLocation,
     string? Notes,
-    IReadOnlyList<EventVehicleRuleData> VehicleRules);
+    IReadOnlyList<EventVehicleRuleData> VehicleRules,
+    DateTime? ExpectedVersionUtc = null);
 
 /// <param name="ConsumedQuantity">Every entry ever linked to the rule; kept for existing clients, equal to TotalEntries.</param>
 /// <param name="RemainingQuantity">Free slots now: Quantity minus PresentQuantity, never negative.</param>
