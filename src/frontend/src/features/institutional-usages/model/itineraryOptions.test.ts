@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { institutionalDepartureFormSchema } from "../schemas/institutionalUsageSchemas";
+import {
+  institutionalDepartureFormSchema,
+  institutionalReturnFormSchema,
+} from "../schemas/institutionalUsageSchemas";
 import {
   composeItinerary,
   itineraryDetailMaxLength,
   itineraryOptions,
 } from "./itineraryOptions";
 
-function validate(itineraryOption: string, itineraryDetail: string) {
+function validate(
+  itineraryOption: string,
+  itineraryDetail: string,
+  departureMileage = "100",
+) {
   const result = institutionalDepartureFormSchema.safeParse({
-    departureMileage: 100,
+    departureMileage,
     driverId: 8,
     itineraryDetail,
     itineraryOption,
@@ -53,5 +60,21 @@ describe("fleet itinerary", () => {
       itineraryDetail: "Descreva o que será feito.",
     });
     expect(validate("Rota de alunos", "")).toEqual({});
+  });
+
+  it.each([
+    ["", { departureMileage: "Informe a quilometragem de saída." }],
+    ["  ", { departureMileage: "Informe a quilometragem de saída." }],
+    ["-1", { departureMileage: "A quilometragem não pode ser negativa." }],
+    ["1.5", { departureMileage: "A quilometragem deve ser inteira." }],
+    ["0", {}],
+  ])("does not take an empty mileage for zero (%j)", (typed, errors) => {
+    expect(validate("Rota de alunos", "", typed)).toEqual(errors);
+  });
+
+  it("requires the return mileage even when the vehicle left with 0 km", () => {
+    const schema = institutionalReturnFormSchema(0);
+    expect(schema.safeParse({ returnMileage: "" }).success).toBe(false);
+    expect(schema.parse({ returnMileage: "0" })).toEqual({ returnMileage: 0 });
   });
 });

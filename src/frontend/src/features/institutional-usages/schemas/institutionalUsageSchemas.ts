@@ -39,6 +39,11 @@ export const institutionalVehicleUsagePageSchema = z.object({
   totalPages: z.number().int().nonnegative(),
 });
 
+/** An empty field must be asked for. Coercion alone would turn it into 0. */
+function typedMileage(requiredMessage: string) {
+  return z.string().trim().min(1, requiredMessage).transform(Number);
+}
+
 export const institutionalDepartureFormSchema = z
   .object({
     vehicleId: z.coerce
@@ -49,10 +54,12 @@ export const institutionalDepartureFormSchema = z
       .number<number>()
       .int()
       .positive("Selecione um motorista autorizado."),
-    departureMileage: z.coerce
-      .number<number>()
-      .int("A quilometragem deve ser inteira.")
-      .nonnegative("A quilometragem não pode ser negativa."),
+    departureMileage: typedMileage("Informe a quilometragem de saída.").pipe(
+      z
+        .number()
+        .int("A quilometragem deve ser inteira.")
+        .nonnegative("A quilometragem não pode ser negativa."),
+    ),
     itineraryDetail: z.string(),
     itineraryOption: z.string().min(1, "Escolha o itinerário."),
   })
@@ -80,18 +87,28 @@ export const institutionalDepartureFormSchema = z
 
 export function institutionalReturnFormSchema(departureMileage: number) {
   return z.object({
-    returnMileage: z.coerce
-      .number<number>()
-      .int("A quilometragem deve ser inteira.")
-      .min(
-        departureMileage,
-        "A quilometragem de retorno não pode ser inferior à de saída.",
-      ),
+    returnMileage: typedMileage("Informe a quilometragem no retorno.").pipe(
+      z
+        .number()
+        .int("A quilometragem deve ser inteira.")
+        .min(
+          departureMileage,
+          "A quilometragem de retorno não pode ser inferior à de saída.",
+        ),
+    ),
   });
 }
 
+export type InstitutionalDepartureFormInput = z.input<
+  typeof institutionalDepartureFormSchema
+>;
+
 export type InstitutionalDepartureFormValues = z.infer<
   typeof institutionalDepartureFormSchema
+>;
+
+export type InstitutionalReturnFormInput = z.input<
+  ReturnType<typeof institutionalReturnFormSchema>
 >;
 
 export type InstitutionalReturnFormValues = z.infer<

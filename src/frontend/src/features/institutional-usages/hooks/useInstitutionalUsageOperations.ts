@@ -24,6 +24,7 @@ export function useInstitutionalUsageOperations(
 ) {
   const confirmAction = useConfirmation();
   const requestId = useRef(0);
+  const silentRefreshId = useRef(0);
   const actionInFlight = useRef(false);
   const [usages, setUsages] = useState<InstitutionalVehicleUsage[]>([]);
   const [status, setStatus] = useState<
@@ -89,15 +90,25 @@ export function useInstitutionalUsageOperations(
     };
   }, [enabled]);
 
-  /** Another gatehouse took the vehicle or driver: show who is away now. */
-  async function refreshAfterConflict() {
+  /**
+   * Another gatehouse may have registered a departure or a return. The current
+   * list stays on screen and usable while the new one is on its way.
+   */
+  async function refreshSilently() {
+    const currentRefresh = ++silentRefreshId.current;
     const currentRequest = requestId.current;
     try {
       const result = await listOpenInstitutionalUsages();
-      if (requestId.current === currentRequest) setUsages(result);
+      if (
+        silentRefreshId.current !== currentRefresh ||
+        requestId.current !== currentRequest
+      )
+        return;
+      requestId.current += 1;
+      setUsages(result);
+      setStatus("ready");
     } catch {
-      // The conflict on screen is what the operator has to solve. An older
-      // list only keeps the choice open, and the server decides again.
+      // Nobody asked for this request. The server decides on the departure.
     }
   }
 
@@ -118,6 +129,7 @@ export function useInstitutionalUsageOperations(
     setReturningUsage(null);
     resetFormMessages();
     setDepartureOpen(true);
+    void refreshSilently();
   }
 
   function closeDeparture() {
@@ -174,7 +186,7 @@ export function useInstitutionalUsageOperations(
             ? "Revise os campos destacados e tente novamente."
             : description.message,
         );
-        if (description.kind === "conflict") void refreshAfterConflict();
+        if (description.kind === "conflict") void refreshSilently();
       }
     } finally {
       actionInFlight.current = false;

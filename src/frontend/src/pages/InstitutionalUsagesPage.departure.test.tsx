@@ -131,6 +131,9 @@ async function chooseVehicleAndDriver({ form, user }: Form) {
   );
 }
 
+const typeMileage = ({ form, user }: Form, value = "12600") =>
+  user.type(form.getByLabelText(/Quilometragem de saída/), value);
+
 const submit = ({ form, user }: Form) =>
   user.click(form.getByRole("button", { name: "Registrar saída" }));
 
@@ -167,8 +170,7 @@ describe("fleet departure form", () => {
       form.getByRole("combobox", { name: /Veículo institucional/ }),
     ).toHaveFocus();
     await chooseVehicleAndDriver(context);
-    await user.click(form.getByLabelText(/Quilometragem de saída/));
-    await user.keyboard("12600");
+    await typeMileage(context);
     await user.click(form.getByRole("radio", { name: "Rota de alunos" }));
     await submit(context);
 
@@ -194,7 +196,16 @@ describe("fleet departure form", () => {
     ).toHaveFocus();
     expect(form.getByText("Escolha o itinerário.")).toBeVisible();
 
+    const mileage = form.getByLabelText(/Quilometragem de saída/);
+    expect(mileage).toHaveValue(null);
+    expect(mileage).toHaveAccessibleDescription(
+      "Informe a quilometragem de saída.",
+    );
+
     await chooseVehicleAndDriver(context);
+    await submit(context);
+    await waitFor(() => expect(mileage).toHaveFocus());
+    await typeMileage(context, "0");
     await submit(context);
     const first = form.getByRole("radio", { name: "Rota de alunos" });
     await waitFor(() => expect(first).toHaveFocus());
@@ -214,7 +225,10 @@ describe("fleet departure form", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledExactlyOnceWith(
         departures,
-        expect.objectContaining({ itinerary: "Outro: Buscar equipamento" }),
+        expect.objectContaining({
+          departureMileage: 0,
+          itinerary: "Outro: Buscar equipamento",
+        }),
       ),
     );
   });
@@ -223,6 +237,7 @@ describe("fleet departure form", () => {
     const context = await openForm();
     const { form, user } = context;
     await chooseVehicleAndDriver(context);
+    await typeMileage(context);
     await user.click(
       form.getByRole("radio", { name: "Viagem para outra cidade" }),
     );
@@ -297,6 +312,25 @@ describe("fleet departure form", () => {
     ).toHaveFocus();
   });
 
+  it("frees a driver whose return was registered at another gatehouse", async () => {
+    vi.mocked(api.get).mockClear();
+    const { form, user } = await openForm();
+    const requests = vi
+      .mocked(api.get)
+      .mock.calls.filter(([url]) => url === open);
+    expect(requests).toHaveLength(2);
+
+    openUsages = [];
+    await user.click(form.getByRole("button", { name: "Fechar formulário" }));
+    await user.click(screen.getByRole("button", { name: "Registrar saída" }));
+    const driver = await screen.findByRole("combobox", {
+      name: /Motorista autorizado/,
+    });
+    await waitFor(() => expect(driver).toHaveAccessibleDescription(""));
+    await selectFieldOption(user, driver, "8");
+    expect(driver).toHaveTextContent("Motorista Fictício Um");
+  });
+
   it("leaves the decision to the server when the open trips are unknown", async () => {
     openUsages = new AxiosError("fixture", "ERR_NETWORK");
     const { form, user } = await openForm();
@@ -319,6 +353,7 @@ describe("fleet departure form", () => {
     const context = await openForm();
     const { form, user } = context;
     await chooseVehicleAndDriver(context);
+    await typeMileage(context);
     await user.click(form.getByRole("radio", { name: "Rota de alunos" }));
     openUsages = [{ ...usage, driverId: 9 }];
     await submit(context);
@@ -352,6 +387,7 @@ describe("fleet departure form", () => {
     const context = await openForm();
     const { form, user } = context;
     await chooseVehicleAndDriver(context);
+    await typeMileage(context);
     await user.click(form.getByRole("radio", { name: "Rota de alunos" }));
     await submit(context);
 
@@ -383,6 +419,10 @@ describe("fleet departure form", () => {
       });
       await user.click(
         screen.getByRole("button", { name: "Registrar retorno" }),
+      );
+      await user.type(
+        screen.getByLabelText(/Quilometragem no retorno/),
+        "12500",
       );
       await user.click(
         screen.getByRole("button", { name: "Confirmar retorno" }),

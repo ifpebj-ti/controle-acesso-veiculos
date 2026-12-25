@@ -116,13 +116,14 @@ describe("useInstitutionalUsageOperations", () => {
     const { result } = renderHook(() => useInstitutionalUsageOperations(true));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.openDeparture());
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
 
     await act(async () => result.current.saveDeparture(departure));
 
     expect(result.current.status).toBe("denied");
     expect(result.current.errorMessage).toBe("Acesso negado.");
     expect(result.current.notice).toBeNull();
-    expect(listOpenInstitutionalUsages).toHaveBeenCalledOnce();
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the departure form recoverable after a transient failure", async () => {
@@ -159,7 +160,8 @@ describe("useInstitutionalUsageOperations", () => {
         useInstitutionalUsageOperations(true),
       );
       await waitFor(() => expect(result.current.status).toBe("ready"));
-      act(() => result.current.openDeparture());
+      await act(async () => result.current.openDeparture());
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
       const current = [usage, { ...usage, id: 8, driverId: 9 }];
       if (outcome === "updates")
         vi.mocked(listOpenInstitutionalUsages).mockResolvedValueOnce(current);
@@ -170,7 +172,7 @@ describe("useInstitutionalUsageOperations", () => {
 
       await act(async () => result.current.saveDeparture(departure));
 
-      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(3);
       expect(result.current).toMatchObject({
         departureOpen: true,
         serverErrors: { driverId: "Este motorista já está em viagem." },
@@ -179,6 +181,47 @@ describe("useInstitutionalUsageOperations", () => {
       });
     },
   );
+
+  it("reads the open trips again when the departure form opens, without hiding the current list", async () => {
+    let resolveList!: (items: InstitutionalVehicleUsage[]) => void;
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(1);
+    vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+
+    act(() => result.current.openDeparture());
+
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+    const usable = {
+      departureOpen: true,
+      pendingAction: null,
+      status: "ready",
+    };
+    expect(result.current).toMatchObject({ ...usable, usages: [usage] });
+    await act(async () => resolveList([]));
+    expect(result.current).toMatchObject({ ...usable, usages: [] });
+  });
+
+  it("ignores a slow list requested before a saved departure", async () => {
+    let resolveOld!: (items: InstitutionalVehicleUsage[]) => void;
+    vi.mocked(registerInstitutionalDeparture).mockResolvedValueOnce(usage);
+    const { result } = renderHook(() => useInstitutionalUsageOperations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    vi.mocked(listOpenInstitutionalUsages).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    );
+    act(() => result.current.openDeparture());
+    await act(async () => result.current.saveDeparture(departure));
+    await act(async () => resolveOld([]));
+
+    expect(result.current.usages).toEqual([usage]);
+  });
 
   it("names the vehicle and driver of a saved return and reports the movement", async () => {
     const onMovement = vi.fn();
@@ -223,6 +266,7 @@ describe("useInstitutionalUsageOperations", () => {
     const { result } = renderHook(() => useInstitutionalUsageOperations(true));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.openDeparture());
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       await Promise.all([
@@ -232,7 +276,7 @@ describe("useInstitutionalUsageOperations", () => {
     });
 
     expect(registerInstitutionalDeparture).toHaveBeenCalledOnce();
-    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(2);
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(3);
     expect(result.current.departureOpen).toBe(false);
   });
 
@@ -359,7 +403,10 @@ describe("useInstitutionalUsageOperations", () => {
         [field]: "Quilometragem inválida.",
       });
       expect(mutation).toHaveBeenCalledOnce();
-      expect(listOpenInstitutionalUsages).toHaveBeenCalledOnce();
+      // Only opening the departure form reads the list again.
+      expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(
+        operation === "departure" ? 2 : 1,
+      );
     },
   );
 

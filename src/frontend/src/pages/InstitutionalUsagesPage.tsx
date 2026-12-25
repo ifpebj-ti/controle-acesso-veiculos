@@ -79,7 +79,7 @@ export function InstitutionalUsagesPage() {
 
       {catalogs.status === "error" && catalogs.errorMessage && (
         <div
-          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-surface p-4 text-sm text-warning-text"
           role="alert"
         >
           <p>

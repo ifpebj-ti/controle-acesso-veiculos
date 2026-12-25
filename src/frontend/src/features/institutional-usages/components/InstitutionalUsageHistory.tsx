@@ -33,6 +33,14 @@ function usageVehicleLabel(usage: InstitutionalVehicleUsage) {
   );
 }
 
+function statusClass(status: InstitutionalVehicleUsage["status"]) {
+  const tone =
+    status === "EmUso"
+      ? "border-success-border bg-success-surface text-success-text"
+      : "border-line bg-surface-subtle text-text-muted";
+  return `rounded-full border px-3 py-1 text-xs font-bold ${tone}`;
+}
+
 interface InstitutionalUsageHistoryProps {
   catalogsReady: boolean;
   draft: InstitutionalUsageHistoryFilters;
@@ -83,7 +91,7 @@ export function InstitutionalUsageHistory({
           <h2 className="text-xl font-bold" id="institutional-history-title">
             Histórico de utilizações
           </h2>
-          <p className="mt-1 text-sm text-ink-soft">
+          <p className="mt-1 text-sm text-text-muted">
             Consulte as saídas e os retornos registrados da frota institucional.
           </p>
         </div>
@@ -156,7 +164,7 @@ export function InstitutionalUsageHistory({
           />
           {serverErrors.plate && (
             <p
-              className="mt-1.5 text-sm text-red-800"
+              className="mt-1.5 text-sm text-danger-text"
               id="usage-history-plate-error"
               role="alert"
             >
@@ -193,7 +201,7 @@ export function InstitutionalUsageHistory({
           />
           {serverErrors.vehicleIdentification && (
             <p
-              className="mt-1.5 text-sm text-red-800"
+              className="mt-1.5 text-sm text-danger-text"
               id="usage-history-identification-error"
               role="alert"
             >
@@ -233,7 +241,7 @@ export function InstitutionalUsageHistory({
           />
           {serverErrors.vehicleId && (
             <p
-              className="mt-1.5 text-sm text-red-800"
+              className="mt-1.5 text-sm text-danger-text"
               id="usage-history-vehicle-error"
               role="alert"
             >
@@ -273,7 +281,7 @@ export function InstitutionalUsageHistory({
           />
           {serverErrors.driverId && (
             <p
-              className="mt-1.5 text-sm text-red-800"
+              className="mt-1.5 text-sm text-danger-text"
               id="usage-history-driver-error"
               role="alert"
             >
@@ -299,14 +307,14 @@ export function InstitutionalUsageHistory({
           </button>
         </div>
         <p
-          className="text-xs text-ink-soft sm:col-span-2 xl:col-span-4"
+          className="text-xs text-text-muted sm:col-span-2 xl:col-span-4"
           id="usage-history-period-hint"
         >
           Informe data e hora locais em um intervalo máximo de 366 dias.
         </p>
         {periodMessage && (
           <p
-            className="text-sm font-semibold text-red-800 sm:col-span-2 xl:col-span-4"
+            className="text-sm font-semibold text-danger-text sm:col-span-2 xl:col-span-4"
             id="usage-history-period-error"
             role="alert"
           >
@@ -317,7 +325,7 @@ export function InstitutionalUsageHistory({
 
       {status === "error" && errorMessage ? (
         <div
-          className="mt-4 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-900"
+          className="mt-4 rounded-xl border border-danger-border bg-danger-surface p-5 text-sm text-danger-text"
           role="alert"
         >
           <p>{errorMessage}</p>
@@ -336,9 +344,9 @@ export function InstitutionalUsageHistory({
       ) : status === "ready" && page ? (
         <>
           {page.items.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-line bg-cream/40 p-10 text-center">
+            <div className="mt-4 rounded-xl border border-dashed border-line bg-surface-subtle p-10 text-center">
               <p className="mt-4 font-bold">Nenhuma utilização encontrada</p>
-              <p className="mt-1 text-sm text-ink-soft">
+              <p className="mt-1 text-sm text-text-muted">
                 Revise os filtros e consulte novamente.
               </p>
             </div>
@@ -352,12 +360,12 @@ export function InstitutionalUsageHistory({
                       : usage.returnMileage - usage.departureMileage;
                   return (
                     <article
-                      className="usage-history-card rounded-xl border border-line bg-cream/25 p-5"
+                      className="usage-history-card rounded-xl border border-line p-5"
                       key={usage.id}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <p className="text-xs font-bold text-brand-dark">
+                          <p className="text-xs font-bold text-text">
                             {usage.plate ? (
                               <PlateBadge plate={usage.plate} />
                             ) : (
@@ -368,7 +376,7 @@ export function InstitutionalUsageHistory({
                             {usage.driverName}
                           </h3>
                         </div>
-                        <span className="rounded-full bg-brand-soft/55 px-3 py-1 text-xs font-bold">
+                        <span className={statusClass(usage.status)}>
                           {usage.status === "EmUso" ? "Em uso" : "Concluído"}
                         </span>
                       </div>
@@ -377,7 +385,7 @@ export function InstitutionalUsageHistory({
                       </p>
                       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                         <div>
-                          <dt className="text-ink-soft">Saída</dt>
+                          <dt className="text-text-muted">Saída</dt>
                           <dd>
                             {dateTimeFormatter.format(
                               new Date(usage.departureAtUtc),
@@ -386,7 +394,7 @@ export function InstitutionalUsageHistory({
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-ink-soft">Retorno</dt>
+                          <dt className="text-text-muted">Retorno</dt>
                           <dd>
                             {usage.returnAtUtc && usage.returnMileage !== null
                               ? `${dateTimeFormatter.format(new Date(usage.returnAtUtc))} — ${usage.returnMileage} km`
@@ -395,7 +403,7 @@ export function InstitutionalUsageHistory({
                         </div>
                         {distance !== null && (
                           <div className="sm:col-span-2">
-                            <dt className="text-ink-soft">
+                            <dt className="text-text-muted">
                               Distância registrada
                             </dt>
                             <dd className="font-bold">{distance} km</dd>
@@ -412,7 +420,7 @@ export function InstitutionalUsageHistory({
                     Histórico de utilizações da frota institucional
                   </caption>
                   <thead>
-                    <tr className="usage-history-table-heading border-y border-line bg-surface-subtle text-xs text-ink-soft">
+                    <tr className="usage-history-table-heading border-y border-line bg-surface-subtle text-xs text-text-muted">
                       <th className="px-5 py-3" scope="col">
                         Data e hora
                       </th>
@@ -449,35 +457,35 @@ export function InstitutionalUsageHistory({
                           className="usage-history-table-row border-b border-line last:border-0"
                           key={usage.id}
                         >
-                          <td className="px-5 py-4 whitespace-nowrap text-ink-soft">
+                          <td className="px-5 py-4 whitespace-nowrap text-text-muted">
                             {dateTimeFormatter.format(
                               new Date(usage.departureAtUtc),
                             )}
                           </td>
                           <td className="px-4 py-4">
                             <div className="flex items-center gap-3">
-                              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft/30 text-primary">
+                              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-subtle text-primary">
                                 <Icon name={presentation.icon} size={19} />
                               </span>
                               <span>
-                                <strong className="block text-ink">
+                                <strong className="block text-text">
                                   {usageVehicleLabel(usage)}
                                 </strong>
-                                <small className="text-ink-soft">
+                                <small className="text-text-muted">
                                   {presentation.label}
                                 </small>
                               </span>
                             </div>
                           </td>
-                          <td className="px-4 py-4 text-ink-soft">
+                          <td className="px-4 py-4 text-text-muted">
                             {usage.driverName}
                           </td>
-                          <td className="max-w-72 px-4 py-4 text-ink-soft">
+                          <td className="max-w-72 px-4 py-4 text-text-muted">
                             <span className="line-clamp-2">
                               {usage.itinerary}
                             </span>
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-ink-soft">
+                          <td className="px-4 py-4 whitespace-nowrap text-text-muted">
                             {timeFormatter.format(
                               new Date(usage.departureAtUtc),
                             )}
@@ -485,7 +493,7 @@ export function InstitutionalUsageHistory({
                               {usage.departureMileage} km
                             </small>
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-ink-soft">
+                          <td className="px-4 py-4 whitespace-nowrap text-text-muted">
                             {usage.returnAtUtc &&
                             usage.returnMileage !== null ? (
                               <>
@@ -501,9 +509,7 @@ export function InstitutionalUsageHistory({
                             )}
                           </td>
                           <td className="px-5 py-4">
-                            <span
-                              className={`rounded-full border px-3 py-1 text-xs font-bold ${usage.status === "EmUso" ? "border-success-border bg-success-surface text-success-text" : "border-primary/25 bg-primary/5 text-primary"}`}
-                            >
+                            <span className={statusClass(usage.status)}>
                               {usage.status === "EmUso"
                                 ? "Em uso"
                                 : "Concluído"}
@@ -518,10 +524,10 @@ export function InstitutionalUsageHistory({
             </>
           )}
           <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
-            <p aria-live="polite" className="text-sm text-ink-soft">
+            <p aria-live="polite" className="text-sm text-text-muted">
               {page.totalCount} utilização(ões) encontrada(s)
             </p>
-            <p className="text-xs font-semibold text-ink-soft">
+            <p className="text-xs font-semibold text-text-muted">
               Página {page.page} de {Math.max(page.totalPages, 1)}
             </p>
           </div>

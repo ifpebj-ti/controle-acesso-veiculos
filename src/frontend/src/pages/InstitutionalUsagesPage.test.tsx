@@ -388,7 +388,7 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
@@ -417,8 +417,13 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
-    await user.clear(mileage);
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
+    expect(mileage).toHaveValue(null);
+    expect(mileage).toHaveAccessibleDescription(/Na saída: 12\.500 km/);
+    await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
+    expect(
+      await screen.findByText("Informe a quilometragem no retorno."),
+    ).toBeVisible();
     await user.type(mileage, "12499");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
 
@@ -454,7 +459,7 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
@@ -637,7 +642,9 @@ describe("InstitutionalUsagesPage", () => {
   });
 
   it("retries a failed refresh without repeating a saved departure", async () => {
+    // On arrival, when the form opens, after the departure and on the retry.
     vi.mocked(listOpenInstitutionalUsages)
+      .mockResolvedValueOnce([openUsage])
       .mockResolvedValueOnce([openUsage])
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce([openUsage]);
@@ -655,7 +662,7 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(await screen.findByText(openUsage.driverName)).toBeInTheDocument();
     expect(registerInstitutionalDeparture).toHaveBeenCalledTimes(1);
-    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(3);
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(4);
   });
 
   it("retries a failed refresh without repeating a saved return", async () => {
@@ -674,7 +681,7 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
@@ -736,7 +743,7 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(
       await screen.findByRole("button", { name: "Registrar retorno" }),
     );
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));

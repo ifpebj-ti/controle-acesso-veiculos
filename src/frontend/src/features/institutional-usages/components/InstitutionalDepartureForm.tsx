@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
@@ -18,6 +18,7 @@ import {
 } from "../model/itineraryOptions";
 import {
   institutionalDepartureFormSchema,
+  type InstitutionalDepartureFormInput,
   type InstitutionalDepartureFormValues,
 } from "../schemas/institutionalUsageSchemas";
 import type {
@@ -145,9 +146,13 @@ export function InstitutionalDepartureForm({
     register,
     setError,
     setValue,
-  } = useForm<InstitutionalDepartureFormValues>({
+  } = useForm<
+    InstitutionalDepartureFormInput,
+    unknown,
+    InstitutionalDepartureFormValues
+  >({
     defaultValues: {
-      departureMileage: 0,
+      departureMileage: "",
       driverId: 0,
       itineraryDetail: "",
       itineraryOption: "",
@@ -173,13 +178,13 @@ export function InstitutionalDepartureForm({
   };
   const unavailable = availabilityMessage(vehicleCount, driverCount);
 
+  const [openedUnavailable] = useState(unavailable !== null);
+
   useEffect(() => {
     // The vehicle is the first required choice. Without one, read the reason.
-    const vehicleField =
-      document.querySelector<HTMLButtonElement>("#usage-vehicle");
-    if (vehicleField && !vehicleField.disabled) vehicleField.focus();
-    else titleRef.current?.focus();
-  }, []);
+    if (openedUnavailable) titleRef.current?.focus();
+    else document.getElementById(fieldIds.vehicleId)?.focus();
+  }, [openedUnavailable]);
 
   useEffect(() => {
     const names = Object.entries(serverErrors).flatMap(([key, message]) => {
@@ -252,7 +257,7 @@ export function InstitutionalDepartureForm({
                 )}
                 aria-invalid={Boolean(errors.vehicleId)}
                 className="mt-2"
-                disabled={busy || Boolean(unavailable)}
+                disabled={busy}
                 id="usage-vehicle"
                 name={field.name}
                 onBlur={field.onBlur}
@@ -292,7 +297,7 @@ export function InstitutionalDepartureForm({
                 )}
                 aria-invalid={Boolean(errors.driverId)}
                 className="mt-2"
-                disabled={busy || Boolean(unavailable)}
+                disabled={busy}
                 id="usage-driver"
                 name={field.name}
                 onBlur={field.onBlur}
@@ -333,7 +338,6 @@ export function InstitutionalDepartureForm({
             id="usage-mileage"
             inputMode="numeric"
             min={0}
-            onFocus={(event) => event.currentTarget.select()}
             type="number"
             {...register("departureMileage")}
           />
