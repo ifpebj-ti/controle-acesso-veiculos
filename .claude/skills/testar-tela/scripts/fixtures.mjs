@@ -6,7 +6,69 @@ const day = (offset = 0) =>
 const people = [
   ["REC1A23", "Condutora Fictícia Um", "Aluno", 22, 33],
   ["REC2B34", "Condutor Fictício Dois", "Federal", 23, 34],
+  ["REC-3456", "Pessoa Fictícia com Nome Bem Mais Comprido Três", "Visitante", 24, 35],
 ];
+
+const openAccesses = () =>
+  people.map(([plate, driverName, categoryName, personId, vehicleId], index) => ({
+    id: index + 1,
+    vehicleId,
+    plate,
+    personId,
+    driverName,
+    categoryName,
+    objective: ["Reunião", "Atendimento em setor", "Serviço ou manutenção"][index],
+    vehicleType: "Automóvel",
+    entryAtUtc: minutes(-45 * (index + 1)),
+    exitAtUtc: null,
+    status: "Aberto",
+    createdById: 1,
+    updatedById: null,
+    observation: null,
+  }));
+
+const vehicles = () =>
+  [["OFI1A11", "Van"], ["OFI-2222", "Ônibus"], ["OFI3C33", "Caminhonete"]].map(
+    ([plate, vehicleType], index) => ({
+      id: index + 1,
+      plate,
+      identification: `Frota ${index + 1}`,
+      vehicleType,
+      brand: "Marca fictícia",
+      model: "Modelo fictício",
+      color: "Branco",
+      year: 2022,
+      createdAtUtc: minutes(-60_000 * (index + 1)),
+    }));
+const drivers = () =>
+  ["Motorista Fictício Um", "Motorista Fictícia Dois"].map((name, index) => ({
+    id: index + 1,
+    personId: index + 50,
+    name,
+    authorizedAtUtc: minutes(-30_000 * (index + 1)),
+    authorizedById: 1,
+    updatedAtUtc: null,
+    updatedById: null,
+  }));
+const usage = (returned) => ({
+  id: returned ? 2 : 1,
+  vehicleId: 1,
+  plate: "OFI1A11",
+  vehicleIdentification: "Frota 1",
+  driverId: 1,
+  driverName: "Motorista Fictício Um",
+  departureAtUtc: minutes(-150),
+  departureMileage: 12_300,
+  itinerary: "Belo Jardim a Caruaru, visita técnica fictícia",
+  returnAtUtc: returned ? minutes(-20) : null,
+  returnMileage: returned ? 12_410 : null,
+  status: returned ? "Concluido" : "EmUso",
+  createdById: 1,
+  updatedById: null,
+});
+const pageOf = (items) => ({
+  items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1,
+});
 
 export const sessionHeaders = () => ({
   "X-Session-Inactivity-Expires-At": minutes(14),
@@ -25,7 +87,6 @@ export function respond(method, url, profileName) {
       requiresPasswordChange: false,
     },
   });
-  const page = { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 };
   const routes = {
     "POST /auth/login": session,
     "POST /auth/refresh": session,
@@ -48,12 +109,13 @@ export function respond(method, url, profileName) {
           expiresAtUtc: null,
         }));
     },
-    "GET /access-records/open": () => [],
-    "GET /access-records/history": () => page,
-    "GET /institutional-drivers": () => [],
-    "GET /institutional-vehicles": () => [],
-    "GET /institutional-vehicle-usages/open": () => [],
-    "GET /institutional-vehicle-usages/history": () => page,
+    "GET /access-records/open": openAccesses,
+    "POST /access-records/entries": () => openAccesses()[0],
+    "GET /access-records/history": () => pageOf(openAccesses()),
+    "GET /institutional-drivers": drivers,
+    "GET /institutional-vehicles": vehicles,
+    "GET /institutional-vehicle-usages/open": () => [usage(false)],
+    "GET /institutional-vehicle-usages/history": () => pageOf([usage(true)]),
     "GET /operations/daily-summary": () => ({
       localDate: day(),
       timeZoneId: "America/Recife",
@@ -70,16 +132,16 @@ export function respond(method, url, profileName) {
       eventAccess: { entries: 0, eventsWithEntries: 0 },
       hourlyAccess: Array.from({ length: 24 }, (_, hour) => ({
         hour,
-        entries: 0,
-        exits: 0,
+        entries: [7, 8, 13, 14].includes(hour) ? 3 : 0,
+        exits: [11, 17].includes(hour) ? 4 : 0,
       })),
       recentDailyAccess: Array.from({ length: 14 }, (_, index) => ({
         localDate: day(index - 13),
         entries: 10 + index,
         exits: 9 + index,
       })),
-      accessCategories: [],
-      vehicleTypes: [],
+      accessCategories: [{ label: "Aluno", count: 7 }, { label: "Visitante", count: 5 }],
+      vehicleTypes: [{ label: "Automóvel", count: 9 }, { label: "Motocicleta", count: 3 }],
     }),
   };
   return routes[`${method} ${url.pathname.replace(/^\/api/, "")}`]?.();
