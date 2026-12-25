@@ -460,7 +460,12 @@ function NewAccessWorkspace() {
         noValidate
         onKeyDown={(event) => {
           // A key held down must never submit or run through the steps.
-          if (event.key === "Enter" && event.repeat) event.preventDefault();
+          if (
+            event.key === "Enter" &&
+            event.repeat &&
+            !(event.target instanceof HTMLTextAreaElement)
+          )
+            event.preventDefault();
         }}
         onSubmit={submitAndContinue}
       >

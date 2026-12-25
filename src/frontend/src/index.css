@@ -1345,7 +1345,7 @@ button:disabled {
 
 /* Keep a focused field clear of the pinned actions. */
 .entry-form :is(input, button, textarea) {
-  scroll-margin-block: 6rem;
+  scroll-margin-block: 6rem 8.5rem;
 }
 
 /* Also keep the confirmation of the previous entry below the top bar. */

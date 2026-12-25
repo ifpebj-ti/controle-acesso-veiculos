@@ -59,10 +59,10 @@ export function OpenAccessList({
 
           return (
             <article
-              className="flex flex-col rounded-2xl border border-border bg-surface p-4"
+              className="flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4"
               key={record.id}
             >
-              <div className="flex min-w-0 items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <PlateBadge plate={record.plate} />
                 <span className="flex min-w-0 items-center gap-2 text-sm text-text-muted">
                   <VehicleTypeIndicator
@@ -70,7 +70,9 @@ export function OpenAccessList({
                     showLabel={false}
                     vehicleType={record.vehicleType}
                   />
-                  {vehicle.label}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {vehicle.label}
+                  </span>
                 </span>
               </div>
               <p className="mt-3 break-words text-lg font-bold text-text">
@@ -146,7 +148,7 @@ export function OpenAccessList({
               <th className="w-[11%] px-3 py-3" scope="col">
                 Tipo
               </th>
-              <th className="w-[12%] px-3 py-3" scope="col">
+              <th className="w-[13%] px-3 py-3" scope="col">
                 Placa
               </th>
               <th className="w-[16%] px-3 py-3" scope="col">
@@ -161,7 +163,7 @@ export function OpenAccessList({
               <th className="w-[11%] px-3 py-3" scope="col">
                 Tempo transcorrido
               </th>
-              <th className="w-[23%] px-3 py-3 text-center" scope="col">
+              <th className="w-[22%] px-3 py-3 text-center" scope="col">
                 Ações
               </th>
             </tr>
