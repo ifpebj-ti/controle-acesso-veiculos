@@ -169,9 +169,11 @@ function InstitutionalDriverCard({
             type="button"
             variant="danger-quiet"
           >
-            {pendingAction === `deactivate-${driver.id}`
-              ? "Desativando…"
-              : "Desativar autorização"}
+            {pendingAction === `check-${driver.id}`
+              ? "Verificando…"
+              : pendingAction === `deactivate-${driver.id}`
+                ? "Desativando…"
+                : "Desativar autorização"}
           </Button>
         </div>
       ) : (
