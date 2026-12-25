@@ -44,7 +44,8 @@ resposta: uma identificação interna nunca é apresentada como se fosse placa.
 
 A resposta informa o período escolhido e o identificador do fuso institucional.
 Um período sem dados retorna uma coleção vazia válida. Documento, credencial,
-hash, token e demais dados desnecessários não integram o contrato.
+hash, token e demais dados desnecessários não integram a resposta da consulta.
+O PDF de movimentações é a única saída com documento, sempre mascarado.
 
 ## Autoria e auditoria
 
@@ -73,6 +74,44 @@ O servidor:
 - devolve `application/pdf`, nome previsível e `Cache-Control: no-store`;
 - audita tipo, período, resultado e exportador sem copiar o conteúdo;
 - produz um PDF vazio válido quando nenhum registro atende aos filtros.
+
+### Apresentação do PDF
+
+Os dois relatórios saem em A4 paisagem, com uma linha por registro (#496):
+
+- todas as páginas repetem título, período, fuso, total de registros, data e hora
+  da geração, exportador, filtros, cabeçalho da tabela e número da página;
+- o texto quebra dentro da célula, sem corte. Um registro passa inteiro para a
+  página seguinte e só é dividido quando é mais alto que uma página;
+- placa e identificação interna têm rótulos próprios na mesma célula;
+- dado ausente aparece como "Não informado", inclusive a distância;
+- a impressão usa preto e tons de cinza;
+- sem registros, o PDF mostra uma mensagem e nenhuma linha.
+
+O cabeçalho identifica o campus por texto. O brasão federal e o logotipo com o
+nome do IF não são usados. O canto superior direito fica vazio até o símbolo
+isolado do IF ser aprovado e versionado: os arquivos atuais em
+`src/frontend/public/brand` incluem o nome por extenso.
+
+### Documento do condutor
+
+O PDF de movimentações mostra o tipo e o número mascarado do documento, quando
+ele foi coletado. Sem documento, mostra "Não informado".
+
+| Caracteres alfanuméricos do número | Exibição                         |
+| ---------------------------------- | -------------------------------- |
+| 8 ou mais                          | `****` e os quatro últimos       |
+| 5 a 7                              | `****` e os dois ou três últimos |
+| 1 a 4                              | `****`                           |
+
+A regra nunca mostra mais da metade do número. A máscara tem tamanho fixo e
+descarta pontuação, para não informar o comprimento original. O tipo é texto
+livre; quando contém algarismos, o PDF mostra "Documento", porque pode ser o
+número digitado no campo errado.
+
+`MaskedDocument` faz o mascaramento no servidor, antes da geração do PDF. A
+consulta JSON não lê o documento no banco, e a auditoria não o registra. O uso do
+documento mascarado depende da homologação institucional (#443).
 
 A renderização usa QuestPDF 2026.9.2 no processo da API. A dependência não faz
 chamadas de rede nem recebe dados do relatório; a licença Community foi escolhida
