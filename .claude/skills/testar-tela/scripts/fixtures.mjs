@@ -500,8 +500,7 @@ export function respond(method, url, profileName, body) {
     "GET /reports/institutional-fleet": () => reportOf(fleetReport()),
     "GET /paper-reconciliation/incidents": incidents,
     "POST /paper-reconciliation/incidents": () => {
-      const { incidentId, paperReference, startedAt, endedAt } =
-        body;
+      const { incidentId, paperReference, startedAt, endedAt } = body;
       return {
         incidentId,
         paperReference,
@@ -519,7 +518,10 @@ export function respond(method, url, profileName, body) {
     "POST /paper-reconciliation/imports": () => {
       const { lineNumber } = body;
       if (lineNumber === 88)
-        return { httpStatus: 409, body: { code: "paper_line_already_imported" } };
+        return {
+          httpStatus: 409,
+          body: { code: "paper_line_already_imported" },
+        };
       if (lineNumber === 99) return { httpStatus: 503, body: {} };
       return {
         accessRecordId: 900 + lineNumber,
