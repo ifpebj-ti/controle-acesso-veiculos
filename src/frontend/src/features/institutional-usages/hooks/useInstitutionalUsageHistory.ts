@@ -4,6 +4,12 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import {
+  asRequestFilters,
+  endOfCurrentMinute,
+  initialFilters,
+  underReviewFilters,
+} from "../model/usageHistoryFilters";
 import { searchInstitutionalUsageHistory } from "../services/institutionalUsagesService";
 import type {
   InstitutionalUsageHistoryFilters,
@@ -28,35 +34,6 @@ function extractHistoryFilterErrors(error: unknown) {
   ) as InstitutionalUsageHistoryFilterErrors;
 }
 
-function toLocalInput(date: Date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
-function initialFilters(): InstitutionalUsageHistoryFilters {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - 30);
-  return {
-    fromUtc: toLocalInput(from),
-    page: 1,
-    pageSize: 25,
-    plate: "",
-    toUtc: toLocalInput(to),
-    vehicleIdentification: "",
-  };
-}
-
-function asRequestFilters(
-  filters: InstitutionalUsageHistoryFilters,
-): InstitutionalUsageHistoryFilters {
-  return {
-    ...filters,
-    fromUtc: new Date(filters.fromUtc).toISOString(),
-    toUtc: new Date(filters.toUtc).toISOString(),
-  };
-}
-
 function hasValidPeriod(filters: InstitutionalUsageHistoryFilters) {
   const from = Date.parse(filters.fromUtc);
   const to = Date.parse(filters.toUtc);
@@ -75,6 +52,7 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     useState<InstitutionalUsageHistoryFilters>(firstFilters);
   const acceptedFilters = useRef(firstFilters);
   const requestedFilters = useRef(firstFilters);
+  const automaticEnd = useRef(firstFilters.toUtc);
   const [page, setPage] = useState<InstitutionalVehicleUsagePage | null>(null);
   const [status, setStatus] = useState<
     "idle" | "loading" | "ready" | "error" | "denied"
@@ -186,8 +164,18 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
 
   function clearFilters() {
     const next = initialFilters();
+    automaticEnd.current = next.toUtc;
     setFilterError(null);
     setServerFilterErrors({});
+    setDraft(next);
+    void load(next);
+  }
+
+  /** The trips counted as under review, with the filter on view. */
+  function showUnderReview() {
+    const next = underReviewFilters();
+    automaticEnd.current = next.toUtc;
+    setFilterError(null);
     setDraft(next);
     void load(next);
   }
@@ -198,6 +186,18 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     void load(next);
   }
 
+  /** Shows a movement just registered on this page. Chosen dates are kept. */
+  function refresh() {
+    if (!enabled) return;
+    const previousEnd = automaticEnd.current;
+    const nextEnd = endOfCurrentMinute();
+    const advance = (filters: InstitutionalUsageHistoryFilters) =>
+      filters.toUtc === previousEnd ? { ...filters, toUtc: nextEnd } : filters;
+    automaticEnd.current = nextEnd;
+    setDraft(advance);
+    void load(advance(acceptedFilters.current));
+  }
+
   return {
     applyFilters,
     clearFilters,
@@ -206,9 +206,11 @@ export function useInstitutionalUsageHistory(enabled: boolean) {
     filterError,
     goToPage,
     page,
+    refresh,
     retry: () => void load(requestedFilters.current),
     serverFilterErrors,
     setDraft: updateDraft,
+    showUnderReview,
     status,
   };
 }

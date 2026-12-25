@@ -66,6 +66,7 @@ const vehicles = () =>
     color: "Branco",
     year: 2022,
     createdAtUtc: minutes(-60_000 * (index + 1)),
+    lastReturnMileage: index === 1 ? 48_200 : null,
   }));
 const drivers = () =>
   ["Motorista Fictício Um", "Motorista Fictícia Dois"].map((name, index) => ({
@@ -82,17 +83,112 @@ const usage = (returned) => ({
   vehicleId: 1,
   plate: "OFI1A11",
   vehicleIdentification: "Frota 1",
-  driverId: 1,
+  driverId: 50,
   driverName: "Motorista Fictício Um",
   departureAtUtc: minutes(-150),
   departureMileage: 12_300,
   itinerary: "Belo Jardim a Caruaru, visita técnica fictícia",
   returnAtUtc: returned ? minutes(-20) : null,
   returnMileage: returned ? 12_410 : null,
+  mileageUnderReview: false,
   status: returned ? "Concluido" : "EmUso",
   createdById: 1,
   updatedById: null,
 });
+/** The return below the departure was accepted at night. */
+const disputedUsage = () => ({
+  ...usage(true),
+  id: 3,
+  vehicleId: 3,
+  plate: "OFI3C33",
+  vehicleIdentification: "Frota 3",
+  driverName: "Motorista Fictícia Dois",
+  departureAtUtc: minutes(-900),
+  returnAtUtc: minutes(-700),
+  returnMileage: 12_100,
+  mileageUnderReview: true,
+});
+/** Porteiro has none, Vigilante asked for one and the others review three. */
+const mileageRequests = (profileName) => {
+  if (profileName === "Porteiro") return [];
+  const own = profileName === "Vigilante";
+  const open = { departureMileage: 12_300, returnMileage: null };
+  const request = {
+    id: 7,
+    usageId: 1,
+    plate: "OFI1A11",
+    vehicleIdentification: "Frota 1",
+    driverName: "Motorista Fictício Um",
+    requestKey: "c90b7d33-46fd-40bf-9cab-3230b650849f",
+    status: "Pendente",
+    requestedByUserId: own ? 1 : 9,
+    requestedAtUtc: minutes(-30),
+    original: open,
+    proposed: { departureMileage: 12_030, returnMileage: null },
+    current: open,
+    justification: "Dois dígitos trocados ao registrar a saída fictícia.",
+    decidedByUserId: null,
+    decidedAtUtc: null,
+    decisionReason: null,
+  };
+  // The return arrived below the proposed departure, so this one is too late.
+  const outdated = {
+    ...request,
+    id: 6,
+    usageId: 2,
+    requestKey: "5c2f0d0e-7f0b-4b8e-9d5f-0d4e3f6a1b2c",
+    proposed: { departureMileage: 12_500, returnMileage: null },
+    current: { departureMileage: 12_300, returnMileage: 12_410 },
+  };
+  // The departure can still be corrected after this return.
+  const returned = {
+    ...request,
+    id: 5,
+    usageId: 3,
+    plate: "OFI3C33",
+    driverName: "Motorista Fictícia Dois",
+    requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
+    current: { departureMileage: 12_300, returnMileage: 12_100 },
+  };
+  return own ? [request] : [request, outdated, returned];
+};
+const refuse = (field, text) => ({
+  httpStatus: 409,
+  body: { message: "Conflito fictício.", errors: { [field]: [text] } },
+});
+const inactiveVehicle = () => ({
+  ...vehicles()[2],
+  id: 9,
+  plate: "INA1C23",
+  identification: "Frota 9",
+});
+/** VIS… came as a visitor, INA… was deactivated and ABE… is on the campus. */
+const createVehicle = (body) => {
+  if (body.plate?.startsWith("INA"))
+    return refuse(
+      "vehicle",
+      "O veículo já está na frota, mas foi desativado. Reative o cadastro existente.",
+    );
+  if (body.plate?.startsWith("ABE"))
+    return refuse(
+      "vehicle",
+      "O veículo tem um acesso aberto no campus. Registre a saída antes de passar o veículo para a frota.",
+    );
+  if (body.plate?.startsWith("VIS") && !body.confirmFleetTransfer)
+    return refuse(
+      "fleetTransfer",
+      "A placa já é conhecida pela portaria. Confirme para passar o veículo para a frota.",
+    );
+  return { ...vehicles()[0], ...body, id: 12, createdAtUtc: minutes(0) };
+};
+const authorizeDriver = (body) =>
+  drivers().some(({ name }) => name === body.name) &&
+  !body.confirmPossibleDuplicate
+    ? refuse(
+        "possibleDuplicate",
+        "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa.",
+      )
+    : { ...drivers()[0], id: 5, personId: 60, name: body.name };
 const pageOf = (items) => ({
   items,
   page: 1,
@@ -106,13 +202,30 @@ const actor = {
   name: "Pessoa Fictícia da Portaria",
   profile: "Porteiro",
 };
+const eventRule = (id, plate, vehicleType, quantity, present, entries) => ({
+  id,
+  vehicleType,
+  quantity,
+  plate,
+  presentQuantity: present,
+  remainingQuantity: quantity - present,
+  totalEntries: entries,
+  consumedQuantity: entries,
+});
+const eventContacts = [
+  ["organizacao@example.test", "+5581999990000", "organizacao@example.test"],
+  // An old contact that is neither an e-mail nor a phone with area code.
+  [null, null, "ramal 123"],
+];
 const events = () =>
   ["Semana fictícia de ciência", "Encontro fictício de egressos"].map(
     (name, index) => ({
       id: index + 1,
       name,
       responsible: "Responsável Fictício",
-      responsibleContact: "contato@example.test",
+      responsibleEmail: eventContacts[index][0],
+      responsiblePhone: eventContacts[index][1],
+      responsibleContact: eventContacts[index][2],
       startsAtUtc: minutes(index ? 4_000 : -60),
       endsAtUtc: minutes(index ? 4_300 : 300),
       area: "Auditório",
@@ -124,16 +237,14 @@ const events = () =>
       createdAtUtc: minutes(-9_000),
       updatedById: null,
       updatedAtUtc: null,
-      vehicleRules: [
-        {
-          id: index + 1,
-          vehicleType: "Ônibus",
-          quantity: 3,
-          plate: null,
-          consumedQuantity: 1,
-          remainingQuantity: 2,
-        },
-      ],
+      vehicleRules: index
+        ? [eventRule(5, null, "ÔNIBUS", 3, 0, 0)]
+        : [
+            eventRule(1, "EVT1A23", "VAN", 1, 1, 3),
+            eventRule(2, null, "ÔNIBUS", 3, 2, 5),
+            eventRule(3, null, "AUTOMÓVEL", 2, 2, 2),
+            eventRule(4, "EVT4567", "CAMINHÃO", 1, 0, 0),
+          ],
     }),
   );
 const campusDrivers = () =>
@@ -216,6 +327,22 @@ const fleetReport = () => [
     departureRecordedBy: actor,
     returnRecordedBy: actor,
   },
+  {
+    id: 3,
+    plate: "OFI3C33",
+    vehicleIdentification: "Frota 3",
+    driverName: "Motorista Fictícia Dois",
+    departureAtUtc: minutes(-900),
+    departureMileage: 12_300,
+    returnAtUtc: minutes(-700),
+    returnMileage: 12_100,
+    distance: null,
+    mileageUnderReview: true,
+    itinerary: "Rota de alunos",
+    status: "Concluido",
+    departureRecordedBy: actor,
+    returnRecordedBy: actor,
+  },
 ];
 
 // Yesterday from 07:00 to 09:00, and an outage that crossed the night.
@@ -264,7 +391,7 @@ export const sessionHeaders = () => ({
   "X-Session-Server-Time": minutes(0),
 });
 
-export function respond(method, url, profileName, postData) {
+export function respond(method, url, profileName, body) {
   const session = () => ({
     accessToken: "fictitious",
     expiresAtUtc: minutes(10),
@@ -317,12 +444,49 @@ export function respond(method, url, profileName, postData) {
         }));
     },
     "GET /access-records/open": openAccesses,
-    "POST /access-records/entries": () => openAccesses()[0],
+    // The stored type of a plate that starts with TIP is always "Van".
+    "POST /access-records/entries": () => ({
+      ...openAccesses()[0],
+      ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
+    }),
     "GET /access-records/history": () => pageOf(openAccesses()),
     "GET /institutional-drivers": drivers,
+    "POST /institutional-drivers": () => authorizeDriver(body),
     "GET /institutional-vehicles": vehicles,
+    "GET /institutional-vehicles/inactive": () => [inactiveVehicle()],
+    "POST /institutional-vehicles": () => createVehicle(body),
+    "POST /institutional-vehicles/9/reactivation": () => null,
+    "POST /campus-drivers/22/vehicles": () =>
+      refuse(
+        "vehicle",
+        "A placa já está cadastrada com o tipo Van. Confira o tipo antes de tentar novamente.",
+      ),
     "GET /institutional-vehicle-usages/open": () => [usage(false)],
-    "GET /institutional-vehicle-usages/history": () => pageOf([usage(true)]),
+    "GET /institutional-vehicle-usages/history": () =>
+      pageOf(
+        [usage(true), disputedUsage()].filter(
+          ({ mileageUnderReview }) =>
+            mileageUnderReview || !url.searchParams.get("mileageUnderReview"),
+        ),
+      ),
+    "POST /institutional-vehicle-usages/1/returns": () => ({
+      ...usage(true),
+      ...body,
+      mileageUnderReview: Boolean(body.departureMileageDisputed),
+    }),
+    "GET /mileage-correction-requests": () =>
+      pageOf(
+        mileageRequests(profileName).filter(
+          ({ status }) =>
+            !url.searchParams.get("status") ||
+            status === url.searchParams.get("status"),
+        ),
+      ),
+    "POST /institutional-vehicle-usages/1/mileage-correction-requests": () => ({
+      ...mileageRequests("Vigilante")[0],
+      ...body,
+      current: body.original,
+    }),
     "GET /event-authorizations": () => pageOf(events()),
     "GET /campus-drivers": () => ({
       items: campusDrivers(),
@@ -337,7 +501,7 @@ export function respond(method, url, profileName, postData) {
     "GET /paper-reconciliation/incidents": incidents,
     "POST /paper-reconciliation/incidents": () => {
       const { incidentId, paperReference, startedAt, endedAt } =
-        JSON.parse(postData);
+        body;
       return {
         incidentId,
         paperReference,
@@ -353,10 +517,10 @@ export function respond(method, url, profileName, postData) {
     },
     // Line 88 is taken and line 99 loses its answer, to see both messages.
     "POST /paper-reconciliation/imports": () => {
-      const { lineNumber } = JSON.parse(postData);
+      const { lineNumber } = body;
       if (lineNumber === 88)
-        return { refused: 409, body: { code: "paper_line_already_imported" } };
-      if (lineNumber === 99) return { refused: 503, body: {} };
+        return { httpStatus: 409, body: { code: "paper_line_already_imported" } };
+      if (lineNumber === 99) return { httpStatus: 503, body: {} };
       return {
         accessRecordId: 900 + lineNumber,
         reviewStatus: "Pendente",
@@ -365,7 +529,7 @@ export function respond(method, url, profileName, postData) {
     },
     "POST /paper-reconciliation/imports/1/review": () => ({
       accessRecordId: 1,
-      reviewStatus: JSON.parse(postData).accept ? "Conferida" : "Recusada",
+      reviewStatus: body.accept ? "Conferida" : "Recusada",
       importedAtUtc: minutes(-400),
     }),
     "GET /access-correction-requests": () => pageOf([]),

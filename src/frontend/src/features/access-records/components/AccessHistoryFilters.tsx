@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import {
   generalAccessCategoryOptions,
   getAccessCategoryLabel,
@@ -87,7 +88,7 @@ export function AccessHistoryFilters({
         {!expanded && (
           <ul
             aria-label="Filtros aplicados"
-            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-text [overflow-wrap:anywhere]"
+            className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-base [overflow-wrap:anywhere]"
           >
             {appliedFilters.from && appliedFilters.to && (
               <li>
@@ -153,9 +154,10 @@ export function AccessHistoryFilters({
             <TextField
               className="mt-2 text-sm"
               id="history-plate"
-              maxLength={10}
-              onChange={(event) => update({ plate: event.target.value })}
-              placeholder="Ex.: DEM-1A23"
+              onChange={(event) =>
+                update({ plate: formatVehiclePlateInput(event.target.value) })
+              }
+              placeholder="Ex.: DEM1A23"
               value={draft.plate}
             />
           </div>

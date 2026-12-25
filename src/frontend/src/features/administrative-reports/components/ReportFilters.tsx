@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import {
   fleetStatusOptions,
   movementStatusOptions,
@@ -88,7 +89,9 @@ export function ReportFilters({
       <FilterField label="Placa">
         <TextField
           className="font-normal"
-          onChange={(event) => update("plate", event.target.value)}
+          onChange={(event) =>
+            update("plate", formatVehiclePlateInput(event.target.value))
+          }
           placeholder="Busca parcial"
           value={draft.plate}
         />

@@ -18,7 +18,7 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("dbo")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -225,6 +225,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("data_criacao");
 
+                    b.Property<string>("EmailResponsavel")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email_responsavel");
+
                     b.Property<DateTime>("Fim")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fim");
@@ -268,6 +273,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("responsavel");
 
+                    b.Property<string>("TelefoneResponsavel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefone_responsavel");
+
                     b.HasKey("Id")
                         .HasName("pk_eventos_acesso");
 
@@ -288,6 +298,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("ck_eventos_acesso_local_estacionamento", "local_estacionamento IN ('ADefinir', 'Interno', 'Externo')");
 
                             t.HasCheckConstraint("ck_eventos_acesso_periodo", "fim > inicio");
+
+                            t.HasCheckConstraint("ck_eventos_acesso_telefone_responsavel", "telefone_responsavel ~ '^\\+55[1-9][1-9](9[0-9]{8}|[2-5][0-9]{7})$'");
                         });
                 });
 
@@ -984,6 +996,84 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ControleAcessoVeiculos.Domain.Entities.SolicitacaoCorrecaoQuilometragem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ChaveRequisicao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_requisicao");
+
+                    b.Property<DateTime?>("DecididoEmUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decidido_em_utc");
+
+                    b.Property<int?>("DecididoPorId")
+                        .HasColumnType("integer")
+                        .HasColumnName("decidido_por_id");
+
+                    b.Property<string>("Justificativa")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("justificativa");
+
+                    b.Property<string>("MotivoDecisao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_decisao");
+
+                    b.Property<DateTime>("SolicitadoEmUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("solicitado_em_utc");
+
+                    b.Property<int>("SolicitadoPorId")
+                        .HasColumnType("integer")
+                        .HasColumnName("solicitado_por_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("UsoVeiculoInstitucionalId")
+                        .HasColumnType("integer")
+                        .HasColumnName("uso_veiculo_institucional_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecididoPorId");
+
+                    b.HasIndex("UsoVeiculoInstitucionalId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_correcao_quilometragem_uso_pendente")
+                        .HasFilter("status = 'Pendente'");
+
+                    b.HasIndex("SolicitadoPorId", "ChaveRequisicao")
+                        .IsUnique()
+                        .HasDatabaseName("ux_correcao_quilometragem_solicitante_chave");
+
+                    b.HasIndex("Status", "SolicitadoEmUtc", "Id")
+                        .HasDatabaseName("ix_correcao_quilometragem_status_data");
+
+                    b.ToTable("solicitacoes_correcao_quilometragem", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("ck_correcao_quilometragem_chave", "chave_requisicao <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_correcao_quilometragem_estado", "(status = 'Pendente' AND decidido_por_id IS NULL AND decidido_em_utc IS NULL AND motivo_decisao IS NULL) OR (status IN ('Aprovada', 'Rejeitada', 'Cancelada') AND decidido_por_id IS NOT NULL AND decidido_em_utc IS NOT NULL AND decidido_em_utc >= solicitado_em_utc AND motivo_decisao IS NOT NULL AND ((status = 'Cancelada' AND decidido_por_id = solicitado_por_id) OR (status <> 'Cancelada' AND decidido_por_id <> solicitado_por_id)))");
+
+                            t.HasCheckConstraint("ck_correcao_quilometragem_motivos", "length(btrim(justificativa)) BETWEEN 10 AND 500 AND (motivo_decisao IS NULL OR length(btrim(motivo_decisao)) BETWEEN 10 AND 500)");
+
+                            t.HasCheckConstraint("ck_correcao_quilometragem_valores", "original_saida >= 0 AND proposto_saida >= 0 AND (original_retorno IS NULL) = (proposto_retorno IS NULL) AND (original_retorno IS NULL OR original_retorno >= 0) AND (proposto_retorno IS NULL OR proposto_retorno >= proposto_saida) AND (original_saida <> proposto_saida OR original_retorno IS DISTINCT FROM proposto_retorno)");
+                        });
+                });
+
             modelBuilder.Entity("ControleAcessoVeiculos.Domain.Entities.UsoVeiculoInstitucional", b =>
                 {
                     b.Property<int>("Id")
@@ -1059,6 +1149,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.HasIndex("DataHoraSaida")
                         .HasDatabaseName("ix_usos_institucionais_saida");
 
+                    b.HasIndex("MotoristaId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_usos_institucionais_motorista_aberto")
+                        .HasFilter("status IN ('EmUso', 'PendenteRetorno')");
+
                     b.HasIndex("RegistroAcessoId")
                         .IsUnique()
                         .HasDatabaseName("ux_usos_institucionais_registro_acesso_id")
@@ -1082,7 +1177,7 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_usos_veiculos_institucionais_periodo", "data_hora_entrada IS NULL OR data_hora_entrada >= data_hora_saida");
 
-                            t.HasCheckConstraint("ck_usos_veiculos_institucionais_quilometragem", "quilometragem_saida >= 0 AND (quilometragem_entrada IS NULL OR quilometragem_entrada >= quilometragem_saida)");
+                            t.HasCheckConstraint("ck_usos_veiculos_institucionais_quilometragem", "quilometragem_saida >= 0 AND (quilometragem_entrada IS NULL OR quilometragem_entrada >= 0)");
                         });
                 });
 
@@ -1562,6 +1657,77 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                             b1.WithOwner()
                                 .HasForeignKey("SolicitacaoCorrecaoAcessoId");
+                        });
+
+                    b.Navigation("Original")
+                        .IsRequired();
+
+                    b.Navigation("Proposto")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ControleAcessoVeiculos.Domain.Entities.SolicitacaoCorrecaoQuilometragem", b =>
+                {
+                    b.HasOne("ControleAcessoVeiculos.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("DecididoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_correcao_quilometragem_decisor");
+
+                    b.HasOne("ControleAcessoVeiculos.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("SolicitadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correcao_quilometragem_solicitante");
+
+                    b.HasOne("ControleAcessoVeiculos.Domain.Entities.UsoVeiculoInstitucional", null)
+                        .WithMany()
+                        .HasForeignKey("UsoVeiculoInstitucionalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correcao_quilometragem_uso");
+
+                    b.OwnsOne("ControleAcessoVeiculos.Domain.Entities.QuilometragemViagem", "Original", b1 =>
+                        {
+                            b1.Property<int>("SolicitacaoCorrecaoQuilometragemId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Retorno")
+                                .HasColumnType("integer")
+                                .HasColumnName("original_retorno");
+
+                            b1.Property<int>("Saida")
+                                .HasColumnType("integer")
+                                .HasColumnName("original_saida");
+
+                            b1.HasKey("SolicitacaoCorrecaoQuilometragemId");
+
+                            b1.ToTable("solicitacoes_correcao_quilometragem", "dbo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SolicitacaoCorrecaoQuilometragemId");
+                        });
+
+                    b.OwnsOne("ControleAcessoVeiculos.Domain.Entities.QuilometragemViagem", "Proposto", b1 =>
+                        {
+                            b1.Property<int>("SolicitacaoCorrecaoQuilometragemId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Retorno")
+                                .HasColumnType("integer")
+                                .HasColumnName("proposto_retorno");
+
+                            b1.Property<int>("Saida")
+                                .HasColumnType("integer")
+                                .HasColumnName("proposto_saida");
+
+                            b1.HasKey("SolicitacaoCorrecaoQuilometragemId");
+
+                            b1.ToTable("solicitacoes_correcao_quilometragem", "dbo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SolicitacaoCorrecaoQuilometragemId");
                         });
 
                     b.Navigation("Original")

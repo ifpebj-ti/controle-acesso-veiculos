@@ -1,5 +1,6 @@
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -17,6 +18,9 @@ public sealed class EventoAcessoConfiguration : IEntityTypeConfiguration<EventoA
             table.HasCheckConstraint(
                 "ck_eventos_acesso_local_estacionamento",
                 "local_estacionamento IN ('ADefinir', 'Interno', 'Externo')");
+            table.HasCheckConstraint(
+                "ck_eventos_acesso_telefone_responsavel",
+                $"telefone_responsavel ~ '{EventContactPolicy.StoredPhonePattern}'");
         });
 
         builder.HasKey(evento => evento.Id).HasName("pk_eventos_acesso");
@@ -39,6 +43,14 @@ public sealed class EventoAcessoConfiguration : IEntityTypeConfiguration<EventoA
             .HasColumnName("contato_responsavel")
             .HasColumnType("character varying(254)")
             .HasMaxLength(254);
+        builder.Property(evento => evento.EmailResponsavel)
+            .HasColumnName("email_responsavel")
+            .HasColumnType("character varying(254)")
+            .HasMaxLength(EventContactPolicy.MaximumEmailLength);
+        builder.Property(evento => evento.TelefoneResponsavel)
+            .HasColumnName("telefone_responsavel")
+            .HasColumnType("character varying(20)")
+            .HasMaxLength(20);
         builder.Property(evento => evento.Inicio)
             .HasColumnName("inicio")
             .HasColumnType("timestamp with time zone")

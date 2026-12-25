@@ -98,7 +98,7 @@ function ConfirmationDialog({
             ref={cancelButtonRef}
             type="button"
           >
-            Manter como está
+            {options.cancelLabel ?? "Manter como está"}
           </Button>
           <Button
             variant={tone === "danger" ? "danger" : "primary"}

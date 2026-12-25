@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
@@ -22,6 +22,8 @@ export type InstitutionalVehicleField = keyof InstitutionalVehicleFormValues;
 interface InstitutionalVehicleFormProps {
   busy: boolean;
   formError?: string | null;
+  /** What can be done next about `formError`. */
+  formErrorAction?: ReactNode;
   mode: "create" | "edit";
   onCancel: () => void;
   onSubmit: (input: InstitutionalVehicleInput) => Promise<void>;
@@ -55,7 +57,7 @@ function errorId(field: InstitutionalVehicleField) {
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p className="mt-1.5 text-sm text-red-800" id={id}>
+    <p className="mt-1.5 text-sm text-danger-text" id={id}>
       {message}
     </p>
   );
@@ -64,6 +66,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function InstitutionalVehicleForm({
   busy,
   formError,
+  formErrorAction,
   mode,
   onCancel,
   onSubmit,
@@ -71,6 +74,7 @@ export function InstitutionalVehicleForm({
   vehicle,
 }: InstitutionalVehicleFormProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -87,6 +91,14 @@ export function InstitutionalVehicleForm({
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
+
+  // Take the person to the first field the server refused.
+  useEffect(() => {
+    if (Object.keys(serverErrors).length === 0) return;
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [serverErrors]);
 
   async function submit(values: InstitutionalVehicleFormValues) {
     await onSubmit({
@@ -131,6 +143,7 @@ export function InstitutionalVehicleForm({
         className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
         noValidate
         onSubmit={handleSubmit(submit)}
+        ref={formRef}
       >
         <div>
           <label
@@ -286,7 +299,9 @@ export function InstitutionalVehicleForm({
         </div>
 
         <ActionFeedback
+          action={formErrorAction}
           className="sm:col-span-2 lg:col-span-3"
+          focusOnChange
           message={formError}
           tone="error"
         />

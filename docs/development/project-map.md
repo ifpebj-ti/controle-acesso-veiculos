@@ -46,7 +46,7 @@ A sugestão preenche campos. Autorização, unicidade de acesso aberto e horári
 | Entrada e saída | `pages/NewAccessPage.tsx`, `features/access-records` | `VehicleAccessEndpoints`, `AccessRecords` |
 | Pré-cadastro e sugestões | `features/person-preregistration` | `CampusDriverEndpoints`, `CampusDrivers` |
 | Eventos | `features/event-authorizations` | `EventAuthorizationEndpoints` |
-| Frota | `features/institutional-*` | `InstitutionalVehicle*Endpoints` |
+| Frota | `features/institutional-*` | `InstitutionalVehicle*Endpoints`, `MileageCorrectionEndpoints` |
 | Indicadores | `features/operational-summary` | `OperationalSummaryEndpoints` |
 | Correções e papel | `features/access-records` | `AccessCorrectionReviewEndpoints`, `PaperReconciliationEndpoints` |
 | Relatórios e auditoria | `features/administrative-reports`, `features/audit-trail` | `AdministrativeReportEndpoints`, `AuditTrailEndpoints` |

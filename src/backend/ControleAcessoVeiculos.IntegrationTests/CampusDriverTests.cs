@@ -109,6 +109,46 @@ public sealed class CampusDriverTests(ApiFactory factory)
         Assert.Equal(original.VehicleId, other.VehicleId);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreregistrationFillsAnEmptyVehicleTypeAndRefusesADifferentOne(bool additionalVehicle)
+    {
+        using var client = factory.CreateClient();
+        var actor = await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var vehicle = new Veiculo(TestPlate.From(Guid.NewGuid().ToString("N")), null, null, false);
+        db.Veiculos.Add(vehicle);
+        await db.SaveChangesAsync(Ct);
+
+        async Task<HttpResponseMessage> RegisterAsync(string type)
+        {
+            if (!additionalVehicle)
+                return await client.PostAsJsonAsync("/campus-drivers",
+                    Request() with { Plate = vehicle.Placa!, VehicleType = type }, Ct);
+            var person = await client.PostAsJsonAsync("/campus-drivers", Request(), Ct);
+            var record = (await person.Content.ReadFromJsonAsync<CampusDriverRecord>(Ct))!;
+            return await client.PostAsJsonAsync($"/campus-drivers/{record.PersonId}/vehicles",
+                new { plate = vehicle.Placa, vehicleType = type }, Ct);
+        }
+
+        var filled = await RegisterAsync("Van");
+        Assert.Equal(HttpStatusCode.Created, filled.StatusCode);
+        Assert.Equal("Van", (await filled.Content.ReadFromJsonAsync<CampusDriverRecord>(Ct))!.VehicleType);
+
+        var different = await RegisterAsync("Motocicleta");
+        Assert.Equal(HttpStatusCode.Conflict, different.StatusCode);
+        using var body = System.Text.Json.JsonDocument.Parse(await different.Content.ReadAsStringAsync(Ct));
+        Assert.Contains("tipo Van", body.RootElement.GetProperty("errors").GetProperty("vehicle")[0].GetString());
+
+        db.ChangeTracker.Clear();
+        Assert.Equal("Van", (await db.Veiculos.SingleAsync(x => x.Id == vehicle.Id, Ct)).Tipo);
+        var audit = Assert.Single(await db.Auditorias
+            .Where(x => x.Entidade == nameof(Veiculo) && x.RegistroId == vehicle.Id).ToListAsync(Ct));
+        Assert.Equal(actor, audit.UsuarioId);
+    }
+
     [Fact]
     public async Task SuggestionsSeparatePermanentRegistryAndSameDayOwnVisits()
     {
@@ -144,6 +184,47 @@ public sealed class CampusDriverTests(ApiFactory factory)
         Assert.Equal(2, anotherOperator!.Count);
         Assert.DoesNotContain(anotherOperator, x => x.DriverName.EndsWith("hoje", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("CampusRegistration")]
+    [InlineData("SameDayVisit")]
+    public async Task SuggestionIsOpenOnlyUntilExceptionalClosureWithoutObservedExit(string source)
+    {
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Administrator);
+        var driver = Request();
+        object entry = new { driverName = driver.Name, plate = driver.Plate, objective = "Visita fictícia", categoryName = "Visitante", vehicleType = driver.VehicleType };
+        if (source == "CampusRegistration")
+        {
+            var registration = await client.PostAsJsonAsync("/campus-drivers", driver, Ct);
+            Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+            var record = (await registration.Content.ReadFromJsonAsync<CampusDriverRecord>(Ct))!;
+            entry = new { driverName = driver.Name, plate = driver.Plate, personId = record.PersonId, vehicleId = record.VehicleId, objective = "Visita fictícia", categoryName = "Visitante" };
+        }
+
+        async Task<EntrySuggestion> SuggestionAsync() => Assert.Single(
+            (await client.GetFromJsonAsync<List<EntrySuggestion>>("/access-records/entry-suggestions?query=" + driver.Plate, Ct))!);
+
+        var opened = await client.PostAsJsonAsync("/access-records/entries", entry, Ct);
+        Assert.Equal(HttpStatusCode.Created, opened.StatusCode);
+        var accessId = (await opened.Content.ReadFromJsonAsync<AccessIdResponse>(Ct))!.Id;
+        var whileOpen = await SuggestionAsync();
+        Assert.Equal(source, whileOpen.Source);
+        Assert.True(whileOpen.HasOpenAccess);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/access-records/entries", entry, Ct)).StatusCode);
+
+        var closure = await client.PostAsJsonAsync($"/access-records/{accessId}/exceptional-closure",
+            new { reason = "RegistroDeSaidaOmitido", observation = "Saída fictícia sem horário observado." }, Ct);
+        Assert.Equal(HttpStatusCode.OK, closure.StatusCode);
+        var afterClosure = await SuggestionAsync();
+        Assert.False(afterClosure.HasOpenAccess);
+
+        // The gatehouse form re-enters with the suggested identifiers.
+        var reentry = new { driverName = driver.Name, plate = driver.Plate, personId = afterClosure.PersonId, vehicleId = afterClosure.VehicleId, objective = "Visita fictícia", categoryName = "Visitante" };
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/access-records/entries", reentry, Ct)).StatusCode);
+        Assert.True((await SuggestionAsync()).HasOpenAccess);
+    }
+    private sealed record AccessIdResponse(int Id);
 
     [Fact]
     public async Task AccentedNameDoesNotBecomePlatePrefixAndSharedPlateReturnsBothDrivers()

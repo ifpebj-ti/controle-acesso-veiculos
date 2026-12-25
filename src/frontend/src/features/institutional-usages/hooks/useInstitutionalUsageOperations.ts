@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useConfirmation } from "../../../components/ui/confirmationContext";
+import {
+  useConfirmation,
+  type ConfirmationOptions,
+} from "../../../components/ui/confirmationContext";
 import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
+import { formatKilometres } from "../mileage-corrections/mileageFormat";
 import {
   listOpenInstitutionalUsages,
   registerInstitutionalDeparture,
@@ -17,9 +22,43 @@ import type {
   InstitutionalVehicleUsage,
 } from "../types";
 
-export function useInstitutionalUsageOperations(enabled: boolean) {
+/** One question for every return, worded for what was typed. */
+function returnQuestion(
+  vehicle: string,
+  departureMileage: number,
+  returnMileage: number,
+): ConfirmationOptions {
+  if (returnMileage === departureMileage)
+    return {
+      cancelLabel: "Corrigir o número",
+      confirmLabel: "Sim, não rodou",
+      description: `É a mesma quilometragem da saída do ${vehicle}. Confirme só se o veículo não rodou.`,
+      title: `O painel ainda mostra ${formatKilometres(returnMileage)}?`,
+      tone: "positive",
+    };
+  if (returnMileage < departureMileage)
+    return {
+      cancelLabel: "Corrigir o número",
+      confirmLabel: "Sim, registrar retorno",
+      description: `É menos que na saída do ${vehicle}, registrada com ${formatKilometres(departureMileage)}. Se o painel mostra isso mesmo, registre: o veículo e o motorista ficam livres e o Transporte revisa a quilometragem depois.`,
+      title: `O painel mostra ${formatKilometres(returnMileage)}?`,
+      tone: "positive",
+    };
+  return {
+    confirmLabel: "Confirmar retorno",
+    description: `O retorno do ${vehicle} será registrado com ${returnMileage} km. Confira a quilometragem antes de continuar.`,
+    title: "Confirmar retorno?",
+    tone: "positive",
+  };
+}
+
+export function useInstitutionalUsageOperations(
+  enabled: boolean,
+  onMovement?: () => void,
+) {
   const confirmAction = useConfirmation();
   const requestId = useRef(0);
+  const silentRefreshId = useRef(0);
   const actionInFlight = useRef(false);
   const [usages, setUsages] = useState<InstitutionalVehicleUsage[]>([]);
   const [status, setStatus] = useState<
@@ -27,7 +66,10 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
   >(enabled ? "loading" : "idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [movementRevision, setMovementRevision] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [currentNotice, setCurrentNotice] = useState<{
+    message: string;
+    returnedUsage?: InstitutionalVehicleUsage;
+  } | null>(null);
   const [departureOpen, setDepartureOpen] = useState(false);
   const [returningUsage, setReturningUsage] =
     useState<InstitutionalVehicleUsage | null>(null);
@@ -35,6 +77,12 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
   const [serverErrors, setServerErrors] =
     useState<InstitutionalUsageServerErrors>({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+
+  const setNotice = useCallback(
+    (message: string | null, returnedUsage?: InstitutionalVehicleUsage) =>
+      setCurrentNotice(message ? { message, returnedUsage } : null),
+    [],
+  );
 
   const load = useCallback(
     async (clearNotice = true, refreshFailureMessage?: string) => {
@@ -62,7 +110,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
         return false;
       }
     },
-    [enabled],
+    [enabled, setNotice],
   );
 
   useEffect(() => {
@@ -85,6 +133,33 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     };
   }, [enabled]);
 
+  /**
+   * Another gatehouse may have registered a departure or a return. The current
+   * list stays on screen and usable while the new one is on its way.
+   */
+  async function refreshSilently() {
+    const currentRefresh = ++silentRefreshId.current;
+    const currentRequest = requestId.current;
+    try {
+      const result = await listOpenInstitutionalUsages();
+      if (
+        silentRefreshId.current !== currentRefresh ||
+        requestId.current !== currentRequest
+      )
+        return;
+      requestId.current += 1;
+      setUsages(result);
+      setStatus("ready");
+    } catch {
+      // Nobody asked for this request. The server decides on the departure.
+    }
+  }
+
+  function recordMovement() {
+    setMovementRevision((revision) => revision + 1);
+    onMovement?.();
+  }
+
   function resetFormMessages() {
     setFormError(null);
     setServerErrors({});
@@ -97,6 +172,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     setReturningUsage(null);
     resetFormMessages();
     setDepartureOpen(true);
+    void refreshSilently();
   }
 
   function closeDeparture() {
@@ -134,7 +210,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     resetFormMessages();
     try {
       await registerInstitutionalDeparture(input);
-      setMovementRevision((revision) => revision + 1);
+      recordMovement();
       setDepartureOpen(false);
       const refreshed = await load(
         false,
@@ -153,6 +229,7 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
             ? "Revise os campos destacados e tente novamente."
             : description.message,
         );
+        if (description.kind === "conflict") void refreshSilently();
       }
     } finally {
       actionInFlight.current = false;
@@ -169,25 +246,41 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     try {
       const vehicleLabel =
         usage.plate ?? usage.vehicleIdentification ?? "veículo";
-      const confirmed = await confirmAction({
-        confirmLabel: "Confirmar retorno",
-        description: `O retorno do ${vehicleLabel} será registrado com ${input.returnMileage} km. Confira a quilometragem antes de continuar.`,
-        title: "Confirmar retorno?",
-        tone: "positive",
-      });
+      // The list may be newer than the trip that opened the form.
+      const { departureMileage } =
+        usages.find((item) => item.id === usage.id) ?? usage;
+      const disputed = input.returnMileage < departureMileage;
+      const confirmed = await confirmAction(
+        returnQuestion(vehicleLabel, departureMileage, input.returnMileage),
+      );
       if (!confirmed) return;
 
       setNotice(null);
       setErrorMessage(null);
       resetFormMessages();
-      await registerInstitutionalReturn(usage.id, input);
-      setMovementRevision((revision) => revision + 1);
+      const completed = await registerInstitutionalReturn(
+        usage.id,
+        disputed ? { ...input, departureMileageDisputed: true } : input,
+      );
+      recordMovement();
       setReturningUsage(null);
       const refreshed = await load(
         false,
         "O retorno foi registrado, mas não foi possível recarregar os veículos em uso. Tente novamente para atualizar a lista; não repita o retorno.",
       );
-      if (refreshed) setNotice("Retorno institucional registrado com sucesso.");
+      if (refreshed) {
+        const returned = usage.plate
+          ? formatVehiclePlateInput(usage.plate)
+          : (usage.vehicleIdentification ?? `veículo ${usage.vehicleId}`);
+        setNotice(
+          `Retorno de ${returned} registrado, com ${usage.driverName}. ${
+            disputed
+              ? "O veículo e o motorista estão livres. O Transporte revisa a quilometragem depois."
+              : "A viagem ficou salva no histórico da frota."
+          }`,
+          completed,
+        );
+      }
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
@@ -200,6 +293,8 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
             ? "Revise a quilometragem destacada e tente novamente."
             : description.message,
         );
+        // An approved correction may have changed the departure of this trip.
+        if (validationErrors.returnMileage) void refreshSilently();
       }
     } finally {
       actionInFlight.current = false;
@@ -215,10 +310,13 @@ export function useInstitutionalUsageOperations(enabled: boolean) {
     formError,
     load,
     movementRevision,
-    notice,
+    notice: currentNotice?.message ?? null,
     openDeparture,
     openReturn,
     pendingAction,
+    refreshSilently,
+    /** The trip of the return in the notice: the gatehouse has no history. */
+    returnedUsage: currentNotice?.returnedUsage ?? null,
     returningUsage,
     saveDeparture,
     saveReturn,

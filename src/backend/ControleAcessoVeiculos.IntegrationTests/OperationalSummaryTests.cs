@@ -164,8 +164,12 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
                 $"FROTA-{suffix}-{index}",
                 true))
             .ToArray();
+        var institutionalDrivers = institutionalVehicles
+            .Select((_, index) => new Pessoa($"{personName} {index}"))
+            .ToArray();
         dbContext.AddRange(generalVehicles);
         dbContext.AddRange(institutionalVehicles);
+        dbContext.AddRange(institutionalDrivers);
 
         var eventOne = new EventoAcesso(
             $"Evento A {suffix}",
@@ -246,6 +250,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
 
         var institutionalCarryOverClosed = Usage(
             institutionalVehicles[0],
+            institutionalDrivers[0],
             periodStartUtc.AddHours(-1));
         institutionalCarryOverClosed.RegistrarRetorno(
             periodStartUtc.AddHours(2),
@@ -253,6 +258,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
             actorUserId);
         var institutionalDayClosed = Usage(
             institutionalVehicles[1],
+            institutionalDrivers[1],
             periodStartUtc.AddHours(1));
         institutionalDayClosed.RegistrarRetorno(
             periodStartUtc.AddHours(4).AddSeconds(1),
@@ -260,11 +266,16 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
             actorUserId);
         var institutionalDayOpen = Usage(
             institutionalVehicles[2],
+            institutionalDrivers[2],
             periodStartUtc.AddHours(5));
         var institutionalCarryOverOpen = Usage(
             institutionalVehicles[3],
+            institutionalDrivers[3],
             periodStartUtc.AddDays(-1));
-        var institutionalNextDay = Usage(institutionalVehicles[4], periodEndUtc);
+        var institutionalNextDay = Usage(
+            institutionalVehicles[4],
+            institutionalDrivers[4],
+            periodEndUtc);
         dbContext.AddRange(
             institutionalCarryOverClosed,
             institutionalDayClosed,
@@ -287,10 +298,13 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
                 actorUserId,
                 autorizacaoVeiculoEventoId: eventRuleId);
 
-        UsoVeiculoInstitucional Usage(Veiculo vehicle, DateTime departureAtUtc) =>
+        UsoVeiculoInstitucional Usage(
+            Veiculo vehicle,
+            Pessoa driver,
+            DateTime departureAtUtc) =>
             new(
                 vehicle.Id,
-                person.Id,
+                driver.Id,
                 departureAtUtc,
                 100,
                 "Itinerário de teste",

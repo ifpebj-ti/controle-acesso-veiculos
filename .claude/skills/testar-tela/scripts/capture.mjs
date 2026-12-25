@@ -154,16 +154,20 @@ async function main() {
   let saved = 0;
   on("Fetch.requestPaused", ({ request, requestId }) => {
     const url = new URL(request.url);
-    const answer = respond(request.method, url, profile, request.postData);
-    // A route may answer with a refusal: { refused: status, body }.
-    const refused = answer?.refused;
-    const body = refused ? answer.body : answer;
+    const reply = respond(
+      request.method,
+      url,
+      profile,
+      request.postData && JSON.parse(request.postData),
+    );
+    // A fixture can refuse a request with { httpStatus, body }.
+    const body = reply?.httpStatus ? reply.body : reply;
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
     void send("Fetch.fulfillRequest", {
       requestId,
-      responseCode: refused ?? (body === undefined ? 404 : 200),
+      responseCode: reply?.httpStatus ?? (body === undefined ? 404 : 200),
       responseHeaders: Object.entries({
         "Content-Type": "application/json; charset=utf-8",
         ...sessionHeaders(),
@@ -216,6 +220,7 @@ async function main() {
     ArrowUp: 38,
     Enter: 13,
     Escape: 27,
+    Backspace: 8,
     Tab: 9,
     Space: 32,
   };

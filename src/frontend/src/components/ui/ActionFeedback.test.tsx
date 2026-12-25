@@ -52,4 +52,21 @@ describe("ActionFeedback", () => {
     await user.keyboard("{Enter}");
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [true, "keeps the page still"],
+    [false, "brings the message into view"],
+  ])("with floating %s %s when it takes the focus", (floating) => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(
+      <ActionFeedback
+        floating={floating}
+        focusOnChange
+        message="Mensagem fictícia."
+        tone="error"
+      />,
+    );
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: floating });
+    focus.mockRestore();
+  });
 });

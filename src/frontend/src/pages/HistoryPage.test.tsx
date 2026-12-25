@@ -371,7 +371,8 @@ describe("HistoryPage", () => {
     renderPage();
     await screen.findByText("Nenhum registro encontrado");
 
-    await user.type(screen.getByLabelText("Placa"), "DEM-1A23");
+    await user.type(screen.getByLabelText("Placa"), "DEM-1A23456");
+    expect(screen.getByLabelText("Placa")).toHaveValue("DEM1A23");
     await user.type(screen.getByLabelText("Condutor"), "Pessoa fictícia");
     await selectFieldOption(
       user,
@@ -392,7 +393,7 @@ describe("HistoryPage", () => {
         driverName: "Pessoa fictícia",
         page: 1,
         pageSize: 25,
-        plate: "DEM-1A23",
+        plate: "DEM1A23",
         status: "Encerrado",
       }),
     );

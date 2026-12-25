@@ -4,6 +4,7 @@ using ControleAcessoVeiculos.Application.CampusDrivers;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Domain.Policies;
+using ControleAcessoVeiculos.Infrastructure.AccessRecords;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -18,13 +19,15 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            await LockVehicleAsync(command.Plate, ct);
             var name = Escape(command.Name);
             if (!command.ConfirmPossibleDuplicate && await db.Pessoas.AnyAsync(p =>
                 p.CadastroCampusConferidoEm != null && p.DataNascimento == command.BirthDate &&
                 EF.Functions.ILike(p.Nome, name, "\\"), ct))
                 return Conflict("possibleDuplicate", "Há um cadastro possivelmente correspondente. Confira a pessoa existente; homônimos não são mesclados automaticamente.");
-            var vehicle = await GetOrCreateVehicleAsync(command.Plate, command.VehicleType, ct);
-            if (vehicle is null) return Conflict("vehicle", "Veículo indisponível, institucional ou com tipo diferente. Confira o cadastro existente.");
+            var (vehicle, refusal) = await GetOrCreateVehicleAsync(
+                command.Plate, command.VehicleType, actorId, nowUtc, ct);
+            if (vehicle is null) return Conflict("vehicle", refusal!);
             var person = new Pessoa(command.Name);
             person.CadastrarCondutorCampus(command.Affiliation, command.BirthDate, actorId, nowUtc, today);
             db.Pessoas.Add(person);
@@ -49,13 +52,16 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            // Entries lock the vehicle before touching the person; keep the same order.
+            await LockVehicleAsync(command.Plate, ct);
             var person = await db.Pessoas.FromSqlInterpolated(
                 $"SELECT * FROM dbo.pessoas WHERE id = {personId} FOR UPDATE").SingleOrDefaultAsync(ct);
             if (person is null || !person.Ativo || !person.CadastroCampusAtivo ||
                 !person.DataNascimento.HasValue || !CampusDriverPolicy.IsAdult(person.DataNascimento.Value, today))
                 return new(CampusDriverStatus.NotFound, null, new Dictionary<string, string[]>());
-            var vehicle = await GetOrCreateVehicleAsync(command.Plate, command.VehicleType, ct);
-            if (vehicle is null) return Conflict("vehicle", "Veículo indisponível, institucional ou com tipo diferente.");
+            var (vehicle, refusal) = await GetOrCreateVehicleAsync(
+                command.Plate, command.VehicleType, actorId, nowUtc, ct);
+            if (vehicle is null) return Conflict("vehicle", refusal!);
             if (await db.PessoasVeiculos.AnyAsync(x => x.PessoaId == personId &&
                 x.VeiculoId == vehicle.Id && x.TipoRelacao == "Condutor", ct))
                 return Conflict("vehicle", "O vínculo pessoa–veículo já existe; confira seu estado.");
@@ -134,20 +140,35 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
                        visits.Where(x => x.PessoaId == p.Id && x.VeiculoId == v.Id)
                            .OrderByDescending(x => x.DataHoraEntrada).ThenByDescending(x => x.Id)
                            .Select(x => x.Objetivo).FirstOrDefault(),
-                       db.RegistrosAcesso.Any(x => x.VeiculoId == v.Id && x.DataHoraSaida == null),
+                       db.RegistrosAcesso.Any(x => x.VeiculoId == v.Id &&
+                           (x.DataHoraSaida ?? x.DataHoraRegularizacao) == null),
                        p.CadastroCampusAtivo ? null : window.ToExclusiveUtc);
         return await rows.Take(10).ToListAsync(ct);
     }
 
-    private async Task<Veiculo?> GetOrCreateVehicleAsync(string plate, string type, CancellationToken ct)
+    private Task<int> LockVehicleAsync(string plate, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM dbo.veiculos WHERE placa = {plate} FOR NO KEY UPDATE", ct);
+
+    private async Task<(Veiculo? Vehicle, string? Refusal)> GetOrCreateVehicleAsync(
+        string plate, string type, int actorId, DateTime nowUtc, CancellationToken ct)
     {
         var vehicle = await db.Veiculos.SingleOrDefaultAsync(v => v.Placa == plate, ct);
-        if (vehicle is not null) return vehicle.Ativo && !vehicle.EhInstitucional &&
-            string.Equals(vehicle.Tipo, type, StringComparison.OrdinalIgnoreCase) ? vehicle : null;
-        vehicle = new Veiculo(plate, type, null, false);
-        db.Veiculos.Add(vehicle);
-        await db.SaveChangesAsync(ct);
-        return vehicle;
+        if (vehicle is null)
+        {
+            vehicle = new Veiculo(plate, type, null, false);
+            db.Veiculos.Add(vehicle);
+            await db.SaveChangesAsync(ct);
+            return (vehicle, null);
+        }
+
+        if (!vehicle.Ativo || vehicle.EhInstitucional)
+            return (null, "Veículo indisponível ou institucional. Confira o cadastro existente.");
+        if (vehicle.PreencherTipo(type, nowUtc))
+            db.Auditorias.Add(VehicleTypeAudit.Create(vehicle, "campus-driver-registry", actorId, nowUtc));
+        return string.Equals(vehicle.Tipo, type, StringComparison.OrdinalIgnoreCase)
+            ? (vehicle, null)
+            : (null, $"A placa já está cadastrada com o tipo {vehicle.Tipo}. Confira o tipo antes de tentar novamente.");
     }
 
     private void Audit(Pessoa person, int actorId, DateTime nowUtc, string operation, int? vehicleId) =>

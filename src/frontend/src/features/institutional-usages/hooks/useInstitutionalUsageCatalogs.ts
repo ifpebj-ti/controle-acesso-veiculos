@@ -12,6 +12,7 @@ import { describeApiError } from "../../../services/api-errors";
 
 export function useInstitutionalUsageCatalogs() {
   const requestId = useRef(0);
+  const silentRefreshId = useRef(0);
   const [vehicles, setVehicles] = useState<InstitutionalVehicle[]>([]);
   const [drivers, setDrivers] = useState<InstitutionalDriver[]>([]);
   const [status, setStatus] = useState<
@@ -62,5 +63,21 @@ export function useInstitutionalUsageCatalogs() {
     };
   }, []);
 
-  return { drivers, errorMessage, load, status, vehicles };
+  /** Brings the last return of each vehicle up to date, without a wait. */
+  const refreshVehicles = useCallback(async () => {
+    const currentRefresh = ++silentRefreshId.current;
+    const currentRequest = requestId.current;
+    try {
+      const nextVehicles = await listInstitutionalVehicles();
+      if (
+        silentRefreshId.current === currentRefresh &&
+        requestId.current === currentRequest
+      )
+        setVehicles(nextVehicles);
+    } catch {
+      // The list on screen is still usable and nobody asked for this request.
+    }
+  }, []);
+
+  return { drivers, errorMessage, load, refreshVehicles, status, vehicles };
 }

@@ -188,7 +188,7 @@ public sealed class AdministrativeReportPdfRenderer(
                     "Retorno", FormatDateTime(item.ReturnAtUtc));
                 AddPair(column, "Quilometragem de saída", FormatMileage(item.DepartureMileage),
                     "Quilometragem de retorno", FormatMileage(item.ReturnMileage));
-                AddPair(column, "Distância registrada", FormatMileage(item.Distance),
+                AddPair(column, "Distância registrada", FormatDistance(item),
                     "Situação", item.Status);
                 AddPair(column, "Itinerário", item.Itinerary,
                     "Veículo", ValueOrFallback(vehicle));
@@ -230,6 +230,11 @@ public sealed class AdministrativeReportPdfRenderer(
     private static string FormatActor(ReportActor? actor) => actor is null
         ? "Não informado"
         : $"{actor.Name} ({actor.Profile})";
+
+    public static string FormatDistance(InstitutionalFleetReportItem item) =>
+        item.MileageUnderReview
+            ? "Em revisão: retorno menor que a saída"
+            : FormatMileage(item.Distance);
 
     private static string FormatMileage(int? mileage) => mileage.HasValue
         ? $"{mileage.Value.ToString("N0", Culture)} km"

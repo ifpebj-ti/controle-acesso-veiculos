@@ -598,6 +598,84 @@ public sealed class VehicleAccessTests(ApiFactory factory)
         Assert.Equal(actorId, entry.CreatedById);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task EntryFillsAnEmptyVehicleTypeOnceAndNeverReplacesIt(string? storedType)
+    {
+        const string password = "Test-only-password-123!";
+        var ct = TestContext.Current.CancellationToken;
+        var (actorId, email) = await CreateUserAsync(ProfileNames.Doorman, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var (vehicleId, plate) = await SeedVehicleAsync(storedType, institutional: false);
+
+        var withoutType = await EnterAsync(client, plate, vehicleType: null);
+        Assert.True(string.IsNullOrEmpty(withoutType.VehicleType));
+        (await client.PostAsync($"/access-records/{withoutType.Id}/exit", null, ct)).EnsureSuccessStatusCode();
+
+        var filled = await EnterAsync(client, plate, " Van ");
+        Assert.Equal("Van", filled.VehicleType);
+        (await client.PostAsync($"/access-records/{filled.Id}/exit", null, ct)).EnsureSuccessStatusCode();
+
+        // The response keeps the stored type, so the caller can warn that it differs.
+        var different = await EnterAsync(client, plate, "Motocicleta");
+        Assert.Equal("Van", different.VehicleType);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal("Van", (await db.Veiculos.SingleAsync(item => item.Id == vehicleId, ct)).Tipo);
+        var audit = Assert.Single(await db.Auditorias
+            .Where(item => item.Entidade == nameof(Veiculo) && item.RegistroId == vehicleId)
+            .ToListAsync(ct));
+        Assert.Equal(actorId, audit.UsuarioId);
+        Assert.Contains("vehicleType", audit.DadosNovos);
+        Assert.DoesNotContain(plate, audit.DadosNovos);
+    }
+
+    [Fact]
+    public async Task EntryDoesNotChangeTheTypeOfAFleetVehicle()
+    {
+        const string password = "Test-only-password-123!";
+        var ct = TestContext.Current.CancellationToken;
+        var (_, email) = await CreateUserAsync(ProfileNames.Doorman, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var (vehicleId, plate) = await SeedVehicleAsync(type: null, institutional: true);
+
+        Assert.Null((await EnterAsync(client, plate, "Van")).VehicleType);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Null((await db.Veiculos.SingleAsync(item => item.Id == vehicleId, ct)).Tipo);
+    }
+
+    private async Task<(int Id, string Plate)> SeedVehicleAsync(string? type, bool institutional)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var vehicle = new Veiculo(TestPlate.From(Guid.NewGuid().ToString("N")), type, null, institutional);
+        db.Veiculos.Add(vehicle);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (vehicle.Id, vehicle.Placa!);
+    }
+
+    private static async Task<AccessRecordResponse> EnterAsync(
+        HttpClient client, string plate, string? vehicleType)
+    {
+        using var response = await client.PostAsJsonAsync("/access-records/entries", new
+        {
+            driverName = "Condutor Fictício",
+            plate,
+            objective = "Visita de teste",
+            categoryName = AccessCategoryNames.Visitor,
+            vehicleType
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<AccessRecordResponse>(
+            cancellationToken: TestContext.Current.CancellationToken))!;
+    }
+
     [Fact]
     public async Task TransportationCannotRegisterEntriesButCanReadAndCloseOpenAccess()
     {

@@ -18,6 +18,7 @@ export const institutionalVehicleSchema = z.object({
   color: z.string().nullable(),
   year: z.number().int().positive().nullable(),
   createdAtUtc: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+  lastReturnMileage: z.number().int().nonnegative().nullish(),
 });
 
 export const institutionalVehicleListSchema = z.array(

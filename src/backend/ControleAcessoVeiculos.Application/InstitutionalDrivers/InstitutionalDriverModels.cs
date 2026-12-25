@@ -3,12 +3,14 @@ namespace ControleAcessoVeiculos.Application.InstitutionalDrivers;
 public sealed record AuthorizeInstitutionalDriverCommand(
     string? Name,
     string? DocumentType = null,
-    string? DocumentNumber = null);
+    string? DocumentNumber = null,
+    bool ConfirmPossibleDuplicate = false);
 
 public sealed record InstitutionalDriverData(
     string Name,
     string? DocumentType,
-    string? DocumentNumber);
+    string? DocumentNumber,
+    bool ConfirmPossibleDuplicate);
 
 public sealed record InstitutionalDriverRecord(
     int Id,
@@ -51,12 +53,27 @@ public sealed record AuthorizeInstitutionalDriverResult(
                 ["driver"] =
                     ["A pessoa está inativa ou já possui uma autorização ativa."]
             });
+
+    public static AuthorizeInstitutionalDriverResult PossibleDuplicate(
+        bool hasActiveDriver) =>
+        new(
+            AuthorizeInstitutionalDriverStatus.Conflict,
+            null,
+            new Dictionary<string, string[]>
+            {
+                ["possibleDuplicate"] =
+                    [hasActiveDriver
+                        ? "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa."
+                        : "Já existe um motorista desativado com este nome. Confirme para criar um novo cadastro."]
+            });
 }
 
 public enum InstitutionalDriverStoreAuthorizationStatus
 {
     Success,
-    Conflict
+    Conflict,
+    NameMatchesActiveDriver,
+    NameMatchesInactiveDriver
 }
 
 public sealed record InstitutionalDriverStoreAuthorization(

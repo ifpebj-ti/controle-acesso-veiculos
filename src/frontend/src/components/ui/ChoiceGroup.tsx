@@ -15,7 +15,8 @@ interface ChoiceGroupProps<Value extends string> {
   invalid?: boolean;
   labelledBy: string;
   onBlur?: () => void;
-  onSelect: (value: Value | "") => void;
+  /** Arrow keys choose while moving, so focus must stay in the group. */
+  onSelect: (value: Value | "", byArrowKey: boolean) => void;
   options: readonly Choice<Value>[];
   value: Value | "";
 }
@@ -64,7 +65,7 @@ export function ChoiceGroup<Value extends string>({
     if (target === undefined) return;
 
     event.preventDefault();
-    onSelect(options[target].value);
+    onSelect(options[target].value, true);
     const buttons =
       group.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
     buttons?.[target].focus();
@@ -89,7 +90,9 @@ export function ChoiceGroup<Value extends string>({
             className="choice"
             key={option.value}
             onBlur={onBlur}
-            onClick={() => onSelect(clearable && selected ? "" : option.value)}
+            onClick={() =>
+              onSelect(clearable && selected ? "" : option.value, false)
+            }
             onKeyDown={(event) => handleKeyDown(event, index)}
             ref={index === 0 ? firstOptionRef : undefined}
             role="radio"

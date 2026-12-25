@@ -17,7 +17,7 @@ public class UsoVeiculoInstitucionalConfiguration :
             table.HasCheckConstraint(
                 "ck_usos_veiculos_institucionais_quilometragem",
                 "quilometragem_saida >= 0 AND " +
-                "(quilometragem_entrada IS NULL OR quilometragem_entrada >= quilometragem_saida)");
+                "(quilometragem_entrada IS NULL OR quilometragem_entrada >= 0)");
         });
 
         builder.HasKey(uso => uso.Id)
@@ -98,6 +98,11 @@ public class UsoVeiculoInstitucionalConfiguration :
             .IsUnique()
             .HasFilter("status IN ('EmUso', 'PendenteRetorno')")
             .HasDatabaseName("ux_usos_institucionais_veiculo_aberto");
+
+        builder.HasIndex(uso => uso.MotoristaId)
+            .IsUnique()
+            .HasFilter("status IN ('EmUso', 'PendenteRetorno')")
+            .HasDatabaseName("ux_usos_institucionais_motorista_aberto");
 
         builder.HasIndex(uso => new { uso.MotoristaId, uso.DataHoraSaida })
             .HasDatabaseName("ix_usos_institucionais_motorista_saida");

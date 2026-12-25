@@ -45,6 +45,37 @@ public sealed class InstitutionalVehicleUsageServiceTests
         Assert.Equal(7, store.LastActorUserId);
     }
 
+    [Theory]
+    [InlineData(
+        InstitutionalVehicleDepartureStoreStatus.VehicleConflict,
+        "vehicle",
+        "O veículo já possui um uso institucional aberto.")]
+    [InlineData(
+        InstitutionalVehicleDepartureStoreStatus.VehicleHasOpenAccess,
+        "vehicle",
+        "O veículo tem um acesso aberto no campus. Registre a saída em Acessos em aberto antes da viagem.")]
+    [InlineData(
+        InstitutionalVehicleDepartureStoreStatus.DriverConflict,
+        "driverId",
+        "O motorista já está em uma viagem aberta. Registre o retorno antes de uma nova saída.")]
+    public async Task RegisterDepartureAsync_ShouldIdentifyConflictSource(
+        InstitutionalVehicleDepartureStoreStatus storeStatus,
+        string expectedKey,
+        string expectedMessage)
+    {
+        var service = new InstitutionalVehicleUsageService(
+            new FakeStore { DepartureStatus = storeStatus },
+            new FixedTimeProvider(FixedNow));
+
+        var result = await service.RegisterDepartureAsync(new RegisterInstitutionalVehicleDepartureCommand(10, 11, 12500, "Campus"), actorUserId: 7, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegisterInstitutionalVehicleDepartureStatus.Conflict, result.Status);
+        Assert.Null(result.Usage);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(expectedKey, error.Key);
+        Assert.Equal(expectedMessage, Assert.Single(error.Value));
+    }
+
     [Fact]
     public async Task RegisterReturnAsync_ShouldValidateBeforeCallingStore()
     {
@@ -59,6 +90,53 @@ public sealed class InstitutionalVehicleUsageServiceTests
         Assert.Contains("usageId", result.Errors.Keys);
         Assert.Contains("returnMileage", result.Errors.Keys);
         Assert.Equal(0, store.ReturnCalls);
+    }
+
+    [Theory]
+    [InlineData(InstitutionalVehicleReturnStoreStatus.Success, RegisterInstitutionalVehicleReturnStatus.Success, false)]
+    [InlineData(InstitutionalVehicleReturnStoreStatus.InvalidMileage, RegisterInstitutionalVehicleReturnStatus.Invalid, true)]
+    [InlineData(InstitutionalVehicleReturnStoreStatus.NotFound, RegisterInstitutionalVehicleReturnStatus.NotFound, false)]
+    [InlineData(InstitutionalVehicleReturnStoreStatus.Conflict, RegisterInstitutionalVehicleReturnStatus.Conflict, false)]
+    public async Task RegisterReturnAsync_ShouldReportTheStoreOutcome(
+        InstitutionalVehicleReturnStoreStatus stored, RegisterInstitutionalVehicleReturnStatus expected, bool mileageError)
+    {
+        var store = new FakeStore { ReturnStatus = stored };
+        var service = new InstitutionalVehicleUsageService(store, new FixedTimeProvider(FixedNow));
+
+        var result = await service.RegisterReturnAsync(42, new(12580), 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, result.Status);
+        Assert.Equal(mileageError, result.Errors.ContainsKey("returnMileage"));
+        Assert.Equal((12580, false), store.LastReturn);
+        await service.RegisterReturnAsync(42, new(12580, true), 7, TestContext.Current.CancellationToken);
+        Assert.Equal((12580, true), store.LastReturn);
+    }
+
+    [Theory]
+    [InlineData(100, 99, true)]
+    [InlineData(100, 100, false)]
+    [InlineData(100, null, false)]
+    public void UsageRecord_ShouldBeUnderReviewOnlyWhenTheReturnIsBelowTheDeparture(
+        int departure, int? returned, bool expected)
+    {
+        var record = new InstitutionalVehicleUsageRecord(1, 2, "ABC1D23", null, 3, "Motorista de Teste",
+            FixedNow.UtcDateTime, departure, "Rota fictícia", null, returned, "Concluido", 7, null);
+
+        Assert.Equal(expected, record.MileageUnderReview);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SearchHistoryAsync_ShouldForwardTheReviewFilter(bool? underReview)
+    {
+        var store = new FakeStore();
+        var service = new InstitutionalVehicleUsageService(store, new FixedTimeProvider(FixedNow));
+
+        await service.SearchHistoryAsync(new(MileageUnderReview: underReview), TestContext.Current.CancellationToken);
+
+        Assert.Equal(underReview, store.LastSearchCriteria!.MileageUnderReview);
     }
 
     [Fact]
@@ -136,7 +214,10 @@ public sealed class InstitutionalVehicleUsageServiceTests
 
     private sealed class FakeStore : IInstitutionalVehicleUsageStore
     {
+        public InstitutionalVehicleDepartureStoreStatus DepartureStatus { get; init; }
         public int DepartureCalls { get; private set; }
+        public InstitutionalVehicleReturnStoreStatus ReturnStatus { get; init; }
+        public (int Mileage, bool DepartureDisputed) LastReturn { get; private set; }
         public int ReturnCalls { get; private set; }
         public string? LastItinerary { get; private set; }
         public int LastActorUserId { get; private set; }
@@ -156,6 +237,13 @@ public sealed class InstitutionalVehicleUsageServiceTests
             LastItinerary = itinerary;
             LastActorUserId = actorUserId;
             LastOccurredAtUtc = departureAtUtc;
+
+            if (DepartureStatus != InstitutionalVehicleDepartureStoreStatus.Success)
+            {
+                return Task.FromResult(new InstitutionalVehicleDepartureStoreResult(
+                    DepartureStatus,
+                    null));
+            }
 
             return Task.FromResult(new InstitutionalVehicleDepartureStoreResult(
                 InstitutionalVehicleDepartureStoreStatus.Success,
@@ -188,14 +276,14 @@ public sealed class InstitutionalVehicleUsageServiceTests
         public Task<InstitutionalVehicleReturnStoreResult> TryRegisterReturnAsync(
             int usageId,
             int returnMileage,
+            bool departureMileageDisputed,
             int actorUserId,
             DateTime returnAtUtc,
             CancellationToken cancellationToken)
         {
             ReturnCalls++;
-            return Task.FromResult(new InstitutionalVehicleReturnStoreResult(
-                InstitutionalVehicleReturnStoreStatus.NotFound,
-                null));
+            LastReturn = (returnMileage, departureMileageDisputed);
+            return Task.FromResult(new InstitutionalVehicleReturnStoreResult(ReturnStatus, null));
         }
 
         private static InstitutionalVehicleUsageRecord CreateRecord(

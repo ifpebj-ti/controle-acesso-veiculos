@@ -1,14 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
+import { TextField } from "../../../components/ui/TextField";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
 import {
   institutionalReturnFormSchema,
+  type InstitutionalReturnFormInput,
   type InstitutionalReturnFormValues,
 } from "../schemas/institutionalUsageSchemas";
 import type {
@@ -49,28 +52,38 @@ function ReturnForm({
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
-  } = useForm<InstitutionalReturnFormValues>({
-    defaultValues: { returnMileage: usage.departureMileage },
-    resolver: zodResolver(
-      institutionalReturnFormSchema(usage.departureMileage),
-    ),
+  } = useForm<
+    InstitutionalReturnFormInput,
+    unknown,
+    InstitutionalReturnFormValues
+  >({
+    defaultValues: { returnMileage: String(usage.departureMileage) },
+    resolver: zodResolver(institutionalReturnFormSchema),
   });
   const disabled = busy || isSubmitting;
   const message = errors.returnMileage?.message ?? serverErrors.returnMileage;
+  const fieldId = `usage-return-${usage.id}`;
+  const wasDisabled = useRef(false);
+
+  useEffect(() => {
+    // Back from the question or from a refusal, the number is what to fix.
+    if (wasDisabled.current && !disabled)
+      window.requestAnimationFrame(() =>
+        document.getElementById(fieldId)?.focus(),
+      );
+    wasDisabled.current = disabled;
+  }, [disabled, fieldId]);
 
   return (
     <form
-      className="mt-4 rounded-xl border border-brand-dark/15 bg-brand-soft/20 p-4"
+      className="mt-4 rounded-xl border border-line bg-surface-subtle p-4"
       noValidate
       onSubmit={handleSubmit(onSubmit)}
     >
-      <label
-        className="text-sm font-semibold text-ink"
-        htmlFor={`usage-return-${usage.id}`}
-      >
-        Quilometragem no retorno
+      <label className="field-label" htmlFor={`usage-return-${usage.id}`}>
+        Quilometragem no retorno <span className="text-danger-text">*</span>
       </label>
-      <input
+      <TextField
         aria-describedby={
           message
             ? `usage-return-${usage.id}-hint usage-return-${usage.id}-error`
@@ -78,23 +91,29 @@ function ReturnForm({
         }
         aria-invalid={Boolean(message)}
         autoFocus
-        className="mt-2 min-h-12 w-full rounded-xl border border-border bg-surface px-4 outline-none focus:border-primary focus:ring-3 focus:ring-focus disabled:opacity-60"
+        className="mt-2"
         disabled={disabled}
         id={`usage-return-${usage.id}`}
-        min={usage.departureMileage}
-        type="number"
+        inputMode="numeric"
+        // A number field cannot place the caret.
+        onFocus={({ currentTarget: field }) =>
+          window.requestAnimationFrame(() =>
+            field.setSelectionRange(field.value.length, field.value.length),
+          )
+        }
+        type="text"
         {...register("returnMileage")}
       />
       <p
-        className="mt-1.5 text-xs text-ink-soft"
+        className="mt-1.5 text-sm text-text-muted"
         id={`usage-return-${usage.id}-hint`}
       >
-        Deve ser igual ou superior aos {usage.departureMileage} km registrados
-        na saída.
+        Na saída: {usage.departureMileage.toLocaleString("pt-BR")} km, já
+        preenchida. Troque os últimos dígitos pelos do painel.
       </p>
       {message && (
         <p
-          className="mt-1.5 text-sm text-red-800"
+          className="mt-1.5 text-sm text-danger-text"
           id={`usage-return-${usage.id}-error`}
         >
           {message}
@@ -128,6 +147,7 @@ interface OpenInstitutionalUsagesProps {
   onOpenReturn: (usage: InstitutionalVehicleUsage) => void;
   onReturn: (input: InstitutionalReturnInput) => Promise<void>;
   pendingAction: string | null;
+  renderMileageAction: (usage: InstitutionalVehicleUsage) => ReactNode;
   returningUsage: InstitutionalVehicleUsage | null;
   serverErrors: InstitutionalUsageServerErrors;
   status: "idle" | "loading" | "ready" | "error" | "denied";
@@ -141,6 +161,7 @@ export function OpenInstitutionalUsages({
   onOpenReturn,
   onReturn,
   pendingAction,
+  renderMileageAction,
   returningUsage,
   serverErrors,
   status,
@@ -158,7 +179,7 @@ export function OpenInstitutionalUsages({
           <h2 className="text-xl font-bold" id="open-institutional-title">
             Veículos em uso
           </h2>
-          <p className="mt-1 text-sm text-ink-soft">
+          <p className="mt-1 text-sm text-text-muted">
             Veículos que estão com saída registrada e ainda não retornaram.
           </p>
         </div>
@@ -177,9 +198,9 @@ export function OpenInstitutionalUsages({
           Carregando veículos em uso…
         </div>
       ) : status !== "ready" ? null : usages.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-line bg-cream/40 p-10 text-center">
+        <div className="mt-4 rounded-xl border border-dashed border-line bg-surface-subtle p-10 text-center">
           <p className="mt-4 font-bold">Nenhum veículo institucional em uso</p>
-          <p className="mt-1 text-sm text-ink-soft">
+          <p className="mt-1 text-sm text-text-muted">
             Uma saída registrada aparecerá aqui até a confirmação do retorno.
           </p>
         </div>
@@ -200,7 +221,7 @@ export function OpenInstitutionalUsages({
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="break-words text-lg font-bold text-ink">
+                      <h3 className="break-words text-lg font-bold text-text">
                         {usage.plate ? (
                           <PlateBadge plate={usage.plate} />
                         ) : (
@@ -208,10 +229,10 @@ export function OpenInstitutionalUsages({
                         )}
                       </h3>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-ink-soft">
+                    <p className="mt-1 text-xs font-semibold text-text-muted">
                       {presentation.label}
                     </p>
-                    <dl className="usage-active-card__details mt-3 grid gap-2 text-sm text-ink-soft">
+                    <dl className="usage-active-card__details mt-3 grid gap-2 text-sm text-text-muted">
                       <div className="flex items-start gap-2">
                         <Icon
                           className="mt-0.5 shrink-0 text-primary"
@@ -233,7 +254,8 @@ export function OpenInstitutionalUsages({
                         <dd className="font-semibold tabular-nums text-text">
                           {dateTimeFormatter.format(
                             new Date(usage.departureAtUtc),
-                          )}
+                          )}{" "}
+                          · {usage.departureMileage.toLocaleString("pt-BR")} km
                         </dd>
                       </div>
                       <div className="flex items-start gap-2">
@@ -263,14 +285,17 @@ export function OpenInstitutionalUsages({
                     usage={usage}
                   />
                 ) : (
-                  <Button
-                    className="mt-5 w-full"
-                    disabled={pendingAction !== null}
-                    onClick={() => onOpenReturn(usage)}
-                    type="button"
-                  >
-                    <Icon name="gate-open" size={20} /> Registrar retorno
-                  </Button>
+                  <>
+                    <Button
+                      className="mt-5 w-full"
+                      disabled={pendingAction !== null}
+                      onClick={() => onOpenReturn(usage)}
+                      type="button"
+                    >
+                      <Icon name="gate-open" size={20} /> Registrar retorno
+                    </Button>
+                    <div className="mt-2">{renderMileageAction(usage)}</div>
+                  </>
                 )}
               </article>
             );

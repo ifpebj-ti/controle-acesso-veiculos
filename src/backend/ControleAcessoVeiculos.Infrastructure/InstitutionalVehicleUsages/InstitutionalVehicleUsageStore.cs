@@ -11,6 +11,9 @@ namespace ControleAcessoVeiculos.Infrastructure.InstitutionalVehicleUsages;
 public sealed class InstitutionalVehicleUsageStore(
     ControleAcessoVeiculosDbContext dbContext) : IInstitutionalVehicleUsageStore
 {
+    private const string OpenVehicleIndex = "ux_usos_institucionais_veiculo_aberto";
+    private const string OpenDriverIndex = "ux_usos_institucionais_motorista_aberto";
+
     public async Task<InstitutionalVehicleDepartureStoreResult> TryRegisterDepartureAsync(
         int vehicleId,
         int driverId,
@@ -25,9 +28,11 @@ public sealed class InstitutionalVehicleUsageStore(
 
         try
         {
-            var vehicle = await dbContext.Veiculos.SingleOrDefaultAsync(
-                item => item.Id == vehicleId,
-                cancellationToken);
+            // Same lock as general entries, so one operation sees the other one's record.
+            var vehicle = await dbContext.Veiculos
+                .FromSqlInterpolated(
+                    $"SELECT * FROM dbo.veiculos WHERE id = {vehicleId} FOR NO KEY UPDATE")
+                .SingleOrDefaultAsync(cancellationToken);
             var driver = await dbContext.Pessoas.SingleOrDefaultAsync(
                 item => item.Id == driverId && item.Ativo &&
                     dbContext.MotoristasInstitucionais.Any(authorization =>
@@ -42,12 +47,10 @@ public sealed class InstitutionalVehicleUsageStore(
                     null);
             }
 
-            if (await dbContext.UsosVeiculosInstitucionais.AnyAsync(
-                    item => item.VeiculoId == vehicleId &&
-                        item.Status != StatusUsoVeiculoInstitucional.Concluido,
-                    cancellationToken))
+            if (await FindOpenConflictAsync(vehicleId, driverId, cancellationToken)
+                is { } conflict)
             {
-                return ConflictDeparture();
+                return ConflictDeparture(conflict);
             }
 
             var usage = new UsoVeiculoInstitucional(
@@ -75,11 +78,20 @@ public sealed class InstitutionalVehicleUsageStore(
             when (exception.InnerException is PostgresException
             {
                 SqlState: PostgresErrorCodes.UniqueViolation,
-                ConstraintName: "ux_usos_institucionais_veiculo_aberto"
+                ConstraintName: OpenVehicleIndex or OpenDriverIndex
             })
         {
             await transaction.RollbackAsync(cancellationToken);
-            return ConflictDeparture();
+
+            // PostgreSQL reports only one violated index. Checking again keeps the same
+            // precedence as the sequential path; the index name covers a usage that was
+            // returned in the meantime.
+            var violatedIndex = ((PostgresException)exception.InnerException).ConstraintName;
+            var conflict = await FindOpenConflictAsync(vehicleId, driverId, cancellationToken)
+                ?? (violatedIndex == OpenDriverIndex
+                    ? InstitutionalVehicleDepartureStoreStatus.DriverConflict
+                    : InstitutionalVehicleDepartureStoreStatus.VehicleConflict);
+            return ConflictDeparture(conflict);
         }
     }
 
@@ -125,6 +137,13 @@ public sealed class InstitutionalVehicleUsageStore(
                 vehicle.IdentificacaoVeiculo == criteria.VehicleIdentification));
         }
 
+        if (criteria.MileageUnderReview is { } underReview)
+        {
+            usages = usages.Where(item =>
+                (item.QuilometragemEntrada != null &&
+                    item.QuilometragemEntrada < item.QuilometragemSaida) == underReview);
+        }
+
         var totalCount = await usages.CountAsync(cancellationToken);
         var items = await Project(usages
                 .OrderByDescending(item => item.DataHoraSaida)
@@ -147,6 +166,7 @@ public sealed class InstitutionalVehicleUsageStore(
     public async Task<InstitutionalVehicleReturnStoreResult> TryRegisterReturnAsync(
         int usageId,
         int returnMileage,
+        bool departureMileageDisputed,
         int actorUserId,
         DateTime returnAtUtc,
         CancellationToken cancellationToken)
@@ -173,7 +193,7 @@ public sealed class InstitutionalVehicleUsageStore(
                 null);
         }
 
-        if (returnMileage < usage.QuilometragemSaida)
+        if (returnMileage < usage.QuilometragemSaida && !departureMileageDisputed)
         {
             return new InstitutionalVehicleReturnStoreResult(
                 InstitutionalVehicleReturnStoreStatus.InvalidMileage,
@@ -181,7 +201,7 @@ public sealed class InstitutionalVehicleUsageStore(
         }
 
         var previousStatus = usage.Status;
-        usage.RegistrarRetorno(returnAtUtc, returnMileage, actorUserId);
+        usage.RegistrarRetorno(returnAtUtc, returnMileage, actorUserId, departureMileageDisputed);
         dbContext.Auditorias.Add(CreateReturnAudit(
             usage,
             previousStatus,
@@ -198,6 +218,36 @@ public sealed class InstitutionalVehicleUsageStore(
         return new InstitutionalVehicleReturnStoreResult(
             InstitutionalVehicleReturnStoreStatus.Success,
             result);
+    }
+
+    // Vehicle conflicts take precedence over the driver: open usage first, then open access.
+    private async Task<InstitutionalVehicleDepartureStoreStatus?> FindOpenConflictAsync(
+        int vehicleId,
+        int driverId,
+        CancellationToken cancellationToken)
+    {
+        var openVehicleIds = await dbContext.UsosVeiculosInstitucionais
+            .Where(item => item.Status != StatusUsoVeiculoInstitucional.Concluido &&
+                (item.VeiculoId == vehicleId || item.MotoristaId == driverId))
+            .Select(item => item.VeiculoId)
+            .ToListAsync(cancellationToken);
+
+        if (openVehicleIds.Contains(vehicleId))
+        {
+            return InstitutionalVehicleDepartureStoreStatus.VehicleConflict;
+        }
+
+        if (await dbContext.RegistrosAcesso.AnyAsync(
+                item => item.VeiculoId == vehicleId &&
+                    item.Status == StatusRegistroAcesso.Aberto,
+                cancellationToken))
+        {
+            return InstitutionalVehicleDepartureStoreStatus.VehicleHasOpenAccess;
+        }
+
+        return openVehicleIds.Count > 0
+            ? InstitutionalVehicleDepartureStoreStatus.DriverConflict
+            : null;
     }
 
     private IQueryable<InstitutionalVehicleUsageRecord> Project(
@@ -280,10 +330,13 @@ public sealed class InstitutionalVehicleUsageStore(
             dadosNovos: JsonSerializer.Serialize(new
             {
                 status = StatusUsoVeiculoInstitucional.Concluido.ToString(),
-                returnMileage = usage.QuilometragemEntrada
+                departureMileage = usage.QuilometragemSaida,
+                returnMileage = usage.QuilometragemEntrada,
+                departureMileageDisputed = usage.QuilometragemEntrada < usage.QuilometragemSaida
             }),
             detalhes: "Institutional vehicle return registered.");
 
-    private static InstitutionalVehicleDepartureStoreResult ConflictDeparture() =>
-        new(InstitutionalVehicleDepartureStoreStatus.Conflict, null);
+    private static InstitutionalVehicleDepartureStoreResult ConflictDeparture(
+        InstitutionalVehicleDepartureStoreStatus status) =>
+        new(status, null);
 }
