@@ -209,6 +209,7 @@ export function DashboardPage() {
               />
             ) : (
               <DailySummaryPanel
+                currentHour={currentInstitutionalTime.hour}
                 isCurrentDate={isCurrentDate}
                 summary={operationalSummary.summary}
               />

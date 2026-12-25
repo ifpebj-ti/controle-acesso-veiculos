@@ -329,6 +329,13 @@ async function main() {
     })`),
       );
       healthy &&= state.path === route && !state.overflow;
+      // The full-page capture resizes the page, which would restart animations.
+      await send("Emulation.setEmulatedMedia", {
+        features: [
+          { name: "prefers-color-scheme", value: theme },
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ],
+      });
       const image = await send("Page.captureScreenshot", {
         format: "png",
         captureBeyondViewport: true,

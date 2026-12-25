@@ -410,14 +410,14 @@ export function AdministrativeSummaryPanel({
   const metricCards: MetricData[] = [
     {
       description: "na data selecionada",
-      icon: "log-out",
+      icon: "gate-open",
       label: "Total de acessos",
       tone: "forest",
       value: summary.generalAccess.entries,
     },
     {
       description: "na data selecionada",
-      icon: "log-out",
+      icon: "gate-exit",
       label: "Saídas registradas",
       tone: "leaf",
       value: summary.generalAccess.exits,
