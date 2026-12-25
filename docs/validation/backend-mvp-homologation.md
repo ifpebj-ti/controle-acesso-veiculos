@@ -512,6 +512,12 @@ seguem como etapas distintas.
 | Esperado | apenas motorista explicitamente autorizado inicia viagem; retorno exige quilometragem válida; histórico fica preservado |
 | Pergunta | quem deve registrar saída e retorno e quais dados realmente ajudam na conferência?                                      |
 
+Um veículo ou motorista com uso aberto não pode iniciar outra saída. A API responde
+409 e identifica o conflito em `errors.vehicle` ou `errors.driverId`. Se os dois
+estiverem em uso, informa o do veículo. O motorista pode sair de novo após o
+retorno. A troca de motorista durante a viagem ainda depende de validação com o
+setor de Transporte.
+
 Documento do motorista é opcional no MVP. Não use essa demonstração para
 decidir CNH, categoria, validade ou escala sem o responsável institucional.
 

@@ -45,6 +45,33 @@ public sealed class InstitutionalVehicleUsageServiceTests
         Assert.Equal(7, store.LastActorUserId);
     }
 
+    [Theory]
+    [InlineData(
+        InstitutionalVehicleDepartureStoreStatus.VehicleConflict,
+        "vehicle",
+        "O veículo já possui um uso institucional aberto.")]
+    [InlineData(
+        InstitutionalVehicleDepartureStoreStatus.DriverConflict,
+        "driverId",
+        "O motorista já está em uma viagem aberta. Registre o retorno antes de uma nova saída.")]
+    public async Task RegisterDepartureAsync_ShouldIdentifyConflictSource(
+        InstitutionalVehicleDepartureStoreStatus storeStatus,
+        string expectedKey,
+        string expectedMessage)
+    {
+        var service = new InstitutionalVehicleUsageService(
+            new FakeStore { DepartureStatus = storeStatus },
+            new FixedTimeProvider(FixedNow));
+
+        var result = await service.RegisterDepartureAsync(new RegisterInstitutionalVehicleDepartureCommand(10, 11, 12500, "Campus"), actorUserId: 7, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegisterInstitutionalVehicleDepartureStatus.Conflict, result.Status);
+        Assert.Null(result.Usage);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(expectedKey, error.Key);
+        Assert.Equal(expectedMessage, Assert.Single(error.Value));
+    }
+
     [Fact]
     public async Task RegisterReturnAsync_ShouldValidateBeforeCallingStore()
     {
@@ -136,6 +163,7 @@ public sealed class InstitutionalVehicleUsageServiceTests
 
     private sealed class FakeStore : IInstitutionalVehicleUsageStore
     {
+        public InstitutionalVehicleDepartureStoreStatus DepartureStatus { get; init; }
         public int DepartureCalls { get; private set; }
         public int ReturnCalls { get; private set; }
         public string? LastItinerary { get; private set; }
@@ -156,6 +184,13 @@ public sealed class InstitutionalVehicleUsageServiceTests
             LastItinerary = itinerary;
             LastActorUserId = actorUserId;
             LastOccurredAtUtc = departureAtUtc;
+
+            if (DepartureStatus != InstitutionalVehicleDepartureStoreStatus.Success)
+            {
+                return Task.FromResult(new InstitutionalVehicleDepartureStoreResult(
+                    DepartureStatus,
+                    null));
+            }
 
             return Task.FromResult(new InstitutionalVehicleDepartureStoreResult(
                 InstitutionalVehicleDepartureStoreStatus.Success,
