@@ -1,4 +1,5 @@
 import { generalAccessCategoryOptions } from "../features/access-records/model/accessCategories";
+import { describeStoredVehicleType } from "../features/access-records/model/storedVehicleType";
 import { isEntrySuggestionCurrent } from "../features/person-preregistration/model/entrySuggestionExpiry";
 import { useAuthenticatedSession } from "../features/authentication";
 import type { EntrySuggestion as AccessEntryCandidate } from "../features/person-preregistration/schemas/campusDriverSchemas";
@@ -95,7 +96,8 @@ function NewAccessWorkspace() {
   const [searchGeneration, setSearchGeneration] = useState(0);
   const [registered, setRegistered] = useState<{
     plate: string;
-    vehicleType?: string;
+    typeWarning: string | null;
+    vehicleType?: string | null;
   } | null>(null);
   const [pendingIntent, setPendingIntent] = useState<SubmitIntent | null>(null);
   const [selectedCandidate, setSelectedCandidate] =
@@ -352,12 +354,19 @@ function NewAccessWorkspace() {
       if (values.eventAuthorizationId) {
         input.eventAuthorizationId = Number(values.eventAuthorizationId);
       }
-      await registerAccessEntry(input);
+      const entry = await registerAccessEntry(input);
+      const typeWarning = describeStoredVehicleType(
+        input.vehicleType,
+        entry.vehicleType,
+      );
+      const vehicleType = entry.vehicleType ?? input.vehicleType;
       if (intent === "review") {
         navigate("/acessos/abertos", {
           state: {
-            notice: "Entrada registrada com sucesso.",
-            passage: { vehicleType: input.vehicleType },
+            notice: ["Entrada registrada com sucesso.", typeWarning]
+              .filter(Boolean)
+              .join(" "),
+            passage: { vehicleType },
           },
         });
         return;
@@ -371,7 +380,8 @@ function NewAccessWorkspace() {
       setSearchGeneration((current) => current + 1);
       setRegistered({
         plate: formatVehiclePlateInput(input.plate),
-        vehicleType: input.vehicleType,
+        typeWarning,
+        vehicleType,
       });
     } catch (error) {
       const validationErrors = getApiValidationErrors(error);
@@ -460,7 +470,13 @@ function NewAccessWorkspace() {
       {registered && (
         <ActionFeedback
           className="mt-4 text-lg! font-semibold"
-          message={`Entrada de ${registered.plate} registrada. Pronto para o próximo veículo.`}
+          message={[
+            `Entrada de ${registered.plate} registrada.`,
+            registered.typeWarning,
+            "Pronto para o próximo veículo.",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           scene={
             <GateScene
               key={searchGeneration}

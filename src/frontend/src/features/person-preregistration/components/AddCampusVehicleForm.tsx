@@ -18,6 +18,7 @@ interface Props {
   pending: boolean;
   uncertain: boolean;
   error?: string | null;
+  serverErrors?: Record<string, string>;
   onEdit: () => void;
   returnFocusTo: HTMLElement | null;
 }
@@ -28,6 +29,7 @@ export function AddCampusVehicleForm({
   pending,
   uncertain,
   error,
+  serverErrors,
   onEdit,
   returnFocusTo,
 }: Props) {
@@ -52,6 +54,11 @@ export function AddCampusVehicleForm({
       if (await onSubmit(vehicleInput(vehicle))) onClose();
     } finally {
       sending.current = false;
+      window.requestAnimationFrame(() =>
+        panel.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus(),
+      );
     }
   }
   return (
@@ -78,7 +85,7 @@ export function AddCampusVehicleForm({
           <legend className="sr-only">Veículo adicional</legend>
           <CampusVehicleFields
             disabled={pending || uncertain}
-            errors={errors}
+            errors={{ ...serverErrors, ...errors }}
             onChange={(value) => {
               setVehicle(value);
               setErrors({});
