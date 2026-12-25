@@ -4,11 +4,13 @@ public interface IInstitutionalVehicleCatalogStore
 {
     Task<InstitutionalVehicleStoreRegistration> TryCreateAsync(
         InstitutionalVehicleData vehicle,
+        bool confirmFleetTransfer,
         int actorUserId,
         DateTime createdAtUtc,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<InstitutionalVehicleRecord>> ListActiveAsync(
+    Task<IReadOnlyList<InstitutionalVehicleRecord>> ListAsync(
+        bool active,
         CancellationToken cancellationToken);
 
     Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(

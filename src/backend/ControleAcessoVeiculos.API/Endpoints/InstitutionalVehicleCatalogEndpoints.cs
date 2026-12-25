@@ -15,11 +15,16 @@ public static class InstitutionalVehicleCatalogEndpoints
         group.MapGet(string.Empty, ListActiveAsync)
             .WithName("ListActiveInstitutionalVehicles")
             .WithSummary("Lista veículos institucionais ativos");
+        group.MapGet("/inactive", ListInactiveAsync)
+            .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
+            .WithName("ListInactiveInstitutionalVehicles")
+            .WithSummary("Lista veículos institucionais desativados");
         group.MapPost(string.Empty, CreateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
             .WithName("CreateInstitutionalVehicle")
             .WithSummary("Cadastra um veículo institucional")
-            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate);
+            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
+                " Placa já conhecida pela portaria devolve 409 em fleetTransfer até a confirmação por confirmFleetTransfer.");
         group.MapPut("/{id:int}", UpdateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
             .WithName("UpdateInstitutionalVehicle")
@@ -45,6 +50,11 @@ public static class InstitutionalVehicleCatalogEndpoints
         return Results.Ok(vehicles);
     }
 
+    private static async Task<IResult> ListInactiveAsync(
+        InstitutionalVehicleCatalogService service,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await service.ListInactiveAsync(cancellationToken));
+
     private static async Task<IResult> CreateAsync(
         CreateInstitutionalVehicleRequest request,
         HttpContext httpContext,
@@ -64,7 +74,8 @@ public static class InstitutionalVehicleCatalogEndpoints
                 request.Brand,
                 request.Model,
                 request.Color,
-                request.Year),
+                request.Year,
+                request.ConfirmFleetTransfer),
             actorUserId,
             cancellationToken);
 
@@ -179,7 +190,8 @@ public sealed record CreateInstitutionalVehicleRequest(
     string? Brand = null,
     string? Model = null,
     string? Color = null,
-    int? Year = null);
+    int? Year = null,
+    bool ConfirmFleetTransfer = false);
 
 public sealed record UpdateInstitutionalVehicleRequest(
     string? Plate,

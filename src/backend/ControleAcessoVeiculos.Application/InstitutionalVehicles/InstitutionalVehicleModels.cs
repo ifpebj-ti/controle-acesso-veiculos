@@ -7,7 +7,8 @@ public sealed record CreateInstitutionalVehicleCommand(
     string? Brand = null,
     string? Model = null,
     string? Color = null,
-    int? Year = null);
+    int? Year = null,
+    bool ConfirmFleetTransfer = false);
 
 public sealed record UpdateInstitutionalVehicleCommand(
     string? Plate,
@@ -61,20 +62,23 @@ public sealed record CreateInstitutionalVehicleResult(
         IReadOnlyDictionary<string, string[]> errors) =>
         new(CreateInstitutionalVehicleStatus.Invalid, null, errors);
 
-    public static CreateInstitutionalVehicleResult Conflict() =>
+    public static CreateInstitutionalVehicleResult Conflict(
+        string field = "vehicle",
+        string message = "Já existe um veículo com a placa ou identificação informada.") =>
         new(
             CreateInstitutionalVehicleStatus.Conflict,
             null,
-            new Dictionary<string, string[]>
-            {
-                ["vehicle"] = ["Já existe um veículo com a placa ou identificação informada."]
-            });
+            new Dictionary<string, string[]> { [field] = [message] });
 }
 
 public enum InstitutionalVehicleStoreRegistrationStatus
 {
     Success,
-    Conflict
+    Conflict,
+    InactiveFleetVehicle,
+    TransferNotConfirmed,
+    OpenAccess,
+    LinkedToCampusDriver
 }
 
 public sealed record InstitutionalVehicleStoreRegistration(

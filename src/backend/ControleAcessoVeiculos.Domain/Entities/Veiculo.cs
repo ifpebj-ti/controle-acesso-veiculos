@@ -154,6 +154,21 @@ public class Veiculo
         return true;
     }
 
+    /// <summary>Keeps the same record, so earlier accesses stay linked to the vehicle.</summary>
+    public void TransferirParaFrota(DateTime dataAlteracao)
+    {
+        ValidateChangeDate(dataAlteracao);
+
+        if (EhInstitucional || !Ativo)
+        {
+            throw new InvalidOperationException(
+                "Somente um veículo ativo e fora da frota pode ser transferido.");
+        }
+
+        EhInstitucional = true;
+        DataAlteracao = dataAlteracao;
+    }
+
     public void Desativar(DateTime dataAlteracao)
     {
         ValidateChangeDate(dataAlteracao);
