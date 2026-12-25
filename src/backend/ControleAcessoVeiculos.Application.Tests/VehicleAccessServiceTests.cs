@@ -179,6 +179,27 @@ public sealed class VehicleAccessServiceTests
     }
 
     [Fact]
+    public async Task RegisterEntryAsync_ShouldGuideReturnWhenVehicleIsInFleetUsage()
+    {
+        var service = CreateService(new FakeVehicleAccessStore
+        {
+            NextRegistrationStatus = VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage
+        });
+
+        var result = await service.RegisterEntryAsync(
+            new("Condutor", "ABC1D23", "Visita", AccessCategoryNames.Visitor),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegisterVehicleEntryStatus.Conflict, result.Status);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("accessRecord", error.Key);
+        Assert.Equal(
+            "O veículo está em viagem da frota. Registre o retorno em Utilizações da frota.",
+            Assert.Single(error.Value));
+    }
+
+    [Fact]
     public async Task RegisterEntryAsync_ShouldNormalizeAllOptionalDataAndCandidate()
     {
         var store = new FakeVehicleAccessStore();

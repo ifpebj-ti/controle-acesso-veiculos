@@ -51,6 +51,10 @@ public sealed class InstitutionalVehicleUsageServiceTests
         "vehicle",
         "O veículo já possui um uso institucional aberto.")]
     [InlineData(
+        InstitutionalVehicleDepartureStoreStatus.VehicleHasOpenAccess,
+        "vehicle",
+        "O veículo tem um acesso aberto no campus. Registre a saída em Acessos em aberto antes da viagem.")]
+    [InlineData(
         InstitutionalVehicleDepartureStoreStatus.DriverConflict,
         "driverId",
         "O motorista já está em uma viagem aberta. Registre o retorno antes de uma nova saída.")]

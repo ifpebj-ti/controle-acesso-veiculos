@@ -94,6 +94,7 @@ public enum InstitutionalVehicleDepartureStoreStatus
     Success,
     NotFound,
     VehicleConflict,
+    VehicleHasOpenAccess,
     DriverConflict
 }
 

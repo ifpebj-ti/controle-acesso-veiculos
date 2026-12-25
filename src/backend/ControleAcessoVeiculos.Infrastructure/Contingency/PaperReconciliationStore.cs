@@ -45,6 +45,7 @@ public sealed class PaperReconciliationStore(
                 : data.Entry.Plate;
             if (selectedPlate is null) return Conflict("paper_vehicle_unavailable");
             await LockAsync($"paper/vehicle/{selectedPlate}", cancellationToken);
+            await accessStore.LockVehicleAsync(data.Entry, cancellationToken);
             var until = data.ObservedExitAtUtc ?? DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
             if (await (from record in db.RegistrosAcesso
                        join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
@@ -52,6 +53,13 @@ public sealed class PaperReconciliationStore(
                            (record.DataHoraSaida == null || record.DataHoraSaida > data.ObservedEntryAtUtc)
                        select record.Id).AnyAsync(cancellationToken))
                 return Conflict("paper_access_overlap");
+            // The paper may describe the past, so compare intervals instead of the current state.
+            if (await (from usage in db.UsosVeiculosInstitucionais
+                       join vehicle in db.Veiculos on usage.VeiculoId equals vehicle.Id
+                       where vehicle.Placa == selectedPlate && usage.DataHoraSaida < until &&
+                           (usage.DataHoraEntrada == null || usage.DataHoraEntrada > data.ObservedEntryAtUtc)
+                       select usage.Id).AnyAsync(cancellationToken))
+                return Conflict("paper_fleet_usage_overlap");
 
             var result = await accessStore.RegisterEntryInTransactionAsync(data.Entry, actorUserId,
                 data.ObservedEntryAtUtc, data.ObservedExitAtUtc, importedAtUtc, cancellationToken);
