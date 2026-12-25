@@ -209,7 +209,7 @@ export function EventAuthorizationSelector({
               O estacionamento informado não libera a entrada automaticamente.
               Confira e registre este acesso normalmente.
             </span>
-            <span className="mt-4 block text-xs font-bold uppercase tracking-[0.1em] text-ink">
+            <span className="mt-4 block text-xs font-bold text-ink">
               Veículos autorizados
             </span>
             <ul className="mt-2 grid gap-2 text-sm text-ink-soft sm:grid-cols-2">

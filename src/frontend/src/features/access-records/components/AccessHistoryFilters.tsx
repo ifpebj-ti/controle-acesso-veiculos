@@ -65,7 +65,7 @@ export function AccessHistoryFilters({
               <Icon name="search" size={22} />
             </span>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+              <p className="text-xs font-bold text-brand-dark">
                 Filtros da consulta
               </p>
               <h2 className="mt-1 text-2xl font-bold text-text">
@@ -123,9 +123,7 @@ export function AccessHistoryFilters({
         )}
 
         <fieldset className="mt-5" hidden={!expanded} id={periodId}>
-          <legend className="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
-            Período
-          </legend>
+          <legend className="text-xs font-bold text-ink-soft">Período</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {[
               ["7", "7 dias"],

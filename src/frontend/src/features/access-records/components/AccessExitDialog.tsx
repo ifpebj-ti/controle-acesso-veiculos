@@ -85,9 +85,7 @@ export function AccessExitDialog({
         ref={dialogRef}
         role="dialog"
       >
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
-          Conferência manual
-        </p>
+        <p className="text-xs font-bold text-brand-dark">Conferência manual</p>
         <h2
           className="mt-2 text-3xl font-bold text-text"
           id="access-exit-title"

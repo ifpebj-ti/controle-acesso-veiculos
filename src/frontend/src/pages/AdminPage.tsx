@@ -159,7 +159,7 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
       </section>
 
       <aside className="admin-guidance mt-6 rounded-2xl border border-warning-border bg-warning-surface p-5 text-sm leading-6 text-ink-soft sm:p-6">
-        <h2 className="font-display text-xl text-ink">Orientação importante</h2>
+        <h2 className="font-bold text-xl text-ink">Orientação importante</h2>
         <p className="mt-2">
           Ao criar uma conta ou redefinir uma credencial, entregue a credencial
           temporária diretamente à pessoa responsável, usando o canal

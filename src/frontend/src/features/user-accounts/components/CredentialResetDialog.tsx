@@ -105,11 +105,9 @@ export function CredentialResetDialog({
         ref={dialogRef}
         role="dialog"
       >
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
-          Ação administrativa
-        </p>
+        <p className="text-xs font-bold text-brand-dark">Ação administrativa</p>
         <h2
-          className="mt-3 font-display text-3xl text-ink outline-none"
+          className="mt-3 font-bold text-3xl text-ink outline-none"
           id="credential-reset-title"
           ref={titleRef}
           tabIndex={-1}

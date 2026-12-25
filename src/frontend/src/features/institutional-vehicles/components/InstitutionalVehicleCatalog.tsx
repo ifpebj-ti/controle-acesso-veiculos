@@ -1,5 +1,6 @@
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import { MetricCard } from "../../../components/ui/MetricCard";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
@@ -97,7 +98,7 @@ export function InstitutionalVehicleCatalog({
               <Icon name="car" size={25} />
             </span>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+              <p className="text-xs font-bold text-brand-dark">
                 Catálogo ativo
               </p>
               <h2 className="mt-1 text-2xl font-bold text-ink">
@@ -216,7 +217,7 @@ function InstitutionalVehicleCard({
     >
       <div className="flex items-center justify-between gap-3">
         <StatusBadge label="Ativo" tone="success" />
-        <span className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-text-muted">
+        <span className="text-xs font-bold text-text-muted">
           Frota institucional
         </span>
       </div>
@@ -230,7 +231,11 @@ function InstitutionalVehicleCard({
 
         <div className="min-w-0">
           <p className="fleet-vehicle-card__identifier break-words font-mono text-xl font-bold text-ink">
-            {primaryLabel}
+            {vehicle.plate ? (
+              <PlateBadge plate={vehicle.plate} />
+            ) : (
+              primaryLabel
+            )}
           </p>
           {vehicle.plate && vehicle.identification && (
             <p className="mt-1 break-words text-sm font-semibold text-brand-dark">

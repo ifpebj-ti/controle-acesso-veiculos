@@ -110,11 +110,11 @@ export function InstitutionalVehicleForm({
       className="mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_14px_40px_var(--ui-shadow)]"
     >
       <div className="border-b border-ink/8 bg-brand-soft/30 px-5 py-5 sm:px-7">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+        <p className="text-xs font-bold text-brand-dark">
           Manutenção autorizada
         </p>
         <h2
-          className="mt-3 font-display text-2xl text-ink"
+          className="mt-3 font-bold text-2xl text-ink"
           id="vehicle-form-title"
           ref={titleRef}
           tabIndex={-1}

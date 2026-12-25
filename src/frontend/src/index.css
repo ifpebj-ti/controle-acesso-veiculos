@@ -325,40 +325,29 @@ button:disabled {
 .history-category-shelf {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--ui-primary) 5%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 52%, var(--ui-surface)) 100%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
   box-shadow: 0 0.5rem 1.35rem
     color-mix(in srgb, var(--ui-shadow) 28%, transparent);
 }
 
-.history-category-shelf::after {
-  position: absolute;
-  right: 1rem;
-  bottom: 0;
-  left: 1rem;
-  border-bottom: 1px dashed
-    color-mix(in srgb, var(--ui-primary) 32%, transparent);
-  content: "";
-  pointer-events: none;
-}
-
 .history-filter-heading {
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--ui-primary) 9%, var(--ui-surface)) 0%,
-    var(--ui-surface-subtle) 68%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
 .history-period-filter {
   border-color: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-border));
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--ui-primary) 5%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 42%, var(--ui-surface)) 100%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
@@ -385,16 +374,6 @@ button:disabled {
   border-radius: calc(var(--history-card-radius) - var(--history-card-padding));
 }
 
-.history-record-card::before {
-  position: absolute;
-  inset-block: 0.8rem;
-  left: 0;
-  width: 0.2rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--ui-primary);
-  content: "";
-}
-
 .history-record-card:hover {
   border-color: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   box-shadow: 0 0.65rem 1.3rem
@@ -411,10 +390,10 @@ button:disabled {
 }
 
 .history-table-heading {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)) 0%,
-    var(--ui-surface-subtle) 72%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
@@ -429,10 +408,10 @@ button:disabled {
 }
 
 .history-details-summary {
-  background: linear-gradient(
-    110deg,
-    color-mix(in srgb, var(--ui-primary) 9%, var(--ui-surface)) 0%,
-    var(--ui-surface-subtle) 78%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
@@ -442,10 +421,10 @@ button:disabled {
 }
 
 .institutional-catalog__heading {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--ui-primary) 9%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 64%, var(--ui-surface)) 72%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
@@ -455,11 +434,7 @@ button:disabled {
 }
 
 .institutional-catalog__grid {
-  background: linear-gradient(
-    180deg,
-    var(--ui-surface) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 44%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .institutional-catalog__footer {
@@ -473,29 +448,9 @@ button:disabled {
 .event-filter-panel {
   position: relative;
   overflow: hidden;
-  background:
-    linear-gradient(
-      105deg,
-      color-mix(in srgb, var(--ui-primary) 6%, var(--ui-surface)) 0%,
-      var(--ui-surface) 52%
-    ),
-    var(--ui-surface);
+  background: var(--ui-surface);
   box-shadow: 0 0.55rem 1.45rem
     color-mix(in srgb, var(--ui-shadow) 28%, transparent);
-}
-
-.event-filter-panel::after {
-  position: absolute;
-  right: -3.5rem;
-  bottom: -4rem;
-  width: 8rem;
-  height: 8rem;
-  border: 1.15rem solid
-    color-mix(in srgb, var(--palette-ifpe-green-soft) 24%, transparent);
-  border-radius: 44% 56% 61% 39%;
-  content: "";
-  pointer-events: none;
-  transform: rotate(24deg);
 }
 
 .event-filter-panel__heading {
@@ -505,11 +460,7 @@ button:disabled {
 }
 
 .event-catalog-grid {
-  background: linear-gradient(
-    180deg,
-    var(--ui-surface) 0%,
-    color-mix(in srgb, var(--ui-success-surface) 38%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .event-authorization-card {
@@ -529,30 +480,6 @@ button:disabled {
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
-}
-
-.event-authorization-card::before {
-  position: absolute;
-  inset-block: 0.85rem;
-  left: 0;
-  width: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--event-card-accent);
-  content: "";
-}
-
-.event-authorization-card::after {
-  position: absolute;
-  z-index: -1;
-  top: -4.4rem;
-  right: -4.5rem;
-  width: 9rem;
-  height: 9rem;
-  border: 1.1rem solid
-    color-mix(in srgb, var(--event-card-accent) 8%, transparent);
-  border-radius: 53% 47% 38% 62%;
-  content: "";
-  transform: rotate(18deg);
 }
 
 .event-authorization-card:hover {
@@ -619,36 +546,16 @@ button:disabled {
     color-mix(in srgb, var(--ui-shadow) 34%, transparent);
 }
 
-.event-form-shell::before {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  width: min(12rem, 48%);
-  height: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(
-    90deg,
-    var(--palette-ifpe-green-800),
-    var(--palette-ifpe-green-soft)
-  );
-  content: "";
-}
-
 .event-form-heading {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--ui-primary) 10%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-success-surface) 60%, var(--ui-surface)) 70%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
 .event-form-body {
-  background: linear-gradient(
-    180deg,
-    var(--ui-surface) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 34%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .event-rule-card {
@@ -663,20 +570,6 @@ button:disabled {
     color-mix(in srgb, var(--ui-shadow) 26%, transparent);
 }
 
-.admin-area-tabs::after {
-  position: absolute;
-  right: -2.4rem;
-  bottom: -2.8rem;
-  width: 5.5rem;
-  height: 5.5rem;
-  border: 0.85rem solid
-    color-mix(in srgb, var(--palette-ifpe-green-soft) 24%, transparent);
-  border-radius: 45% 55% 38% 62%;
-  content: "";
-  pointer-events: none;
-  transform: rotate(22deg);
-}
-
 .admin-guidance {
   position: relative;
   overflow: hidden;
@@ -686,13 +579,7 @@ button:disabled {
 .account-filter-panel {
   position: relative;
   overflow: hidden;
-  background:
-    linear-gradient(
-      105deg,
-      color-mix(in srgb, var(--ui-primary) 6%, var(--ui-surface)) 0%,
-      var(--ui-surface) 54%
-    ),
-    var(--ui-surface);
+  background: var(--ui-surface);
   box-shadow: 0 0.55rem 1.45rem
     color-mix(in srgb, var(--ui-shadow) 28%, transparent);
 }
@@ -722,11 +609,7 @@ button:disabled {
 
 .account-catalog-grid,
 .audit-results-list {
-  background: linear-gradient(
-    180deg,
-    var(--ui-surface) 0%,
-    color-mix(in srgb, var(--ui-success-surface) 34%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .account-card {
@@ -739,33 +622,6 @@ button:disabled {
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
-}
-
-.account-card::before {
-  position: absolute;
-  inset-block: 0.85rem;
-  left: 0;
-  width: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--ui-primary);
-  content: "";
-}
-
-.account-card::after {
-  position: absolute;
-  z-index: -1;
-  top: -4.3rem;
-  right: -4.3rem;
-  width: 8.5rem;
-  height: 8.5rem;
-  border: 1.05rem solid color-mix(in srgb, var(--ui-primary) 7%, transparent);
-  border-radius: 55% 45% 38% 62%;
-  content: "";
-  transform: rotate(20deg);
-}
-
-.account-card[data-account-status="inactive"]::before {
-  background: var(--ui-danger-text);
 }
 
 .account-card:hover {
@@ -791,10 +647,10 @@ button:disabled {
 }
 
 .account-table-heading {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)) 0%,
-    var(--ui-surface-subtle) 72%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
@@ -817,44 +673,20 @@ button:disabled {
     color-mix(in srgb, var(--ui-shadow) 34%, transparent);
 }
 
-.account-form-shell::before {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  width: min(11rem, 46%);
-  height: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(
-    90deg,
-    var(--palette-ifpe-green-800),
-    var(--palette-ifpe-green-soft)
-  );
-  content: "";
-}
-
 .account-form-heading {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--ui-primary) 10%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-success-surface) 60%, var(--ui-surface)) 70%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
 .account-form-body {
-  background: linear-gradient(
-    180deg,
-    var(--ui-surface) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 34%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .audit-filter-panel {
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--ui-primary) 6%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 62%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .audit-entry-card {
@@ -874,16 +706,6 @@ button:disabled {
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
-}
-
-.audit-entry-card::before {
-  position: absolute;
-  inset-block: 0.75rem;
-  left: 0;
-  width: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--audit-card-accent);
-  content: "";
 }
 
 .audit-entry-card :where(p, dd, dt, summary, time) {
@@ -976,30 +798,6 @@ button:disabled {
     transform 160ms ease;
 }
 
-.fleet-vehicle-card::before {
-  position: absolute;
-  inset-block: 0.85rem;
-  left: 0;
-  width: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--fleet-card-accent);
-  content: "";
-}
-
-.fleet-vehicle-card::after {
-  position: absolute;
-  z-index: -1;
-  top: -4.5rem;
-  right: -5rem;
-  width: 10rem;
-  height: 10rem;
-  border: 1.25rem solid
-    color-mix(in srgb, var(--fleet-card-accent) 8%, transparent);
-  border-radius: 42% 58% 63% 37%;
-  content: "";
-  transform: rotate(28deg);
-}
-
 .fleet-vehicle-card:hover {
   border-color: color-mix(
     in srgb,
@@ -1066,30 +864,6 @@ button:disabled {
     transform 160ms ease;
 }
 
-.driver-authorization-card::before {
-  position: absolute;
-  inset-block: 0.85rem;
-  left: 0;
-  width: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--ui-primary);
-  content: "";
-}
-
-.driver-authorization-card::after {
-  position: absolute;
-  z-index: -1;
-  top: -4.75rem;
-  right: -4.5rem;
-  width: 9rem;
-  height: 9rem;
-  border: 1.1rem solid
-    color-mix(in srgb, var(--palette-ifpe-green-soft) 26%, transparent);
-  border-radius: 56% 44% 38% 62%;
-  content: "";
-  transform: rotate(18deg);
-}
-
 .driver-authorization-card:hover {
   border-color: color-mix(in srgb, var(--ui-primary) 36%, var(--ui-border));
   box-shadow: 0 0.9rem 1.8rem
@@ -1113,19 +887,15 @@ button:disabled {
 
 .usage-active-heading,
 .usage-history-heading {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)) 0%,
-    var(--ui-surface) 72%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
 .usage-active-grid {
-  background: linear-gradient(
-    180deg,
-    var(--ui-surface) 0%,
-    color-mix(in srgb, var(--ui-success-surface) 50%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .usage-active-card {
@@ -1143,30 +913,6 @@ button:disabled {
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
-}
-
-.usage-active-card::before {
-  position: absolute;
-  inset-block: 0.85rem;
-  left: 0;
-  width: 0.22rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--usage-card-accent);
-  content: "";
-}
-
-.usage-active-card::after {
-  position: absolute;
-  z-index: -1;
-  top: -4.5rem;
-  right: -4rem;
-  width: 9rem;
-  height: 9rem;
-  border: 1.1rem solid
-    color-mix(in srgb, var(--usage-card-accent) 8%, transparent);
-  border-radius: 45% 55% 64% 36%;
-  content: "";
-  transform: rotate(22deg);
 }
 
 .usage-active-card:hover {
@@ -1217,11 +963,7 @@ button:disabled {
 }
 
 .usage-history-filters {
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--ui-primary) 7%, var(--ui-surface)) 0%,
-    color-mix(in srgb, var(--ui-surface-subtle) 58%, var(--ui-surface)) 100%
-  );
+  background: var(--ui-surface);
 }
 
 .usage-history-card {
@@ -1238,16 +980,6 @@ button:disabled {
     transform 160ms ease;
 }
 
-.usage-history-card::before {
-  position: absolute;
-  inset-block: 0.85rem;
-  left: 0;
-  width: 0.2rem;
-  border-radius: 0 999px 999px 0;
-  background: var(--ui-primary);
-  content: "";
-}
-
 .usage-history-card:hover {
   border-color: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   box-shadow: 0 0.65rem 1.3rem
@@ -1260,10 +992,10 @@ button:disabled {
 }
 
 .usage-history-table-heading {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)) 0%,
-    var(--ui-surface-subtle) 72%
+  background: color-mix(
+    in srgb,
+    var(--ui-surface-subtle) 45%,
+    var(--ui-surface)
   );
 }
 
@@ -1386,7 +1118,7 @@ button:disabled {
   }
 
   .ui-button:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: translateY(1px);
   }
 }
 
@@ -1423,6 +1155,7 @@ button:disabled {
   border-radius: 0.4rem;
   color: #1b1f23;
   background: #ffffff;
+  font-family: var(--font-sans);
   font-size: 1.2rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -1525,8 +1258,24 @@ button:disabled {
   }
 }
 
-.institutional-metric-grid {
-  position: relative;
+/* Two per row on phones, without the icon, to keep the tasks close. */
+@media (max-width: 639px) {
+  .institutional-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .institutional-metric-grid .institutional-metric {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .institutional-metric-grid .institutional-metric__icon {
+    display: none;
+  }
+
+  .institutional-metric-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .institutional-metric {
@@ -1735,13 +1484,7 @@ button:disabled {
 .password-change-form-panel {
   border-color: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-border));
   border-radius: 1.25rem;
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--ui-primary) 3%, var(--ui-surface)) 0%,
-      var(--ui-surface) 42%
-    ),
-    var(--ui-surface);
+  background: var(--ui-surface);
   box-shadow: 0 0.45rem 1.25rem
     color-mix(in srgb, var(--ui-shadow) 24%, transparent);
 }
@@ -1773,13 +1516,7 @@ button:disabled {
 
 .password-change-guidance {
   border-color: color-mix(in srgb, var(--ui-primary) 20%, var(--ui-border));
-  background:
-    radial-gradient(
-      circle at 100% 0,
-      color-mix(in srgb, var(--palette-ifpe-green-soft) 24%, transparent),
-      transparent 48%
-    ),
-    color-mix(in srgb, var(--ui-surface-subtle) 58%, var(--ui-surface));
+  background: var(--ui-surface);
   box-shadow: 0 0.35rem 1rem
     color-mix(in srgb, var(--ui-shadow) 18%, transparent);
 }

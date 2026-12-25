@@ -101,7 +101,7 @@ export function InstitutionalDriverCatalog({
               <Icon name="users" size={25} />
             </span>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+              <p className="text-xs font-bold text-brand-dark">
                 Autorizações ativas
               </p>
               <h2 className="mt-1 text-2xl font-bold text-ink">

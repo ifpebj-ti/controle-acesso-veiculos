@@ -23,10 +23,7 @@ export function AppearanceSelector({ className = "" }: { className?: string }) {
     >
       <div className="flex items-center justify-between gap-3 px-1 pb-2.5">
         <div className="min-w-0">
-          <p
-            className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted"
-            id={labelId}
-          >
+          <p className="text-xs font-bold text-text-muted" id={labelId}>
             Aparência
           </p>
           <p aria-hidden="true" className="mt-0.5 text-xs text-ink-soft">

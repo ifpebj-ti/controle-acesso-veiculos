@@ -7,9 +7,7 @@ export function VehicleIdentity({
 }) {
   return (
     <div className="rounded-xl bg-surface-subtle p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-        Veículo
-      </p>
+      <p className="text-xs font-semibold text-text-muted">Veículo</p>
       <dl className="mt-2 grid gap-2">
         <div>
           <dt className="text-xs text-text-muted">Placa</dt>

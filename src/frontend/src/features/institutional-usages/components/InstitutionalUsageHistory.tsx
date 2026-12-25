@@ -359,7 +359,7 @@ export function InstitutionalUsageHistory({
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <p className="text-xs font-bold uppercase tracking-wider text-brand-dark">
+                          <p className="text-xs font-bold text-brand-dark">
                             {usageVehicleLabel(usage)}
                           </p>
                           <h3 className="mt-1 text-lg font-bold">
@@ -410,7 +410,7 @@ export function InstitutionalUsageHistory({
                     Histórico de utilizações da frota institucional
                   </caption>
                   <thead>
-                    <tr className="usage-history-table-heading border-y border-border bg-surface-subtle text-[0.68rem] uppercase tracking-[0.08em] text-ink-soft">
+                    <tr className="usage-history-table-heading border-y border-border bg-surface-subtle text-xs text-ink-soft">
                       <th className="px-5 py-3" scope="col">
                         Data e hora
                       </th>

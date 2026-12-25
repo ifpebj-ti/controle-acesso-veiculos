@@ -177,7 +177,7 @@ export function ExceptionalClosureDialog({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+            <p className="text-xs font-bold text-brand-dark">
               Encerramento excepcional
             </p>
             <h2

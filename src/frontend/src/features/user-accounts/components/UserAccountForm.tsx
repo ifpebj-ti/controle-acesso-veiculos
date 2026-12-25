@@ -89,11 +89,9 @@ export function UserAccountForm({
       className="account-form-shell mt-6 overflow-hidden rounded-2xl border border-border bg-surface"
     >
       <div className="account-form-heading border-b border-border bg-success-surface/60 px-5 py-5 sm:px-7">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
-          Acesso individual
-        </p>
+        <p className="text-xs font-bold text-brand-dark">Acesso individual</p>
         <h2
-          className="mt-3 font-display text-2xl text-ink"
+          className="mt-3 font-bold text-2xl text-ink"
           id="account-form-title"
           ref={titleRef}
           tabIndex={-1}

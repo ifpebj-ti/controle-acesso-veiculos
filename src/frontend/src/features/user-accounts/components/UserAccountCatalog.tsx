@@ -123,7 +123,7 @@ export function UserAccountCatalog({
         <table className="w-full min-w-[64rem] border-collapse text-left text-sm">
           <caption className="sr-only">Contas de acesso do sistema</caption>
           <thead>
-            <tr className="account-table-heading border-b border-border bg-surface-subtle/55 text-[0.68rem] uppercase tracking-[0.12em] text-ink-soft">
+            <tr className="account-table-heading border-b border-border bg-surface-subtle/55 text-xs text-ink-soft">
               <th className="px-6 py-3" scope="col">
                 Usuário
               </th>

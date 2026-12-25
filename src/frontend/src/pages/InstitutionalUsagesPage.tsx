@@ -252,7 +252,7 @@ function InstitutionalUsageSummary({
   return (
     <section
       aria-label="Resumo das utilizações da frota"
-      className="institutional-metric-grid mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      className={`institutional-metric-grid mt-3 grid gap-3 sm:grid-cols-2 ${metrics.length === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
     >
       {metrics.map((metric) => (
         <MetricCard
