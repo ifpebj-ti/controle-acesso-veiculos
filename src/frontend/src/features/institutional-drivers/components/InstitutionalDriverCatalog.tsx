@@ -229,7 +229,7 @@ function InstitutionalDriverCard({
       </div>
 
       <dl className="driver-authorization-card__meta mt-5 rounded-xl bg-surface-subtle p-4 text-sm">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3">
           <Icon className="shrink-0 text-primary" name="calendar" size={18} />
           <dt className="font-semibold text-ink-soft">Autorizado em</dt>
           <dd className="ml-auto font-bold tabular-nums text-ink">

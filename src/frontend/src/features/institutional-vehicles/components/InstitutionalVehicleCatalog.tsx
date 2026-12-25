@@ -269,7 +269,7 @@ function InstitutionalVehicleCard({
       </div>
 
       {canManage ? (
-        <div className="fleet-vehicle-card__actions mt-auto grid grid-cols-2 gap-2 pt-5">
+        <div className="fleet-vehicle-card__actions mt-auto grid gap-2 min-[26rem]:grid-cols-2 pt-5">
           <Button
             className="w-full"
             disabled={pendingAction !== null}

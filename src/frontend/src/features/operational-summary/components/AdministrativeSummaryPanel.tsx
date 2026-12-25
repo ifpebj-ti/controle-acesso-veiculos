@@ -251,16 +251,22 @@ function DistributionChart({
     .filter((item) => item.count > 0)
     .map((item, index) => ({
       ...item,
-      color: chartColors[index % chartColors.length],
+      // Beyond the palette a neutral is used, so no color names two items.
+      color: chartColors[index] ?? "var(--ui-disabled-border)",
       percentage: (item.count / total) * 100,
     }));
   const gradient = items.reduce<{ cursor: number; stops: string[] }>(
     (result, item) => {
       const start = result.cursor;
       const end = start + item.percentage;
+      const gap = items.length > 1 ? Math.min(0.8, item.percentage / 3) : 0;
       return {
         cursor: end,
-        stops: [...result.stops, `${item.color} ${start}% ${end}%`],
+        stops: [
+          ...result.stops,
+          `${item.color} ${start}% ${end - gap}%`,
+          `var(--ui-surface) ${end - gap}% ${end}%`,
+        ],
       };
     },
     { cursor: 0, stops: [] },
