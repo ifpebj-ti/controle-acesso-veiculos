@@ -117,6 +117,71 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         Assert.Equal(HttpStatusCode.Conflict, (await DecideAsync(reviewerClient, request.Id, "Approve")).StatusCode);
     }
 
+    // PostgreSQL counts characters; string.Length counts two units for each emoji.
+    private static string EmojisOrNullCharacter(int? count) => count is { } value
+        ? string.Concat(Enumerable.Repeat("\U0001F697", value))
+        : "Texto com\0caractere nulo.";
+
+    [Theory]
+    [InlineData(9, false)]
+    [InlineData(10, true)]
+    [InlineData(500, true)]
+    [InlineData(501, false)]
+    [InlineData(null, false)]
+    public async Task ReasonsAreValidatedAsPostgreSqlStoresThem(int? emojis, bool accepted)
+    {
+        var reason = EmojisOrNullCharacter(emojis);
+        var token = TestContext.Current.CancellationToken;
+        using var application = ReviewApplication();
+        var (actorId, actor) = await ClientAsync(application, ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+
+        await AssertReasonAsync(await actorClient.PostAsJsonAsync(SubmitPath(await SeedAccessAsync(actorId)),
+            Command() with { Justification = reason }, token), "justification", accepted);
+
+        var decided = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(await SeedAccessAsync(actorId)), Command(), token));
+        await AssertReasonAsync(await reviewerClient.PostAsJsonAsync($"/access-correction-requests/{decided.Id}/decision",
+            new { decision = "Reject", justification = reason }, token), "justification", accepted);
+
+        var cancelled = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(await SeedAccessAsync(actorId)), Command(), token));
+        await AssertReasonAsync(await actorClient.PostAsJsonAsync($"/access-correction-requests/{cancelled.Id}/cancellation",
+            new { justification = reason }, token), "justification", accepted);
+    }
+
+    [Theory]
+    [InlineData(9, false)]
+    [InlineData(10, true)]
+    [InlineData(1000, true)]
+    [InlineData(1001, false)]
+    [InlineData(null, false)]
+    public async Task ExceptionalClosureObservationIsValidatedAsPostgreSqlStoresIt(int? emojis, bool accepted)
+    {
+        using var application = ReviewApplication();
+        var (actorId, actor) = await ClientAsync(application, ProfileNames.Doorman);
+        using var actorClient = actor;
+        var observation = EmojisOrNullCharacter(emojis);
+
+        await AssertReasonAsync(await actorClient.PostAsJsonAsync(
+            $"/access-records/{await SeedAccessAsync(actorId)}/exceptional-closure",
+            new { reason = "RegistroDeSaidaOmitido", observation }, TestContext.Current.CancellationToken), "observation", accepted);
+    }
+
+    private static async Task AssertReasonAsync(HttpResponseMessage response, string field, bool accepted)
+    {
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        if (accepted)
+        {
+            Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {body}");
+            return;
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(body);
+        Assert.Equal(field, Assert.Single(problem.RootElement.GetProperty("errors").EnumerateObject()).Name);
+    }
+
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]

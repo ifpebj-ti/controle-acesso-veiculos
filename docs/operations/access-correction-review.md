@@ -70,7 +70,10 @@ também gera conflito. Ausência de mudança não cria um pedido.
 
 Decisão: `{ "decision": "Approve", "justification": "Conferência fictícia concluída." }`.
 Use `Reject` para recusar. O cancelamento recebe somente `justification` e
-identifica o solicitante pela sessão. Motivos têm entre 10 e 500 caracteres.
+identifica o solicitante pela sessão. Motivos têm entre 10 e 500 caracteres,
+contados como no banco (um emoji simples conta como um) e sem caractere nulo. Um
+motivo inválido recebe 400 na chave `justification`; `decision` e `request` indicam
+decisão ou identificação inválida.
 
 Os estados retornados são `Pendente`, `Aprovada`, `Rejeitada` e `Cancelada`.
 Repetir a mesma decisão, ator e motivo retorna o resultado existente, sem nova

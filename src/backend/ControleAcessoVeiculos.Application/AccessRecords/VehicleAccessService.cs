@@ -1,5 +1,6 @@
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 
 namespace ControleAcessoVeiculos.Application.AccessRecords;
 
@@ -395,11 +396,10 @@ public sealed class VehicleAccessService(
 
         ValidateOptional(command.Observation, 1000, "observation", errors);
 
-        if (string.IsNullOrWhiteSpace(command.Justification) ||
-            command.Justification.Trim().Length is < 10 or > 500)
+        if (!SolicitacaoCorrecaoAcesso.MotivoValido(command.Justification))
         {
             errors["justification"] =
-                ["A justificativa é obrigatória e deve possuir entre 10 e 500 caracteres."];
+                ["A justificativa é obrigatória e deve possuir entre 10 e 500 caracteres, sem caracteres nulos."];
         }
 
         return errors;
@@ -419,11 +419,10 @@ public sealed class VehicleAccessService(
             errors["reason"] = ["Informe um motivo de encerramento excepcional válido."];
         }
 
-        if (string.IsNullOrWhiteSpace(command.Observation) ||
-            command.Observation.Trim().Length is < 10 or > 1000)
+        if (!StoredTextPolicy.Fits(command.Observation, 10, 1000))
         {
             errors["observation"] =
-                ["A observação é obrigatória e deve possuir entre 10 e 1000 caracteres."];
+                ["A observação é obrigatória e deve possuir entre 10 e 1000 caracteres, sem caracteres nulos."];
         }
 
         if (command.ObservedExitAtUtc > now)

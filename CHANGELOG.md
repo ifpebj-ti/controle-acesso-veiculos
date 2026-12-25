@@ -22,6 +22,9 @@ from its first published release.
 
 ### Fixed
 
+- Validate access correction reasons and exceptional closure observations with the
+  same character count as the database, and refuse the NUL character with 400
+  instead of 500 (Refs #1086).
 - Refuse a general entry while the vehicle is on a fleet trip and a fleet
   departure while it has an open access, including concurrent requests. Paper
   imports report `paper_fleet_usage_overlap` when the observed stay contradicts
