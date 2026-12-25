@@ -40,6 +40,11 @@ modelo. Para ver as imagens, use
 `python generate_plates.py --seed 7 --out PASTA_IMAGENS`. Não versione as
 imagens.
 
+O Pillow 13.0.0 tem uma falha sem versão corrigida em 25/12/2026
+([GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)),
+que derruba o processo em divisões do `ImageMath`; o código desta pasta não usa
+esse módulo e só processa imagens que ele mesmo desenha.
+
 ## Formato das observações
 
 Cada linha é uma tentativa de um único leitor. Use um arquivo por leitor e

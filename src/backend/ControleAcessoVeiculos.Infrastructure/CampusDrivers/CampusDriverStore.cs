@@ -134,7 +134,8 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
                        visits.Where(x => x.PessoaId == p.Id && x.VeiculoId == v.Id)
                            .OrderByDescending(x => x.DataHoraEntrada).ThenByDescending(x => x.Id)
                            .Select(x => x.Objetivo).FirstOrDefault(),
-                       db.RegistrosAcesso.Any(x => x.VeiculoId == v.Id && x.DataHoraSaida == null),
+                       db.RegistrosAcesso.Any(x => x.VeiculoId == v.Id &&
+                           (x.DataHoraSaida ?? x.DataHoraRegularizacao) == null),
                        p.CadastroCampusAtivo ? null : window.ToExclusiveUtc);
         return await rows.Take(10).ToListAsync(ct);
     }

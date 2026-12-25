@@ -24,13 +24,13 @@ public sealed class GoogleOidcOptions
         if (string.IsNullOrWhiteSpace(ClientId))
         {
             throw new InvalidOperationException(
-                "Authentication:Google:ClientId deve ser fornecido por configuraÃ§Ã£o externa quando o Google OIDC estiver habilitado.");
+                "Authentication:Google:ClientId deve ser fornecido por configuração externa quando o Google OIDC estiver habilitado.");
         }
 
         if (string.IsNullOrWhiteSpace(ClientSecret))
         {
             throw new InvalidOperationException(
-                "Authentication:Google:ClientSecret deve ser fornecido por secret ou variÃ¡vel de ambiente quando o Google OIDC estiver habilitado.");
+                "Authentication:Google:ClientSecret deve ser fornecido por secret ou variável de ambiente quando o Google OIDC estiver habilitado.");
         }
 
         ValidateLocalPath(CallbackPath, "CallbackPath");
