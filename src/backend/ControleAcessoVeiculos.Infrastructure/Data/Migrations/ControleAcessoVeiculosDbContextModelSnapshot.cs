@@ -1070,7 +1070,7 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                             t.HasCheckConstraint("ck_correcao_quilometragem_motivos", "length(btrim(justificativa)) BETWEEN 10 AND 500 AND (motivo_decisao IS NULL OR length(btrim(motivo_decisao)) BETWEEN 10 AND 500)");
 
-                            t.HasCheckConstraint("ck_correcao_quilometragem_valores", "original_saida >= 0 AND proposto_saida >= 0 AND (original_retorno IS NULL) = (proposto_retorno IS NULL) AND (original_retorno IS NULL OR original_retorno >= original_saida) AND (proposto_retorno IS NULL OR proposto_retorno >= proposto_saida) AND (original_saida <> proposto_saida OR original_retorno IS DISTINCT FROM proposto_retorno)");
+                            t.HasCheckConstraint("ck_correcao_quilometragem_valores", "original_saida >= 0 AND proposto_saida >= 0 AND (original_retorno IS NULL) = (proposto_retorno IS NULL) AND (original_retorno IS NULL OR original_retorno >= 0) AND (proposto_retorno IS NULL OR proposto_retorno >= proposto_saida) AND (original_saida <> proposto_saida OR original_retorno IS DISTINCT FROM proposto_retorno)");
                         });
                 });
 
@@ -1177,7 +1177,7 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_usos_veiculos_institucionais_periodo", "data_hora_entrada IS NULL OR data_hora_entrada >= data_hora_saida");
 
-                            t.HasCheckConstraint("ck_usos_veiculos_institucionais_quilometragem", "quilometragem_saida >= 0 AND (quilometragem_entrada IS NULL OR quilometragem_entrada >= quilometragem_saida)");
+                            t.HasCheckConstraint("ck_usos_veiculos_institucionais_quilometragem", "quilometragem_saida >= 0 AND (quilometragem_entrada IS NULL OR quilometragem_entrada >= 0)");
                         });
                 });
 

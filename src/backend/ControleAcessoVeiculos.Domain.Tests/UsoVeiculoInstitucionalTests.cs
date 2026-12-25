@@ -34,6 +34,23 @@ public class UsoVeiculoInstitucionalTests
     }
 
     [Fact]
+    public void RegistrarRetorno_ShouldAcceptLowerMileageWhenDepartureIsDisputed()
+    {
+        var uso = CreateUso();
+
+        uso.RegistrarRetorno(
+            Saida.AddHours(5),
+            quilometragemEntrada: 999,
+            atualizadoPorId: 2,
+            saidaContestada: true);
+
+        Assert.Equal(StatusUsoVeiculoInstitucional.Concluido, uso.Status);
+        Assert.Equal(1000, uso.QuilometragemSaida);
+        Assert.Equal(999, uso.QuilometragemEntrada);
+        Assert.Equal(2, uso.AtualizadoPorId);
+    }
+
+    [Fact]
     public void RegistrarRetorno_ShouldRejectTimeBeforeDeparture()
     {
         var uso = CreateUso();

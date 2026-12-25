@@ -93,13 +93,14 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
         if (decision == StatusSolicitacaoCorrecao.Aprovada)
         {
             var current = Current(usage);
-            if (current != request.Original) return new(MileageCorrectionStatus.BaseChanged);
+            if (request.AplicarSobre(current) is not { } corrected)
+                return new(MileageCorrectionStatus.BaseChanged);
             request.Aprovar(actorId, reason, decidedAtUtc, current);
-            usage.CorrigirQuilometragem(request.Proposto, decidedAtUtc);
+            usage.CorrigirQuilometragem(corrected, decidedAtUtc);
             dbContext.Auditorias.Add(new(decidedAtUtc, TipoAcaoAuditoria.Alteracao,
                 nameof(UsoVeiculoInstitucional), usage.Id, actorId,
-                dadosAnteriores: AuditMileage(request.Original, requestId),
-                dadosNovos: AuditMileage(request.Proposto, requestId),
+                dadosAnteriores: AuditMileage(current, requestId),
+                dadosNovos: AuditMileage(corrected, requestId),
                 detalhes: "Institutional vehicle mileage corrected."));
         }
         else if (decision == StatusSolicitacaoCorrecao.Rejeitada)

@@ -25,7 +25,7 @@ public sealed class SolicitacaoCorrecaoQuilometragemConfiguration : IEntityTypeC
             table.HasCheckConstraint("ck_correcao_quilometragem_valores",
                 "original_saida >= 0 AND proposto_saida >= 0 AND " +
                 "(original_retorno IS NULL) = (proposto_retorno IS NULL) AND " +
-                "(original_retorno IS NULL OR original_retorno >= original_saida) AND " +
+                "(original_retorno IS NULL OR original_retorno >= 0) AND " +
                 "(proposto_retorno IS NULL OR proposto_retorno >= proposto_saida) AND " +
                 "(original_saida <> proposto_saida OR original_retorno IS DISTINCT FROM proposto_retorno)");
         });

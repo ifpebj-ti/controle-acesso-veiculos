@@ -297,14 +297,14 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     }
 
     [Fact]
-    public async Task ReturnRegisteredWhilePendingMakesTheRequestStaleUntilItIsReplaced()
+    public async Task ReturnBelowTheProposedDepartureMakesThePendingRequestStale()
     {
         var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
         using var actorClient = actor;
         var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var trip = await SeedTripAsync(actorId, 500, null);
-        var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(500, null, 50, null)));
+        var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(500, null, 600, null)));
 
         Assert.Equal(HttpStatusCode.OK, (await ReturnAsync(actorClient, trip.UsageId, 580)).StatusCode);
 
@@ -323,21 +323,217 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
         Assert.Equal(new MileageCorrectionValues(50, 580), await MileageAsync(trip.UsageId));
     }
 
-    [Fact]
-    public async Task TrueReturnBelowAMistypedDepartureIsAcceptedOnlyAfterApproval()
+    [Theory]
+    [InlineData(12580, true)] // Above the proposed departure.
+    [InlineData(12500, true)] // Equal to it.
+    [InlineData(125080, false)]
+    public async Task DepartureOnlyRequestIsApprovedAfterTheReturnAndKeepsIt(int returnMileage, bool disputed)
     {
         var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
         using var actorClient = actor;
         var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var trip = await SeedTripAsync(actorId, 125000, null);
-
-        Assert.False((await ReturnAsync(actorClient, trip.UsageId, 12580)).IsSuccessStatusCode);
         var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(125000, null, 12500, null)));
-        Assert.False((await ReturnAsync(actorClient, trip.UsageId, 12580)).IsSuccessStatusCode);
+        (await ReturnAsync(actorClient, trip.UsageId, returnMileage, disputed)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(actorClient, request.Id, "Approve")).StatusCode);
+
+        var approved = await ReadAsync(await DecideAsync(reviewerClient, request.Id, "Approve"));
+
+        Assert.Equal(new MileageCorrectionValues(125000, null), approved.Original);
+        Assert.Equal(new MileageCorrectionValues(12500, returnMileage), approved.Current);
+        Assert.Equal(approved.Current, await MileageAsync(trip.UsageId));
+        var audit = (await AuditsAsync(request.Id, trip.UsageId)).Usage
+            .Single(item => item.Detalhes == "Institutional vehicle mileage corrected.");
+        AssertMileage(audit.DadosAnteriores!, 125000, returnMileage);
+        AssertMileage(audit.DadosNovos!, 12500, returnMileage);
+    }
+
+    [Fact]
+    public async Task DisputedReturnBelowTheProposedDepartureStaysUnderReview()
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var trip = await SeedTripAsync(actorId, 125000, null);
+        var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(125000, null, 12500, null)));
+        (await ReturnAsync(actorClient, trip.UsageId, 12499, true)).EnsureSuccessStatusCode();
+
+        await AssertConflictAsync(await DecideAsync(reviewerClient, request.Id, "Approve"), "MileageCorrectionBaseChanged");
+
+        Assert.Equal(new MileageCorrectionValues(125000, 12499), await MileageAsync(trip.UsageId));
+        Assert.Equal(1, await HistoryCountAsync(reviewerClient, trip.VehicleId, "&mileageUnderReview=true"));
+        Assert.Equal("Rejeitada", (await ReadAsync(await DecideAsync(reviewerClient, request.Id, "Reject"))).Status);
+    }
+
+    [Fact]
+    public async Task DepartureAlreadyChangedByAnotherApprovalIsNotOverwritten()
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var trip = await SeedTripAsync(actorId, 125000, null);
+        var first = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(125000, null, 12500, null)));
+        (await DecideAsync(reviewerClient, first.Id, "Approve")).EnsureSuccessStatusCode();
+        await AssertConflictAsync(
+            await SubmitAsync(actorClient, trip.UsageId, Command(125000, null, 12400, null)), "MileageCorrectionBaseChanged");
+
+        // The API allows one pending request per trip, so the older base is written directly.
+        int staleId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = Db(scope);
+            var stale = new SolicitacaoCorrecaoQuilometragem(
+                Guid.NewGuid(), trip.UsageId, actorId, new(125000, null), new(12400, null), Reason, DateTime.UtcNow);
+            db.Add(stale);
+            await db.SaveChangesAsync(Ct);
+            staleId = stale.Id;
+        }
+
+        await AssertConflictAsync(await DecideAsync(reviewerClient, staleId, "Approve"), "MileageCorrectionBaseChanged");
+        (await ReturnAsync(actorClient, trip.UsageId, 12580)).EnsureSuccessStatusCode();
+        await AssertConflictAsync(await DecideAsync(reviewerClient, staleId, "Approve"), "MileageCorrectionBaseChanged");
+        Assert.Equal(new MileageCorrectionValues(12500, 12580), await MileageAsync(trip.UsageId));
+    }
+
+    [Theory]
+    [InlineData(ProfileNames.TransportationDepartment)]
+    [InlineData(ProfileNames.Administrator)]
+    public async Task ReviewerWhoRegisteredTheReturnDecidesOnlyRequestsFromOtherPeople(string role)
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (reviewerId, reviewer) = await ClientAsync(role);
+        using var reviewerClient = reviewer;
+        var trip = await SeedTripAsync(actorId, 125000, null);
+        var ownTrip = await SeedTripAsync(actorId, 125000, null);
+        var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(125000, null, 12500, null)));
+        (await ReturnAsync(reviewerClient, trip.UsageId, 12580, true)).EnsureSuccessStatusCode();
+        (await ReturnAsync(reviewerClient, ownTrip.UsageId, 12580, true)).EnsureSuccessStatusCode();
+        var own = await ReadAsync(await SubmitAsync(
+            reviewerClient, ownTrip.UsageId, Command(125000, 12580, 12500, 12580)));
+
+        var approved = await ReadAsync(await DecideAsync(reviewerClient, request.Id, "Approve"));
+        Assert.Equal(reviewerId, approved.DecidedByUserId);
+        Assert.Equal(new MileageCorrectionValues(12500, 12580), await MileageAsync(trip.UsageId));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(reviewerClient, own.Id, "Approve")).StatusCode);
+        Assert.Equal(new MileageCorrectionValues(125000, 12580), await MileageAsync(ownTrip.UsageId));
+    }
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    public async Task DisputedDepartureReleasesTheVehicleAndStaysUnderReviewUntilApproval(string role)
+    {
+        var (actorId, actor) = await ClientAsync(role);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var (_, administrator) = await ClientAsync(ProfileNames.Administrator);
+        using var administratorClient = administrator;
+        var trip = await SeedTripAsync(actorId, 125000, null);
+
+        foreach (var refused in new[]
+        {
+            await ReturnAsync(actorClient, trip.UsageId, 12580),
+            await ReturnAsync(actorClient, trip.UsageId, 12580, false),
+            await ReturnAsync(actorClient, trip.UsageId, -1, true)
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Ct));
+            Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("returnMileage", out _));
+        }
+
+        var response = await ReturnAsync(actorClient, trip.UsageId, 12580, true);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var returned = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Concluido", returned.RootElement.GetProperty("status").GetString());
+        Assert.Equal(125000, returned.RootElement.GetProperty("departureMileage").GetInt32());
+        Assert.Equal(12580, returned.RootElement.GetProperty("returnMileage").GetInt32());
+        Assert.True(returned.RootElement.GetProperty("mileageUnderReview").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, (await ReturnAsync(actorClient, trip.UsageId, 12580, true)).StatusCode);
+        Assert.Equal(12580, (await CatalogEntryAsync(actorClient, trip.VehicleId)).LastReturnMileage);
+
+        var audit = Assert.Single((await AuditsAsync(0, trip.UsageId)).Usage);
+        Assert.Equal(actorId, audit.UsuarioId);
+        AssertMileage(audit.DadosNovos!, 125000, 12580);
+        using (var data = JsonDocument.Parse(audit.DadosNovos!))
+            Assert.True(data.RootElement.GetProperty("departureMileageDisputed").GetBoolean());
+
+        await AssertReportAsync(administratorClient, trip.UsageId, null, underReview: true);
+        Assert.Equal(1, await HistoryCountAsync(reviewerClient, trip.VehicleId, "&mileageUnderReview=true"));
+        Assert.Equal(0, await HistoryCountAsync(reviewerClient, trip.VehicleId, "&mileageUnderReview=false"));
+
+        // The vehicle and the driver are free again.
+        var departure = await actorClient.PostAsJsonAsync("/institutional-vehicle-usages/departures",
+            new { vehicleId = trip.VehicleId, driverId = trip.DriverId, departureMileage = 12580, itinerary = "Rota fictícia" }, Ct);
+        Assert.Equal(HttpStatusCode.Created, departure.StatusCode);
+        using (var body = JsonDocument.Parse(await departure.Content.ReadAsStringAsync(Ct)))
+            Assert.False(body.RootElement.GetProperty("mileageUnderReview").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await SubmitAsync(actorClient, trip.UsageId, Command(125000, 12580, 12581, 12580))).StatusCode);
+        var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(125000, 12580, 12500, 12580)));
+        Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(actorClient, request.Id, "Approve")).StatusCode);
         (await DecideAsync(reviewerClient, request.Id, "Approve")).EnsureSuccessStatusCode();
 
-        Assert.Equal(HttpStatusCode.OK, (await ReturnAsync(actorClient, trip.UsageId, 12580)).StatusCode);
+        await AssertReportAsync(administratorClient, trip.UsageId, 80, underReview: false);
+        Assert.Equal(0, await HistoryCountAsync(reviewerClient, trip.VehicleId, "&mileageUnderReview=true"));
+    }
+
+    [Fact]
+    public async Task DisputedFlagIsIgnoredWhenTheReturnIsNotBelowTheDeparture()
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
+        using var client = actor;
+        var trip = await SeedTripAsync(actorId, 500, null);
+
+        using var body = JsonDocument.Parse(await (await ReturnAsync(client, trip.UsageId, 500, true))
+            .EnsureSuccessStatusCode().Content.ReadAsStringAsync(Ct));
+
+        Assert.False(body.RootElement.GetProperty("mileageUnderReview").GetBoolean());
+        using var audit = JsonDocument.Parse(Assert.Single((await AuditsAsync(0, trip.UsageId)).Usage).DadosNovos!);
+        Assert.False(audit.RootElement.GetProperty("departureMileageDisputed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task HistoryFilterAppliesToItemsAndCount()
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var client = actor;
+        var trip = await SeedTripAsync(actorId, 500, 600);
+        await SeedUsageAsync(trip.VehicleId, trip.DriverId, actorId, 5000, 600);
+        await SeedUsageAsync(trip.VehicleId, trip.DriverId, actorId, 700, null);
+
+        Assert.Equal(3, await HistoryCountAsync(client, trip.VehicleId, ""));
+        Assert.Equal(1, await HistoryCountAsync(client, trip.VehicleId, "&mileageUnderReview=true"));
+        Assert.Equal(2, await HistoryCountAsync(client, trip.VehicleId, "&mileageUnderReview=false"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(
+            "/institutional-vehicle-usages/history?mileageUnderReview=talvez", Ct)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DisputedReturnAndApprovalReachTheSameResultInAnyOrder(bool returnFirst)
+    {
+        var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var trip = await SeedTripAsync(actorId, 125000, null);
+        var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(125000, null, 12500, null)));
+
+        var (first, second) = await RunInOrderAsync(trip.UsageId,
+            () => ReturnAsync(actorClient, trip.UsageId, 12580, true),
+            () => DecideAsync(reviewerClient, request.Id, "Approve"), returnFirst);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         Assert.Equal(new MileageCorrectionValues(12500, 12580), await MileageAsync(trip.UsageId));
     }
 
@@ -353,24 +549,14 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
         var trip = await SeedTripAsync(actorId, 500, null);
         var request = await ReadAsync(await SubmitAsync(actorClient, trip.UsageId, Command(500, null, 550, null)));
 
-        using var scope = factory.Services.CreateScope();
-        var db = Db(scope);
-        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT id FROM dbo.usos_veiculos_institucionais WHERE id = {trip.UsageId} FOR UPDATE", Ct);
-
         // 520 is valid for the recorded departure and invalid for the corrected one.
-        Task<HttpResponseMessage> StartReturn() => ReturnAsync(actorClient, trip.UsageId, 520);
-        Task<HttpResponseMessage> StartApproval() => DecideAsync(reviewerClient, request.Id, "Approve");
-        var first = returnFirst ? StartReturn() : StartApproval();
-        await WaitForBlockedSessionsAsync(db, 1);
-        var second = returnFirst ? StartApproval() : StartReturn();
-        await WaitForBlockedSessionsAsync(db, 2);
-        await transaction.CommitAsync(Ct);
+        var (first, second) = await RunInOrderAsync(trip.UsageId,
+            () => ReturnAsync(actorClient, trip.UsageId, 520),
+            () => DecideAsync(reviewerClient, request.Id, "Approve"), returnFirst);
 
-        Assert.Equal(HttpStatusCode.OK, (await first).StatusCode);
-        Assert.False((await second).IsSuccessStatusCode);
-        Assert.NotEqual(HttpStatusCode.InternalServerError, (await second).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.False(second.IsSuccessStatusCode);
+        Assert.NotEqual(HttpStatusCode.InternalServerError, second.StatusCode);
         Assert.Equal(returnFirst ? new(500, 520) : new MileageCorrectionValues(550, null), await MileageAsync(trip.UsageId));
     }
 
@@ -493,7 +679,7 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
                 VALUES (9001, 'ABC1D23', 'Van', true, true, CURRENT_TIMESTAMP);
                 INSERT INTO dbo.usos_veiculos_institucionais
                     (id, veiculo_id, motorista_id, data_hora_saida, quilometragem_saida, itinerario, status, criado_por_id, data_criacao)
-                VALUES (9001, 9001, 9001, '2003-01-01T12:00:00Z', 500, 'Rota fictícia', 'Aberto', 9001, CURRENT_TIMESTAMP);
+                VALUES (9001, 9001, 9001, '2003-01-01T12:00:00Z', 500, 'Rota fictícia', 'EmUso', 9001, CURRENT_TIMESTAMP);
                 """, Ct);
 
             foreach (var target in new[] { null, baseline, null })
@@ -506,6 +692,32 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
             }
 
             Assert.False(isolated.Database.HasPendingModelChanges());
+
+            // A flagged trip or request stops the downgrade and keeps every row as it was.
+            foreach (var (flag, restore) in new[]
+            {
+                ("""
+                 UPDATE dbo.usos_veiculos_institucionais SET status = 'Concluido', quilometragem_entrada = 80,
+                     data_hora_entrada = '2003-01-01T13:00:00Z' WHERE id = 9001;
+                 """, "UPDATE dbo.usos_veiculos_institucionais SET quilometragem_saida = 50 WHERE id = 9001;"),
+                ("""
+                 INSERT INTO dbo.solicitacoes_correcao_quilometragem
+                     (chave_requisicao, uso_veiculo_institucional_id, solicitado_por_id, original_saida, original_retorno,
+                      proposto_saida, proposto_retorno, justificativa, solicitado_em_utc, status)
+                 VALUES (gen_random_uuid(), 9001, 9001, 500, 80, 50, 80, 'Leitura fictícia conferida.', CURRENT_TIMESTAMP, 'Pendente');
+                 """, "DELETE FROM dbo.solicitacoes_correcao_quilometragem;")
+            })
+            {
+                await isolated.Database.ExecuteSqlRawAsync(flag, Ct);
+                var failure = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(baseline, cancellationToken: Ct));
+                Assert.Contains("Nenhum registro foi alterado", failure.MessageText);
+                Assert.EndsWith("_AllowReturnBelowDisputedDeparture", (await isolated.Database.GetAppliedMigrationsAsync(Ct)).Last());
+                Assert.Equal(80, await isolated.UsosVeiculosInstitucionais.Select(x => x.QuilometragemEntrada).SingleAsync(Ct));
+                await isolated.Database.ExecuteSqlRawAsync(restore, Ct);
+            }
+
+            await migrator.MigrateAsync(baseline, cancellationToken: Ct);
+            Assert.Equal(80, await isolated.UsosVeiculosInstitucionais.Select(x => x.QuilometragemEntrada).SingleAsync(Ct));
         }
         finally
         {
@@ -532,8 +744,57 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     private static Task<HttpResponseMessage> CancelAsync(HttpClient client, int id) =>
         client.PostAsJsonAsync($"/mileage-correction-requests/{id}/cancellation", new { justification = Reason }, Ct);
 
-    private static Task<HttpResponseMessage> ReturnAsync(HttpClient client, int usageId, int returnMileage) =>
-        client.PostAsJsonAsync($"/institutional-vehicle-usages/{usageId}/returns", new { returnMileage }, Ct);
+    private static Task<HttpResponseMessage> ReturnAsync(
+        HttpClient client, int usageId, int returnMileage, bool? disputed = null) =>
+        client.PostAsJsonAsync($"/institutional-vehicle-usages/{usageId}/returns",
+            disputed is null ? new { returnMileage } : (object)new { returnMileage, departureMileageDisputed = disputed }, Ct);
+
+    // Holds the trip row until both requests wait for it, so the first one always wins.
+    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RunInOrderAsync(
+        int usageId, Func<Task<HttpResponseMessage>> registerReturn, Func<Task<HttpResponseMessage>> approve, bool returnFirst)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = Db(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT id FROM dbo.usos_veiculos_institucionais WHERE id = {usageId} FOR UPDATE", Ct);
+        var first = returnFirst ? registerReturn() : approve();
+        await WaitForBlockedSessionsAsync(db, 1);
+        var second = returnFirst ? approve() : registerReturn();
+        await WaitForBlockedSessionsAsync(db, 2);
+        await transaction.CommitAsync(Ct);
+        return (await first, await second);
+    }
+
+    private static void AssertMileage(string json, int departure, int returned)
+    {
+        using var data = JsonDocument.Parse(json);
+        Assert.Equal(departure, data.RootElement.GetProperty("departureMileage").GetInt32());
+        Assert.Equal(returned, data.RootElement.GetProperty("returnMileage").GetInt32());
+    }
+
+    private static async Task<int> HistoryCountAsync(HttpClient client, int vehicleId, string filter)
+    {
+        using var page = JsonDocument.Parse(await client.GetStringAsync(
+            $"/institutional-vehicle-usages/history?vehicleId={vehicleId}&from=2003-01-01T00:00:00Z&to=2003-01-02T00:00:00Z{filter}", Ct));
+        var items = page.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.All(items, item => Assert.Equal(
+            item.GetProperty("returnMileage").ValueKind == JsonValueKind.Number &&
+                item.GetProperty("returnMileage").GetInt32() < item.GetProperty("departureMileage").GetInt32(),
+            item.GetProperty("mileageUnderReview").GetBoolean()));
+        Assert.Equal(items.Length, page.RootElement.GetProperty("totalCount").GetInt32());
+        return items.Length;
+    }
+
+    private static async Task AssertReportAsync(HttpClient client, int usageId, int? distance, bool underReview)
+    {
+        using var report = JsonDocument.Parse(await client.GetStringAsync(
+            "/reports/institutional-fleet?from=2003-01-01&to=2003-01-01&pageSize=100", Ct));
+        var row = report.RootElement.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == usageId);
+        Assert.Equal(distance, row.GetProperty("distance").Deserialize<int?>());
+        Assert.Equal(underReview, row.GetProperty("mileageUnderReview").GetBoolean());
+    }
 
     private static async Task<MileageCorrectionRecord> ReadAsync(HttpResponseMessage response)
     {
@@ -620,7 +881,7 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
         using var scope = factory.Services.CreateScope();
         var db = Db(scope);
         var usage = new UsoVeiculoInstitucional(vehicleId, driverId, DepartureAt, departure, "Rota fictícia", actorId);
-        if (returned is { } mileage) usage.RegistrarRetorno(DepartureAt.AddHours(1), mileage, actorId);
+        if (returned is { } mileage) usage.RegistrarRetorno(DepartureAt.AddHours(1), mileage, actorId, saidaContestada: true);
         db.Add(usage);
         await db.SaveChangesAsync(Ct);
         return usage.Id;

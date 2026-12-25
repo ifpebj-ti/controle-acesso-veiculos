@@ -468,8 +468,11 @@ interface e a implantação estão pendentes.
   pedido. A política, o caso de uso e uma constraint do banco recusam.
 - **Divulgação:** operadores consultam somente os próprios pedidos. A auditoria do pedido
   não copia justificativa nem motivo.
-- **Disponibilidade:** uma saída digitada acima do valor real impede o fechamento da viagem
-  até a decisão. É um risco residual aberto.
+- **Disponibilidade:** uma saída digitada acima do valor real não prende mais o veículo. A
+  portaria registra o retorno e a viagem fica em revisão.
+- **Repúdio:** contestar uma saída correta para esconder uso do veículo. A auditoria guarda
+  autor, valores e contestação, e a viagem fica sem distância até outra pessoa decidir.
+  Uma viagem em revisão esquecida é risco residual aberto.
 
 ### Contingência em papel — incremento candidato #100/#611 (04/11/2026)
 

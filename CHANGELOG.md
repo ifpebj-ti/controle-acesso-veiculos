@@ -18,6 +18,9 @@ from its first published release.
   catalogue also reports the last return mileage (Refs #1076).
 - Request, follow and decide mileage corrections on the fleet screen, and warn
   when a departure is below the last return of the vehicle (Refs #1076).
+- Accept a return below a departure reported as mistyped, so the vehicle and the
+  driver are released at once. The trip stays under review, without a distance,
+  until a mileage correction is approved (Refs #1076).
 
 ### Changed
 

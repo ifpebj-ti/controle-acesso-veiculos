@@ -11,12 +11,13 @@ public sealed class SolicitacaoCorrecaoQuilometragemTests
     private const string Reason = "Leitura conferida no hodômetro.";
 
     [Fact]
-    public void MileageRejectsNegativeDepartureAndReturnBelowDeparture()
+    public void MileageRejectsNegativeValuesAndFlagsAReturnBelowTheDeparture()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new QuilometragemViagem(-1, null));
-        Assert.Throws<ArgumentException>(() => new QuilometragemViagem(100, 99));
-        Assert.Equal(100, new QuilometragemViagem(100, 100).Retorno);
-        Assert.Null(new QuilometragemViagem(0, null).Retorno);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new QuilometragemViagem(0, -1));
+        Assert.True(new QuilometragemViagem(100, 99).EmRevisao);
+        Assert.False(new QuilometragemViagem(100, 100).EmRevisao);
+        Assert.False(new QuilometragemViagem(0, null).EmRevisao);
     }
 
     [Fact]
@@ -37,6 +38,42 @@ public sealed class SolicitacaoCorrecaoQuilometragemTests
         Assert.Throws<InvalidOperationException>(() =>
             request.Aprovar(20, Reason, RequestedAt, new QuilometragemViagem(12500, 12600)));
         AssertPending(request);
+    }
+
+    [Theory]
+    [InlineData(125000, 12580, 12580)] // The return below the mistyped departure.
+    [InlineData(125000, 125080, 125080)]
+    [InlineData(125000, 12500, 12500)]
+    [InlineData(125000, 12499, null)] // The proposal would leave the return below it.
+    [InlineData(125001, 12580, null)]
+    [InlineData(125001, null, null)]
+    public void DepartureOnlyRequestSurvivesTheReturnWhenTheDepartureIsTheSame(
+        int currentDeparture, int? currentReturn, int? resultingReturn)
+    {
+        var request = Create(new QuilometragemViagem(125000, null), new QuilometragemViagem(12500, null));
+        var current = new QuilometragemViagem(currentDeparture, currentReturn);
+        var expected = resultingReturn is null ? null : new QuilometragemViagem(12500, resultingReturn);
+
+        Assert.Equal(expected, request.AplicarSobre(current));
+        if (expected is null)
+        {
+            Assert.Throws<InvalidOperationException>(() => request.Aprovar(20, Reason, RequestedAt, current));
+            AssertPending(request);
+            return;
+        }
+
+        request.Aprovar(20, Reason, RequestedAt, current);
+        Assert.Equal(StatusSolicitacaoCorrecao.Aprovada, request.Status);
+    }
+
+    [Fact]
+    public void RequestAcceptsAFlaggedTripButNeverProposesOne()
+    {
+        var flagged = new QuilometragemViagem(125000, 12580);
+        var proposed = new QuilometragemViagem(12500, 12580);
+
+        Assert.Equal(proposed, Create(flagged, proposed).AplicarSobre(flagged));
+        Assert.Throws<ArgumentException>(() => Create(flagged, new QuilometragemViagem(12581, 12580)));
     }
 
     [Fact]
@@ -143,6 +180,19 @@ public sealed class SolicitacaoCorrecaoQuilometragemTests
         Assert.Equal(RequestedAt.AddHours(1), usage.DataHoraEntrada);
         Assert.Equal(11, usage.AtualizadoPorId);
         Assert.Equal(RequestedAt.AddHours(2), usage.DataAlteracao);
+    }
+
+    [Fact]
+    public void CorrectionCannotLeaveTheReturnBelowTheDeparture()
+    {
+        var usage = new UsoVeiculoInstitucional(1, 2, RequestedAt, 125000, "Rota fictícia", 10);
+        usage.RegistrarRetorno(RequestedAt.AddHours(1), 12580, 11, saidaContestada: true);
+
+        Assert.Throws<ArgumentException>(() =>
+            usage.CorrigirQuilometragem(new QuilometragemViagem(12581, 12580), RequestedAt));
+
+        Assert.Equal(125000, usage.QuilometragemSaida);
+        Assert.Equal(12580, usage.QuilometragemEntrada);
     }
 
     [Fact]
