@@ -28,9 +28,11 @@ public sealed class InstitutionalVehicleUsageStore(
 
         try
         {
-            var vehicle = await dbContext.Veiculos.SingleOrDefaultAsync(
-                item => item.Id == vehicleId,
-                cancellationToken);
+            // Same lock as general entries, so one operation sees the other one's record.
+            var vehicle = await dbContext.Veiculos
+                .FromSqlInterpolated(
+                    $"SELECT * FROM dbo.veiculos WHERE id = {vehicleId} FOR NO KEY UPDATE")
+                .SingleOrDefaultAsync(cancellationToken);
             var driver = await dbContext.Pessoas.SingleOrDefaultAsync(
                 item => item.Id == driverId && item.Ativo &&
                     dbContext.MotoristasInstitucionais.Any(authorization =>
@@ -210,7 +212,7 @@ public sealed class InstitutionalVehicleUsageStore(
             result);
     }
 
-    // The vehicle takes precedence when both the vehicle and the driver are in use.
+    // Vehicle conflicts take precedence over the driver: open usage first, then open access.
     private async Task<InstitutionalVehicleDepartureStoreStatus?> FindOpenConflictAsync(
         int vehicleId,
         int driverId,
@@ -222,14 +224,22 @@ public sealed class InstitutionalVehicleUsageStore(
             .Select(item => item.VeiculoId)
             .ToListAsync(cancellationToken);
 
-        if (openVehicleIds.Count == 0)
+        if (openVehicleIds.Contains(vehicleId))
         {
-            return null;
+            return InstitutionalVehicleDepartureStoreStatus.VehicleConflict;
         }
 
-        return openVehicleIds.Contains(vehicleId)
-            ? InstitutionalVehicleDepartureStoreStatus.VehicleConflict
-            : InstitutionalVehicleDepartureStoreStatus.DriverConflict;
+        if (await dbContext.RegistrosAcesso.AnyAsync(
+                item => item.VeiculoId == vehicleId &&
+                    item.Status == StatusRegistroAcesso.Aberto,
+                cancellationToken))
+        {
+            return InstitutionalVehicleDepartureStoreStatus.VehicleHasOpenAccess;
+        }
+
+        return openVehicleIds.Count > 0
+            ? InstitutionalVehicleDepartureStoreStatus.DriverConflict
+            : null;
     }
 
     private IQueryable<InstitutionalVehicleUsageRecord> Project(
