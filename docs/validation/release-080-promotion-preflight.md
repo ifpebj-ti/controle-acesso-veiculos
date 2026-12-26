@@ -28,7 +28,9 @@ veículos de eventos e correções de acesso.
 Trocar as duas imagens basta para a operação voltar. Não é preciso reverter o
 banco com pressa. Enquanto a v0.7.4 estiver sobre o banco novo:
 
-- a distância de uma viagem com retorno menor que a saída aparece negativa;
+- uma viagem com retorno menor que a saída aparece com distância negativa no
+  histórico, e a tela de relatório da frota não abre o período dela, conforme o
+  código da v0.7.4;
 - a segunda viagem aberta do mesmo motorista falha com erro interno, sem gravar;
 - pedidos de correção de quilometragem ficam guardados, sem tela.
 
