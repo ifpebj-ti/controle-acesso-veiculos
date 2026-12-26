@@ -87,6 +87,8 @@ Rejeitado ou Pendente, referência da evidência e limitação observada.
 | Arquivo incompatível    | JSON/HTML ou resposta sem Blob/PDF não produz download apresentado como sucesso. Usar teste controlado, sem alterar contrato real.                  | Pendente            |
 | Falha após envio        | A mensagem não afirma que uma operação incerta falhou definitivamente. Não repetir o POST para produzir evidência.                                  | Pendente            |
 | Autoria no PDF          | Conferir período, fuso, horário de geração, identidade do exportador e operadores dos registros; tudo vem da API.                                   | Pendente            |
+| Planilha oficial        | Nº, título, órgãos e colunas conferem com a planilha nº 01 (frota) ou nº 02 (geral). Dados do sistema ficam na última coluna.                       | Pendente            |
+| Porteiro e assinatura   | A linha sai em branco na primeira página e tem espaço suficiente para assinar à caneta.                                                             | Pendente            |
 | Minimização no PDF      | O PDF de movimentações mostra o documento mascarado, com no máximo os quatro últimos caracteres. O número completo e segredos não aparecem.         | Pendente            |
 | Teclado e foco          | Ordem previsível, foco visível, diálogo contido, Escape e retorno ao acionador; erro e sucesso percebidos sem rolagem manual ao topo.               | Pendente            |
 | Leitor de tela          | Rótulos, cabeçalhos, identificação do tipo de relatório, erros e mensagens de estado são anunciados sem repetição confusa.                          | Pendente            |
@@ -124,18 +126,18 @@ A sincronização deverá usar a `main` que contém os PRs incorporados e refere
 esta issue e os commits documentados. Publicar somente fatos implementados;
 manter homologação pendente até haver registro observado.
 
-| Página                  | Conteúdo a atualizar/conferir                                                                                                                                                     |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Manual de Uso           | Acesso de Administrador e Transporte, dois relatórios, filtros, 31 dias, paginação, vazio e exportação com senha atual.                                                           |
-| Segurança e Privacidade | Senha por tentativa, ausência de armazenamento, autoria, minimização e diferença entre 401, 403 de confirmação e 429.                                                             |
-| Arquitetura             | Separação entre apresentação/feature e geração de PDF no backend, sem novo contrato.                                                                                              |
-| Estratégia de Testes    | Distinguir testes de contrato, interface simulada, execução integrada e aceite institucional.                                                                                     |
-| Regras de Negócio       | Matriz de perfis, limites reais, autoria do servidor e identificação interna separada da placa.                                                                                   |
-| Status do Projeto       | Implementações incorporadas; homologação #443 e símbolo do IF no PDF (#496) ainda pendentes. Retirar referências históricas à descoberta #272 como se ainda faltasse implementar. |
+| Página                  | Conteúdo a atualizar/conferir                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Manual de Uso           | Acesso de Administrador e Transporte, dois relatórios, filtros, 31 dias, paginação, vazio e exportação com senha atual.                                                                        |
+| Segurança e Privacidade | Senha por tentativa, ausência de armazenamento, autoria, minimização e diferença entre 401, 403 de confirmação e 429.                                                                          |
+| Arquitetura             | Separação entre apresentação/feature e geração de PDF no backend, sem novo contrato.                                                                                                           |
+| Estratégia de Testes    | Distinguir testes de contrato, interface simulada, execução integrada e aceite institucional.                                                                                                  |
+| Regras de Negócio       | Matriz de perfis, limites reais, autoria do servidor e identificação interna separada da placa.                                                                                                |
+| Status do Projeto       | Implementações incorporadas; homologação #443 ainda pendente, inclusive do PDF no formato oficial (#496). Retirar referências históricas à descoberta #272 como se ainda faltasse implementar. |
 
-O layout A4 paisagem em tabela e o documento mascarado foram implementados na
-#496 e ainda precisam de conferência visual com o setor. O símbolo isolado do IF
-continua pendente: falta um arquivo aprovado no repositório.
+O PDF segue as planilhas oficiais nº 01 e nº 02, com documento mascarado e o
+símbolo do IF recortado da marca versionada (#496). A conferência com o setor de
+Transporte continua pendente.
 
 ## Fontes verificáveis
 

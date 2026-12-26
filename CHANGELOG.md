@@ -58,9 +58,11 @@ from its first published release.
   edit based on an outdated version when the client sends it (Refs #1081).
 - Replace the direct access correction form, which the API already rejects by
   default, with an audited request and review flow (Refs #610).
-- Print administrative PDFs in A4 landscape tables that repeat the report context
-  and column header on every page. The movement PDF now shows the driver document
-  masked on the server, while the JSON query stays without it (Refs #496).
+- Print administrative PDFs in the layout of the official campus sheets no. 01 and
+  no. 02: A4 landscape, same header, title and columns, a blank signature line and
+  the IF symbol. A last column keeps the data the sheets do not have. The movement
+  PDF shows the driver document masked on the server, while the JSON query stays
+  without it (Refs #496).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
 
 ### Fixed

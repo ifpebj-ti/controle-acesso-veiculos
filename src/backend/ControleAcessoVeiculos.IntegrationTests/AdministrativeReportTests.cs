@@ -361,7 +361,7 @@ public sealed class AdministrativeReportTests(ApiFactory factory)
         var text = string.Concat(
             PdfTextReader.ReadPages(await export.Content.ReadAsByteArrayAsync(ct)));
         Assert.Contains($"CPF****{documentNumber[^4..]}", text, StringComparison.Ordinal);
-        Assert.Contains("CondutorsemdocumentoNãoinformado", text, StringComparison.Ordinal);
+        Assert.Contains("CondutorsemdocumentoNãoinformadoAutomóvel", text, StringComparison.Ordinal);
         Assert.DoesNotContain(documentNumber[..^4], text, StringComparison.Ordinal);
 
         using var body = JsonDocument.Parse(json);

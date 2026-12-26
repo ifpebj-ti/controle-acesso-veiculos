@@ -31,68 +31,73 @@ public sealed class AdministrativeReportPdfRenderer(
             ["PendenteRetorno"] = "Pendente de retorno"
         };
 
+    // Symbol cropped, without retouching, from the official IFPE mark in
+    // src/frontend/public/brand/ifpe-vertical.png.
+    private static readonly Image Symbol = LoadSymbol();
+
+    // Both reports follow the official campus sheets: same number, title, columns and
+    // order. What the sheets do not have goes into the last column.
     public byte[] RenderVehicleMovements(
         AdministrativeReportExport<VehicleMovementExportItem> report) =>
         Render(
-            "Relatório de movimentações de veículos",
+            new("PLANILHA Nº 02", "Entrada e saída geral de veículos", "",
+                "CONTROLE GERAL DE ENTRADA E SAÍDA DE VEÍCULOS NO "),
             report,
             [
-                Column<VehicleMovementExportItem>("Reg.", 0.45f, item => Id(item.Movement.Id)),
-                new("Entrada", 0.85f, item => FormatDateTime(item.Movement.EntryAtUtc)),
-                new("Veículo", 1.4f, item => FormatVehicle(
-                    item.Movement.Plate,
-                    item.Movement.VehicleIdentification,
-                    ("Tipo", ValueOrFallback(item.Movement.VehicleType)))),
-                Column<VehicleMovementExportItem>("Condutor", 1.2f, item => item.Movement.DriverName),
-                Column<VehicleMovementExportItem>(
-                    "Documento do condutor", 0.95f, item => FormatDocument(item.DriverDocument)),
-                Column<VehicleMovementExportItem>("Categoria", 0.95f, item => item.Movement.CategoryName),
-                Column<VehicleMovementExportItem>("Objetivo", 1.6f, item => item.Movement.Objective),
-                new("Saída ou encerramento", 1f, item => FormatDateTime(item.Movement.ExitAtUtc)),
-                Column<VehicleMovementExportItem>(
-                    "Evento", 1f, item => ValueOrFallback(item.Movement.EventName)),
-                new("Situação", 1.15f, item =>
-                [
-                    new(null, FormatStatus(item.Movement.Status)),
-                    new("Encerramento", ValueOrFallback(item.Movement.ClosureType))
-                ]),
-                Column<VehicleMovementExportItem>(
-                    "Responsável pela entrada", 1.15f,
-                    item => FormatActor(item.Movement.EntryRecordedBy)),
-                Column<VehicleMovementExportItem>(
-                    "Responsável pela saída ou encerramento", 1.15f,
-                    item => FormatActor(item.Movement.ExitRecordedBy))
+                new("NOME COMPLETO DO CONDUTOR", 1.6f, item => Text(item.Movement.DriverName)),
+                new("NÚMERO DE RG OU CPF", 1f, item => Text(FormatDocument(item.DriverDocument)), true),
+                new("VEÍCULO", 1.2f, item => FormatVehicle(
+                    item.Movement.VehicleType, item.Movement.VehicleIdentification)),
+                new("PLACA", 0.8f, item => Text(ValueOrFallback(item.Movement.Plate)), true),
+                new("HORÁRIO DE ENTRADA", 0.8f, item => FormatDateTime(item.Movement.EntryAtUtc), true),
+                new("HORÁRIO DE SAÍDA", 0.8f, item => FormatDateTime(item.Movement.ExitAtUtc), true),
+                new("OBJETIVO", 1.9f, item => Text(item.Movement.Objective))
+            ],
+            item =>
+            [
+                new($"Nº {Id(item.Movement.Id)}",
+                    $"{FormatStatus(item.Movement.Status)} · " +
+                    $"Encerramento: {ValueOrFallback(item.Movement.ClosureType)}"),
+                new("Categoria", item.Movement.CategoryName),
+                .. string.IsNullOrWhiteSpace(item.Movement.EventName)
+                    ? Array.Empty<CellLine>()
+                    : [new("Evento", item.Movement.EventName)],
+                new("Entrada por", FormatActor(item.Movement.EntryRecordedBy)),
+                new("Saída por", FormatActor(item.Movement.ExitRecordedBy))
             ]);
 
     public byte[] RenderInstitutionalFleet(
         AdministrativeReportExport<InstitutionalFleetReportItem> report) =>
         Render(
-            "Relatório de utilizações da frota institucional",
+            new("PLANILHA Nº 01", "Saída e entrada de veículos do ", "Campus",
+                "CONTROLE DE SAÍDA E ENTRADA DE VEÍCULOS DO "),
             report,
             [
-                Column<InstitutionalFleetReportItem>("Reg.", 0.45f, item => Id(item.Id)),
-                new("Veículo", 1.4f, item => FormatVehicle(item.Plate, item.VehicleIdentification)),
-                Column<InstitutionalFleetReportItem>("Motorista", 1.25f, item => item.DriverName),
-                new("Saída", 0.8f, item => FormatDateTime(item.DepartureAtUtc)),
-                Column<InstitutionalFleetReportItem>(
-                    "Km de saída", 0.85f, item => FormatMileage(item.DepartureMileage)),
-                new("Retorno", 0.8f, item => FormatDateTime(item.ReturnAtUtc)),
-                Column<InstitutionalFleetReportItem>(
-                    "Km de retorno", 0.85f, item => FormatMileage(item.ReturnMileage)),
-                Column<InstitutionalFleetReportItem>("Distância registrada", 0.85f, FormatDistance),
-                Column<InstitutionalFleetReportItem>("Itinerário", 1.9f, item => item.Itinerary),
-                Column<InstitutionalFleetReportItem>("Situação", 0.9f, item => FormatStatus(item.Status)),
-                Column<InstitutionalFleetReportItem>(
-                    "Responsável pela saída", 1.2f, item => FormatActor(item.DepartureRecordedBy)),
-                Column<InstitutionalFleetReportItem>(
-                    "Responsável pelo retorno", 1.2f, item => FormatActor(item.ReturnRecordedBy))
+                new("VEÍCULO", 1.35f, item => Text(ValueOrFallback(item.VehicleIdentification))),
+                new("PLACA", 0.8f, item => Text(ValueOrFallback(item.Plate)), true),
+                new("KM DE SAÍDA", 0.8f, item => Text(FormatMileage(item.DepartureMileage)), true),
+                new("HORÁRIO DE SAÍDA", 0.8f, item => FormatDateTime(item.DepartureAtUtc), true),
+                new("KM DE ENTRADA", 0.8f, item => Text(FormatMileage(item.ReturnMileage)), true),
+                new("HORÁRIO DE ENTRADA", 0.8f, item => FormatDateTime(item.ReturnAtUtc), true),
+                new("MOTORISTA", 1.35f, item => Text(item.DriverName)),
+                new("ITINERÁRIO", 1.9f, item => Text(item.Itinerary))
+            ],
+            item =>
+            [
+                new($"Nº {Id(item.Id)}",
+                    $"{FormatStatus(item.Status)} · Distância: {FormatDistance(item)}"),
+                new("Saída por", FormatActor(item.DepartureRecordedBy)),
+                new("Entrada por", FormatActor(item.ReturnRecordedBy))
             ]);
 
     private byte[] Render<T>(
-        string title,
+        OfficialSheet sheet,
         AdministrativeReportExport<T> report,
-        IReadOnlyList<ReportColumn<T>> columns)
+        IReadOnlyList<ReportColumn<T>> officialColumns,
+        Func<T, IReadOnlyList<CellLine>> systemRecord)
     {
+        IReadOnlyList<ReportColumn<T>> columns =
+            [.. officialColumns, new("REGISTRO NO SISTEMA", 2.4f, systemRecord, IsSystemRecord: true)];
         var pdf = Document.Create(document =>
         {
             document.Page(page =>
@@ -104,18 +109,10 @@ public sealed class AdministrativeReportPdfRenderer(
                     .FontSize(7.5f)
                     .FontColor(Colors.Black));
 
-                page.Header().PaddingBottom(8).Element(header =>
-                    ComposeHeader(header, title, report));
+                page.Header().PaddingBottom(6).Element(header =>
+                    ComposeHeader(header, sheet, report));
                 page.Content().Element(content =>
-                {
-                    if (report.Items.Count == 0)
-                    {
-                        ComposeEmptyState(content);
-                        return;
-                    }
-
-                    ComposeTable(content, report.Items, columns);
-                });
+                    ComposeTable(content, report.Items, columns));
                 page.Footer().PaddingTop(6).AlignCenter().Text(text =>
                 {
                     text.Span("Página ");
@@ -140,7 +137,7 @@ public sealed class AdministrativeReportPdfRenderer(
 
     private void ComposeHeader<T>(
         IContainer container,
-        string title,
+        OfficialSheet sheet,
         AdministrativeReportExport<T> report)
     {
         var generatedAt = ToInstitutionalTime(report.GeneratedAtUtc)
@@ -152,32 +149,63 @@ public sealed class AdministrativeReportPdfRenderer(
                 (filter.Key == "status" ? FormatStatus(filter.Value!) : filter.Value))
             .ToArray();
 
-        // The top right corner stays empty until an approved IF symbol is versioned (#496).
-        container.BorderBottom(1).PaddingBottom(6).Column(column =>
+        container.Column(column =>
         {
-            column.Spacing(2);
-            column.Item().Text("IFPE — Campus Belo Jardim").FontSize(10).SemiBold();
-            column.Item().Text(title).FontSize(15).Bold();
+            column.Item().Row(row =>
+            {
+                row.RelativeItem().Column(left =>
+                {
+                    left.Item().Text(sheet.Number).FontSize(12).Bold().Underline();
+                    left.Item().Text(text =>
+                    {
+                        text.DefaultTextStyle(style => style.FontSize(9));
+                        text.Span($"Planilha: {sheet.Name}");
+                        text.Span(sheet.NameInItalic).Italic();
+                    });
+                });
+                row.RelativeItem(1.5f).AlignMiddle().Text(text =>
+                {
+                    text.AlignCenter();
+                    text.Line("MINISTÉRIO DA EDUCAÇÃO");
+                    text.Line("SECRETARIA DE EDUCAÇÃO PROFISSIONAL E TECNOLÓGICA");
+                    text.Line("INSTITUTO FEDERAL DE EDUCAÇÃO, CIÊNCIA E TECNOLOGIA DE PERNAMBUCO");
+                    text.Span("CAMPUS").Italic();
+                    text.Span(" BELO JARDIM/SETOR DE TRANSPORTE E VIGILÂNCIA – STV");
+                });
+                row.RelativeItem().AlignRight().Height(42).Image(Symbol)
+                    .FitHeight().UseOriginalImage();
+            });
+
+            // Signed by hand once per report, so only the first page has the line.
+            column.Item().ShowOnce().PaddingTop(6).Row(row =>
+            {
+                foreach (var label in new[] { "Porteiro:", "Assinatura:" })
+                {
+                    row.RelativeItem().Border(0.75f).Height(20).PaddingHorizontal(4)
+                        .AlignMiddle().Text(label).FontSize(8.5f).Bold();
+                }
+            });
+
+            column.Item().PaddingTop(6).Text(text =>
+            {
+                text.AlignCenter();
+                text.DefaultTextStyle(style => style.FontSize(11).Bold());
+                text.Span(sheet.Title);
+                text.Span("CAMPUS").Italic();
+                text.Span(" BELO JARDIM");
+            });
             column.Item().PaddingTop(2).Text(text =>
             {
-                text.DefaultTextStyle(style => style.FontSize(8.5f));
+                text.AlignCenter();
+                text.DefaultTextStyle(style => style.FontSize(7));
                 AddDetail(text, "Período",
                     $"{report.From.ToString("dd/MM/yyyy", Culture)} a " +
                     $"{report.To.ToString("dd/MM/yyyy", Culture)}");
-                AddDetail(text, " · Fuso", report.TimeZoneId);
+                AddDetail(text, " · Filtros",
+                    filters.Length == 0 ? "nenhum" : string.Join(", ", filters));
                 AddDetail(text, " · Total de registros", report.TotalCount.ToString("N0", Culture));
-            });
-            column.Item().Text(text =>
-            {
-                text.DefaultTextStyle(style => style.FontSize(8.5f));
-                AddDetail(text, "Gerado em", generatedAt);
+                AddDetail(text, " · Gerado em", $"{generatedAt} ({report.TimeZoneId})");
                 AddDetail(text, " · Exportado por", report.GeneratedBy);
-            });
-            column.Item().Text(text =>
-            {
-                text.DefaultTextStyle(style => style.FontSize(8.5f));
-                AddDetail(text, "Filtros adicionais",
-                    filters.Length == 0 ? "nenhum" : string.Join(" · ", filters));
             });
         });
     }
@@ -187,15 +215,6 @@ public sealed class AdministrativeReportPdfRenderer(
         text.Span($"{label}: ").SemiBold();
         text.Span(value);
     }
-
-    private static void ComposeEmptyState(IContainer container) =>
-        container
-            .AlignTop()
-            .Border(1)
-            .Padding(16)
-            .Text("Nenhum registro encontrado para os filtros informados.")
-            .FontSize(10)
-            .SemiBold();
 
     private static void ComposeTable<T>(
         IContainer container,
@@ -210,16 +229,26 @@ public sealed class AdministrativeReportPdfRenderer(
                 {
                     row.RelativeItem(column.Width)
                         .Border(0.75f)
-                        .Background(Colors.Grey.Lighten3)
+                        .Background(Background(column))
                         .Padding(3)
                         .AlignMiddle()
+                        .AlignCenter()
                         .Text(column.Title)
-                        .SemiBold();
+                        .AlignCenter()
+                        .Bold();
                 }
             });
 
             table.Content().Column(rows =>
             {
+                if (items.Count == 0)
+                {
+                    rows.Item().Border(0.75f).Padding(12).AlignCenter()
+                        .Text("Nenhum registro encontrado para os filtros informados.")
+                        .FontSize(10)
+                        .SemiBold();
+                }
+
                 foreach (var item in items)
                 {
                     // A record moves whole to the next page. It is split only when
@@ -231,8 +260,17 @@ public sealed class AdministrativeReportPdfRenderer(
                             row.RelativeItem(column.Width)
                                 .Border(0.5f)
                                 .BorderColor(Colors.Grey.Darken1)
+                                .Background(Background(column))
                                 .Padding(3)
-                                .Text(text => ComposeCell(text, column.Lines(item)));
+                                .Text(text =>
+                                {
+                                    if (column.IsCentered)
+                                    {
+                                        text.AlignCenter();
+                                    }
+
+                                    ComposeCell(text, column.Lines(item));
+                                });
                         }
                     });
                 }
@@ -257,19 +295,26 @@ public sealed class AdministrativeReportPdfRenderer(
         }
     }
 
-    private static ReportColumn<T> Column<T>(string title, float width, Func<T, string> value) =>
-        new(title, width, item => [new(null, value(item))]);
+    // A light tone separates the official columns from the data added by the system.
+    private static Color Background<T>(ReportColumn<T> column) =>
+        column.IsSystemRecord ? Colors.Grey.Lighten4 : Colors.White;
 
-    // A plate and an internal identification are different data, so each has its own label.
-    private static CellLine[] FormatVehicle(
-        string? plate,
-        string? identification,
-        params (string Label, string Value)[] details) =>
-        [
-            new("Placa", ValueOrFallback(plate)),
-            new("Ident.", ValueOrFallback(identification)),
-            .. details.Select(detail => new CellLine(detail.Label, detail.Value))
-        ];
+    private static Image LoadSymbol()
+    {
+        using var stream = typeof(AdministrativeReportPdfRenderer).Assembly
+            .GetManifestResourceStream("if-symbol.png")
+            ?? throw new InvalidOperationException("The IF symbol is not embedded in the assembly.");
+        return Image.FromStream(stream);
+    }
+
+    private static CellLine[] Text(string value) => [new(null, value)];
+
+    // The plate has its own column. An internal identification is labeled so that it
+    // is never read as a plate.
+    private static CellLine[] FormatVehicle(string? type, string? identification) =>
+        string.IsNullOrWhiteSpace(identification)
+            ? Text(ValueOrFallback(type))
+            : [new(null, ValueOrFallback(type)), new("Ident.", identification)];
 
     private CellLine[] FormatDateTime(DateTime? value)
     {
@@ -306,20 +351,29 @@ public sealed class AdministrativeReportPdfRenderer(
 
     private static string FormatDistance(InstitutionalFleetReportItem item) =>
         item.MileageUnderReview
-            ? "Em revisão: retorno menor que a saída"
-            : FormatMileage(item.Distance);
+            ? "em revisão (KM de entrada menor que o de saída)"
+            : item.Distance.HasValue ? $"{FormatMileage(item.Distance)} km" : NotInformed;
 
     private static string FormatMileage(int? mileage) => mileage.HasValue
-        ? $"{mileage.Value.ToString("N0", Culture)} km"
+        ? mileage.Value.ToString("N0", Culture)
         : NotInformed;
 
     private static string ValueOrFallback(string? value) =>
         string.IsNullOrWhiteSpace(value) ? NotInformed : value;
+
+    // The official titles print the word "campus" in italics.
+    private sealed record OfficialSheet(
+        string Number,
+        string Name,
+        string NameInItalic,
+        string Title);
 
     private sealed record CellLine(string? Label, string Value);
 
     private sealed record ReportColumn<T>(
         string Title,
         float Width,
-        Func<T, IReadOnlyList<CellLine>> Lines);
+        Func<T, IReadOnlyList<CellLine>> Lines,
+        bool IsCentered = false,
+        bool IsSystemRecord = false);
 }
