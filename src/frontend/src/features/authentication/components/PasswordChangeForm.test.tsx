@@ -123,6 +123,21 @@ describe("PasswordChangeForm", () => {
     );
   });
 
+  it("announces how long the confirmation is paused", async () => {
+    vi.mocked(changeAuthenticatedPassword).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: {}, headers: { "retry-after": "300" }, status: 429 },
+    });
+    const user = userEvent.setup();
+    render(<PasswordChangeForm onSuccess={vi.fn()} />);
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: "Alterar senha" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Muitas tentativas em pouco tempo. Aguarde 5 minutos e tente novamente.",
+    );
+  });
+
   it.each([
     [401, "Sua sessão não é mais válida. Entre novamente."],
     [429, "Muitas tentativas em pouco tempo. Aguarde e tente novamente."],

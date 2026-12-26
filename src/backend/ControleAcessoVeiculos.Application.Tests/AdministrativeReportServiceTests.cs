@@ -106,6 +106,7 @@ public sealed class AdministrativeReportServiceTests
                 new DateOnly(2026, 10, 2),
                 Plate: " abc1234 "),
             7,
+            3,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -127,12 +128,34 @@ public sealed class AdministrativeReportServiceTests
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
             7,
+            3,
             "Wrong-test-password-123!",
             TestContext.Current.CancellationToken);
 
         Assert.Equal(AdministrativeReportExportStatus.Unauthorized, result.Status);
         Assert.Null(store.Criteria);
         Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
+    }
+
+    [Fact]
+    public async Task ExportReportsThePasswordConfirmationPauseWithoutLoadingTheReport()
+    {
+        var store = new FakeStore();
+        var security = new FakeExportSecurity { RetryAfter = TimeSpan.FromMinutes(5) };
+        var service = CreateService(store, security, new FakePdfRenderer());
+
+        var result = await service.ExportInstitutionalFleetAsync(
+            new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
+            7,
+            3,
+            "Current-test-password-123!",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(AdministrativeReportExportStatus.Throttled, result.Status);
+        Assert.Equal(TimeSpan.FromMinutes(5), result.RetryAfter);
+        Assert.Equal(3, security.CredentialVersion);
+        Assert.Null(store.Criteria);
+        Assert.Equal((7, "InstitutionalFleet", false), store.LastExportAudit);
     }
 
     [Fact]
@@ -148,6 +171,7 @@ public sealed class AdministrativeReportServiceTests
                 new DateOnly(2026, 10, 2),
                 VehicleIdentification: " van-01 "),
             7,
+            3,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -173,6 +197,7 @@ public sealed class AdministrativeReportServiceTests
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
             7,
+            3,
             password,
             TestContext.Current.CancellationToken);
 
@@ -192,6 +217,7 @@ public sealed class AdministrativeReportServiceTests
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
             7,
+            3,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -210,6 +236,7 @@ public sealed class AdministrativeReportServiceTests
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
             7,
+            3,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -227,6 +254,7 @@ public sealed class AdministrativeReportServiceTests
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
             7,
+            3,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -247,6 +275,7 @@ public sealed class AdministrativeReportServiceTests
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
             7,
+            3,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -272,6 +301,7 @@ public sealed class AdministrativeReportServiceTests
             service.ExportVehicleMovementsAsync(
                 new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
                 7,
+                3,
                 "Current-test-password-123!",
                 cancellation.Token));
 
@@ -384,14 +414,23 @@ public sealed class AdministrativeReportServiceTests
     private sealed class FakeExportSecurity : IAdministrativeReportExportSecurity
     {
         public bool Authorized { get; init; } = true;
+        public TimeSpan? RetryAfter { get; init; }
+        public int CredentialVersion { get; private set; }
         public string? Password { get; private set; }
 
         public Task<AdministrativeReportExportConfirmation> ConfirmLocalPasswordAsync(
             int actorUserId,
+            int credentialVersion,
             string password,
             CancellationToken cancellationToken)
         {
             Password = password;
+            CredentialVersion = credentialVersion;
+            if (RetryAfter is { } retryAfter)
+            {
+                return Task.FromResult(AdministrativeReportExportConfirmation.Throttled(retryAfter));
+            }
+
             return Task.FromResult(Authorized
                 ? AdministrativeReportExportConfirmation.Success("Administrador")
                 : AdministrativeReportExportConfirmation.Unauthorized());

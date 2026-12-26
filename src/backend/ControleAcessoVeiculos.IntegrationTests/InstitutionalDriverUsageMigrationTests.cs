@@ -117,16 +117,14 @@ public sealed class InstitutionalDriverUsageMigrationTests(ApiFactory factory)
         var secondVehicle = new Veiculo(null, "Van", "FROTA-MIGRACAO-2", true);
         db.AddRange(profile, driver, firstVehicle, secondVehicle);
         await db.SaveChangesAsync(ct);
-        var actor = new Usuario("migration@example.test", "test-only-hash", driver.Id, profile.Id);
-        db.Add(actor);
-        await db.SaveChangesAsync(ct);
+        var actorId = await LegacyUserSeed.InsertAsync(db, driver.Id, profile.Id, ct);
 
         var departure = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
         db.AddRange(
-            new UsoVeiculoInstitucional(firstVehicle.Id, driver.Id, departure, 1000, "Itinerário fictício", actor.Id),
-            new UsoVeiculoInstitucional(secondVehicle.Id, driver.Id, departure, 1000, "Itinerário fictício", actor.Id));
+            new UsoVeiculoInstitucional(firstVehicle.Id, driver.Id, departure, 1000, "Itinerário fictício", actorId),
+            new UsoVeiculoInstitucional(secondVehicle.Id, driver.Id, departure, 1000, "Itinerário fictício", actorId));
         await db.SaveChangesAsync(ct);
-        return actor.Id;
+        return actorId;
     }
 
     private static async Task<List<string>> ReadRowsAsync(string connectionString, CancellationToken ct)

@@ -184,14 +184,7 @@ var authenticationBuilder = builder.Services
                     return;
                 }
 
-                var credentialVersionClaim = context.Principal.FindFirst(
-                    AuthenticationClaimTypes.CredentialVersion)?.Value;
-                if (!int.TryParse(
-                        credentialVersionClaim,
-                        System.Globalization.NumberStyles.None,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out var credentialVersion) ||
-                    credentialVersion <= 0)
+                if (!AuthenticatedUser.TryGetCredentialVersion(context.Principal, out var credentialVersion))
                 {
                     context.Fail("Invalid credential version.");
                     return;
@@ -834,13 +827,15 @@ app.MapPost("/auth/password", async (
 {
     SetAuthenticationResponseHeaders(httpContext.Response);
 
-    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId))
+    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId) ||
+        !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
     {
         return Results.Unauthorized();
     }
 
     var result = await passwordChangeService.ChangeAsync(
         userId,
+        credentialVersion,
         request.CurrentPassword,
         request.NewPassword,
         cancellationToken);
@@ -849,6 +844,11 @@ app.MapPost("/auth/password", async (
     {
         sessionCookie.Delete(httpContext.Response);
         return Results.NoContent();
+    }
+
+    if (result.RetryAfter is { } retryAfter)
+    {
+        return PasswordConfirmationThrottling.ToResult(httpContext, retryAfter);
     }
 
     return result.Status switch

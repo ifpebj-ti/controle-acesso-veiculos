@@ -9,6 +9,7 @@ public sealed class AuthenticatedPasswordChangeService(
 {
     public Task<AuthenticatedPasswordChangeResult> ChangeAsync(
         int userId,
+        int credentialVersion,
         string? currentPassword,
         string? newPassword,
         CancellationToken cancellationToken = default)
@@ -28,6 +29,7 @@ public sealed class AuthenticatedPasswordChangeService(
 
                 if (user is null ||
                     !user.Ativo ||
+                    user.VersaoCredencial != credentialVersion ||
                     user.MetodoAutenticacao != MetodoAutenticacao.Local ||
                     user.SenhaHash is null)
                 {
@@ -35,12 +37,26 @@ public sealed class AuthenticatedPasswordChangeService(
                     return AuthenticatedPasswordChangeResult.Unauthorized();
                 }
 
-                var currentVerification = passwordHashService.Verify(
-                    user.SenhaHash,
-                    currentPassword!);
-                if (currentVerification == PasswordHashVerificationResult.Failed)
+                var now = timeProvider.GetUtcNow().UtcDateTime;
+                var confirmation = PasswordConfirmationPolicy.Confirm(
+                    user,
+                    currentPassword!,
+                    passwordHashService,
+                    now);
+                if (!confirmation.Confirmed)
                 {
-                    return AuthenticatedPasswordChangeResult.InvalidCurrentPassword();
+                    if (confirmation.FailureRecorded)
+                    {
+                        await store.SaveConfirmationFailureAsync(
+                            userId,
+                            now,
+                            confirmation.PausedUntilUtc,
+                            transactionCancellationToken);
+                    }
+
+                    return confirmation.RetryAfter is { } retryAfter
+                        ? AuthenticatedPasswordChangeResult.Throttled(retryAfter)
+                        : AuthenticatedPasswordChangeResult.InvalidCurrentPassword();
                 }
 
                 if (passwordHashService.Verify(user.SenhaHash, newPassword!) !=
@@ -54,7 +70,6 @@ public sealed class AuthenticatedPasswordChangeService(
                         });
                 }
 
-                var now = timeProvider.GetUtcNow().UtcDateTime;
                 var previousCredentialVersion = user.VersaoCredencial;
                 user.TrocarSenhaHash(passwordHashService.Hash(newPassword!), now);
 
@@ -114,12 +129,14 @@ public enum AuthenticatedPasswordChangeStatus
     Success = 1,
     Validation = 2,
     InvalidCurrentPassword = 3,
-    Unauthorized = 4
+    Unauthorized = 4,
+    Throttled = 5
 }
 
 public sealed record AuthenticatedPasswordChangeResult(
     AuthenticatedPasswordChangeStatus Status,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    TimeSpan? RetryAfter = null)
 {
     public static AuthenticatedPasswordChangeResult Success() =>
         new(AuthenticatedPasswordChangeStatus.Success, EmptyErrors);
@@ -135,6 +152,9 @@ public sealed record AuthenticatedPasswordChangeResult(
             {
                 ["currentPassword"] = ["Não foi possível confirmar a senha atual."]
             });
+
+    public static AuthenticatedPasswordChangeResult Throttled(TimeSpan retryAfter) =>
+        new(AuthenticatedPasswordChangeStatus.Throttled, EmptyErrors, retryAfter);
 
     public static AuthenticatedPasswordChangeResult Unauthorized() =>
         new(AuthenticatedPasswordChangeStatus.Unauthorized, EmptyErrors);

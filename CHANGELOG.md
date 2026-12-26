@@ -30,6 +30,9 @@ from its first published release.
 
 ### Changed
 
+- Pause password change and PDF export for five minutes after five wrong current
+  passwords in 15 minutes, counted together, without affecting login. The screens
+  show how long to wait (Refs #727).
 - Limit event quotas to vehicles present at the same time, so an authorized
   vehicle can leave and return until the event ends (Refs #1080).
 - Store the event organizer e-mail and phone separately and allow vehicle rules to
