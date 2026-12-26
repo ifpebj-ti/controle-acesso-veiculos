@@ -8,6 +8,20 @@ from its first published release.
 
 ## [Unreleased]
 
+### Changed
+
+- Read only the records that can count in the daily summary, with an index on the
+  exit time, instead of the whole history (Refs #1110).
+- Stop writing the text of every SQL query to the application log. Failed queries
+  are still logged (Refs #1112).
+
+### Fixed
+
+- Find older plates typed with a hyphen in the reports, the official PDF, the open
+  accesses, the fleet and the drivers (Refs #1111).
+- Open the history on the access of a paper line when its vehicle type must be
+  corrected (Refs #712).
+
 ## [0.8.0] - 2026-12-26
 
 ### Added
