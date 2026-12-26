@@ -82,21 +82,48 @@ O servidor:
 
 ### Apresentação do PDF
 
-Os dois relatórios saem em A4 paisagem, com uma linha por registro (#496):
+Os dois relatórios saem em A4 paisagem e seguem as planilhas oficiais do campus,
+com o mesmo número, título, órgãos do cabeçalho, colunas e ordem (#496):
 
-- todas as páginas repetem título, período, fuso, total de registros, data e hora
-  da geração, exportador, filtros, cabeçalho da tabela e número da página;
+| Relatório     | Planilha | Colunas oficiais                                                                                               |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| Frota         | Nº 01    | Veículo, placa, km de saída, horário de saída, km de entrada, horário de entrada, motorista, itinerário        |
+| Movimentações | Nº 02    | Nome completo do condutor, número de RG ou CPF, veículo, placa, horário de entrada, horário de saída, objetivo |
+
+A última coluna, "Registro no sistema", tem fundo cinza-claro e reúne o que a
+planilha em papel não prevê:
+
+- frota: número do registro, situação, distância e responsáveis pela saída e pela
+  entrada;
+- movimentações: número do registro, situação, encerramento, categoria, evento
+  quando houver e responsáveis pela entrada e pela saída.
+
+Regras de apresentação:
+
+- todas as páginas repetem o cabeçalho, o título, a linha com período, filtros,
+  total, geração, fuso e exportador, os nomes das colunas e o número da página;
+- a linha "Porteiro" e "Assinatura" aparece só na primeira página, em branco, para
+  preenchimento à caneta. O sistema nunca a preenche;
+- os horários incluem a data, porque o período pode ter vários dias;
 - o texto quebra dentro da célula, sem corte. Um registro passa inteiro para a
   página seguinte e só é dividido quando é mais alto que uma página;
-- placa e identificação interna têm rótulos próprios na mesma célula;
-- dado ausente aparece como "Não informado", inclusive a distância;
-- a impressão usa preto e tons de cinza;
-- sem registros, o PDF mostra uma mensagem e nenhuma linha.
+- a placa tem coluna própria. Na frota, "Veículo" mostra a identificação interna;
+  nas movimentações, mostra o tipo e, quando existe, a identificação com o rótulo
+  "Ident.";
+- dado ausente aparece como "Não informado", inclusive a distância. Quando o km de
+  entrada é menor que o de saída, a distância aparece como "em revisão";
+- sem registros, a planilha mostra uma mensagem no lugar das linhas.
 
-O cabeçalho identifica o campus por texto. O brasão federal e o logotipo com o
-nome do IF não são usados. O canto superior direito fica vazio até o símbolo
-isolado do IF ser aprovado e versionado: os arquivos atuais em
-`src/frontend/public/brand` incluem o nome por extenso.
+O brasão da República e o nome do IF em forma de logotipo não são usados.
+
+#### Origem do símbolo do IF
+
+`src/backend/ControleAcessoVeiculos.API/Reports/Assets/if-symbol.png` é um recorte
+da marca oficial já versionada em `src/frontend/public/brand/ifpe-vertical.png`: 159
+por 208 pixels a partir do ponto (102, 0). Forma, cores e transparência são as
+originais, sem retoque. O arquivo é embutido na API e nada é buscado fora dela. Na
+altura impressa, de 42 pontos, a resolução é de cerca de 350 dpi. Se o campus
+fornecer a versão vetorial, ela deve substituir o recorte.
 
 ### Documento do condutor
 
