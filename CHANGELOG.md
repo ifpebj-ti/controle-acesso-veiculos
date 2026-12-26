@@ -8,6 +8,8 @@ from its first published release.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
 
 - Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
@@ -619,7 +621,8 @@ Changes merged before this changelog was introduced remain traceable through the
 Git history, Pull Requests, Issues, and project Wiki. They must not be
 retroactively presented as a published release without an evidence-based review.
 
-[Unreleased]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.4...v0.8.0
 [0.7.4]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/ifpebj-ti/controle-acesso-veiculos/compare/v0.7.1...v0.7.2
