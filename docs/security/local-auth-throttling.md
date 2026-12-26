@@ -47,7 +47,8 @@ da resposta efetiva e a atribuição do 429 entre as camadas continuam pendentes
   existente continua impedindo a exportação PDF.
 - O início da pausa gera auditoria com a conta e o prazo, sem senha nem e-mail.
   Cada exportação recusada mantém a auditoria de falha já existente.
-- A confirmação de PDF para contas Google permanece na #699.
+- Contas Google confirmam o PDF pelo próprio Google e não usam este contador
+  ([ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md)).
 - Tratar a origem como defesa complementar. Verificar a cadeia de proxies de
   confiança e os limites efetivos da borda em ambiente isolado. Usar dados
   agregados para avaliar gargalos e falsos positivos em rede compartilhada.

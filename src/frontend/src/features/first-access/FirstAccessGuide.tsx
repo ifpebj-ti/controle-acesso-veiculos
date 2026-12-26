@@ -27,16 +27,13 @@ const guideSteps: Record<ProfileName, readonly GuideStep[]> = {
     ],
     [
       "/relatorios",
-      "Consulte movimentações gerais e utilizações da frota por período.",
+      "Consulte movimentações e uso da frota por período e baixe a planilha em PDF.",
     ],
   ],
   Administrador: [
-    ["/administracao", "Gerencie contas individuais, perfis e credenciais."],
+    ["/administracao", "Crie contas, defina perfis e redefina senhas."],
     ["/auditoria", "Consulte ações registradas e confira sua autoria."],
-    [
-      "/relatorios",
-      "Consulte os registros e exporte um PDF quando necessário.",
-    ],
+    ["/relatorios", "Consulte os registros e baixe um PDF quando necessário."],
   ],
 };
 

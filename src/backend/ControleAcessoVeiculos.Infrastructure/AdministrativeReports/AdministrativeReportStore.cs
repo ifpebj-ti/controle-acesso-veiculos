@@ -18,6 +18,37 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
             string timeZoneId,
             CancellationToken cancellationToken)
     {
+        var report = await LoadVehicleMovementsAsync(
+            criteria,
+            includeDriverDocument: false,
+            timeZoneId,
+            cancellationToken);
+
+        return Page(
+            report.Items.Select(item => item.Movement).ToList(),
+            criteria,
+            report.TotalCount,
+            timeZoneId);
+    }
+
+    public Task<PagedAdministrativeReport<VehicleMovementExportItem>>
+        LoadVehicleMovementExportAsync(
+            AdministrativeReportCriteria criteria,
+            string timeZoneId,
+            CancellationToken cancellationToken) =>
+        LoadVehicleMovementsAsync(
+            criteria,
+            includeDriverDocument: true,
+            timeZoneId,
+            cancellationToken);
+
+    private async Task<PagedAdministrativeReport<VehicleMovementExportItem>>
+        LoadVehicleMovementsAsync(
+            AdministrativeReportCriteria criteria,
+            bool includeDriverDocument,
+            string timeZoneId,
+            CancellationToken cancellationToken)
+    {
         var query =
             from access in dbContext.RegistrosAcesso.AsNoTracking()
             join vehicle in dbContext.Veiculos.AsNoTracking()
@@ -68,7 +99,7 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
                     true,
                     out var accessStatus))
             {
-                return Page<VehicleMovementReportItem>([], criteria, 0, timeZoneId);
+                return Page<VehicleMovementExportItem>([], criteria, 0, timeZoneId);
             }
 
             query = query.Where(row => row.Access.Status == accessStatus);
@@ -96,28 +127,32 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
                     : row.Access.TipoEncerramento.ToString(),
                 row.EventName,
                 row.Access.CriadoPorId,
-                row.Access.EncerradoPorId))
+                row.Access.EncerradoPorId,
+                includeDriverDocument ? row.Person.DocumentoTipo : null,
+                includeDriverDocument ? row.Person.DocumentoNumero : null))
             .ToListAsync(cancellationToken);
 
         var actors = await LoadActorsAsync(
             rows.SelectMany(row => new int?[] { row.CreatedById, row.UpdatedById }),
             cancellationToken);
 
-        var items = rows.Select(row => new VehicleMovementReportItem(
-            row.Id,
-            row.EntryAtUtc,
-            row.ExitAtUtc,
-            row.DriverName,
-            row.VehicleType,
-            row.Plate,
-            row.VehicleIdentification,
-            row.CategoryName,
-            row.Objective,
-            row.Status,
-            row.ClosureType,
-            row.EventName,
-            actors[row.CreatedById],
-            row.UpdatedById is { } updatedById ? actors[updatedById] : null)).ToList();
+        var items = rows.Select(row => new VehicleMovementExportItem(
+            new VehicleMovementReportItem(
+                row.Id,
+                row.EntryAtUtc,
+                row.ExitAtUtc,
+                row.DriverName,
+                row.VehicleType,
+                row.Plate,
+                row.VehicleIdentification,
+                row.CategoryName,
+                row.Objective,
+                row.Status,
+                row.ClosureType,
+                row.EventName,
+                actors[row.CreatedById],
+                row.UpdatedById is { } updatedById ? actors[updatedById] : null),
+            MaskedDocument.Create(row.DocumentType, row.DocumentNumber))).ToList();
 
         return Page(items, criteria, totalCount, timeZoneId);
     }
@@ -232,6 +267,36 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
             succeeded,
             cancellationToken);
 
+    public async Task<bool> TryRecordExportConfirmationAsync(
+        int actorUserId,
+        string reportType,
+        ReportExportConfirmationState outcome,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            dbContext.Auditorias.Add(new Auditoria(
+                DateTime.UtcNow,
+                TipoAcaoAuditoria.Consulta,
+                "AdministrativeReport",
+                actorUserId,
+                actorUserId,
+                detalhes: JsonSerializer.Serialize(new
+                {
+                    Operation = "ExportConfirmation",
+                    ReportType = reportType,
+                    Provider = "Google",
+                    Result = outcome.ToString()
+                })));
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException)
+        {
+            return false;
+        }
+    }
+
     public async Task<bool> TryRecordExportAsync(
         int actorUserId,
         string reportType,
@@ -328,7 +393,9 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
         string? ClosureType,
         string? EventName,
         int CreatedById,
-        int? UpdatedById);
+        int? UpdatedById,
+        string? DocumentType,
+        string? DocumentNumber);
 
     private sealed record InstitutionalFleetProjection(
         int Id,

@@ -15,6 +15,7 @@ export type InstitutionalVehicleView = "active" | "inactive";
 
 interface InstitutionalVehicleCatalogProps {
   canManage: boolean;
+  canViewInactive: boolean;
   /** Counts the times that a message brought the person to this list. */
   focusRequest: number;
   filteredVehicles: InstitutionalVehicle[];
@@ -34,6 +35,7 @@ interface InstitutionalVehicleCatalogProps {
 
 export function InstitutionalVehicleCatalog({
   canManage,
+  canViewInactive,
   filteredVehicles,
   focusRequest,
   onDeactivate,
@@ -77,7 +79,7 @@ export function InstitutionalVehicleCatalog({
                   {inactive ? "desativado(s)" : "ativo(s)"}
                 </p>
               )}
-              {canManage && (inactive || status === "ready") && (
+              {canViewInactive && (inactive || status === "ready") && (
                 <Button
                   className="mt-3"
                   disabled={pendingAction !== null}
@@ -172,6 +174,7 @@ export function InstitutionalVehicleCatalog({
               {filteredVehicles.map((vehicle) => (
                 <InstitutionalVehicleCard
                   canManage={canManage}
+                  explainsConsult={!canViewInactive}
                   inactive={inactive}
                   key={vehicle.id}
                   onDeactivate={onDeactivate}
@@ -198,6 +201,8 @@ export function InstitutionalVehicleCatalog({
 
 interface InstitutionalVehicleCardProps {
   canManage: boolean;
+  /** The gatehouse uses the record to check who or what is leaving. */
+  explainsConsult: boolean;
   inactive: boolean;
   onDeactivate: (vehicle: InstitutionalVehicle) => void;
   onEdit: (vehicle: InstitutionalVehicle) => void;
@@ -208,6 +213,7 @@ interface InstitutionalVehicleCardProps {
 
 function InstitutionalVehicleCard({
   canManage,
+  explainsConsult,
   inactive,
   onDeactivate,
   onEdit,
@@ -313,11 +319,11 @@ function InstitutionalVehicleCard({
             Editar
           </Button>
         </div>
-      ) : (
+      ) : explainsConsult ? (
         <p className="mt-auto pt-4 text-sm text-text-muted">
           Consulta para conferência operacional
         </p>
-      )}
+      ) : null}
     </article>
   );
 }

@@ -1,4 +1,10 @@
-import { type FormEvent, type ReactNode, useId } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
@@ -32,6 +38,13 @@ export function ReportFilters({
   validationMessage,
 }: ReportFiltersProps) {
   const errorId = useId();
+  const startDate = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // The refused period may be out of view when the PDF is requested.
+    if (validationMessage) startDate.current?.focus();
+  }, [validationMessage]);
+
   const update = (field: keyof AdministrativeReportFilters, value: string) =>
     onChange({ ...draft, [field]: value });
 
@@ -68,6 +81,7 @@ export function ReportFilters({
           aria-invalid={Boolean(validationMessage)}
           className="font-normal"
           max={draft.to}
+          ref={startDate}
           onChange={(event) => update("from", event.target.value)}
           required
           type="date"

@@ -15,6 +15,7 @@ import {
   ReportExportReauthenticationError,
   type VehicleMovementReportItem,
   exportVehicleMovementReport,
+  getReportExportConfirmation,
   searchInstitutionalFleetReport,
   searchVehicleMovementReport,
 } from "../features/administrative-reports";
@@ -40,6 +41,7 @@ vi.mock(
       exportVehicleMovementReport: vi.fn(),
       searchInstitutionalFleetReport: vi.fn(),
       searchVehicleMovementReport: vi.fn(),
+      getReportExportConfirmation: vi.fn(),
     };
   },
 );
@@ -114,29 +116,15 @@ describe("ReportsPage", () => {
       ).toBeGreaterThan(0);
     },
   );
-  it("allows Transportation consultation without asking for a Google or unverified local password", async () => {
-    vi.mocked(useAuthenticatedSession).mockReturnValue({
-      user: {
-        id: 2,
-        email: "transporte.ficticio@example.test",
-        profileName: "SetorTransporte",
-        requiresPasswordChange: false,
-      },
-    } as ReturnType<typeof useAuthenticatedSession>);
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findAllByText("Pessoa Fictícia");
-    const button = screen.getByRole("button", { name: "Exportar PDF" });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(/consulta está disponível/);
-    await user.click(button);
-    expect(screen.queryByLabelText(/senha/i)).not.toBeInTheDocument();
-    expect(exportVehicleMovementReport).not.toHaveBeenCalled();
-    expect(searchVehicleMovementReport).toHaveBeenCalledOnce();
-  });
   beforeEach(() => {
     vi.clearAllMocks();
     administrator();
+    vi.mocked(getReportExportConfirmation).mockResolvedValue({
+      method: "password",
+      status: "none",
+      expiresAtUtc: null,
+      request: null,
+    });
     vi.mocked(searchVehicleMovementReport).mockResolvedValue(movementPage);
     vi.mocked(searchInstitutionalFleetReport).mockResolvedValue({
       ...movementPage,
@@ -490,8 +478,10 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByText("Pessoa Fictícia");
-    await user.click(screen.getByRole("button", { name: "Exportar PDF" }));
-    const dialog = screen.getByRole("dialog", { name: "Confirmar exportação" });
+    await user.click(screen.getByRole("button", { name: "Baixar PDF" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Confirmar exportação",
+    });
     const input = within(dialog).getByLabelText("Senha atual");
     await user.type(input, "temporary-secret");
     await user.click(
@@ -528,8 +518,8 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByText("Pessoa Fictícia");
-    await user.click(screen.getByRole("button", { name: "Exportar PDF" }));
-    const dialog = screen.getByRole("dialog", {
+    await user.click(screen.getByRole("button", { name: "Baixar PDF" }));
+    const dialog = await screen.findByRole("dialog", {
       name: "Confirmar exportação",
     });
     await user.type(
@@ -555,9 +545,11 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByText("Pessoa Fictícia");
-    const trigger = screen.getByRole("button", { name: "Exportar PDF" });
+    const trigger = screen.getByRole("button", { name: "Baixar PDF" });
     await user.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Confirmar exportação" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Confirmar exportação",
+    });
     const password = within(dialog).getByLabelText("Senha atual");
     expect(password).toHaveFocus();
 
@@ -621,8 +613,8 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByText("Pessoa Fictícia");
-    await user.click(screen.getByRole("button", { name: "Exportar PDF" }));
-    const dialog = screen.getByRole("dialog", {
+    await user.click(screen.getByRole("button", { name: "Baixar PDF" }));
+    const dialog = await screen.findByRole("dialog", {
       name: "Confirmar exportação",
     });
     await user.type(within(dialog).getByLabelText("Senha atual"), "secret");

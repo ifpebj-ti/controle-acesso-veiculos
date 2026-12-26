@@ -101,7 +101,7 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         using var application = ReviewApplication();
         var (actorId, actor) = await ClientAsync(application, ProfileNames.SecurityGuard);
         using var actorClient = actor;
-        var (_, reviewer) = await ClientAsync(application, ProfileNames.Administrator);
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var accessId = await SeedAccessAsync(actorId);
         var request = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(accessId), Command(), cancellationToken: TestContext.Current.CancellationToken));
@@ -205,18 +205,51 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         Assert.All(page.Items, item => Assert.NotEqual(request.RequestedByUserId, item.RequestedByUserId));
     }
 
-    [Theory]
-    [InlineData(ProfileNames.Administrator)]
-    [InlineData(ProfileNames.TransportationDepartment)]
-    public async Task ReviewerCannotApproveOrRejectOwnRequest(string role)
+    [Fact]
+    public async Task ReviewerCannotApproveOrRejectOwnRequest()
     {
         using var application = ReviewApplication();
-        var (actorId, actor) = await ClientAsync(application, role);
+        var (actorId, actor) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var actorClient = actor;
         var request = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(await SeedAccessAsync(actorId)), Command(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(actorClient, request.Id, "Approve")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(actorClient, request.Id, "Reject")).StatusCode);
         Assert.Equal("Pendente", (await actorClient.GetFromJsonAsync<AccessCorrectionRecord>($"/access-correction-requests/{request.Id}", cancellationToken: TestContext.Current.CancellationToken))!.Status);
+    }
+
+    // Before #1104 an Administrador could submit, so a pending request of that profile may exist.
+    [Fact]
+    public async Task AdministratorOnlyReadsAndTransportationResolvesItsOldRequest()
+    {
+        using var application = ReviewApplication();
+        var (administratorId, administrator) = await ClientAsync(application, ProfileNames.Administrator);
+        using var administratorClient = administrator;
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var accessId = await SeedAccessAsync(administratorId);
+        int requestId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var categoryId = await db.RegistrosAcesso.Where(x => x.Id == accessId)
+                .Select(x => x.CategoriaAcessoId).SingleAsync(TestContext.Current.CancellationToken);
+            var pending = new SolicitacaoCorrecaoAcesso(Guid.NewGuid(), accessId, administratorId,
+                new(categoryId, Original.Objective, null), new(categoryId, Proposed.Objective, null), Reason, DateTime.UtcNow);
+            db.Add(pending);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            requestId = pending.Id;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await administratorClient.GetAsync(
+            $"/access-correction-requests/{requestId}", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await administratorClient.PostAsJsonAsync(
+            $"/access-correction-requests/{requestId}/cancellation", new { justification = Reason },
+            TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(administratorClient, requestId, "Reject")).StatusCode);
+
+        var approved = await ReadAsync(await DecideAsync(reviewerClient, requestId, "Approve"));
+        Assert.Equal("Aprovada", approved.Status);
+        await AssertEffectiveAsync(accessId, Proposed.Objective);
     }
 
     [Theory]
@@ -246,7 +279,7 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         using var application = ReviewApplication();
         var (actorId, actor) = await ClientAsync(application, ProfileNames.Doorman);
         using var actorClient = actor;
-        var (_, first) = await ClientAsync(application, ProfileNames.Administrator);
+        var (_, first) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var firstClient = first;
         var (_, second) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var secondClient = second;
@@ -280,7 +313,7 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         using var application = ReviewApplication();
         var (actorId, actor) = await ClientAsync(application, ProfileNames.Doorman);
         using var actorClient = actor;
-        var (_, reviewer) = await ClientAsync(application, ProfileNames.Administrator);
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var accessId = await SeedAccessAsync(actorId);
         var request = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(accessId), Command(), cancellationToken: TestContext.Current.CancellationToken));
@@ -304,7 +337,7 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         using var application = ReviewApplication();
         var (actorId, actor) = await ClientAsync(application, ProfileNames.Doorman);
         using var actorClient = actor;
-        var (_, reviewer) = await ClientAsync(application, ProfileNames.Administrator);
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var accessId = await SeedAccessAsync(actorId);
         var request = approval ? await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(accessId), Command(), cancellationToken: TestContext.Current.CancellationToken)) : null;
@@ -351,7 +384,7 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         using var actorClient = actor;
         var (exitActorId, exitActor) = await ClientAsync(application, ProfileNames.SecurityGuard);
         using var exitClient = exitActor;
-        var (_, reviewer) = await ClientAsync(application, ProfileNames.Administrator);
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var accessId = await SeedAccessAsync(actorId);
         var request = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(accessId), Command(),

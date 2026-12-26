@@ -102,7 +102,7 @@ const emptyPage: EventAuthorizationPage = {
   totalPages: 0,
 };
 
-function renderPage(profileName: ProfileName = "Administrador") {
+function renderPage(profileName: ProfileName = "SetorTransporte") {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
     completePasswordChange: vi.fn(),
     expiresAtUtc: "2030-05-01T22:00:00Z",
@@ -446,7 +446,7 @@ describe("EventsPage", () => {
     expect(screen.getAllByText(ruleError.textContent ?? "")).toHaveLength(1);
   });
 
-  it.each(["Administrador", "SetorTransporte"] as const)(
+  it.each(["SetorTransporte"] as const)(
     "lets %s create an authorization through the real feature boundary",
     async (profileName) => {
       vi.mocked(createEventAuthorization).mockResolvedValue({
@@ -1144,5 +1144,20 @@ describe("EventsPage", () => {
     const { container } = renderPage();
     await screen.findByText(authorization.name);
     await expectNoSeriousAccessibilityViolations(container);
+  });
+
+  it("lets Administrador consult every event without any action on them", async () => {
+    renderPage("Administrador");
+    await screen.findByText(authorization.name);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Eventos e autorizações" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Consulta. As alterações são feitas pelo Setor de Transporte.",
+      ),
+    ).toBeVisible();
+    for (const name of ["Nova autorização", "Editar", "Cancelar autorização"])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 });

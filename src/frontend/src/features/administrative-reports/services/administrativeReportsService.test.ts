@@ -10,7 +10,10 @@ import {
   AdministrativeReportsContractError,
   ReportExportReauthenticationError,
   exportInstitutionalFleetReport,
+  exportConfirmedReport,
   exportVehicleMovementReport,
+  getReportExportConfirmation,
+  startReportExportConfirmation,
   searchInstitutionalFleetReport,
   searchVehicleMovementReport,
 } from "./administrativeReportsService";
@@ -322,6 +325,54 @@ describe("administrativeReportsService", () => {
     vi.mocked(api.post).mockRejectedValue(error);
     await expect(exportVehicleMovementReport(filters, "secret")).rejects.toBe(
       error,
+    );
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the Google confirmation with the export filters and no password", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        authorizationUrl: "https://accounts.google.com/",
+        expiresAtUtc: "2026-10-15T12:00:00Z",
+      },
+    });
+    await startReportExportConfirmation(filters, "fleet");
+    const [url, body] = vi.mocked(api.post).mock.calls[0];
+    expect(url).toBe("/reports/institutional-fleet/pdf/confirmation");
+    expect(body).toMatchObject({ vehicleIdentification: "van 01" });
+    expect(JSON.stringify(body)).not.toMatch(/currentPassword|page/);
+  });
+
+  it("rejects confirmation answers outside the contract", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        method: "sms",
+        status: "none",
+        expiresAtUtc: null,
+        request: null,
+      },
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: {} });
+    await expect(getReportExportConfirmation()).rejects.toBeInstanceOf(
+      AdministrativeReportsContractError,
+    );
+    await expect(
+      startReportExportConfirmation(filters, "movements"),
+    ).rejects.toBeInstanceOf(AdministrativeReportsContractError);
+  });
+
+  it.each([
+    ["report_export_confirmation_required", "none"],
+    ["report_export_confirmation_expired", "expired"],
+    ["report_export_confirmation_wrong_account", "wrong-account"],
+    ["report_export_confirmation_cancelled", "cancelled"],
+  ])("turns %s into the %s confirmation", async (code, status) => {
+    vi.mocked(api.post).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 403, data: new Blob([JSON.stringify({ code })]) },
+    });
+    await expect(exportConfirmedReport(filters, "fleet")).rejects.toMatchObject(
+      { name: "ReportExportConfirmationError", status },
     );
     expect(api.post).toHaveBeenCalledTimes(1);
   });

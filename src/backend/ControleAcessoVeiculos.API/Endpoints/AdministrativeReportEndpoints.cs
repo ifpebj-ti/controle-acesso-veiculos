@@ -1,5 +1,6 @@
 using ControleAcessoVeiculos.API.Security;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
+using Microsoft.Extensions.Options;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
 
@@ -49,6 +50,23 @@ public static class AdministrativeReportEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        group.MapPost("/vehicle-movements/pdf/confirmation", ConfirmVehicleMovementsAsync)
+            .WithName("StartVehicleMovementReportPdfConfirmation")
+            .WithSummary("Inicia a confirmação Google do PDF de movimentações")
+            .WithConfirmationResponses();
+
+        group.MapPost("/institutional-fleet/pdf/confirmation", ConfirmInstitutionalFleetAsync)
+            .WithName("StartInstitutionalFleetReportPdfConfirmation")
+            .WithSummary("Inicia a confirmação Google do PDF de utilizações da frota")
+            .WithConfirmationResponses();
+
+        group.MapGet("/pdf-confirmation", GetConfirmationAsync)
+            .WithName("GetReportPdfConfirmation")
+            .WithSummary("Informa como a conta confirma exportações e a confirmação da sessão")
+            .Produces<ReportExportConfirmationResponse>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
 
         return endpoints;
     }
@@ -117,8 +135,7 @@ public static class AdministrativeReportEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId) ||
-            !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
+        if (!AuthenticatedUser.TryGetReportExportSession(httpContext.User, out var session))
         {
             return Results.Unauthorized();
         }
@@ -131,8 +148,7 @@ public static class AdministrativeReportEndpoints
                 request.DriverName,
                 request.CategoryName,
                 request.Status),
-            actorUserId,
-            credentialVersion,
+            session,
             request.CurrentPassword,
             cancellationToken);
 
@@ -145,8 +161,7 @@ public static class AdministrativeReportEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId) ||
-            !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
+        if (!AuthenticatedUser.TryGetReportExportSession(httpContext.User, out var session))
         {
             return Results.Unauthorized();
         }
@@ -159,13 +174,145 @@ public static class AdministrativeReportEndpoints
                 request.VehicleIdentification,
                 request.DriverName,
                 request.Status),
-            actorUserId,
-            credentialVersion,
+            session,
             request.CurrentPassword,
             cancellationToken);
 
         return ToExportResult(result, httpContext);
     }
+
+    private static RouteHandlerBuilder WithConfirmationResponses(this RouteHandlerBuilder builder) =>
+        builder
+            .RequireRateLimiting(ApiRateLimiting.PasswordChangePolicy)
+            .Produces<ReportExportConfirmationStartResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+    private static Task<IResult> ConfirmVehicleMovementsAsync(
+        VehicleMovementReportConfirmationRequest request,
+        AdministrativeReportService reports,
+        ReportExportConfirmationService confirmations,
+        IOptions<GoogleOidcOptions> google,
+        HttpContext httpContext,
+        CancellationToken cancellationToken) =>
+        StartConfirmationAsync(
+            reports.PrepareVehicleMovementExport(new(
+                request.From,
+                request.To,
+                request.Plate,
+                request.DriverName,
+                request.CategoryName,
+                request.Status)),
+            confirmations,
+            google.Value,
+            httpContext,
+            cancellationToken);
+
+    private static Task<IResult> ConfirmInstitutionalFleetAsync(
+        InstitutionalFleetReportConfirmationRequest request,
+        AdministrativeReportService reports,
+        ReportExportConfirmationService confirmations,
+        IOptions<GoogleOidcOptions> google,
+        HttpContext httpContext,
+        CancellationToken cancellationToken) =>
+        StartConfirmationAsync(
+            reports.PrepareInstitutionalFleetExport(new(
+                request.From,
+                request.To,
+                request.Plate,
+                request.VehicleIdentification,
+                request.DriverName,
+                request.Status)),
+            confirmations,
+            google.Value,
+            httpContext,
+            cancellationToken);
+
+    private static async Task<IResult> StartConfirmationAsync(
+        (ReportExportRequest? Request, IReadOnlyDictionary<string, string[]> Errors) prepared,
+        ReportExportConfirmationService confirmations,
+        GoogleOidcOptions google,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        if (!AuthenticatedUser.TryGetReportExportSession(httpContext.User, out var session))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (prepared.Request is null)
+        {
+            return Results.ValidationProblem(prepared.Errors);
+        }
+
+        var confirmation = google.Enabled
+            ? await confirmations.BeginAsync(session, prepared.Request, cancellationToken)
+            : null;
+        if (confirmation is null)
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Esta conta não confirma exportações pelo Google.",
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = "report_export_google_confirmation_unavailable"
+                });
+        }
+
+        return Results.Ok(new ReportExportConfirmationStartResponse(
+            await ReportExportGooglePass.CreateAuthorizationUrlAsync(httpContext, confirmation.Id),
+            confirmation.ExpiresAtUtc));
+    }
+
+    private static async Task<IResult> GetConfirmationAsync(
+        ReportExportConfirmationService confirmations,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        if (!AuthenticatedUser.TryGetReportExportSession(httpContext.User, out var session))
+        {
+            return Results.Unauthorized();
+        }
+
+        var (account, confirmation) = await confirmations.GetAsync(session, cancellationToken);
+        if (account is null)
+        {
+            return Results.Forbid();
+        }
+
+        var criteria = confirmation?.Request.Criteria;
+        return Results.Ok(new ReportExportConfirmationResponse(
+            account.UsesGoogle ? "google" : "password",
+            ReportExportGooglePass.ToWireValue(confirmation?.State ?? ReportExportConfirmationState.None),
+            confirmation?.ExpiresAtUtc,
+            criteria is null
+                ? null
+                : new ReportExportConfirmationRequestResponse(
+                    confirmation!.Request.ReportType == "VehicleMovements"
+                        ? "vehicle-movements"
+                        : "institutional-fleet",
+                    criteria.From,
+                    criteria.To,
+                    criteria.Plate,
+                    criteria.DriverName,
+                    criteria.CategoryName,
+                    criteria.VehicleIdentification,
+                    criteria.Status)));
+    }
+
+    private static string ToErrorCode(ReportExportConfirmationState? state) => state switch
+    {
+        null => "report_export_reauthentication_failed",
+        ReportExportConfirmationState.Expired => "report_export_confirmation_expired",
+        ReportExportConfirmationState.WrongAccount => "report_export_confirmation_wrong_account",
+        ReportExportConfirmationState.Cancelled => "report_export_confirmation_cancelled",
+        _ => "report_export_confirmation_required"
+    };
 
     private static IResult ToExportResult(
         AdministrativeReportExportResult result,
@@ -198,7 +345,7 @@ public static class AdministrativeReportEndpoints
                 title: "Não foi possível confirmar a autorização da exportação.",
                 extensions: new Dictionary<string, object?>
                 {
-                    ["code"] = "report_export_reauthentication_failed"
+                    ["code"] = ToErrorCode(result.GoogleState)
                 }),
             _ => Results.Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,
@@ -230,7 +377,7 @@ public sealed record InstitutionalFleetReportRequest(
 public sealed record VehicleMovementReportExportRequest(
     DateOnly From,
     DateOnly To,
-    string CurrentPassword,
+    string? CurrentPassword = null,
     string? Plate = null,
     string? DriverName = null,
     string? CategoryName = null,
@@ -239,8 +386,44 @@ public sealed record VehicleMovementReportExportRequest(
 public sealed record InstitutionalFleetReportExportRequest(
     DateOnly From,
     DateOnly To,
-    string CurrentPassword,
+    string? CurrentPassword = null,
     string? Plate = null,
     string? VehicleIdentification = null,
     string? DriverName = null,
     string? Status = null);
+
+public sealed record VehicleMovementReportConfirmationRequest(
+    DateOnly From,
+    DateOnly To,
+    string? Plate = null,
+    string? DriverName = null,
+    string? CategoryName = null,
+    string? Status = null);
+
+public sealed record InstitutionalFleetReportConfirmationRequest(
+    DateOnly From,
+    DateOnly To,
+    string? Plate = null,
+    string? VehicleIdentification = null,
+    string? DriverName = null,
+    string? Status = null);
+
+public sealed record ReportExportConfirmationStartResponse(
+    string AuthorizationUrl,
+    DateTime ExpiresAtUtc);
+
+public sealed record ReportExportConfirmationResponse(
+    string Method,
+    string Status,
+    DateTime? ExpiresAtUtc,
+    ReportExportConfirmationRequestResponse? Request);
+
+public sealed record ReportExportConfirmationRequestResponse(
+    string Report,
+    DateOnly From,
+    DateOnly To,
+    string? Plate,
+    string? DriverName,
+    string? CategoryName,
+    string? VehicleIdentification,
+    string? Status);

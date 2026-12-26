@@ -29,4 +29,8 @@
     <ProjectReference Include="..\ControleAcessoVeiculos.Infrastructure\ControleAcessoVeiculos.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Reports\Assets\if-symbol.png" LogicalName="if-symbol.png" />
+  </ItemGroup>
+
 </Project>

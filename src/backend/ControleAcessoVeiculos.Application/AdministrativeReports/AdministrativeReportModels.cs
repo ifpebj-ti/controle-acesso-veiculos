@@ -57,6 +57,14 @@ public sealed record VehicleMovementReportItem(
     ReportActor EntryRecordedBy,
     ReportActor? ExitRecordedBy);
 
+/// <summary>
+/// Linha da exportação. O documento mascarado existe só aqui e não integra a
+/// resposta JSON da consulta.
+/// </summary>
+public sealed record VehicleMovementExportItem(
+    VehicleMovementReportItem Movement,
+    MaskedDocument? DriverDocument);
+
 public sealed record InstitutionalFleetReportItem(
     int Id,
     string? Plate,
@@ -103,13 +111,15 @@ public enum AdministrativeReportExportConfirmationStatus
 {
     Success = 1,
     Unauthorized = 2,
-    Throttled = 3
+    Throttled = 3,
+    PasswordRequired = 4
 }
 
 public sealed record AdministrativeReportExportConfirmation(
     AdministrativeReportExportConfirmationStatus Status,
     string? ActorName,
-    TimeSpan? RetryAfter = null)
+    TimeSpan? RetryAfter = null,
+    ReportExportConfirmationState? GoogleState = null)
 {
     public static AdministrativeReportExportConfirmation Success(string actorName) =>
         new(AdministrativeReportExportConfirmationStatus.Success, actorName);
@@ -119,6 +129,13 @@ public sealed record AdministrativeReportExportConfirmation(
 
     public static AdministrativeReportExportConfirmation Throttled(TimeSpan retryAfter) =>
         new(AdministrativeReportExportConfirmationStatus.Throttled, null, retryAfter);
+
+    public static AdministrativeReportExportConfirmation PasswordRequired() =>
+        new(AdministrativeReportExportConfirmationStatus.PasswordRequired, null);
+
+    public static AdministrativeReportExportConfirmation GoogleRequired(
+        ReportExportConfirmationState state) =>
+        new(AdministrativeReportExportConfirmationStatus.Unauthorized, null, GoogleState: state);
 }
 
 public enum AdministrativeReportExportStatus
@@ -135,7 +152,8 @@ public sealed record AdministrativeReportExportResult(
     AdministrativeReportExportStatus Status,
     GeneratedAdministrativeReport? Report,
     IReadOnlyDictionary<string, string[]> Errors,
-    TimeSpan? RetryAfter = null)
+    TimeSpan? RetryAfter = null,
+    ReportExportConfirmationState? GoogleState = null)
 {
     public static AdministrativeReportExportResult Success(
         GeneratedAdministrativeReport report) =>

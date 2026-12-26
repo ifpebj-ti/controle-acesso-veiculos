@@ -20,7 +20,7 @@ public static class MileageCorrectionEndpoints
             .ProducesValidationProblem().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict);
 
         var group = endpoints.MapGroup("/mileage-correction-requests")
-            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
+            .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithTags("Mileage correction review");
         group.MapGet(string.Empty, SearchAsync)
             .WithName("SearchMileageCorrectionRequests")
@@ -45,6 +45,7 @@ public static class MileageCorrectionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict);
         group.MapPost("/{id:int}/cancellation", CancelAsync)
+            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("CancelMileageCorrectionRequest")
             .WithSummary("Cancela um pedido próprio pendente sem apagar o histórico")
             .Produces<MileageCorrectionRecord>().ProducesValidationProblem()

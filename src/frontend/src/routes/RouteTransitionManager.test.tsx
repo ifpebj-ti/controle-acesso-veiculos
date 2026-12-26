@@ -142,10 +142,14 @@ afterEach(() => {
 
 describe("route metadata", () => {
   it.each(routeTitles)("defines the title for %s", (pathname, pageTitle) => {
-    expect(getRouteTitle(pathname, "Administrador")).toBe(`${pageTitle} | DAT`);
+    const profile = pathname === "/acessos/novo" ? "Porteiro" : "Administrador";
+    expect(getRouteTitle(pathname, profile)).toBe(`${pageTitle} | DAT`);
   });
 
   it("provides titles for access denied and not found states", () => {
+    expect(getRouteTitle("/acessos/novo", "Administrador")).toBe(
+      "Acesso negado | DAT",
+    );
     expect(getRouteTitle("/administracao", "Vigilante")).toBe(
       "Acesso negado | DAT",
     );

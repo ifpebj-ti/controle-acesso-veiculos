@@ -89,7 +89,7 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
     public async Task DuplicateAuthorizationConflictsAndDeactivationCanBeReactivated()
     {
         const string password = "Test-only-password-123!";
-        var (managerId, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (managerId, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -133,13 +133,13 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(ProfileNames.Administrator, true)]
-    [InlineData(ProfileNames.TransportationDepartment, false)]
-    public async Task RepeatedDriverNameRequiresConfirmation(string profileName, bool originalIsActive)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RepeatedDriverNameRequiresConfirmation(bool originalIsActive)
     {
         var ct = TestContext.Current.CancellationToken;
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(profileName, password);
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -200,7 +200,8 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
-    public async Task OperatorsCannotConfirmARepeatedDriver(string profileName)
+    [InlineData(ProfileNames.Administrator)]
+    public async Task OtherProfilesCannotConfirmARepeatedDriver(string profileName)
     {
         const string password = "Test-only-password-123!";
         var (_, email) = await CreateUserAsync(profileName, password);
@@ -214,13 +215,13 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(ProfileNames.Administrator, true)]
-    [InlineData(ProfileNames.TransportationDepartment, false)]
-    public async Task ManagersListAndReactivateTheSameDriver(string profileName, bool hasDocument)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ManagersListAndReactivateTheSameDriver(bool hasDocument)
     {
         var ct = TestContext.Current.CancellationToken;
         const string password = "Test-only-password-123!";
-        var (managerId, email) = await CreateUserAsync(profileName, password);
+        var (managerId, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -305,7 +306,7 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
     {
         var ct = TestContext.Current.CancellationToken;
         const string password = "Test-only-password-123!";
-        var (managerId, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (managerId, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var driver = await AuthorizeAsync(client, $"Motorista {Guid.NewGuid():N}");

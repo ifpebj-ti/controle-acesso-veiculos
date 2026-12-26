@@ -45,7 +45,7 @@ rastreável de entrada e saída de veículos. O MVP atende quatro perfis:
 | Porteiro            | opera entradas, saídas e consultas necessárias à portaria                                       |
 | Vigilante           | assume o mesmo fluxo do Porteiro durante a substituição                                         |
 | Setor de Transporte | consulta e encerra acessos gerais e gerencia cadastros, frota, motoristas, eventos e relatórios |
-| Administrador       | reúne as funções de negócio e gerencia contas e permissões                                      |
+| Administrador       | gerencia contas e permissões, consulta a operação e exporta relatórios, sem alterar registros   |
 
 O sistema reúne acessos gerais, histórico, frota institucional, motoristas
 autorizados, eventos, resumo diário, gestão de contas, relatórios e auditoria

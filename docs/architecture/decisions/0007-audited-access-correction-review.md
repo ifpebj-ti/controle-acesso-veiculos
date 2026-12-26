@@ -8,6 +8,9 @@ implementados. A interface ainda depende de integração coordenada. A hospedage
 publicada não foi alterada; uma implantação desse candidato exige revisar o novo
 contrato porque o caminho direto antigo é bloqueado por padrão.
 
+> **Atualização de 26/12/2026 (#1104):** o Administrador passou a apenas consultar.
+> Onde este registro cita Transporte ou Administrador decidindo, vale somente Transporte.
+
 ## Contexto e autorização
 
 José relatou que Eurico deu liberdade à equipe e autorizou a implementação de

@@ -147,6 +147,7 @@ interface OpenInstitutionalUsagesProps {
   onOpenReturn: (usage: InstitutionalVehicleUsage) => void;
   onReturn: (input: InstitutionalReturnInput) => Promise<void>;
   pendingAction: string | null;
+  readOnly: boolean;
   renderMileageAction: (usage: InstitutionalVehicleUsage) => ReactNode;
   returningUsage: InstitutionalVehicleUsage | null;
   serverErrors: InstitutionalUsageServerErrors;
@@ -161,6 +162,7 @@ export function OpenInstitutionalUsages({
   onOpenReturn,
   onReturn,
   pendingAction,
+  readOnly,
   renderMileageAction,
   returningUsage,
   serverErrors,
@@ -286,15 +288,19 @@ export function OpenInstitutionalUsages({
                   />
                 ) : (
                   <>
-                    <Button
-                      className="mt-5 w-full"
-                      disabled={pendingAction !== null}
-                      onClick={() => onOpenReturn(usage)}
-                      type="button"
-                    >
-                      <Icon name="gate-open" size={20} /> Registrar retorno
-                    </Button>
-                    <div className="mt-2">{renderMileageAction(usage)}</div>
+                    {!readOnly && (
+                      <Button
+                        className="mt-5 w-full"
+                        disabled={pendingAction !== null}
+                        onClick={() => onOpenReturn(usage)}
+                        type="button"
+                      >
+                        <Icon name="gate-open" size={20} /> Registrar retorno
+                      </Button>
+                    )}
+                    <div className="mt-2 empty:hidden">
+                      {renderMileageAction(usage)}
+                    </div>
                   </>
                 )}
               </article>

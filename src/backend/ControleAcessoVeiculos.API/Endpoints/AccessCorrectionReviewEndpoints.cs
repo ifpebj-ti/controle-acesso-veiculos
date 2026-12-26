@@ -45,6 +45,7 @@ public static class AccessCorrectionReviewEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict);
         group.MapPost("/{id:int}/cancellation", CancelAsync)
+            .RequireAuthorization(AuthorizationPolicies.CorrectAccessRecords)
             .WithName("CancelAccessCorrectionRequest")
             .WithSummary("Cancela um pedido próprio pendente sem apagar o histórico")
             .Produces<AccessCorrectionRecord>().ProducesValidationProblem()

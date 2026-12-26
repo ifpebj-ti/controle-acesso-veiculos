@@ -115,6 +115,10 @@ export function DashboardPage() {
                 <Icon name="gate-exit" size={24} /> Registrar saída
               </Link>
             </div>
+          ) : isAdministrator ? (
+            <Link className="ui-button ui-button--primary" to="/administracao">
+              <Icon name="user" size={20} /> Usuários e permissões
+            </Link>
           ) : undefined
         }
         photo

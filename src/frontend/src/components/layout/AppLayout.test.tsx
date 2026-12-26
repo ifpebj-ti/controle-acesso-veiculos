@@ -406,7 +406,7 @@ describe("AppLayout", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("keeps exceptional general operations out of Administrator navigation", async () => {
+  it("keeps registration screens out of Administrator navigation", async () => {
     const user = userEvent.setup();
     renderLayout("Administrador");
 
@@ -431,9 +431,10 @@ describe("AppLayout", () => {
     expect(
       within(dialog).queryByRole("link", { name: "Registrar entrada" }),
     ).not.toBeInTheDocument();
+    // Only a list for this profile, among the other consultations.
     expect(
-      within(dialog).queryByRole("link", { name: "Acessos em aberto" }),
-    ).not.toBeInTheDocument();
+      within(dialog).getByRole("link", { name: "Acessos em aberto" }),
+    ).toHaveAttribute("href", "/acessos/abertos");
   });
 
   it("preserves the skip link and moves focus after mobile menu navigation", async () => {

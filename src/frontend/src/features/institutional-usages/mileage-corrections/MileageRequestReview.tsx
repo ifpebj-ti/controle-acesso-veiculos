@@ -26,6 +26,7 @@ const actionLabels: Record<CorrectionAction, string> = {
 };
 
 interface MileageRequestReviewProps {
+  canRequest: boolean;
   canReview: boolean;
   onClose: () => void;
   onDecided: (request: MileageCorrection) => void;
@@ -35,6 +36,7 @@ interface MileageRequestReviewProps {
 }
 
 export function MileageRequestReview({
+  canRequest,
   canReview,
   onClose,
   onDecided,
@@ -56,7 +58,9 @@ export function MileageRequestReview({
   const actions: CorrectionAction[] = !pending
     ? []
     : own
-      ? ["Cancel"]
+      ? canRequest
+        ? ["Cancel"]
+        : []
       : canReview
         ? outdated
           ? ["Reject"]
@@ -156,16 +160,17 @@ export function MileageRequestReview({
           {formatKilometres(request.current.departureMileage)}
           {request.current.returnMileage !== null &&
             `, retorno ${formatKilometres(request.current.returnMileage)}`}
-          . Ele não pode mais ser aprovado.{" "}
-          {own
-            ? "Cancele e peça de novo com os valores atuais."
-            : "Rejeite e peça um novo pedido com os valores atuais."}
+          . Ele não pode mais ser aprovado.
+          {actions.includes("Cancel") &&
+            " Cancele e peça de novo com os valores atuais."}
+          {actions.includes("Reject") &&
+            " Rejeite e peça um novo pedido com os valores atuais."}
         </p>
       )}
       {pending && own && (
         <p className="mt-4 rounded-xl border border-line bg-surface-subtle p-4 text-text">
-          Outra pessoa, do Transporte ou da Administração, precisa decidir este
-          pedido. Até lá, a viagem continua como está.
+          Outra pessoa do Setor de Transporte precisa decidir este pedido. Até
+          lá, a viagem continua como está.
         </p>
       )}
       {!action && (

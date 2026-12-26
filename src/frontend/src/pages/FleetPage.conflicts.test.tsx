@@ -127,7 +127,7 @@ describe("FleetPage real conflict contract", () => {
       user: {
         email: "admin.ficticio@example.test",
         id: 1,
-        profileName: "Administrador",
+        profileName: "SetorTransporte",
         requiresPasswordChange: false,
       },
     });

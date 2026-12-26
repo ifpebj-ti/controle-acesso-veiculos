@@ -8,8 +8,9 @@ próprio.
 ## Regra operacional
 
 Um pedido pendente não altera o acesso atual nem impede registrar a saída ou
-atender outros veículos. O solicitante informa uma justificativa. Transporte ou
-Administrador distinto do solicitante aprova/rejeita com motivo. Cancelar pedido
+atender outros veículos. O solicitante informa uma justificativa. Outra
+pessoa do Transporte aprova/rejeita com motivo. O Administrador consulta a fila e não
+decide (#1104). Se o pedido for do Transporte, é preciso uma segunda conta desse perfil. Cancelar pedido
 próprio pendente preserva o histórico. A fila não usa exclusão como rejeição.
 
 Na aprovação, a API confere se os dados originais ainda correspondem ao registro
@@ -24,11 +25,11 @@ Não aceitar ator, perfil ou autorização enviados no payload. As respostas usa
 
 | Método e rota                                               | Autorização                                             | Resultado                                                          |
 | ----------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------ |
-| `POST /access-records/{accessRecordId}/correction-requests` | quatro perfis com capacidade descritiva já existente    | 201 novo pedido; 200 repetição idêntica                            |
+| `POST /access-records/{accessRecordId}/correction-requests` | Porteiro, Vigilante e Transporte                        | 201 novo pedido; 200 repetição idêntica                            |
 | `GET /access-correction-requests`                           | quatro perfis                                           | página de pedidos próprios; Transporte/Admin acessam fila revisora |
 | `GET /access-correction-requests/{id}`                      | mesmo escopo da consulta                                | 200 ou 404, sem revelar pedido alheio a operador                   |
 | `GET /access-correction-requests/by-key/{requestKey}`       | somente o próprio solicitante, inclusive quando revisor | reconciliação somente leitura após resposta perdida                |
-| `POST /access-correction-requests/{id}/decision`            | Transporte/Admin, sem autoavaliação                     | 200 decisão ou repetição idêntica                                  |
+| `POST /access-correction-requests/{id}/decision`            | Transporte, sem autoavaliação                           | 200 decisão ou repetição idêntica                                  |
 | `POST /access-correction-requests/{id}/cancellation`        | solicitante, enquanto pendente                          | 200 cancelamento ou repetição idêntica                             |
 
 O `PUT /access-records/{id}/correction` legado retorna

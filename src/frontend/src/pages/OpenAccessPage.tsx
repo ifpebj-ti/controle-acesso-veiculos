@@ -74,6 +74,10 @@ export function OpenAccessPage() {
   const [exceptionalSelection, setExceptionalSelection] =
     useState<ExceptionalSelection | null>(null);
   const accessRecords = useOpenAccessRecords();
+  const canRegisterExit = profileHasCapability(
+    user.profileName,
+    "operate-general-access",
+  );
   const canExceptionallyClose = profileHasCapability(
     user.profileName,
     "exceptionally-close-general-access",
@@ -182,7 +186,11 @@ export function OpenAccessPage() {
             </Link>
           ) : undefined
         }
-        description="Confira a placa e o condutor antes de registrar a saída."
+        description={
+          canRegisterExit
+            ? "Confira a placa e o condutor antes de registrar a saída."
+            : "Consulte os veículos que ainda não saíram do campus."
+        }
         title="Acessos em aberto"
       />
 
@@ -384,7 +392,9 @@ export function OpenAccessPage() {
               description={
                 hasActiveFilters
                   ? "Ajuste a busca ou escolha outra categoria para ver outros acessos."
-                  : "Registre uma nova entrada quando necessário."
+                  : canRegisterExit
+                    ? "Registre uma nova entrada quando necessário."
+                    : "Os veículos aparecem aqui quando a portaria registra a entrada."
               }
               icon="car"
               title="Nenhum acesso aberto encontrado"
@@ -396,7 +406,7 @@ export function OpenAccessPage() {
               closingId={accessRecords.closingId}
               closingOperation={accessRecords.closingOperation}
               onExceptionalClosure={openExceptionalDialog}
-              onExit={openExitDialog}
+              onExit={canRegisterExit ? openExitDialog : undefined}
               records={filteredRecords}
             />
           )}

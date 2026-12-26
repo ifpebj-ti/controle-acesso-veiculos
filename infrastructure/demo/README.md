@@ -46,6 +46,10 @@ Vigilante e Setor de Transporte. Os valores ficam somente na memória do process
 e não devem ser colocados na linha de comando, em captura de tela, issue, commit
 ou Wiki.
 
+O Administrador cria as contas e faz consultas. Desde a #1104 ele não altera a
+operação: Porteiro registra entradas, saídas e viagens; Setor de Transporte cadastra
+frota, motorista e evento.
+
 O script cria ou reutiliza:
 
 - contas fictícias de Porteiro, Vigilante e Setor de Transporte;

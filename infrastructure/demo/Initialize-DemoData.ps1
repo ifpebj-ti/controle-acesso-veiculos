@@ -216,6 +216,9 @@ $demoAccounts = @(
   }
 )
 
+# Administrador only manages the accounts and reads. The operation is written by
+# the fictional profile that performs it in the real flow.
+$operationTokens = @{}
 $passwordFingerprints = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($account in $demoAccounts) {
   $demoPassword = ConvertFrom-SecureStringForRequest -Value $account.password
@@ -310,6 +313,8 @@ foreach ($account in $demoAccounts) {
         $accountLogin.user.requiresPasswordChange) {
       throw "Fictional account $($account.email) authenticated with an unexpected profile."
     }
+
+    $operationTokens[$account.profileName] = $accountLogin.accessToken
   }
   finally {
     $demoPassword = $null
@@ -318,6 +323,9 @@ foreach ($account in $demoAccounts) {
     $accountLogin = $null
   }
 }
+
+$doormanToken = $operationTokens['Porteiro']
+$transportationToken = $operationTokens['SetorTransporte']
 
 function Get-OpenAccess {
   param([Parameter(Mandatory)][string]$Plate)
@@ -366,7 +374,7 @@ function New-GeneralAccess {
   }
 
   return Invoke-DemoApi -Method POST -Path '/access-records/entries' -Body $body `
-    -AccessToken $accessToken -Operation "Create general access for $Plate"
+    -AccessToken $doormanToken -Operation "Create general access for $Plate"
 }
 
 $closedPlate = 'DMO1A01'
@@ -380,7 +388,7 @@ if ($null -eq $closedRecord) {
   }
 
   $closedRecord = Invoke-DemoApi -Method POST -Path "/access-records/$($recordToClose.id)/exit" `
-    -AccessToken $accessToken -Operation "Close general access for $closedPlate"
+    -AccessToken $doormanToken -Operation "Close general access for $closedPlate"
 }
 
 $openPlate = 'DMO1A02'
@@ -410,7 +418,7 @@ function Get-OrCreateInstitutionalVehicle {
   }
 
   return Invoke-DemoApi -Method POST -Path '/institutional-vehicles' `
-    -AccessToken $accessToken -Body @{
+    -AccessToken $transportationToken -Body @{
       plate = $Plate
       identification = $Identification
       vehicleType = $VehicleType
@@ -435,7 +443,7 @@ $driver = $drivers |
   Select-Object -First 1
 if ($null -eq $driver) {
   $driver = Invoke-DemoApi -Method POST -Path '/institutional-drivers' `
-    -AccessToken $accessToken -Body @{
+    -AccessToken $transportationToken -Body @{
       name = $fictionalDriverName
     } -Operation 'Create fictional institutional driver'
 }
@@ -458,7 +466,7 @@ if ($null -eq $closedUsage) {
   $usageToClose = $openUsages | Where-Object { $_.vehicleId -eq $closedUsageVehicle.id } | Select-Object -First 1
   if ($null -eq $usageToClose) {
     $usageToClose = Invoke-DemoApi -Method POST -Path '/institutional-vehicle-usages/departures' `
-      -AccessToken $accessToken -Body @{
+      -AccessToken $doormanToken -Body @{
         vehicleId = $closedUsageVehicle.id
         driverId = $driver.personId
         departureMileage = 12500
@@ -468,7 +476,7 @@ if ($null -eq $closedUsage) {
 
   $closedUsage = Invoke-DemoApi -Method POST `
     -Path "/institutional-vehicle-usages/$($usageToClose.id)/returns" `
-    -AccessToken $accessToken -Body @{ returnMileage = 12542 } `
+    -AccessToken $doormanToken -Body @{ returnMileage = 12542 } `
     -Operation 'Complete institutional usage'
 }
 
@@ -478,7 +486,7 @@ $openUsages = @(Get-DemoCollection -Value $openUsageResponse)
 $openUsage = $openUsages | Where-Object { $_.vehicleId -eq $openUsageVehicle.id } | Select-Object -First 1
 if ($null -eq $openUsage) {
   $openUsage = Invoke-DemoApi -Method POST -Path '/institutional-vehicle-usages/departures' `
-    -AccessToken $accessToken -Body @{
+    -AccessToken $doormanToken -Body @{
       vehicleId = $openUsageVehicle.id
       driverId = $driver.personId
       departureMileage = 28400
@@ -496,7 +504,7 @@ $event = @(Get-DemoCollection -Value $events.items) |
   Select-Object -First 1
 if ($null -eq $event) {
   $event = Invoke-DemoApi -Method POST -Path '/event-authorizations' `
-    -AccessToken $accessToken -Body @{
+    -AccessToken $transportationToken -Body @{
       name = $eventName
       responsible = "Coordenacao Academica Fict${iAcute}cia"
       responsibleContact = "eventos.demo@example.test"
@@ -526,6 +534,9 @@ $summary = Invoke-DemoApi -Method GET -Path '/operations/daily-summary' `
   -AccessToken $accessToken -Operation 'Read demonstration daily summary'
 
 $accessToken = $null
+$doormanToken = $null
+$transportationToken = $null
+$operationTokens.Clear()
 
 Write-Output ''
 Write-Output 'Fictional local demonstration data is ready.'

@@ -49,13 +49,13 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     }
 
     [Theory]
-    [InlineData(ProfileNames.TransportationDepartment, false)]
-    [InlineData(ProfileNames.Administrator, true)]
-    public async Task ApprovalAppliesTheProposalOnceAndKeepsTheOriginal(string reviewerRole, bool completed)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ApprovalAppliesTheProposalOnceAndKeepsTheOriginal(bool completed)
     {
         var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
         using var actorClient = actor;
-        var (reviewerId, reviewer) = await ClientAsync(reviewerRole);
+        var (reviewerId, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var trip = await SeedTripAsync(actorId, 12500, completed ? 12580 : null);
         var command = completed ? Command(12500, 12580, 12050, 12085) : Command(12500, null, 12050, null);
@@ -134,8 +134,7 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     [InlineData(ProfileNames.Doorman, false)]
     [InlineData(ProfileNames.SecurityGuard, false)]
     [InlineData(ProfileNames.TransportationDepartment, true)]
-    [InlineData(ProfileNames.Administrator, true)]
-    public async Task EveryProfileCanRequestButOnlyReviewersSeeAndDecideOtherRequests(string role, bool canReview)
+    public async Task OperationalProfilesCanRequestButOnlyReviewersSeeAndDecideOtherRequests(string role, bool canReview)
     {
         var (ownerId, owner) = await ClientAsync(ProfileNames.Doorman);
         using var ownerClient = owner;
@@ -165,6 +164,36 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
         Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(otherClient, own.Id, "Reject")).StatusCode);
         Assert.Equal(new MileageCorrectionValues(700, null), await MileageAsync(ownTrip.UsageId));
         Assert.Equal("Cancelada", (await ReadAsync(await CancelAsync(otherClient, own.Id))).Status);
+    }
+
+    // Before #1104 an Administrador could submit, so a pending request of that profile may exist.
+    [Fact]
+    public async Task AdministratorOnlyReadsAndTransportationResolvesItsOldRequest()
+    {
+        var (administratorId, administrator) = await ClientAsync(ProfileNames.Administrator);
+        using var administratorClient = administrator;
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var trip = await SeedTripAsync(administratorId, 500, null);
+        int requestId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = Db(scope);
+            var pending = new SolicitacaoCorrecaoQuilometragem(Guid.NewGuid(), trip.UsageId, administratorId,
+                new QuilometragemViagem(500, null), new QuilometragemViagem(50, null), Reason, DateTime.UtcNow);
+            db.Add(pending);
+            await db.SaveChangesAsync(Ct);
+            requestId = pending.Id;
+        }
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await administratorClient.GetAsync($"/mileage-correction-requests/{requestId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await CancelAsync(administratorClient, requestId)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(administratorClient, requestId, "Reject")).StatusCode);
+
+        Assert.Equal("Rejeitada", (await ReadAsync(await DecideAsync(reviewerClient, requestId, "Reject"))).Status);
+        Assert.Equal(HttpStatusCode.Created,
+            (await SubmitAsync(reviewerClient, trip.UsageId, Command(500, null, 50, null))).StatusCode);
     }
 
     [Fact]
@@ -280,7 +309,7 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     {
         var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
         using var actorClient = actor;
-        var (_, first) = await ClientAsync(ProfileNames.Administrator);
+        var (_, first) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var firstClient = first;
         var (_, second) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var secondClient = second;
@@ -398,14 +427,12 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
         Assert.Equal(new MileageCorrectionValues(12500, 12580), await MileageAsync(trip.UsageId));
     }
 
-    [Theory]
-    [InlineData(ProfileNames.TransportationDepartment)]
-    [InlineData(ProfileNames.Administrator)]
-    public async Task ReviewerWhoRegisteredTheReturnDecidesOnlyRequestsFromOtherPeople(string role)
+    [Fact]
+    public async Task ReviewerWhoRegisteredTheReturnDecidesOnlyRequestsFromOtherPeople()
     {
         var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
         using var actorClient = actor;
-        var (reviewerId, reviewer) = await ClientAsync(role);
+        var (reviewerId, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var trip = await SeedTripAsync(actorId, 125000, null);
         var ownTrip = await SeedTripAsync(actorId, 125000, null);
@@ -568,7 +595,7 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     {
         var (actorId, actor) = await ClientAsync(ProfileNames.Doorman);
         using var actorClient = actor;
-        var (_, reviewer) = await ClientAsync(ProfileNames.Administrator);
+        var (_, reviewer) = await ClientAsync(ProfileNames.TransportationDepartment);
         using var reviewerClient = reviewer;
         var trip = await SeedTripAsync(actorId, 500, null);
         var command = Command(500, null, 50, null);

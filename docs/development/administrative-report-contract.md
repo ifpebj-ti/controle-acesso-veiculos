@@ -1,16 +1,17 @@
 # Contrato dos relatórios administrativos
 
 O contrato foi introduzido na #441 e a matriz de perfis foi ampliada na #693.
-A API aplica a política `reports:read` para as quatro rotas de relatórios.
+A API aplica a política `reports:read` a todas as rotas de relatórios.
 A tabela descreve a API. Na interface atual, o botão de exportação é habilitado
-para Administrador. O Setor de Transporte usa a tela para consulta.
+para Administrador. O Setor de Transporte usa a tela para consulta até a
+interface da confirmação Google ser integrada.
 
-| Perfil e método            | Consulta  | Exportação PDF                                                                                                       |
-| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| Administrador Local        | Permitida | Exige a senha local vigente.                                                                                         |
-| Setor de Transporte Local  | Permitida | Exige a senha local vigente.                                                                                         |
-| Setor de Transporte Google | Permitida | Indisponível até a confirmação federada da [#699](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/699). |
-| Porteiro e Vigilante       | Negada    | Negada.                                                                                                              |
+| Perfil e método            | Consulta  | Exportação PDF                                      |
+| -------------------------- | --------- | --------------------------------------------------- |
+| Administrador Local        | Permitida | Exige a senha local vigente.                        |
+| Setor de Transporte Local  | Permitida | Exige a senha local vigente.                        |
+| Setor de Transporte Google | Permitida | Exige nova passagem pela mesma conta Google (#699). |
+| Porteiro e Vigilante       | Negada    | Negada.                                             |
 
 ## Consultas disponíveis
 
@@ -20,6 +21,8 @@ para Administrador. O Setor de Transporte usa a tela para consulta.
 | Utilizações da frota institucional | `GET /reports/institutional-fleet`      |
 | PDF de movimentações               | `POST /reports/vehicle-movements/pdf`   |
 | PDF de utilizações da frota        | `POST /reports/institutional-fleet/pdf` |
+
+As rotas de confirmação estão em [Confirmação pela conta Google](#confirmação-pela-conta-google).
 
 Parâmetros comuns:
 
@@ -44,7 +47,8 @@ resposta: uma identificação interna nunca é apresentada como se fosse placa.
 
 A resposta informa o período escolhido e o identificador do fuso institucional.
 Um período sem dados retorna uma coleção vazia válida. Documento, credencial,
-hash, token e demais dados desnecessários não integram o contrato.
+hash, token e demais dados desnecessários não integram a resposta da consulta.
+O PDF de movimentações é a única saída com documento, sempre mascarado.
 
 ## Autoria e auditoria
 
@@ -69,6 +73,41 @@ falhas em 15 minutos pausam as duas operações por cinco minutos, com `429` e
 `Retry-After` em segundos. A sessão e as consultas continuam disponíveis. Consulte
 [limites e recuperação](../security/local-auth-throttling.md).
 
+### Confirmação pela conta Google
+
+Conta Google não envia senha. A decisão e os limites estão no
+[ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md).
+
+1. `POST /reports/vehicle-movements/pdf/confirmation` ou
+   `POST /reports/institutional-fleet/pdf/confirmation`, com o período e os filtros da
+   exportação no corpo, devolve `200` com `authorizationUrl` e `expiresAtUtc`.
+2. A página navega para `authorizationUrl`. A passagem vale 5 minutos e só termina no
+   mesmo navegador.
+3. O navegador volta para `/relatorios?exportStatus=<situação>`, com `confirmed`,
+   `cancelled`, `wrong-account`, `expired` ou `failed`. O valor serve só para exibição.
+4. `GET /reports/pdf-confirmation` devolve `method` (`google` ou `password`), `status`,
+   `expiresAtUtc` e `request`, com o relatório e os filtros. A tela recupera os filtros
+   daqui e não precisa guardá-los no navegador nem na URL.
+5. O `POST` de exportação, sem `currentPassword`, usa a confirmação em até 2 minutos,
+   uma única vez, para o mesmo relatório e filtros.
+
+`status` pode ser `none`, `pending`, `confirmed`, `expired`, `cancelled`,
+`wrong-account` ou `failed`.
+
+| Resposta | Código                                          | Significado                                                             |
+| -------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
+| `403`    | `report_export_confirmation_required`           | Sem confirmação para este relatório e filtros, ou confirmação já usada  |
+| `403`    | `report_export_confirmation_expired`            | A passagem ou a confirmação venceu                                      |
+| `403`    | `report_export_confirmation_wrong_account`      | Foi escolhida outra conta Google                                        |
+| `403`    | `report_export_confirmation_cancelled`          | A passagem foi cancelada no Google                                      |
+| `403`    | `report_export_reauthentication_failed`         | Senha incorreta, ou conta, perfil ou sessão sem permissão para exportar |
+| `409`    | `report_export_google_confirmation_unavailable` | Ao iniciar: a conta usa senha, ou o login Google está desabilitado      |
+
+A conta com senha que exporta sem `currentPassword` continua recebendo `400`. Início da
+confirmação e exportação somam no limite de 5 requisições por minuto (`429`). Depois de
+um `503`, ou de um `400` por excesso de registros, é preciso confirmar de novo.
+A auditoria registra relatório, provedor e resultado, sem filtros nem dados do Google.
+
 O servidor:
 
 - aplica novamente autorização e estado da conta, mesmo após o JWT;
@@ -78,6 +117,71 @@ O servidor:
 - devolve `application/pdf`, nome previsível e `Cache-Control: no-store`;
 - audita tipo, período, resultado e exportador sem copiar o conteúdo;
 - produz um PDF vazio válido quando nenhum registro atende aos filtros.
+
+### Apresentação do PDF
+
+Os dois relatórios saem em A4 paisagem e seguem as planilhas oficiais do campus,
+com o mesmo número, título, órgãos do cabeçalho, colunas e ordem (#496):
+
+| Relatório     | Planilha | Colunas oficiais                                                                                               |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| Frota         | Nº 01    | Veículo, placa, km de saída, horário de saída, km de entrada, horário de entrada, motorista, itinerário        |
+| Movimentações | Nº 02    | Nome completo do condutor, número de RG ou CPF, veículo, placa, horário de entrada, horário de saída, objetivo |
+
+A última coluna, "Registro no sistema", tem fundo cinza-claro e reúne o que a
+planilha em papel não prevê:
+
+- frota: número do registro, situação, distância e responsáveis pela saída e pela
+  entrada;
+- movimentações: número do registro, situação, encerramento, categoria, evento
+  quando houver e responsáveis pela entrada e pela saída.
+
+Regras de apresentação:
+
+- todas as páginas repetem o cabeçalho, o título, a linha com período, filtros,
+  total, geração, fuso e exportador, os nomes das colunas e o número da página;
+- a linha "Porteiro" e "Assinatura" aparece só na primeira página, em branco, para
+  preenchimento à caneta. O sistema nunca a preenche;
+- os horários incluem a data, porque o período pode ter vários dias;
+- o texto quebra dentro da célula, sem corte. Um registro passa inteiro para a
+  página seguinte e só é dividido quando é mais alto que uma página;
+- a placa tem coluna própria. Na frota, "Veículo" mostra a identificação interna;
+  nas movimentações, mostra o tipo e, quando existe, a identificação com o rótulo
+  "Ident.";
+- dado ausente aparece como "Não informado", inclusive a distância. Quando o km de
+  entrada é menor que o de saída, a distância aparece como "em revisão";
+- sem registros, a planilha mostra uma mensagem no lugar das linhas.
+
+O brasão da República e o nome do IF em forma de logotipo não são usados.
+
+#### Origem do símbolo do IF
+
+`src/backend/ControleAcessoVeiculos.API/Reports/Assets/if-symbol.png` é um recorte
+da marca oficial já versionada em `src/frontend/public/brand/ifpe-vertical.png`: 159
+por 208 pixels a partir do ponto (102, 0). Forma, cores e transparência são as
+originais, sem retoque. O arquivo é embutido na API e nada é buscado fora dela. Na
+altura impressa, de 42 pontos, a resolução é de cerca de 350 dpi. Se o campus
+fornecer a versão vetorial, ela deve substituir o recorte.
+
+### Documento do condutor
+
+O PDF de movimentações mostra o tipo e o número mascarado do documento, quando
+ele foi coletado. Sem documento, mostra "Não informado".
+
+| Caracteres alfanuméricos do número | Exibição                         |
+| ---------------------------------- | -------------------------------- |
+| 8 ou mais                          | `****` e os quatro últimos       |
+| 5 a 7                              | `****` e os dois ou três últimos |
+| 1 a 4                              | `****`                           |
+
+A regra nunca mostra mais da metade do número. A máscara tem tamanho fixo e
+descarta pontuação, para não informar o comprimento original. O tipo é texto
+livre; quando contém algarismos, o PDF mostra "Documento", porque pode ser o
+número digitado no campo errado.
+
+`MaskedDocument` faz o mascaramento no servidor, antes da geração do PDF. A
+consulta JSON não lê o documento no banco, e a auditoria não o registra. O uso do
+documento mascarado depende da homologação institucional (#443).
 
 A renderização usa QuestPDF 2026.9.2 no processo da API. A dependência não faz
 chamadas de rede nem recebe dados do relatório; a licença Community foi escolhida

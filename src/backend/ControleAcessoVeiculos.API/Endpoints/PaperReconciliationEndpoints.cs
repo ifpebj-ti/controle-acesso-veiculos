@@ -12,7 +12,7 @@ public static class PaperReconciliationEndpoints
     public static IEndpointRouteBuilder MapPaperReconciliationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/paper-reconciliation")
-            .WithTags("Paper reconciliation").RequireAuthorization(AuthorizationPolicies.OperateAccess);
+            .WithTags("Paper reconciliation").RequireAuthorization(AuthorizationPolicies.ReadOperations);
         group.AddEndpointFilter(async (context, next) =>
         {
             context.HttpContext.Response.Headers.CacheControl = "no-store";
@@ -21,20 +21,21 @@ public static class PaperReconciliationEndpoints
         group.MapPost("/incidents", RegisterIncidentAsync)
             .RequireAuthorization(AuthorizationPolicies.ManagePaperReconciliation)
             .WithName("RegisterPaperIncident").WithSummary("Registra o período e a referência da folha de contingência")
-            .WithDescription("Transporte/Administrador. IncidentId identifica a mesma intenção de cadastro. Datas ISO 8601 com offset explícito.");
+            .WithDescription("Somente Transporte. IncidentId identifica a mesma intenção de cadastro. Datas ISO 8601 com offset explícito.");
         group.MapGet("/incidents", ListIncidentsAsync)
             .WithName("ListPaperIncidents").WithSummary("Lista incidentes para transcrição de papel")
             .WithDescription("LastLineNumber é a maior linha já digitada na folha, por qualquer pessoa, ou null.");
         group.MapPost("/imports", ImportAsync)
+            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("ImportPaperAccess").WithSummary("Transcreve uma linha do papel sem substituir seus horários")
-            .WithDescription("Perfis de negócio. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409.");
+            .WithDescription("Porteiro, Vigilante e Transporte. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409.");
         group.MapGet("/imports", SearchAsync)
             .WithName("SearchPaperImports").WithSummary("Consulta a fila de conferência e as próprias transcrições")
             .WithDescription("Operadores consultam suas próprias transcrições; Transporte/Administrador consultam a fila. Status Pendente, Conferida ou Recusada. IncidentId restringe a uma folha, na ordem das linhas. O documento do condutor não é devolvido; o nome de quem conferiu só aparece para Transporte/Administrador.");
         group.MapPost("/imports/{accessRecordId:int:min(1)}/review", ReviewAsync)
             .RequireAuthorization(AuthorizationPolicies.ManagePaperReconciliation)
             .WithName("ReviewPaperAccess").WithSummary("Confere a transcrição, preservando os fatos e a saída operacional")
-            .WithDescription("Outra pessoa autorizada decide com justificativa. Mesma decisão repetida conserva o primeiro instante; decisão divergente recebe 409. Conferir a própria linha recebe 403 com paper_self_review. Recusa preserva acesso e evidência.");
+            .WithDescription("Somente Transporte: outra pessoa decide com justificativa. Mesma decisão repetida conserva o primeiro instante; decisão divergente recebe 409. Conferir a própria linha recebe 403 com paper_self_review. Recusa preserva acesso e evidência.");
         return endpoints;
     }
 

@@ -67,8 +67,8 @@ Rejeitado ou Pendente, referência da evidência e limitação observada.
 | Cenário                 | Resultado esperado                                                                                                                                  | Resultado observado |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | Acesso do Administrador | A página `/relatorios` apresenta Movimentações gerais e Frota institucional.                                                                        | Pendente            |
-| Setor de Transporte     | A consulta está disponível. O botão de PDF fica desabilitado para Transporte. A API aceita a confirmação de conta Local autorizada.                 | Pendente            |
-| Transporte Google       | A consulta está disponível. A exportação permanece indisponível por depender de confirmação federada.                                               | Pendente            |
+| Setor de Transporte     | A consulta e "Baixar PDF" estão disponíveis. Conta Local confirma com a senha vigente.                                                              | Pendente            |
+| Transporte Google       | "Baixar PDF" passa pelo Google, volta com o mesmo relatório e filtros e baixa um arquivo. Conta errada ou desistência não baixa nada.               | Pendente            |
 | Porteiro e Vigilante    | Menu, rota direta e API negam consulta e exportação.                                                                                                | Pendente            |
 | Dois relatórios         | Os dados conferem com os registros fictícios preparados, com responsáveis de entrada/saída ou saída/retorno vindos do servidor.                     | Pendente            |
 | Placa ausente           | A identificação interna aparece como identificação do veículo, nunca rotulada como placa.                                                           | Pendente            |
@@ -87,7 +87,9 @@ Rejeitado ou Pendente, referência da evidência e limitação observada.
 | Arquivo incompatível    | JSON/HTML ou resposta sem Blob/PDF não produz download apresentado como sucesso. Usar teste controlado, sem alterar contrato real.                  | Pendente            |
 | Falha após envio        | A mensagem não afirma que uma operação incerta falhou definitivamente. Não repetir o POST para produzir evidência.                                  | Pendente            |
 | Autoria no PDF          | Conferir período, fuso, horário de geração, identidade do exportador e operadores dos registros; tudo vem da API.                                   | Pendente            |
-| Minimização no PDF      | RG/CPF e segredos estão ausentes do contrato atual. Não confundir a futura proposta de documento mascarado com a versão vigente.                    | Pendente            |
+| Planilha oficial        | Nº, título, órgãos e colunas conferem com a planilha nº 01 (frota) ou nº 02 (geral). Dados do sistema ficam na última coluna.                       | Pendente            |
+| Porteiro e assinatura   | A linha sai em branco na primeira página e tem espaço suficiente para assinar à caneta.                                                             | Pendente            |
+| Minimização no PDF      | O PDF de movimentações mostra o documento mascarado, com no máximo os quatro últimos caracteres. O número completo e segredos não aparecem.         | Pendente            |
 | Teclado e foco          | Ordem previsível, foco visível, diálogo contido, Escape e retorno ao acionador; erro e sucesso percebidos sem rolagem manual ao topo.               | Pendente            |
 | Leitor de tela          | Rótulos, cabeçalhos, identificação do tipo de relatório, erros e mensagens de estado são anunciados sem repetição confusa.                          | Pendente            |
 | Responsividade e temas  | Conferir 390×844, tablet físico e 1440×1000, conteúdo longo, Claro/Escuro e zoom real de 200%, sem cortes nem overflow horizontal.                  | Pendente            |
@@ -124,18 +126,18 @@ A sincronização deverá usar a `main` que contém os PRs incorporados e refere
 esta issue e os commits documentados. Publicar somente fatos implementados;
 manter homologação pendente até haver registro observado.
 
-| Página                  | Conteúdo a atualizar/conferir                                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Manual de Uso           | Acesso de Administrador e Transporte, dois relatórios, filtros, 31 dias, paginação, vazio e exportação com senha atual.                                             |
-| Segurança e Privacidade | Senha por tentativa, ausência de armazenamento, autoria, minimização e diferença entre 401, 403 de confirmação e 429.                                               |
-| Arquitetura             | Separação entre apresentação/feature e geração de PDF no backend, sem novo contrato.                                                                                |
-| Estratégia de Testes    | Distinguir testes de contrato, interface simulada, execução integrada e aceite institucional.                                                                       |
-| Regras de Negócio       | Matriz de perfis, limites reais, autoria do servidor e identificação interna separada da placa.                                                                     |
-| Status do Projeto       | Implementações incorporadas; homologação #443 e novo PDF #496 ainda pendentes. Retirar referências históricas à descoberta #272 como se ainda faltasse implementar. |
+| Página                  | Conteúdo a atualizar/conferir                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Manual de Uso           | Acesso de Administrador e Transporte, dois relatórios, filtros, 31 dias, paginação, vazio e exportação com senha atual.                                                                        |
+| Segurança e Privacidade | Senha por tentativa, ausência de armazenamento, autoria, minimização e diferença entre 401, 403 de confirmação e 429.                                                                          |
+| Arquitetura             | Separação entre apresentação/feature e geração de PDF no backend, sem novo contrato.                                                                                                           |
+| Estratégia de Testes    | Distinguir testes de contrato, interface simulada, execução integrada e aceite institucional.                                                                                                  |
+| Regras de Negócio       | Matriz de perfis, limites reais, autoria do servidor e identificação interna separada da placa.                                                                                                |
+| Status do Projeto       | Implementações incorporadas; homologação #443 ainda pendente, inclusive do PDF no formato oficial (#496). Retirar referências históricas à descoberta #272 como se ainda faltasse implementar. |
 
-O novo layout A4 paisagem, símbolo institucional e eventual documento mascarado
-seguem na #496, sob responsabilidade do backend. Não bloquear ou declarar
-concluída essa evolução ao documentar o relatório atual.
+O PDF segue as planilhas oficiais nº 01 e nº 02, com documento mascarado e o
+símbolo do IF recortado da marca versionada (#496). A conferência com o setor de
+Transporte continua pendente.
 
 ## Fontes verificáveis
 

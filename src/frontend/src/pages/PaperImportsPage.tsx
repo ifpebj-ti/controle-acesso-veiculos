@@ -22,7 +22,10 @@ import {
   describePaperReadError,
   usePaperIncidents,
 } from "../features/paper-reconciliation/usePaperIncidents";
-import { profileHasCapability } from "../routes/routeMetadata";
+import {
+  canProfileAccessRoute,
+  profileHasCapability,
+} from "../routes/routeMetadata";
 
 const filterClass =
   "mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface px-3 text-text";
@@ -40,9 +43,17 @@ function PaperImports() {
     user.profileName,
     "manage-paper-records",
   );
-  // Who decides starts with what is waiting for a decision.
+  const canType = canProfileAccessRoute(
+    user.profileName,
+    "/contingencia/transcricoes/nova",
+  );
+  const canViewAll = profileHasCapability(
+    user.profileName,
+    "view-supervision-records",
+  );
+  // The whole queue starts with what is waiting for a decision.
   const [status, setStatus] = useState<PaperReviewStatus | undefined>(
-    manager ? "Pendente" : undefined,
+    canViewAll ? "Pendente" : undefined,
   );
   const [incidentId, setIncidentId] = useState<string>();
   const [page, setPage] = useState(1);
@@ -129,20 +140,25 @@ function PaperImports() {
         description={
           manager
             ? "Compare cada linha com a folha e diga se confere."
-            : "Linhas que você copiou da folha e a situação da conferência."
+            : canViewAll
+              ? "Consulta. A portaria digita as linhas e o Setor de Transporte confere."
+              : "Linhas que você copiou da folha e a situação da conferência."
         }
         action={
-          <Link
-            className={`ui-button ${manager ? "ui-button--secondary" : "ui-button--primary"}`}
-            to="/contingencia/transcricoes/nova"
-          >
-            Digitar folha
-          </Link>
+          canType ? (
+            <Link
+              className={`ui-button ${manager ? "ui-button--secondary" : "ui-button--primary"}`}
+              to="/contingencia/transcricoes/nova"
+            >
+              Digitar folha
+            </Link>
+          ) : undefined
         }
       />
 
-      {manager && (
+      {canViewAll && (
         <PaperIncidentsSection
+          canManage={manager}
           onRegistered={incidents.add}
           onRetry={incidents.reload}
           result={incidents.result}

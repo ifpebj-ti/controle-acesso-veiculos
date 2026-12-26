@@ -3,7 +3,7 @@ namespace ControleAcessoVeiculos.Application.AdministrativeReports;
 public interface IAdministrativeReportPdfRenderer
 {
     byte[] RenderVehicleMovements(
-        AdministrativeReportExport<VehicleMovementReportItem> report);
+        AdministrativeReportExport<VehicleMovementExportItem> report);
 
     byte[] RenderInstitutionalFleet(
         AdministrativeReportExport<InstitutionalFleetReportItem> report);

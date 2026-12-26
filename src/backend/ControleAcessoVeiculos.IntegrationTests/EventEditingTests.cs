@@ -27,12 +27,13 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task RulesWithoutEntriesCanBeAddedChangedReplacedAndRemoved()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         var usedPlate = NewPlate();
         var wrongPlate = NewPlate();
         var rightPlate = NewPlate();
         var created = await CreateAsync(client, Rule("Van", 1, usedPlate), Rule("Carro", 1, wrongPlate), Rule("Ônibus", 4));
-        await EnterAsync(client, created.Id, usedPlate, "Van");
+        await EnterAsync(gate, created.Id, usedPlate, "Van");
         var used = Find(created, usedPlate);
 
         var updated = await UpdateAsync(client, created,
@@ -54,12 +55,13 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task RuleWithEntryCannotBeRemovedReplatedOrRetypedEvenAfterExit()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         var plate = NewPlate();
         var otherPlate = NewPlate();
         var created = await CreateAsync(client, Rule("Van", 1, plate), Rule("Carro", 1, otherPlate));
-        var access = await EnterAsync(client, created.Id, plate, "Van");
-        await ExitAsync(client, access.Id);
+        var access = await EnterAsync(gate, created.Id, plate, "Van");
+        await ExitAsync(gate, access.Id);
         var removedKey = $"removedVehicleRules[{Find(created, plate).Id}]";
 
         await AssertRefusedAsync(client, created, removedKey, "removido", plate, Rule("Carro", 1, otherPlate));
@@ -83,21 +85,22 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task QuantityCanRiseOrFallOnlyToTheVehiclesPresent()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         var created = await CreateAsync(client, Rule("Van", 3));
-        var first = await EnterAsync(client, created.Id, NewPlate(), "Van");
-        await EnterAsync(client, created.Id, NewPlate(), "Van");
+        var first = await EnterAsync(gate, created.Id, NewPlate(), "Van");
+        await EnterAsync(gate, created.Id, NewPlate(), "Van");
         var ruleId = Assert.Single(created.VehicleRules).Id;
 
         await AssertRefusedAsync(client, created, "vehicleRules[0]", "(2)", first.Plate, Rule("Van", 1));
         var lowered = Assert.Single((await UpdateAsync(client, created, Rule("Van", 2))).VehicleRules);
         Assert.Equal((ruleId, 2, 0), (lowered.Id, lowered.Quantity, lowered.RemainingQuantity));
-        Assert.Equal(HttpStatusCode.Conflict, (await TryEnterAsync(client, created.Id, NewPlate(), "Van")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await TryEnterAsync(gate, created.Id, NewPlate(), "Van")).StatusCode);
 
         var raised = Assert.Single((await UpdateAsync(client, created, Rule("Van", 5))).VehicleRules);
         Assert.Equal((ruleId, 5, 3), (raised.Id, raised.Quantity, raised.RemainingQuantity));
 
-        await ExitAsync(client, first.Id);
+        await ExitAsync(gate, first.Id);
         var last = Assert.Single((await UpdateAsync(client, created, Rule("Van", 1))).VehicleRules);
         Assert.Equal((ruleId, 1, 2), (last.Id, last.PresentQuantity, last.TotalEntries));
     }
@@ -105,11 +108,12 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task PeriodCannotLeaveRegisteredEntriesOutside()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         var plate = NewPlate();
         var created = await CreateAsync(client, Rule("Van", 1, plate));
-        var access = await EnterAsync(client, created.Id, plate, "Van");
-        await ExitAsync(client, access.Id);
+        var access = await EnterAsync(gate, created.Id, plate, "Van");
+        await ExitAsync(gate, access.Id);
 
         foreach (var (start, end) in new[]
         {
@@ -132,7 +136,7 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task CancelledEventExplainsWhyItCannotBeEdited()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
         var created = await CreateAsync(client, Rule("Van", 1));
         (await client.DeleteAsync($"/event-authorizations/{created.Id}", Ct)).EnsureSuccessStatusCode();
 
@@ -142,13 +146,14 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task ConcurrentReductionAndEntryNeverExceedTheQuantity()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var created = await CreateAsync(client, Rule("Van", 2));
-            await EnterAsync(client, created.Id, NewPlate(), "Van");
+            await EnterAsync(gate, created.Id, NewPlate(), "Van");
 
-            var entry = TryEnterAsync(client, created.Id, NewPlate(), "Van");
+            var entry = TryEnterAsync(gate, created.Id, NewPlate(), "Van");
             var edit = PutAsync(client, created.Id, Payload(created, Rule("Van", 1)));
             await Task.WhenAll(entry, edit);
 
@@ -162,13 +167,14 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task ConcurrentRemovalAndFirstEntryKeepTheEntryLinked()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var plate = NewPlate();
             var created = await CreateAsync(client, Rule("Van", 1, plate), Rule("Ônibus", 1));
 
-            var entry = TryEnterAsync(client, created.Id, plate, "Van");
+            var entry = TryEnterAsync(gate, created.Id, plate, "Van");
             var edit = PutAsync(client, created.Id, Payload(created, Rule("Ônibus", 1)));
             await Task.WhenAll(entry, edit);
 
@@ -185,7 +191,7 @@ public sealed class EventEditingTests(ApiFactory factory)
         using var logs = new AllCategoriesLogProvider();
         await using var application = factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs)));
-        using var client = await LoginAsync(ProfileNames.Administrator, application.CreateClient());
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment, application.CreateClient());
         var name = $"Evento {Guid.NewGuid():N}";
         var start = DateTime.UtcNow.AddMinutes(-5);
         var response = await client.PostAsJsonAsync("/event-authorizations",
@@ -235,7 +241,7 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task OlderContactWithoutChannelIsKeptUntilReplaced()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
         var created = await CreateAsync(client, Rule("Van", 1));
         using (var scope = factory.Services.CreateScope())
         {
@@ -254,7 +260,7 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task ContactWrittenByThePreviousVersionReplacesTheStoredChannels()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
         var created = await CreateAsync(client, Rule("Van", 1));
         await PutOkAsync(client, created, new { responsibleEmail = Email, responsiblePhone = Phone });
         using var scope = factory.Services.CreateScope();
@@ -284,7 +290,8 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task SecondEditorWithAnOldVersionIsRefusedBeforeOtherChecks()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
+        using var gate = await LoginAsync(ProfileNames.Doorman);
         var start = DateTime.UtcNow.AddMinutes(-5);
         var response = await client.PostAsJsonAsync("/event-authorizations",
             Payload($"Evento {Guid.NewGuid():N}", start, start.AddDays(1), new { responsibleEmail = Email }, Rule("Van", 2)), Ct);
@@ -292,7 +299,7 @@ public sealed class EventEditingTests(ApiFactory factory)
         // Keep the text of the write response, which has more digits than PostgreSQL stores.
         var original = (await ReadVersionsAsync(response)).Created;
         var created = await FindAsync(client, (await response.Content.ReadFromJsonAsync<EventAuthorizationRecord>(Ct))!.Name);
-        await EnterAsync(client, created.Id, NewPlate(), "Van");
+        await EnterAsync(gate, created.Id, NewPlate(), "Van");
 
         var first = await PutAsync(client, created.Id, Versioned(created, original, Rule("Van", 3)));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -311,7 +318,7 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task ConcurrentEditorsWithTheSameVersionSaveOnlyOnce()
     {
-        using var client = await LoginAsync(ProfileNames.Administrator);
+        using var client = await LoginAsync(ProfileNames.TransportationDepartment);
         var created = await CreateAsync(client, Rule("Van", 1));
         Assert.Null(created.UpdatedAtUtc);
         var version = created.CreatedAtUtc.ToString("O");

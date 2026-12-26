@@ -8,20 +8,26 @@ public static class CampusDriverEndpoints
     public static IEndpointRouteBuilder MapCampusDriverEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/campus-drivers").WithTags("Campus driver registry")
-            .RequireAuthorization(AuthorizationPolicies.ManageCampusDrivers);
+            .RequireAuthorization(AuthorizationPolicies.ReadTransportationRegistry);
         group.AddEndpointFilter(async (context, next) =>
         {
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             return await next(context);
         });
-        group.MapPost("", RegisterAsync).WithName("RegisterCampusDriver")
+        group.MapPost("", RegisterAsync)
+            .RequireAuthorization(AuthorizationPolicies.ManageCampusDrivers)
+            .WithName("RegisterCampusDriver")
             .WithSummary("Pré-cadastra condutor com vínculo e nascimento conferidos")
-            .WithDescription("Somente Transporte/Administrador. Idade mínima 18; não comprova habilitação nem autoriza entrada. Não cria conta de login.");
+            .WithDescription("Somente Transporte; Administrador apenas consulta. Idade mínima 18; não comprova habilitação nem autoriza entrada. Não cria conta de login.");
         group.MapGet("", SearchAsync).WithName("SearchCampusDrivers")
             .WithSummary("Pesquisa pré-cadastros sem expor nascimento ou documentos");
-        group.MapPost("/{personId:int:min(1)}/vehicles", AddVehicleAsync).WithName("AddCampusDriverVehicle")
+        group.MapPost("/{personId:int:min(1)}/vehicles", AddVehicleAsync)
+            .RequireAuthorization(AuthorizationPolicies.ManageCampusDrivers)
+            .WithName("AddCampusDriverVehicle")
             .WithSummary("Associa outro veículo ao mesmo condutor pré-cadastrado");
-        group.MapPost("/{personId:int:min(1)}/deactivate", DeactivateAsync).WithName("DeactivateCampusDriver")
+        group.MapPost("/{personId:int:min(1)}/deactivate", DeactivateAsync)
+            .RequireAuthorization(AuthorizationPolicies.ManageCampusDrivers)
+            .WithName("DeactivateCampusDriver")
             .WithSummary("Desativa o pré-cadastro sem apagar pessoa, conta ou histórico");
         endpoints.MapGet("/access-records/entry-suggestions", SuggestAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)

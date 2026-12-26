@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -6,14 +6,27 @@ import { Button } from "../components/ui/Button";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
+import { GoogleExportDialog } from "../features/administrative-reports/components/GoogleExportDialog";
+import { GoogleExportNotice } from "../features/administrative-reports/components/GoogleExportNotice";
 import { ReportExportDialog } from "../features/administrative-reports/components/ReportExportDialog";
 import { ReportFilters } from "../features/administrative-reports/components/ReportFilters";
 import { ReportPagination } from "../features/administrative-reports/components/ReportPagination";
 import { ReportResults } from "../features/administrative-reports/components/ReportResults";
 import { useAdministrativeReport } from "../features/administrative-reports/hooks/useAdministrativeReport";
-import type { AdministrativeReportKind } from "../features/administrative-reports/types";
+import { useExportReturn } from "../features/administrative-reports/hooks/useExportReturn";
+import { useGoogleExport } from "../features/administrative-reports/hooks/useGoogleExport";
+import {
+  isConfirmedFor,
+  toReportSelection,
+} from "../features/administrative-reports/model/exportConfirmation";
+import { getReportExportConfirmation } from "../features/administrative-reports/services/administrativeReportsService";
+import type {
+  AdministrativeReportKind,
+  ReportExportConfirmation,
+} from "../features/administrative-reports/types";
 import { useAuthenticatedSession } from "../features/authentication";
 import { profileHasCapability } from "../routes/routeMetadata";
+import { describeApiError } from "../services/api-errors";
 
 export function ReportsPage() {
   const { user } = useAuthenticatedSession();
@@ -24,50 +37,137 @@ export function ReportsPage() {
       <AccessDeniedState message="Os relatórios estão disponíveis para Administrador e Setor de Transporte." />
     );
   }
-  return <BusinessReports canExport={user.profileName === "Administrador"} />;
+  return <ReportsAfterGoogle accountEmail={user.email} />;
 }
 
-function BusinessReports({ canExport }: { canExport: boolean }) {
-  const report = useAdministrativeReport();
-  const [exportOpen, setExportOpen] = useState(false);
+/** Recovers the report and its filters before the first search. */
+function ReportsAfterGoogle({ accountEmail }: { accountEmail: string }) {
+  const { dismiss, retry, state } = useExportReturn();
+
+  if (state.status === "loading" || state.status === "error") {
+    return (
+      <div>
+        <ReportsHeader />
+        {state.status === "loading" ? (
+          <ContentState
+            className="mt-5"
+            title="Conferindo a confirmação do Google…"
+            variant="loading"
+          />
+        ) : (
+          <ContentState
+            action={
+              <>
+                <Button onClick={dismiss} variant="secondary">
+                  Ver relatórios
+                </Button>
+                <Button onClick={retry}>Tentar novamente</Button>
+              </>
+            }
+            className="mt-5"
+            description="Você voltou do Google, mas o sistema não respondeu. Nenhum arquivo foi baixado."
+            title="Não foi possível conferir a confirmação"
+            variant="error"
+          />
+        )}
+      </div>
+    );
+  }
+  return (
+    <BusinessReports
+      accountEmail={accountEmail}
+      returned={state.status === "ready" ? state.confirmation : undefined}
+    />
+  );
+}
+
+function ReportsHeader({ action }: { action?: ReactNode }) {
+  return (
+    <PageHeader
+      action={action}
+      description="Consulte por período e baixe a planilha oficial em PDF."
+      icon="chart"
+      title="Relatórios"
+    />
+  );
+}
+
+function BusinessReports({
+  accountEmail,
+  returned,
+}: {
+  accountEmail: string;
+  returned?: ReportExportConfirmation;
+}) {
+  const [restored] = useState(() =>
+    toReportSelection(returned?.request ?? null),
+  );
+  const report = useAdministrativeReport(restored);
+  const googleExport = useGoogleExport(returned, accountEmail);
+  const [dialog, setDialog] = useState<"google" | "password" | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const openingRef = useRef(false);
   const exportTriggerRef = useRef<HTMLButtonElement>(null);
-  const closeExport = useCallback(() => setExportOpen(false), []);
+  const [exportTrigger, setExportTrigger] = useState<HTMLButtonElement | null>(
+    null,
+  );
+  const closeExport = useCallback(() => setDialog(null), []);
 
   if (report.status === "denied") {
     return <AccessDeniedState message={report.errorMessage ?? undefined} />;
   }
 
+  async function openExport() {
+    if (openingRef.current || googleExport.downloading) return;
+    const filters = report.applyPendingFilters();
+    if (!filters) return;
+    openingRef.current = true;
+    setOpening(true);
+    setExportNotice(null);
+    googleExport.clearNotice();
+    setExportTrigger(exportTriggerRef.current);
+    try {
+      // The account decides how to confirm, never the profile name.
+      const confirmation = await getReportExportConfirmation();
+      const selection = { filters, kind: report.kind };
+      if (isConfirmedFor(confirmation, selection)) {
+        googleExport.download(selection);
+      } else {
+        setDialog(confirmation.method);
+      }
+    } catch (error) {
+      googleExport.showProblem(describeApiError(error).message);
+    } finally {
+      openingRef.current = false;
+      setOpening(false);
+    }
+  }
+
   return (
     <div>
-      <PageHeader
-        icon="chart"
+      <ReportsHeader
         action={
           <Button
-            disabled={!canExport || report.status === "loading"}
-            aria-describedby={
-              !canExport ? "transport-export-availability" : undefined
-            }
-            onClick={() => setExportOpen(true)}
+            aria-busy={opening || googleExport.downloading}
+            aria-disabled={opening || googleExport.downloading}
+            onClick={() => void openExport()}
             ref={exportTriggerRef}
           >
-            <Icon name="clipboard" size={18} /> Exportar PDF
+            <Icon name="clipboard" size={18} /> Baixar PDF
           </Button>
         }
-        description="Consulte as movimentações por período e exporte uma cópia em PDF."
-        title="Relatórios"
       />
 
-      {!canExport && (
-        <p
-          className="mt-5 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-6 text-text"
-          id="transport-export-availability"
-        >
-          Para o Setor de Transporte, a consulta está disponível. A exportação
-          ainda não está disponível neste acesso e precisa de uma confirmação
-          compatível.
-        </p>
-      )}
+      <GoogleExportNotice
+        notice={googleExport.notice}
+        onRetry={() => void openExport()}
+        onDismiss={() => {
+          googleExport.clearNotice();
+          exportTriggerRef.current?.focus();
+        }}
+        onSaveAgain={googleExport.saveAgain}
+      />
       <ReportKindSelector kind={report.kind} onChange={report.changeKind} />
 
       {exportNotice && (
@@ -91,7 +191,7 @@ function BusinessReports({ canExport }: { canExport: boolean }) {
       />
       <ReportContent report={report} />
 
-      {exportOpen && canExport && (
+      {dialog === "password" && (
         <ReportExportDialog
           applied={report.applied}
           kind={report.kind}
@@ -100,6 +200,14 @@ function BusinessReports({ canExport }: { canExport: boolean }) {
             setExportNotice("O download do relatório foi iniciado.")
           }
           returnFocusTo={exportTriggerRef}
+        />
+      )}
+      {dialog === "google" && (
+        <GoogleExportDialog
+          accountEmail={accountEmail}
+          onClose={closeExport}
+          returnFocusTo={exportTrigger}
+          selection={{ filters: report.applied, kind: report.kind }}
         />
       )}
     </div>

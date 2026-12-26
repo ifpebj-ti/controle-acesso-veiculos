@@ -5,8 +5,8 @@ Backend e interface implementados. Nada foi implantado.
 
 ## Regra
 
-A portaria solicita com justificativa. Transporte ou Administrador decide. Ninguém
-decide o próprio pedido. O pedido não altera a viagem e não impede o retorno.
+A portaria solicita com justificativa. Transporte decide e o Administrador consulta
+(#1104). Ninguém decide o próprio pedido. O pedido não altera a viagem e não impede o retorno.
 
 - Viagem aberta: corrige a quilometragem de saída.
 - Viagem concluída: corrige saída, retorno ou as duas.
@@ -16,8 +16,7 @@ decide o próprio pedido. O pedido não altera a viagem e não impede o retorno.
 
 Porteiro e Vigilante solicitam em viagens abertas e logo após o retorno que
 registraram. Eles não consultam o histórico de viagens. Uma correção posterior de
-viagem concluída é solicitada por Transporte ou Administrador e decidida por outra
-pessoa com um desses perfis. Isso descreve o fluxo de uso: a API não limita o prazo do
+viagem concluída é solicitada por Transporte e decidida por outra pessoa do Transporte. Isso descreve o fluxo de uso: a API não limita o prazo do
 pedido por perfil.
 
 ## Endpoints
@@ -26,11 +25,11 @@ Todos exigem sessão e respondem com `Cache-Control: no-store`.
 
 | Método e rota | Autorização | Resultado |
 | --- | --- | --- |
-| `POST /institutional-vehicle-usages/{usageId}/mileage-correction-requests` | quatro perfis | 201 novo; 200 repetição idêntica |
+| `POST /institutional-vehicle-usages/{usageId}/mileage-correction-requests` | Porteiro, Vigilante e Transporte | 201 novo; 200 repetição idêntica |
 | `GET /mileage-correction-requests` | quatro perfis | Porteiro e Vigilante veem os próprios; Transporte e Administrador veem todos |
 | `GET /mileage-correction-requests/{id}` | mesmo escopo | 200 ou 404 |
 | `GET /mileage-correction-requests/by-key/{requestKey}` | só o solicitante | 200 ou 404 |
-| `POST /mileage-correction-requests/{id}/decision` | Transporte e Administrador, em pedido de outra pessoa | 200 |
+| `POST /mileage-correction-requests/{id}/decision` | Transporte, em pedido de outra pessoa | 200 |
 | `POST /mileage-correction-requests/{id}/cancellation` | só o solicitante, enquanto pendente | 200 |
 
 A listagem aceita `status` (`Pendente`, `Aprovada`, `Rejeitada` ou `Cancelada`),
@@ -125,8 +124,8 @@ Tudo fica em `/utilizacoes-institucionais`. As permissões são do servidor e a 
   mesmo filtro. Histórico e relatórios não mostram distância para essas viagens.
 - **Acompanhar:** a viagem mostra que há correção em análise. Em **Correções de
   quilometragem**, a portaria vê os próprios pedidos e pode cancelá-los.
-- **Decidir:** Transporte e Administrador comparam o valor registrado com o proposto e
-  aprovam ou rejeitam com motivo. O próprio pedido só pode ser cancelado. Um retorno
+- **Decidir:** Transporte compara o valor registrado com o proposto e
+  aprova ou rejeita com motivo. O próprio pedido só pode ser cancelado. Um retorno
   registrado depois do pedido aparece como valor que não muda. O pedido da saída continua
   válido se esse retorno não for menor que a saída proposta.
 - **Falha de rede:** **Tentar de novo** procura o pedido pela chave. Se não existir,

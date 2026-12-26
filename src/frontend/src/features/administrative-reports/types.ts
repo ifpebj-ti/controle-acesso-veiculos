@@ -71,6 +71,31 @@ export interface AdministrativeReportFilters {
   pageSize: number;
 }
 
+export type ReportExportConfirmationStatus =
+  | "none"
+  | "pending"
+  | "confirmed"
+  | "expired"
+  | "cancelled"
+  | "wrong-account"
+  | "failed";
+
+export interface ReportExportConfirmation {
+  method: "google" | "password";
+  status: ReportExportConfirmationStatus;
+  expiresAtUtc: string | null;
+  request: {
+    report: "vehicle-movements" | "institutional-fleet";
+    from: string;
+    to: string;
+    plate: string | null;
+    driverName: string | null;
+    categoryName: string | null;
+    vehicleIdentification: string | null;
+    status: string | null;
+  } | null;
+}
+
 export interface ExportedReport {
   blob: Blob;
   fileName: string;

@@ -68,7 +68,6 @@ const portariaProfiles = ["Porteiro", "Vigilante"] as const;
 export const operationalProfiles = [
   ...portariaProfiles,
   "SetorTransporte",
-  "Administrador",
 ] as const satisfies readonly ProfileName[];
 const managementProfiles = [
   "SetorTransporte",
@@ -92,8 +91,8 @@ const mobileShortcuts: Readonly<
 > = {
   Administrador: [
     ["/visao-geral", "Início"],
-    ["/acessos/historico", "Histórico"],
     ["/administracao", "Usuários"],
+    ["/acessos/historico", "Histórico"],
     ["/relatorios", "Relatórios"],
   ],
   Porteiro: [
@@ -119,7 +118,7 @@ const mobileShortcuts: Readonly<
 const profileSectionOrder: Readonly<
   Record<ProfileName, readonly NavigationSectionId[]>
 > = {
-  Administrador: ["overview", "supervision", "support", "technical"],
+  Administrador: ["overview", "technical", "supervision", "support"],
   Porteiro: ["overview", "operations", "support"],
   SetorTransporte: ["overview", "operations", "supervision", "management"],
   Vigilante: ["overview", "operations", "support"],
@@ -141,7 +140,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
     title: "Visão geral",
   },
   "/acessos/novo": {
-    allowedProfiles: [...portariaProfiles, "Administrador"],
+    allowedProfiles: portariaProfiles,
     // The gatekeeper starts typing at once, so the title must not take focus.
     focusSelector: "#entry-search",
     navigation: {
@@ -152,7 +151,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
     title: "Registrar entrada",
   },
   "/acessos/abertos": {
-    allowedProfiles: operationalProfiles,
+    allowedProfiles: allProfiles,
     navigation: {
       icon: "car",
       label: "Acessos em aberto",
@@ -161,6 +160,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
           profiles: [...portariaProfiles, "SetorTransporte"],
           section: "operations",
         },
+        { profiles: ["Administrador"], section: "supervision" },
       ],
     },
     title: "Acessos em aberto",
@@ -194,7 +194,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
     title: "Registros em papel",
   },
   "/contingencia/transcricoes/nova": {
-    allowedProfiles: allProfiles,
+    allowedProfiles: operationalProfiles,
     title: "Digitar folha",
   },
   "/frota": {
@@ -280,17 +280,20 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
     navigation: {
       icon: "chart",
       label: "Relatórios",
-      placements: [
-        { profiles: ["Administrador"], section: "technical" },
-        { profiles: ["SetorTransporte"], section: "supervision" },
-      ],
+      placements: [{ profiles: managementProfiles, section: "supervision" }],
     },
     title: "Relatórios",
   },
 };
 
+/**
+ * What each profile does and sees, as the server allows it. To see a record is
+ * never the permission to change it: "manage", "decide" and "operate" act,
+ * "view" and "review" only read.
+ */
 export type ProfileCapability =
   | "correct-general-access"
+  | "decide-corrections"
   | "exceptionally-close-general-access"
   | "manage-administration"
   | "manage-event-authorizations"
@@ -299,47 +302,40 @@ export type ProfileCapability =
   | "operate-general-access"
   | "operate-institutional-fleet"
   | "review-administrative-reports"
-  | "review-institutional-fleet";
+  /** Fleet history, inactive records and the requests and lines of everyone. */
+  | "view-supervision-records";
+
+const operationCapabilities = [
+  "correct-general-access",
+  "exceptionally-close-general-access",
+  "operate-general-access",
+  "operate-institutional-fleet",
+] as const satisfies readonly ProfileCapability[];
 
 const profileCapabilities: Readonly<
   Record<ProfileName, readonly ProfileCapability[]>
 > = {
   Administrador: [
-    "correct-general-access",
-    "exceptionally-close-general-access",
     "manage-administration",
-    "manage-event-authorizations",
-    "manage-institutional-catalogs",
-    "manage-paper-records",
-    "operate-general-access",
-    "operate-institutional-fleet",
     "review-administrative-reports",
-    "review-institutional-fleet",
+    "view-supervision-records",
   ],
-  Porteiro: [
-    "correct-general-access",
-    "exceptionally-close-general-access",
-    "operate-general-access",
-    "operate-institutional-fleet",
-  ],
+  Porteiro: operationCapabilities,
   SetorTransporte: [
-    "correct-general-access",
-    "exceptionally-close-general-access",
+    ...operationCapabilities,
+    "decide-corrections",
     "manage-event-authorizations",
     "manage-institutional-catalogs",
     "manage-paper-records",
-    "operate-general-access",
-    "operate-institutional-fleet",
     "review-administrative-reports",
-    "review-institutional-fleet",
+    "view-supervision-records",
   ],
-  Vigilante: [
-    "correct-general-access",
-    "exceptionally-close-general-access",
-    "operate-general-access",
-    "operate-institutional-fleet",
-  ],
+  Vigilante: operationCapabilities,
 };
+
+/** Said once, in the header of a list that the profile sees but cannot change. */
+export const consultOnlyDescription =
+  "Consulta. As alterações são feitas pelo Setor de Transporte.";
 
 function normalizePathname(pathname: string) {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;

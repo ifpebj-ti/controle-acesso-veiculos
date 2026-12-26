@@ -11,6 +11,7 @@ export type InstitutionalDriverView = "active" | "inactive";
 
 interface InstitutionalDriverCatalogProps {
   canManage: boolean;
+  canViewInactive: boolean;
   /** Drivers of the current view. */
   drivers: InstitutionalDriver[];
   filteredDrivers: InstitutionalDriver[];
@@ -29,6 +30,7 @@ interface InstitutionalDriverCatalogProps {
 
 export function InstitutionalDriverCatalog({
   canManage,
+  canViewInactive,
   drivers,
   filteredDrivers,
   focusRequest,
@@ -73,7 +75,7 @@ export function InstitutionalDriverCatalog({
                   {inactive ? "desativado(s)" : "autorizado(s)"}
                 </p>
               )}
-              {canManage && (inactive || status === "ready") && (
+              {canViewInactive && (inactive || status === "ready") && (
                 <Button
                   className="mt-3"
                   disabled={pendingAction !== null}
@@ -167,6 +169,7 @@ export function InstitutionalDriverCatalog({
               {filteredDrivers.map((driver) => (
                 <InstitutionalDriverCard
                   canManage={canManage}
+                  explainsConsult={!canViewInactive}
                   driver={driver}
                   inactive={inactive}
                   key={driver.id}
@@ -192,6 +195,7 @@ export function InstitutionalDriverCatalog({
 
 function InstitutionalDriverCard({
   canManage,
+  explainsConsult,
   driver,
   inactive,
   onDeactivate,
@@ -199,6 +203,8 @@ function InstitutionalDriverCard({
   pendingAction,
 }: {
   canManage: boolean;
+  /** The gatehouse uses the record to check who or what is leaving. */
+  explainsConsult: boolean;
   driver: InstitutionalDriver;
   inactive: boolean;
   onDeactivate: (driver: InstitutionalDriver) => void;
@@ -263,11 +269,11 @@ function InstitutionalDriverCard({
                 : "Desativar autorização"}
           </Button>
         </div>
-      ) : (
+      ) : explainsConsult ? (
         <p className="mt-auto pb-2 pt-4 text-sm text-text-muted">
           Consulta para conferência operacional
         </p>
-      )}
+      ) : null}
     </article>
   );
 }

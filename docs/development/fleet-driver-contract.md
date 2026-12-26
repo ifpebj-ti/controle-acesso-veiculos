@@ -2,7 +2,7 @@
 
 ## Nome repetido (#1077)
 
-`POST /institutional-drivers` é exclusivo de Transporte e Administrador:
+`POST /institutional-drivers` é exclusivo de Transporte:
 
 ```json
 {
@@ -38,8 +38,8 @@ e `confirmPossibleDuplicate` não for `true`, nada é gravado e a resposta é 40
 
 ## Motoristas desativados (#1098)
 
-Regra proposta pela equipe, ainda sem confirmação do Transporte (#162). As duas
-ações são exclusivas de Transporte e Administrador; os demais perfis recebem 403.
+Regra proposta pela equipe, ainda sem confirmação do Transporte (#162). A lista é
+de Transporte e Administrador. A reativação é exclusiva de Transporte (#1104).
 
 - `GET /institutional-drivers/inactive`: mesmo formato da lista de ativos, sem
   dados de documento.

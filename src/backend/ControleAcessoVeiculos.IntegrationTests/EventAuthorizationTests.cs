@@ -73,7 +73,7 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
     public async Task AmbiguousOrInvalidEventStatusIsRejected(string query)
     {
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         using var response = await client.GetAsync($"/event-authorizations?{query}", TestContext.Current.CancellationToken);
@@ -87,7 +87,7 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
     public async Task EventSearchRejectsNullCharacter(string encodedName)
     {
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
 
@@ -101,11 +101,11 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task AdministratorCanManageAndDoormanCanReadEvent()
+    public async Task TransportationCanManageAndDoormanCanReadEvent()
     {
         const string password = "Test-only-password-123!";
         var (managerId, managerEmail) = await CreateUserAsync(
-            ProfileNames.Administrator,
+            ProfileNames.TransportationDepartment,
             password);
         var (_, doormanEmail) = await CreateUserAsync(ProfileNames.Doorman, password);
         using var manager = factory.CreateClient();
@@ -233,7 +233,7 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task AnonymousAccessIsRejectedAndAdministratorReachesValidation()
+    public async Task AnonymousAccessIsRejectedAndTransportationReachesValidation()
     {
         const string password = "Test-only-password-123!";
         using var anonymous = factory.CreateClient();
@@ -241,16 +241,16 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
             HttpStatusCode.Unauthorized,
             (await anonymous.GetAsync("/event-authorizations", TestContext.Current.CancellationToken)).StatusCode);
 
-        var (_, administratorEmail) = await CreateUserAsync(
-            ProfileNames.Administrator,
+        var (_, managerEmail) = await CreateUserAsync(
+            ProfileNames.TransportationDepartment,
             password);
-        using var administrator = factory.CreateClient();
-        await AuthenticateClientAsync(administrator, administratorEmail, password);
+        using var manager = factory.CreateClient();
+        await AuthenticateClientAsync(manager, managerEmail, password);
         Assert.Equal(
             HttpStatusCode.OK,
-            (await administrator.GetAsync("/event-authorizations", TestContext.Current.CancellationToken)).StatusCode);
+            (await manager.GetAsync("/event-authorizations", TestContext.Current.CancellationToken)).StatusCode);
 
-        var administratorInvalid = await administrator.PostAsJsonAsync("/event-authorizations", new
+        var managerInvalid = await manager.PostAsJsonAsync("/event-authorizations", new
         {
             name = " ",
             responsible = " ",
@@ -260,9 +260,9 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
             overnightAllowed = false,
             vehicleRules = Array.Empty<object>()
         }, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.BadRequest, administratorInvalid.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, managerInvalid.StatusCode);
 
-        var invalidPlate = await administrator.PostAsJsonAsync(
+        var invalidPlate = await manager.PostAsJsonAsync(
             "/event-authorizations",
             Request(
                 "Evento com placa inválida",
@@ -279,7 +279,7 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
     {
         const string password = "Test-only-password-123!";
         var (_, email) = await CreateUserAsync(
-            ProfileNames.Administrator,
+            ProfileNames.TransportationDepartment,
             password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);

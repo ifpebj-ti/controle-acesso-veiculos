@@ -34,7 +34,10 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
-import { profileHasCapability } from "../routes/routeMetadata";
+import {
+  consultOnlyDescription,
+  profileHasCapability,
+} from "../routes/routeMetadata";
 
 const driverFieldNames: Record<string, InstitutionalDriverField> = {
   documentNumber: "documentNumber",
@@ -60,6 +63,10 @@ export function InstitutionalDriversPage() {
   const canManage = profileHasCapability(
     user.profileName,
     "manage-institutional-catalogs",
+  );
+  const canViewInactive = profileHasCapability(
+    user.profileName,
+    "view-supervision-records",
   );
   const [drivers, setDrivers] = useState<InstitutionalDriver[]>([]);
   const [status, setStatus] = useState<
@@ -399,9 +406,13 @@ export function InstitutionalDriversPage() {
         description={
           canManage
             ? "Mantenha as autorizações ativas usadas nas movimentações da frota. Dados de documento não aparecem no catálogo."
-            : "Consulte os motoristas autorizados; a manutenção é feita pelo setor responsável."
+            : canViewInactive
+              ? consultOnlyDescription
+              : "Consulte os motoristas autorizados; a manutenção é feita pelo setor responsável."
         }
-        title={canManage ? "Motoristas autorizados" : "Conferir motoristas"}
+        title={
+          canViewInactive ? "Motoristas autorizados" : "Conferir motoristas"
+        }
       />
 
       {notice && (
@@ -456,6 +467,7 @@ export function InstitutionalDriversPage() {
 
       <InstitutionalDriverCatalog
         canManage={canManage}
+        canViewInactive={canViewInactive}
         drivers={shownDrivers}
         filteredDrivers={filteredDrivers}
         focusRequest={catalogFocusRequest}

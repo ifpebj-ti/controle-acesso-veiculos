@@ -322,4 +322,35 @@ describe("CampusDriversPage route scope", () => {
       if (listed) await waitFor(() => expect(trigger).toHaveFocus());
     },
   );
+
+  it("lets Administrador search the registry without any action on it", async () => {
+    vi.mocked(searchCampusDrivers).mockResolvedValue({
+      items: [person],
+      totalCount: 1,
+      page: 1,
+      pageSize: 25,
+    });
+    vi.mocked(useAuthenticatedSession).mockReturnValue({
+      user: { id: 1, profileName: "Administrador" },
+    } as ReturnType<typeof useAuthenticatedSession>);
+    render(
+      <MemoryRouter>
+        <CampusDriversPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(person.name)).toBeVisible();
+    expect(
+      screen.getByText(
+        "Consulta. As alterações são feitas pelo Setor de Transporte.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Aplicar filtros" }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole("button", {
+        name: /Novo pré-cadastro|Vincular|Desativar|tipo do veículo/,
+      }),
+    ).not.toBeInTheDocument();
+  });
 });

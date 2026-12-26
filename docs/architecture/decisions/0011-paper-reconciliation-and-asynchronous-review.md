@@ -5,6 +5,10 @@
 - **Rastreabilidade:** #100 e #30. Revisão de correções: #451/#607/#610.
 - **Base atualizada:** main `c620c88` após #616/#614; não incorpora o candidato #607.
 
+> **Atualização de 26/12/2026 (#1104):** o Administrador passou a apenas consultar.
+> Cadastro da folha e conferência são do Transporte; a digitação é de Porteiro,
+> Vigilante e Transporte.
+
 ## Atualização candidata em 14/11/2026
 
 A branch #611 foi sincronizada com main 2fdcbfc e acrescenta incidentes,

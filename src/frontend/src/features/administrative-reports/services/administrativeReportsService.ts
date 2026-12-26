@@ -4,13 +4,18 @@ import axios from "axios";
 import { api } from "../../../services/api";
 import {
   institutionalFleetReportPageSchema,
+  reportExportConfirmationSchema,
+  reportExportConfirmationStartSchema,
   vehicleMovementReportPageSchema,
 } from "../schemas/administrativeReportSchemas";
 import type {
   AdministrativeReportFilters,
+  AdministrativeReportKind,
   AdministrativeReportPage,
   ExportedReport,
   InstitutionalFleetReportItem,
+  ReportExportConfirmation,
+  ReportExportConfirmationStatus,
   VehicleMovementReportItem,
 } from "../types";
 
@@ -27,6 +32,27 @@ export class ReportExportReauthenticationError extends Error {
     this.name = "ReportExportReauthenticationError";
   }
 }
+
+/** The Google confirmation did not allow this export; ask the person again. */
+export class ReportExportConfirmationError extends Error {
+  readonly status: Exclude<ReportExportConfirmationStatus, "confirmed">;
+
+  constructor(status: Exclude<ReportExportConfirmationStatus, "confirmed">) {
+    super("The report export needs a new confirmation.");
+    this.name = "ReportExportConfirmationError";
+    this.status = status;
+  }
+}
+
+const confirmationErrors: Record<
+  string,
+  ReportExportConfirmationError["status"] | undefined
+> = {
+  report_export_confirmation_required: "none",
+  report_export_confirmation_expired: "expired",
+  report_export_confirmation_wrong_account: "wrong-account",
+  report_export_confirmation_cancelled: "cancelled",
+};
 
 function optional(value: string) {
   return value.trim() || undefined;
@@ -84,7 +110,7 @@ export async function searchInstitutionalFleetReport(
 
 function exportBody(
   filters: AdministrativeReportFilters,
-  currentPassword: string,
+  currentPassword: string | undefined,
   kind: "movements" | "fleet",
 ) {
   return {
@@ -148,28 +174,26 @@ function validatePdfResponse(data: unknown, contentType: unknown) {
   return data;
 }
 
-async function hasReauthenticationCode(data: unknown) {
+// Errors also arrive as a Blob, because the request asked for a file.
+async function readErrorBody(data: unknown): Promise<unknown> {
+  if (!(data instanceof Blob)) return data;
   try {
-    const body =
-      data instanceof Blob
-        ? JSON.parse(await data.text())
-        : typeof data === "object"
-          ? data
-          : null;
-    return (
-      body !== null &&
-      "code" in body &&
-      body.code === "report_export_reauthentication_failed"
-    );
+    return JSON.parse(await data.text());
   } catch {
-    return false;
+    return null;
   }
+}
+
+function errorCode(body: unknown) {
+  return body && typeof body === "object" && "code" in body
+    ? String(body.code)
+    : "";
 }
 
 async function exportPdf(
   endpoint: string,
   filters: AdministrativeReportFilters,
-  password: string,
+  password: string | undefined,
   kind: "movements" | "fleet",
 ): Promise<ExportedReport> {
   try {
@@ -192,12 +216,17 @@ async function exportPdf(
       ),
     };
   } catch (error) {
-    if (
-      axios.isAxiosError(error) &&
-      error.response?.status === 403 &&
-      (await hasReauthenticationCode(error.response.data))
-    ) {
-      throw new ReportExportReauthenticationError();
+    if (axios.isAxiosError(error) && error.response) {
+      const body = await readErrorBody(error.response.data);
+      error.response.data = body;
+      if (error.response.status === 403) {
+        const code = errorCode(body);
+        if (code === "report_export_reauthentication_failed") {
+          throw new ReportExportReauthenticationError();
+        }
+        const status = confirmationErrors[code];
+        if (status) throw new ReportExportConfirmationError(status);
+      }
     }
     throw error;
   }
@@ -207,22 +236,43 @@ export function exportVehicleMovementReport(
   filters: AdministrativeReportFilters,
   password: string,
 ) {
-  return exportPdf(
-    "/reports/vehicle-movements/pdf",
-    filters,
-    password,
-    "movements",
-  );
+  return exportPdf(exportEndpoints.movements, filters, password, "movements");
 }
 
 export function exportInstitutionalFleetReport(
   filters: AdministrativeReportFilters,
   password: string,
 ) {
-  return exportPdf(
-    "/reports/institutional-fleet/pdf",
-    filters,
-    password,
-    "fleet",
+  return exportPdf(exportEndpoints.fleet, filters, password, "fleet");
+}
+
+const exportEndpoints: Record<AdministrativeReportKind, string> = {
+  movements: "/reports/vehicle-movements/pdf",
+  fleet: "/reports/institutional-fleet/pdf",
+};
+
+/** Uses the Google confirmation of this session, which is valid only once. */
+export function exportConfirmedReport(
+  filters: AdministrativeReportFilters,
+  kind: AdministrativeReportKind,
+) {
+  return exportPdf(exportEndpoints[kind], filters, undefined, kind);
+}
+
+export async function getReportExportConfirmation(): Promise<ReportExportConfirmation> {
+  const response = await api.get<unknown>("/reports/pdf-confirmation");
+  return parseContract(reportExportConfirmationSchema.safeParse(response.data));
+}
+
+export async function startReportExportConfirmation(
+  filters: AdministrativeReportFilters,
+  kind: AdministrativeReportKind,
+) {
+  const response = await api.post<unknown>(
+    `${exportEndpoints[kind]}/confirmation`,
+    exportBody(filters, undefined, kind),
+  );
+  return parseContract(
+    reportExportConfirmationStartSchema.safeParse(response.data),
   );
 }

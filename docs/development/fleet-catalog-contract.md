@@ -1,6 +1,7 @@
 # Contrato do catálogo da frota
 
-Referência: #1078. As ações abaixo são exclusivas de Transporte e Administrador.
+Referência: #1078. As alterações abaixo são exclusivas de Transporte.
+O Administrador consulta as listas, inclusive a de desativados (#1104).
 
 ## Placa já conhecida pela portaria
 
