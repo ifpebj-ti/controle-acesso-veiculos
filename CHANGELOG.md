@@ -42,6 +42,12 @@ from its first published release.
 - Correct the type from the access details and from the linked drivers screen,
   compare it when someone else changed it first, and name the change in the
   audit trail (Refs #1079).
+- Let Google accounts of the Transport department confirm a PDF export with a new
+  pass through the same Google account, valid once for the same report and filters.
+  Password accounts are unchanged (Refs #699).
+- Download the official sheet from the reports screen with a Google account. The
+  page returns from Google with the same report and filters and starts the
+  download once (Refs #699).
 
 ### Changed
 
@@ -63,6 +69,11 @@ from its first published release.
   edit based on an outdated version when the client sends it (Refs #1081).
 - Replace the direct access correction form, which the API already rejects by
   default, with an audited request and review flow (Refs #610).
+- Print administrative PDFs in the layout of the official campus sheets no. 01 and
+  no. 02: A4 landscape, same header, title and columns, a blank signature line and
+  the IF symbol. A last column keeps the data the sheets do not have. The movement
+  PDF shows the driver document masked on the server, while the JSON query stays
+  without it (Refs #496).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
 
 ### Fixed

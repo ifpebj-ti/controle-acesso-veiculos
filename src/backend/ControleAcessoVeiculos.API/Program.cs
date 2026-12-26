@@ -251,7 +251,16 @@ if (googleOidcOptions.Enabled)
             options.TokenValidationParameters.NameClaimType = "email";
             options.Events = new OpenIdConnectEvents
             {
-                OnTokenValidated = context =>
+                OnTicketReceived = async context =>
+                {
+                    if (ReportExportGooglePass.TryGetId(context.Properties, out var confirmationId))
+                    {
+                        context.HandleResponse();
+                        await ReportExportGooglePass.CompleteAsync(
+                            context.HttpContext, confirmationId, context.Principal);
+                    }
+                },
+                OnTokenValidated = async context =>
                 {
                     var subject = context.Principal?.FindFirstValue("sub");
                     var email = context.Principal?.FindFirstValue("email");
@@ -264,16 +273,29 @@ if (googleOidcOptions.Enabled)
                         string.IsNullOrWhiteSpace(email) ||
                         !emailVerified)
                     {
+                        if (ReportExportGooglePass.TryGetId(context.Properties, out var confirmationId))
+                        {
+                            context.HandleResponse();
+                            await ReportExportGooglePass.RejectAsync(
+                                context.HttpContext, confirmationId, ReportExportConfirmationState.Failed);
+                            return;
+                        }
+
                         context.Fail("The Google identity is incomplete or unverified.");
                     }
-
-                    return Task.CompletedTask;
                 },
                 OnAccessDenied = async context =>
                 {
                     // The OIDC handler validates protected state and correlation
                     // before raising this event. Invalid callbacks still fail closed.
                     context.HandleResponse();
+                    if (ReportExportGooglePass.TryGetId(context.Properties, out var confirmationId))
+                    {
+                        await ReportExportGooglePass.RejectAsync(
+                            context.HttpContext, confirmationId, ReportExportConfirmationState.Cancelled);
+                        return;
+                    }
+
                     context.Response.Headers.CacheControl = "no-store";
                     await context.HttpContext.SignOutAsync(GoogleOidcOptions.ExternalCookieScheme);
                     context.Response.Redirect(QueryHelpers.AddQueryString(
@@ -284,6 +306,14 @@ if (googleOidcOptions.Enabled)
                 OnRemoteFailure = async context =>
                 {
                     context.HandleResponse();
+                    if (ReportExportGooglePass.TryGetId(context.Properties, out _))
+                    {
+                        // Correlation may have failed here, so the confirmation is not changed.
+                        ReportExportGooglePass.Redirect(
+                            context.HttpContext, ReportExportConfirmationState.Failed);
+                        return;
+                    }
+
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     context.Response.Headers.CacheControl = "no-store";
                     await context.Response.WriteAsJsonAsync(new
@@ -438,6 +468,8 @@ builder.Services.AddScoped<EventAuthorizationService>();
 builder.Services.AddScoped<AuditTrailService>();
 builder.Services.AddScoped<OperationalSummaryService>();
 builder.Services.AddScoped<AdministrativeReportService>();
+builder.Services.AddSingleton<ReportExportConfirmationStore>();
+builder.Services.AddScoped<ReportExportConfirmationService>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")

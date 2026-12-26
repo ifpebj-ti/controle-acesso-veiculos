@@ -12,7 +12,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { respond, sessionHeaders, setOpenVehicles } from "./fixtures.mjs";
+import {
+  respond,
+  sessionHeaders,
+  setExportScenario,
+  setOpenVehicles,
+} from "./fixtures.mjs";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -29,14 +34,22 @@ setOpenVehicles(Number(values.vehicles));
 // Git Bash rewrites arguments that start with a slash, so routes come without it.
 const screens = (name ?? "").split(",").map((item) => {
   const [path, profile = values.profile] = item.split("@");
+  const [pathname, search = ""] = path.split("?");
   return {
-    folder: `${path.replaceAll("/", "-")}-${profile}`,
+    exportStatus: new URLSearchParams(search).get("exportStatus"),
+    folder: `${path.replaceAll(/[/?=]/g, "-")}-${profile}`,
+    pathname: `/${pathname}`,
     profile,
     route: `/${path}`,
   };
 });
-let { profile, route } = screens[0];
-if (screens.some((screen) => !/^\/[\w/-]+$/.test(screen.route)) || !output) {
+let { pathname, profile, route } = screens[0];
+if (
+  screens.some(
+    (screen) => !/^\/[\w/-]+(\?exportStatus=[\w-]+)?$/.test(screen.route),
+  ) ||
+  !output
+) {
   console.error(
     "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100]",
   );
@@ -160,8 +173,9 @@ async function main() {
       profile,
       request.postData && JSON.parse(request.postData),
     );
+    if (reply?.hold) return;
     // A fixture can refuse a request with { httpStatus, body }.
-    const body = reply?.httpStatus ? reply.body : reply;
+    const body = reply?.httpStatus ? reply.body : (reply?.pdf ?? reply);
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
@@ -169,10 +183,17 @@ async function main() {
       requestId,
       responseCode: reply?.httpStatus ?? (body === undefined ? 404 : 200),
       responseHeaders: Object.entries({
-        "Content-Type": "application/json; charset=utf-8",
+        "Content-Type": reply?.pdf
+          ? "application/pdf"
+          : "application/json; charset=utf-8",
+        ...(reply?.pdf && {
+          "Content-Disposition": `attachment; filename="${reply.fileName}"`,
+        }),
         ...sessionHeaders(),
       }).map(([name, value]) => ({ name, value })),
-      body: Buffer.from(JSON.stringify(body ?? {})).toString("base64"),
+      body: Buffer.from(reply?.pdf ?? JSON.stringify(body ?? {})).toString(
+        "base64",
+      ),
     });
   });
   // A page that warns before leaving would stop the next size.
@@ -209,7 +230,10 @@ async function main() {
       async () => (await evaluate("location.pathname")) !== "/login",
       "session",
     );
-    if ((await evaluate("location.pathname")) !== route) {
+    if (pathname !== route) {
+      // The restored session keeps the query, as when Google sends the person back.
+      await send("Page.navigate", { url: base + route });
+    } else if ((await evaluate("location.pathname")) !== route) {
       await evaluate(`history.pushState({}, "", ${JSON.stringify(route)});
         dispatchEvent(new PopStateEvent("popstate"))`);
     }
@@ -297,7 +321,8 @@ async function main() {
       !values.only || values.only.split(",").includes(`${width}-${theme}`),
   );
   for (const screen of screens) {
-    ({ profile, route } = screen);
+    ({ pathname, profile, route } = screen);
+    setExportScenario(screen.exportStatus);
     const folder = screens.length > 1 ? join(output, screen.folder) : output;
     mkdirSync(folder, { recursive: true });
     for (const [width, height, theme] of views) {
@@ -344,7 +369,7 @@ async function main() {
       height: document.documentElement.scrollHeight,
     })`),
       );
-      healthy &&= state.path === route && !state.overflow;
+      healthy &&= state.path === pathname && !state.overflow;
       // Resizing the page would restart animations.
       await send("Emulation.setEmulatedMedia", {
         features: [

@@ -162,7 +162,7 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 | TM-05 | Tampering                          | Workflow, dependency ou imagem comprometida altera o artefato entregue                                             |   2 |   3 |     6 | Branch protegida, Dependabot, lockfiles, actions fixadas, build e scan por arquitetura antes do push, bloqueio de todo achado crítico, tags por commit, ciclo candidato de release revisável (#698), manifesto multi-plataforma validado, proveniência assinada e SBOM SPDX por arquitetura — #25, #90, #104, #106 e #218 | Parcial; artefatos AMD64/ARM64 verificáveis implementados, mas a política de admissão depende do ambiente de destino                                                                                         |
 | TM-06 | Repudiation                        | Operador nega inclusão, correção ou encerramento de registro                                                       |   3 |   3 |     9 | Usuário autenticado, ator persistido, justificativa, correlation ID e auditoria imutável suficiente — #29, #31, #47, #51, #53, #55, #57, #61, #65, #271 e #274                                                                                                                                                            | Correção descritiva e encerramento excepcional auditados; imutabilidade por privilégios de banco permanece pendente                                                                                          |
 | TM-07 | Information disclosure             | Stack trace, log, erro ou telemetria expõe documento, token ou configuração                                        |   2 |   3 |     6 | Erros seguros, logs mínimos, OTLP limitado a métricas/traces e testes de não exposição — #31, #49 e #102                                                                                                                                                                                                                  | Parcialmente mitigado; collector, retenção e revisão de atributos pendentes                                                                                                                                  |
-| TM-08 | Information disclosure             | Consulta ou exportação expõe histórico além da necessidade                                                         |   2 |   3 |     6 | Menor privilégio, período máximo, paginação, minimização, confirmação da senha administrativa por exportação, resposta sem cache e auditoria de consulta/exportação — #29, #31, #59, #63, #78, #80, #274 e #441                                                                                                           | Consulta e PDF restritos ao Administrador local, limitados a 31 dias e 1.000 registros na exportação, com autoria canônica, confirmação da senha vigente e auditoria mínima                                  |
+| TM-08 | Information disclosure             | Consulta ou exportação expõe histórico além da necessidade                                                         |   2 |   3 |     6 | Menor privilégio, período máximo, paginação, minimização, confirmação por senha ou conta Google em cada exportação, resposta sem cache e auditoria de consulta/exportação — #29, #31, #59, #63, #78, #80, #274, #441 e #496                                                                                                     | Consulta e PDF restritos a Transporte e Administrador, com senha local ou nova passagem pela conta Google (ADR 0015), limitados a 31 dias e 1.000 registros na exportação, com autoria canônica, documento do condutor mascarado no servidor e presente só no PDF, confirmação da senha vigente e auditoria mínima                                  |
 | TM-09 | Information disclosure             | Segredo entra no Git, imagem, artefato ou Wiki                                                                     |   2 |   3 |     6 | `.gitignore`, exemplos fictícios, secret scanning e rotação — #25                                                                                                                                                                                                                                                         | Parcial                                                                                                                                                                                                      |
 | TM-10 | Information disclosure             | PostgreSQL publicado em interface de rede inadequada                                                               |   2 |   3 |     6 | Não publicar banco, firewall, rede privada e exposição pública exclusiva pelo Load Balancer — #25, #382 e #468                                                                                                                                                                                                            | Mitigado na homologação técnica; produção ainda não implantada                                                                                                                                               |
 | TM-11 | Denial of service                  | Payload, consulta cara ou geração de relatório esgota API ou banco                                                 |   2 |   2 |     4 | Limite de payload, período, paginação, volume de exportação, timeout, rate limiting, índices e métricas medidos — #31, #49, #59, #63, #69, #78, #102 e #441                                                                                                                                                               | Limite global de 1 MiB, consultas paginadas, período máximo de 31 dias, exportação limitada a 1.000 registros e rate limit por Administrador; timeout dedicado e calibração com carga permanecem pendentes   |
@@ -538,8 +538,8 @@ eventos, relatórios e leitura de auditoria. A política ManageUsers continua
 exclusiva do Administrador. Testes negativos cobrem consulta/criação de contas,
 troca de perfil, credencial, reativação e desativação pelo Transporte.
 
-A exportação preserva confirmação local e auditoria. O método Google exige a
-confirmação compatível acompanhada pela #699. A renovação da sessão não constitui
+A exportação preserva confirmação local e auditoria. O método Google usa a
+confirmação própria descrita na seção da #699. A renovação da sessão não constitui
 prova de autenticação recente. Ver a [matriz candidata](../architecture/transport-authorization-matrix.md).
 
 ## Controles candidatos de contingência — #100/#611, 14/11/2026
@@ -637,6 +637,25 @@ minutos após cinco falhas em 15 minutos. Permanece o risco de quem controla a s
 repetir a pausa e adiar a troca do titular; a recuperação é a redefinição por outro
 administrador. A borda e o ensaio acompanhado ainda dependem do ambiente hospedado.
 Detalhes em [limites e recuperação](local-auth-throttling.md).
+
+## Confirmação Google da exportação PDF — #699, 26/12/2026
+
+Decisão e limites no
+[ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md).
+
+| Ameaça                                                  | Controle no servidor                                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Token do DAT roubado usado em outro navegador (`TM-01`) | O `sub` do Google precisa ser o da mesma conta. O `state` só vale no navegador que recebeu os cookies de correlação |
+| Confirmação virar login, ou login virar confirmação     | A finalidade fica no `state` cifrado e o callback termina sem cookie de identidade, sessão ou vínculo               |
+| Repetição, concorrência e troca de filtros (`TM-08`)    | Uso único e atômico, 2 minutos, mesmo relatório, filtros, sessão e versão da credencial                             |
+| Perfil, conta ou sessão revogados entre as etapas       | Nova verificação ao concluir a passagem e ao consumir, com a linha da conta bloqueada                               |
+| CSRF e redirecionamento aberto                          | Início exige bearer, sem CORS. O retorno é um caminho fixo com uma situação de lista fechada                        |
+| Exposição de filtros ou identidade                      | Filtros só no corpo e na memória da API. URL, log e auditoria não os recebem                                        |
+
+Risco residual: a passagem comprova a conta Google disponível no navegador, e não uma
+nova digitação da senha Google. Em computador compartilhado com as duas contas abertas,
+outra pessoa pode confirmar. A confirmação fica em memória e exige uma única instância
+da API. A validação HTTPS com titular consentido continua pendente.
 
 ## Leitor local de placas — contrato experimental #1032
 
