@@ -6,6 +6,7 @@ import type {
   VehicleMovementStatus,
 } from "../types";
 
+// The filters offer only what the system records. Older records keep a label.
 export const movementStatusOptions: ReadonlyArray<{
   label: string;
   value: "" | VehicleMovementStatus;
@@ -13,18 +14,22 @@ export const movementStatusOptions: ReadonlyArray<{
   { label: "Todas", value: "" },
   { label: "Aberto", value: "Aberto" },
   { label: "Encerrado", value: "Encerrado" },
-  { label: "Pendente", value: "Pendente" },
 ];
+
+export const fleetStatusLabels: Record<InstitutionalFleetStatus, string> = {
+  Concluido: "Concluído",
+  Corrigido: "Corrigido",
+  EmUso: "Em uso",
+  PendenteRetorno: "Pendente de retorno",
+};
 
 export const fleetStatusOptions: ReadonlyArray<{
   label: string;
   value: "" | InstitutionalFleetStatus;
 }> = [
   { label: "Todas", value: "" },
-  { label: "Em uso", value: "EmUso" },
-  { label: "Concluído", value: "Concluido" },
-  { label: "Pendente de retorno", value: "PendenteRetorno" },
-  { label: "Corrigido", value: "Corrigido" },
+  { label: fleetStatusLabels.EmUso, value: "EmUso" },
+  { label: fleetStatusLabels.Concluido, value: "Concluido" },
 ];
 
 export function createInitialReportFilters(): AdministrativeReportFilters {

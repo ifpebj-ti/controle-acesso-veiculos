@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import {
+  fleetStatusLabels,
   formatReportActor,
   formatReportDateTime,
 } from "../model/reportPresentation";
@@ -10,15 +11,15 @@ import { ReportTrip } from "./ReportTrip";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleIdentity } from "./VehicleIdentity";
 
+const statusTones = {
+  Concluido: "success",
+  Corrigido: "neutral",
+  EmUso: "neutral",
+  PendenteRetorno: "warning",
+} as const;
+
 function statusPresentation(status: InstitutionalFleetReportItem["status"]) {
-  if (status === "EmUso") return { label: "Em uso", tone: "neutral" as const };
-  if (status === "PendenteRetorno") {
-    return { label: "Pendente de retorno", tone: "warning" as const };
-  }
-  if (status === "Concluido") {
-    return { label: "Concluído", tone: "success" as const };
-  }
-  return { label: "Corrigido", tone: "neutral" as const };
+  return { label: fleetStatusLabels[status], tone: statusTones[status] };
 }
 
 /** A return below the departure has no distance until it is corrected. */

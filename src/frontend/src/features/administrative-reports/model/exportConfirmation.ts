@@ -5,13 +5,13 @@ import {
 import type {
   AdministrativeReportFilters,
   AdministrativeReportKind,
+  InstitutionalFleetStatus,
   ReportExportConfirmation,
   ReportExportConfirmationStatus,
 } from "../types";
 import {
   createInitialReportFilters,
-  fleetStatusOptions,
-  movementStatusOptions,
+  fleetStatusLabels,
 } from "./reportPresentation";
 
 export const exportStatusParameter = "exportStatus";
@@ -74,8 +74,6 @@ function formatDate(value: string) {
 
 export function describeReportSelection({ filters, kind }: ReportSelection) {
   const movements = kind === "movements";
-  const statusOptions: ReadonlyArray<{ label: string; value: string }> =
-    movements ? movementStatusOptions : fleetStatusOptions;
   const inUse: Array<[string, string]> = [
     ["Placa", filters.plate],
     ["Condutor", filters.driverName],
@@ -87,9 +85,10 @@ export function describeReportSelection({ filters, kind }: ReportSelection) {
       : ["Identificação interna", filters.vehicleIdentification],
     [
       "Situação",
-      filters.status &&
-        (statusOptions.find(({ value }) => value === filters.status)?.label ??
-          filters.status),
+      // The statuses of the general movements already read as their labels.
+      filters.status in fleetStatusLabels
+        ? fleetStatusLabels[filters.status as InstitutionalFleetStatus]
+        : filters.status,
     ],
   ];
   return {

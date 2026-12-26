@@ -14,6 +14,8 @@ from its first published release.
   exit time, instead of the whole history (Refs #1110).
 - Stop writing the text of every SQL query to the application log. Failed queries
   are still logged (Refs #1112).
+- Offer in the report and audit filters only the values that the system records.
+  Older records keep their labels (Refs #1116).
 
 ### Fixed
 
