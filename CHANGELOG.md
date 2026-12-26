@@ -13,6 +13,8 @@ from its first published release.
 - Refuse the edition of a fleet vehicle that another person changed meanwhile, when
   the client sends the version it read. The API returns the last change of each
   vehicle (Refs #1114).
+- Return the names of who requested and who decided each access or mileage
+  correction. The gatehouse does not receive the name of who decided (Refs #1119).
 
 ### Changed
 

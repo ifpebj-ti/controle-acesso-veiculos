@@ -23,7 +23,9 @@ public sealed record AccessCorrectionRecord(
     string Justification,
     int? DecidedByUserId,
     DateTime? DecidedAtUtc,
-    string? DecisionReason);
+    string? DecisionReason,
+    string? RequestedByName = null,
+    string? DecidedByName = null);
 
 public sealed record AccessCorrectionPage(
     IReadOnlyList<AccessCorrectionRecord> Items,

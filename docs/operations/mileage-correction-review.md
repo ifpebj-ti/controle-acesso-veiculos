@@ -57,6 +57,15 @@ A resposta traz `original`, `proposed` e `current`. `current` são os valores at
 da viagem. Se eles mudaram depois do pedido, vale a regra de
 [retorno durante a espera](#retorno-durante-a-espera).
 
+Quem pediu e quem decidiu:
+
+- `requestedByName`: nome de quem pediu, para todos que podem ler a solicitação.
+- `decidedByName`: nome de quem decidiu, na lista, no detalhe e na busca por chave,
+  só para Transporte e Administrador. Porteiro e Vigilante recebem `null`, como em
+  `reviewedByName` na [fila de papel](../development/paper-reconciliation-contract.md).
+  Também é `null` enquanto o pedido está pendente e na resposta do envio e do
+  cancelamento, para qualquer perfil. Nenhum dos dois campos traz e-mail.
+
 ## Conflitos
 
 | `code` do 409 | Situação |

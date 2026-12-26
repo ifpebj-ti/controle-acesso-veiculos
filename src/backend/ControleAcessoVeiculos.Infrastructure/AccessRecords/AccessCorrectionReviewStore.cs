@@ -26,7 +26,8 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
                 cancellationToken);
             if (previous is not null)
             {
-                var canonical = await Project(dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == previous.Id))
+                var canonical = await Project(
+                        dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == previous.Id), showDecider: false)
                     .SingleAsync(cancellationToken);
                 return canonical.AccessRecordId == accessRecordId && canonical.Original == command.Original &&
                     canonical.Proposed == command.Proposed && canonical.Justification == command.Justification
@@ -67,7 +68,8 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
             await dbContext.SaveChangesAsync(cancellationToken);
             AddAudit(request, actorId, nowUtc, "Requested");
             await dbContext.SaveChangesAsync(cancellationToken);
-            var result = await Project(dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == request.Id))
+            var result = await Project(
+                    dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == request.Id), showDecider: false)
                 .SingleAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return new(AccessCorrectionOperationStatus.Success, result, Created: true);
@@ -88,6 +90,8 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
             .Where(x => x.Id == requestId).Select(x => (int?)x.RegistroAcessoId)
             .SingleOrDefaultAsync(cancellationToken);
         if (!accessId.HasValue) return new(AccessCorrectionOperationStatus.NotFound);
+        // Only a reviewer approves or rejects; anyone who requested can cancel.
+        var showDecider = decision != StatusSolicitacaoCorrecao.Cancelada;
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         // Every path locks the access first, then its request: a stable lock order.
@@ -105,7 +109,8 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
         {
             if (request.Status != decision || request.DecididoPorId != actorId || request.MotivoDecisao != reason)
                 return new(AccessCorrectionOperationStatus.Conflict);
-            var repeated = await Project(dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == requestId))
+            var repeated = await Project(
+                    dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == requestId), showDecider)
                 .SingleAsync(cancellationToken);
             return new(AccessCorrectionOperationStatus.Success, repeated);
         }
@@ -133,7 +138,8 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
 
         AddAudit(request, actorId, nowUtc, decision.ToString());
         await dbContext.SaveChangesAsync(cancellationToken);
-        var result = await Project(dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == requestId))
+        var result = await Project(
+                    dbContext.SolicitacoesCorrecaoAcesso.Where(x => x.Id == requestId), showDecider)
             .SingleAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(AccessCorrectionOperationStatus.Success, result);
@@ -141,12 +147,12 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
 
     public Task<AccessCorrectionRecord?> GetAsync(
         int requestId, int actorId, bool canReview, CancellationToken cancellationToken) =>
-        Project(Visible(actorId, canReview).Where(x => x.Id == requestId))
+        Project(Visible(actorId, canReview).Where(x => x.Id == requestId), canReview)
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<AccessCorrectionRecord?> GetByKeyAsync(
-        Guid requestKey, int actorId, CancellationToken cancellationToken) =>
-        Project(Visible(actorId, false).Where(x => x.ChaveRequisicao == requestKey))
+        Guid requestKey, int actorId, bool canReview, CancellationToken cancellationToken) =>
+        Project(Visible(actorId, canReview: false).Where(x => x.ChaveRequisicao == requestKey), canReview)
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<AccessCorrectionPage> SearchAsync(
@@ -158,7 +164,7 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
             query = query.Where(x => x.Status == requestedStatus);
         var count = await query.CountAsync(cancellationToken);
         var items = await Project(query.OrderByDescending(x => x.SolicitadoEmUtc).ThenByDescending(x => x.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize))
+                .Skip((page - 1) * pageSize).Take(pageSize), canReview)
             .ToListAsync(cancellationToken);
         return new(items, page, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
     }
@@ -172,18 +178,29 @@ public sealed class AccessCorrectionReviewStore(ControleAcessoVeiculosDbContext 
             $"SELECT * FROM dbo.registros_acesso WHERE id = {id} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-    private IQueryable<AccessCorrectionRecord> Project(IQueryable<SolicitacaoCorrecaoAcesso> query) =>
+    // The gatehouse does not receive the name of who decided, as in the paper queue.
+    private IQueryable<AccessCorrectionRecord> Project(
+        IQueryable<SolicitacaoCorrecaoAcesso> query, bool showDecider) =>
         from request in query
         join access in dbContext.RegistrosAcesso on request.RegistroAcessoId equals access.Id
         join vehicle in dbContext.Veiculos on access.VeiculoId equals vehicle.Id
         join person in dbContext.Pessoas on access.PessoaId equals person.Id
         join originalCategory in dbContext.CategoriasAcesso on request.Original.CategoriaAcessoId equals originalCategory.Id
         join proposedCategory in dbContext.CategoriasAcesso on request.Proposto.CategoriaAcessoId equals proposedCategory.Id
+        join requester in dbContext.Usuarios on request.SolicitadoPorId equals requester.Id
+        join requesterPerson in dbContext.Pessoas on requester.PessoaId equals requesterPerson.Id
         select new AccessCorrectionRecord(request.Id, access.Id, vehicle.Placa, person.Nome, vehicle.IdentificacaoVeiculo,
             request.ChaveRequisicao, request.Status.ToString(), request.SolicitadoPorId, request.SolicitadoEmUtc,
             new(originalCategory.Nome, request.Original.Objetivo, request.Original.Observacao),
             new(proposedCategory.Nome, request.Proposto.Objetivo, request.Proposto.Observacao),
-            request.Justificativa, request.DecididoPorId, request.DecididoEmUtc, request.MotivoDecisao);
+            request.Justificativa, request.DecididoPorId, request.DecididoEmUtc, request.MotivoDecisao,
+            requesterPerson.Nome,
+            showDecider
+                ? (from decider in dbContext.Usuarios
+                   join deciderPerson in dbContext.Pessoas on decider.PessoaId equals deciderPerson.Id
+                   where decider.Id == request.DecididoPorId
+                   select deciderPerson.Nome).FirstOrDefault()
+                : null);
 
     private void AddAudit(SolicitacaoCorrecaoAcesso request, int actorId, DateTime nowUtc, string action) =>
         dbContext.Auditorias.Add(new(nowUtc,

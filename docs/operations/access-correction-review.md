@@ -84,9 +84,16 @@ cancelamento por terceiro gera 403.
 A resposta inclui `id`, `accessRecordId`, `plate` anulável, `driverName`,
 `vehicleIdentification` anulável, `requestKey`, `status`, `requestedByUserId`,
 `requestedAtUtc`, `original`, `proposed`, `justification`, `decidedByUserId`,
-`decidedAtUtc` e `decisionReason`. Os identificadores de veículo e condutor são
+`decidedAtUtc`, `decisionReason`, `requestedByName` e `decidedByName`. Os identificadores de veículo e condutor são
 lidos da origem canônica para apresentação; não são copiados para a solicitação.
 Não são retornados documentos pessoais, segredos ou tokens.
+
+- `requestedByName`: nome de quem pediu, para todos que podem ler a solicitação.
+- `decidedByName`: nome de quem decidiu, na lista, no detalhe e na busca por chave,
+  só para Transporte e Administrador. Porteiro e Vigilante recebem `null`, como em
+  `reviewedByName` na [fila de papel](../development/paper-reconciliation-contract.md).
+  Também é `null` enquanto o pedido está pendente e na resposta do envio e do
+  cancelamento, para qualquer perfil. Nenhum dos dois campos traz e-mail.
 
 ## Consultas e erros
 

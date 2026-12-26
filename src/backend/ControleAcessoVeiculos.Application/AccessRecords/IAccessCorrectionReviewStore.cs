@@ -15,8 +15,9 @@ public interface IAccessCorrectionReviewStore
     Task<AccessCorrectionRecord?> GetAsync(
         int requestId, int actorId, bool canReview, CancellationToken cancellationToken);
 
+    /// <summary>Reads an own request. The name of who decided it is only for who can review.</summary>
     Task<AccessCorrectionRecord?> GetByKeyAsync(
-        Guid requestKey, int actorId, CancellationToken cancellationToken);
+        Guid requestKey, int actorId, bool canReview, CancellationToken cancellationToken);
 
     Task<AccessCorrectionPage> SearchAsync(
         int actorId, bool canReview, StatusSolicitacaoCorrecao? status,
