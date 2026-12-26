@@ -21,7 +21,7 @@ public static class VehicleAccessEndpoints
                 " Categorias aceitas: " + string.Join(", ", AccessCategoryNames.Supported) +
                 ". Federal identifica servidor federal; categoria não concede autorização.");
         group.MapGet("/open", ListOpenAsync)
-            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
+            .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithName("ListOpenVehicleAccesses")
             .WithSummary("Lista acessos de veículos ainda abertos");
         group.MapGet("/entry-candidates", SearchEntryCandidatesAsync)

@@ -17,7 +17,7 @@ public sealed class PaperReconciliationService(
         CancellationToken cancellationToken = default)
     {
         if (actorUserId <= 0 || profileName is not (ProfileNames.Doorman or ProfileNames.SecurityGuard or
-            ProfileNames.TransportationDepartment or ProfileNames.Administrator))
+            ProfileNames.TransportationDepartment))
             return new(PaperReconciliationStatus.Forbidden);
         cancellationToken.ThrowIfCancellationRequested();
         var now = timeProvider.GetUtcNow();
@@ -62,7 +62,7 @@ public sealed class PaperReconciliationService(
         string profileName,
         CancellationToken cancellationToken = default)
     {
-        if (actorUserId <= 0 || profileName is not (ProfileNames.TransportationDepartment or ProfileNames.Administrator))
+        if (actorUserId <= 0 || profileName != ProfileNames.TransportationDepartment)
             return new(PaperReconciliationStatus.Forbidden);
         cancellationToken.ThrowIfCancellationRequested();
         var errors = new Dictionary<string, string[]>();

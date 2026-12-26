@@ -21,15 +21,13 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Theory]
-    [InlineData(ProfileNames.Administrator)]
-    [InlineData(ProfileNames.TransportationDepartment)]
-    public async Task ManagersCorrectTheTypeFoundInTheHistory(string profileName)
+    [Fact]
+    public async Task ManagersCorrectTheTypeFoundInTheHistory()
     {
         using var gate = factory.CreateClient();
         await LoginAsync(gate, ProfileNames.Doorman);
         using var manager = factory.CreateClient();
-        var managerId = await LoginAsync(manager, profileName);
+        var managerId = await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var plate = NewPlate();
         var access = await EnterAsync(gate, plate, "Van");
         await ExitAsync(gate, access.Id);
@@ -69,7 +67,8 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
-    public async Task OperatorsCannotCorrectTheType(string profileName)
+    [InlineData(ProfileNames.Administrator)]
+    public async Task OtherProfilesCannotCorrectTheType(string profileName)
     {
         using var client = factory.CreateClient();
         await LoginAsync(client, profileName);
@@ -112,7 +111,7 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
     public async Task ConcurrentCorrectionsApplyOnlyOne()
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
         var vehicleId = await SeedVehicleAsync("Van");
 
         var responses = await Task.WhenAll(Enumerable.Range(1, 5).Select(item =>
@@ -128,24 +127,26 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
     public async Task OpenAccessInATypeQuotaBlocksTheCorrectionUntilTheExit()
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
         var plate = NewPlate();
         var eventId = await CreateEventAsync(client, "Van", "Automóvel");
-        var access = await EnterAsync(client, plate, "Van", eventId);
+        var access = await EnterAsync(gate, plate, "Van", eventId);
 
         await AssertConflictAsync(
             await CorrectAsync(client, access.VehicleId, "Van", "Automóvel"), "vehicle", "vaga de evento");
         // The rule compares types without case, so this change keeps the slot right.
         Assert.Equal(HttpStatusCode.OK, (await CorrectAsync(client, access.VehicleId, "Van", "VAN")).StatusCode);
 
-        await ExitAsync(client, access.Id);
+        await ExitAsync(gate, access.Id);
         Assert.Equal(HttpStatusCode.OK, (await CorrectAsync(client, access.VehicleId, "VAN", "Automóvel")).StatusCode);
-        var returned = await EnterAsync(client, plate, "Van", eventId);
+        var returned = await EnterAsync(gate, plate, "Van", eventId);
         Assert.NotEqual(access.EventVehicleRuleId, returned.EventVehicleRuleId);
         // The single van slot is free again and the car slot is taken.
-        await EnterAsync(client, NewPlate(), "Van", eventId);
+        await EnterAsync(gate, NewPlate(), "Van", eventId);
         Assert.Equal(HttpStatusCode.Conflict,
-            (await PostEntryAsync(client, NewPlate(), "Automóvel", eventId)).StatusCode);
+            (await PostEntryAsync(gate, NewPlate(), "Automóvel", eventId)).StatusCode);
     }
 
     [Theory]
@@ -154,10 +155,12 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
     public async Task OpenAccessOutsideTypeQuotasDoesNotBlockTheCorrection(bool plateRule)
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
         var plate = NewPlate();
         int? eventId = plateRule ? await CreateEventAsync(client, "Van", plate: plate) : null;
-        var access = await EnterAsync(client, plate, "Van", eventId);
+        var access = await EnterAsync(gate, plate, "Van", eventId);
 
         var response = await CorrectAsync(client, access.VehicleId, "Van", "Automóvel");
 
@@ -173,11 +176,13 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
     public async Task CorrectionWaitsForACompetingEventEntry()
     {
         using var client = factory.CreateClient();
-        var userId = await LoginAsync(client, ProfileNames.Administrator);
+        var userId = await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
         var plate = NewPlate();
         var eventId = await CreateEventAsync(client, "Van");
-        var access = await EnterAsync(client, plate, "Van", eventId);
-        await ExitAsync(client, access.Id);
+        var access = await EnterAsync(gate, plate, "Van", eventId);
+        await ExitAsync(gate, access.Id);
         using var scope = factory.Services.CreateScope();
         var db = Db(scope);
         var previous = await db.RegistrosAcesso.AsNoTracking().SingleAsync(item => item.Id == access.Id, Ct);

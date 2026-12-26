@@ -299,15 +299,21 @@ builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build())
-    .AddPolicy(AuthorizationPolicies.OperateAccess, policy => policy.RequireRole(
+    .AddPolicy(AuthorizationPolicies.ReadOperations, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
-    .AddPolicy(AuthorizationPolicies.RegisterGeneralAccessEntry, policy => policy.RequireRole(
+    .AddPolicy(AuthorizationPolicies.ReadTransportationRegistry, policy => policy.RequireRole(
+        ProfileNames.TransportationDepartment,
+        ProfileNames.Administrator))
+    .AddPolicy(AuthorizationPolicies.OperateAccess, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
+    .AddPolicy(AuthorizationPolicies.RegisterGeneralAccessEntry, policy => policy.RequireRole(
+        ProfileNames.Doorman,
+        ProfileNames.SecurityGuard))
     .AddPolicy(AuthorizationPolicies.ReviewAccessRecords, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
@@ -316,17 +322,14 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthorizationPolicies.CorrectAccessRecords, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReviewAccessCorrections, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ExceptionallyCloseAccessRecords,
         policy => policy.RequireRole(
             ProfileNames.Doorman,
             ProfileNames.SecurityGuard,
-            ProfileNames.TransportationDepartment,
-            ProfileNames.Administrator))
+            ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReviewTransportationRecords, policy => policy.RequireRole(
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
@@ -336,31 +339,27 @@ builder.Services.AddAuthorizationBuilder()
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ManageInstitutionalVehicleCatalog, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.CorrectVehicleTypes, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReadInstitutionalDrivers, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ManageInstitutionalDrivers, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReadEventAuthorizations, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ManageEventAuthorizations, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ManagePaperReconciliation, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment, ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ManageCampusDrivers, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment, ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ManageUsers, policy => policy.RequireRole(
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ReviewAuditTrail, policy => policy.RequireRole(

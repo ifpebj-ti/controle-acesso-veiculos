@@ -19,15 +19,13 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Theory]
-    [InlineData(ProfileNames.Administrator)]
-    [InlineData(ProfileNames.TransportationDepartment)]
-    public async Task KnownPlateMovesToTheFleetOnlyAfterConfirmation(string profileName)
+    [Fact]
+    public async Task KnownPlateMovesToTheFleetOnlyAfterConfirmation()
     {
         using var gate = factory.CreateClient();
         await LoginAsync(gate, ProfileNames.Doorman);
         using var manager = factory.CreateClient();
-        var managerId = await LoginAsync(manager, profileName);
+        var managerId = await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var plate = NewPlate();
         var access = await EnterAndExitAsync(gate, plate);
         var identification = $"FROTA-{Guid.NewGuid():N}";
@@ -69,16 +67,18 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
     public async Task TransferIsRefusedWhileAnAccessIsOpen()
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
         var plate = NewPlate();
-        var access = await EnterAsync(client, plate);
+        var access = await EnterAsync(gate, plate);
         var request = new { plate, confirmFleetTransfer = true };
 
         await AssertRefusalAsync(
             await client.PostAsJsonAsync("/institutional-vehicles", request, Ct), "vehicle", "acesso aberto");
         Assert.False((await FindVehicleAsync(access.VehicleId)).EhInstitucional);
 
-        await ExitAsync(client, access.Id);
+        await ExitAsync(gate, access.Id);
         Assert.Equal(HttpStatusCode.Created,
             (await client.PostAsJsonAsync("/institutional-vehicles", request, Ct)).StatusCode);
     }
@@ -88,9 +88,11 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
     public async Task TransferWaitsForACompetingEntryAndSeesItsAccess()
     {
         using var client = factory.CreateClient();
-        var userId = await LoginAsync(client, ProfileNames.Administrator);
+        var userId = await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
         var plate = NewPlate();
-        var access = await EnterAndExitAsync(client, plate);
+        var access = await EnterAndExitAsync(gate, plate);
         using var scope = factory.Services.CreateScope();
         var db = Db(scope);
         var previous = await db.RegistrosAcesso.SingleAsync(item => item.Id == access.Id, Ct);

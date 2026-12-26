@@ -1,7 +1,13 @@
 namespace ControleAcessoVeiculos.API.Security;
 
+/// <summary>
+/// Names the authorization policies. Administrador belongs only to the read,
+/// account and report policies; it never belongs to a policy that changes the operation.
+/// </summary>
 public static class AuthorizationPolicies
 {
+    public const string ReadOperations = "operations:read";
+    public const string ReadTransportationRegistry = "transportation-registry:read";
     public const string ManagePaperReconciliation = "paper-reconciliation:manage";
     public const string ManageCampusDrivers = "campus-drivers:manage";
     public const string OperateAccess = "access:operate";
