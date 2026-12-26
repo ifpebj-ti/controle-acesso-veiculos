@@ -93,6 +93,7 @@ public sealed class AdministrativeReportService(
     public Task<AdministrativeReportExportResult> ExportVehicleMovementsAsync(
         VehicleMovementReportQuery query,
         int actorUserId,
+        int credentialVersion,
         string? currentPassword,
         CancellationToken cancellationToken) =>
         ExportAsync(
@@ -104,6 +105,7 @@ public sealed class AdministrativeReportService(
             null,
             query.Status,
             actorUserId,
+            credentialVersion,
             currentPassword,
             "VehicleMovements",
             async criteria =>
@@ -134,6 +136,7 @@ public sealed class AdministrativeReportService(
     public Task<AdministrativeReportExportResult> ExportInstitutionalFleetAsync(
         InstitutionalFleetReportQuery query,
         int actorUserId,
+        int credentialVersion,
         string? currentPassword,
         CancellationToken cancellationToken) =>
         ExportAsync(
@@ -145,6 +148,7 @@ public sealed class AdministrativeReportService(
             query.VehicleIdentification,
             query.Status,
             actorUserId,
+            credentialVersion,
             currentPassword,
             "InstitutionalFleet",
             async criteria =>
@@ -181,6 +185,7 @@ public sealed class AdministrativeReportService(
         string? vehicleIdentification,
         string? status,
         int actorUserId,
+        int credentialVersion,
         string? currentPassword,
         string reportType,
         Func<AdministrativeReportCriteria,
@@ -224,6 +229,7 @@ public sealed class AdministrativeReportService(
 
         var confirmation = await exportSecurity.ConfirmLocalPasswordAsync(
             actorUserId,
+            credentialVersion,
             currentPassword,
             cancellationToken);
         if (confirmation.Status != AdministrativeReportExportConfirmationStatus.Success ||
@@ -236,8 +242,10 @@ public sealed class AdministrativeReportService(
                 to,
                 false,
                 cancellationToken);
-            return AdministrativeReportExportResult.Failure(
-                AdministrativeReportExportStatus.Unauthorized);
+            return confirmation.RetryAfter is { } retryAfter
+                ? AdministrativeReportExportResult.Throttled(retryAfter)
+                : AdministrativeReportExportResult.Failure(
+                    AdministrativeReportExportStatus.Unauthorized);
         }
 
         var result = AdministrativeReportExportResult.Failure(

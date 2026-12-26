@@ -59,21 +59,10 @@ public sealed class AuthenticatedPasswordChangeStore(
         DateTime? pausedUntilUtc,
         CancellationToken cancellationToken)
     {
-        if (pausedUntilUtc.HasValue)
+        if (pausedUntilUtc is { } pausedUntil)
         {
-            dbContext.Auditorias.Add(new Auditoria(
-                occurredAtUtc,
-                TipoAcaoAuditoria.Alteracao,
-                nameof(Usuario),
-                userId,
-                userId,
-                dadosAnteriores: null,
-                dadosNovos: JsonSerializer.Serialize(new
-                {
-                    outcome = "PasswordConfirmationPaused",
-                    pausedUntilUtc
-                }),
-                detalhes: "Password confirmation temporarily paused."));
+            dbContext.Auditorias.Add(
+                PasswordConfirmationAudit.PauseStarted(userId, occurredAtUtc, pausedUntil));
         }
 
         return dbContext.SaveChangesAsync(cancellationToken);

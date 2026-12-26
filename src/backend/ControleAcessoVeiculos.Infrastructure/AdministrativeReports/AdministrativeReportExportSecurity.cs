@@ -1,6 +1,7 @@
 using ControleAcessoVeiculos.Application.AdministrativeReports;
 using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
+using ControleAcessoVeiculos.Infrastructure.Authentication;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,26 +14,30 @@ public sealed class AdministrativeReportExportSecurity(
 {
     public async Task<AdministrativeReportExportConfirmation> ConfirmLocalPasswordAsync(
         int actorUserId,
+        int credentialVersion,
         string password,
         CancellationToken cancellationToken)
     {
-        var actor = await (
-            from user in dbContext.Usuarios.AsNoTracking()
-            join person in dbContext.Pessoas.AsNoTracking()
-                on user.PessoaId equals person.Id
-            join profile in dbContext.Perfis.AsNoTracking()
-                on user.PerfilId equals profile.Id
-            where user.Id == actorUserId
-            select new
-            {
-                User = user,
-                person.Nome,
-                ProfileName = profile.Nome
-            })
+        await using var transaction = await dbContext.Database
+            .BeginTransactionAsync(cancellationToken);
+        // Same row lock as the password change, because both use the same failure counter.
+        var user = await dbContext.Usuarios
+            .FromSqlInterpolated($"SELECT * FROM dbo.usuarios WHERE id = {actorUserId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var actor = user is null
+            ? null
+            : await (
+                from person in dbContext.Pessoas.AsNoTracking()
+                from profile in dbContext.Perfis.AsNoTracking()
+                where person.Id == user.PessoaId && profile.Id == user.PerfilId
+                select new { person.Nome, ProfileName = profile.Nome })
+                .SingleOrDefaultAsync(cancellationToken);
 
-        if (actor is null ||
-            !actor.User.PodeAutenticarComSenha(timeProvider.GetUtcNow().UtcDateTime) ||
+        if (user is null ||
+            actor is null ||
+            user.VersaoCredencial != credentialVersion ||
+            !user.PodeAutenticarComSenha(now) ||
             (actor.ProfileName != ProfileNames.Administrator &&
              actor.ProfileName != ProfileNames.TransportationDepartment))
         {
@@ -40,9 +45,26 @@ public sealed class AdministrativeReportExportSecurity(
             return AdministrativeReportExportConfirmation.Unauthorized();
         }
 
-        var verification = passwordHashService.Verify(actor.User.SenhaHash!, password);
-        return verification == PasswordHashVerificationResult.Failed
-            ? AdministrativeReportExportConfirmation.Unauthorized()
-            : AdministrativeReportExportConfirmation.Success(actor.Nome);
+        var confirmation = PasswordConfirmationPolicy.Confirm(user, password, passwordHashService, now);
+        if (confirmation.FailureRecorded)
+        {
+            if (confirmation.PausedUntilUtc is { } pausedUntil)
+            {
+                dbContext.Auditorias.Add(
+                    PasswordConfirmationAudit.PauseStarted(actorUserId, now, pausedUntil));
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        if (confirmation.Confirmed)
+        {
+            return AdministrativeReportExportConfirmation.Success(actor.Nome);
+        }
+
+        return confirmation.RetryAfter is { } retryAfter
+            ? AdministrativeReportExportConfirmation.Throttled(retryAfter)
+            : AdministrativeReportExportConfirmation.Unauthorized();
     }
 }

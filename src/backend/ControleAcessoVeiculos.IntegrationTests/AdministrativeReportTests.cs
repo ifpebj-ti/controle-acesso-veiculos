@@ -64,7 +64,7 @@ public sealed class AdministrativeReportTests(ApiFactory factory)
         user.VincularIdentidadeGoogle("fictitious-google-subject-" + Guid.NewGuid().ToString("N"), DateTime.UtcNow);
         await db.SaveChangesAsync(ct);
         var security = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculos.Application.AdministrativeReports.IAdministrativeReportExportSecurity>();
-        var confirmation = await security.ConfirmLocalPasswordAsync(userId, Password, ct);
+        var confirmation = await security.ConfirmLocalPasswordAsync(userId, user.VersaoCredencial, Password, ct);
         Assert.Equal(ControleAcessoVeiculos.Application.AdministrativeReports.AdministrativeReportExportConfirmationStatus.Unauthorized, confirmation.Status);
     }
 

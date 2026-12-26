@@ -7,10 +7,6 @@ public sealed class AuthenticatedPasswordChangeService(
     IPasswordHashService passwordHashService,
     TimeProvider timeProvider)
 {
-    private const int MaximumConfirmationFailures = 5;
-    private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan ConfirmationPause = TimeSpan.FromMinutes(5);
-
     public Task<AuthenticatedPasswordChangeResult> ChangeAsync(
         int userId,
         int credentialVersion,
@@ -42,33 +38,25 @@ public sealed class AuthenticatedPasswordChangeService(
                 }
 
                 var now = timeProvider.GetUtcNow().UtcDateTime;
-                if (user.PausaConfirmacaoSenhaAte is DateTime pausedUntil && pausedUntil > now)
+                var confirmation = PasswordConfirmationPolicy.Confirm(
+                    user,
+                    currentPassword!,
+                    passwordHashService,
+                    now);
+                if (!confirmation.Confirmed)
                 {
-                    return AuthenticatedPasswordChangeResult.Throttled(pausedUntil - now);
-                }
-
-                var currentVerification = passwordHashService.Verify(
-                    user.SenhaHash,
-                    currentPassword!);
-                if (currentVerification == PasswordHashVerificationResult.Failed)
-                {
-                    user.RegistrarFalhaConfirmacaoSenha(
-                        now,
-                        MaximumConfirmationFailures,
-                        ConfirmationWindow,
-                        ConfirmationPause);
-                    var pauseStarted = user.PausaConfirmacaoSenhaAte is DateTime until && until > now;
-                    await store.SaveConfirmationFailureAsync(
-                        userId,
-                        now,
-                        pauseStarted ? user.PausaConfirmacaoSenhaAte : null,
-                        transactionCancellationToken);
-                    if (pauseStarted)
+                    if (confirmation.FailureRecorded)
                     {
-                        return AuthenticatedPasswordChangeResult.Throttled(ConfirmationPause);
+                        await store.SaveConfirmationFailureAsync(
+                            userId,
+                            now,
+                            confirmation.PausedUntilUtc,
+                            transactionCancellationToken);
                     }
 
-                    return AuthenticatedPasswordChangeResult.InvalidCurrentPassword();
+                    return confirmation.RetryAfter is { } retryAfter
+                        ? AuthenticatedPasswordChangeResult.Throttled(retryAfter)
+                        : AuthenticatedPasswordChangeResult.InvalidCurrentPassword();
                 }
 
                 if (passwordHashService.Verify(user.SenhaHash, newPassword!) !=

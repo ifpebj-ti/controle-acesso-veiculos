@@ -117,7 +117,8 @@ public static class AdministrativeReportEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId))
+        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId) ||
+            !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
         {
             return Results.Unauthorized();
         }
@@ -131,6 +132,7 @@ public static class AdministrativeReportEndpoints
                 request.CategoryName,
                 request.Status),
             actorUserId,
+            credentialVersion,
             request.CurrentPassword,
             cancellationToken);
 
@@ -143,7 +145,8 @@ public static class AdministrativeReportEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId))
+        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId) ||
+            !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
         {
             return Results.Unauthorized();
         }
@@ -157,6 +160,7 @@ public static class AdministrativeReportEndpoints
                 request.DriverName,
                 request.Status),
             actorUserId,
+            credentialVersion,
             request.CurrentPassword,
             cancellationToken);
 
@@ -177,6 +181,11 @@ public static class AdministrativeReportEndpoints
                 "application/pdf",
                 result.Report.FileName,
                 enableRangeProcessing: false);
+        }
+
+        if (result.RetryAfter is { } retryAfter)
+        {
+            return PasswordConfirmationThrottling.ToResult(httpContext, retryAfter);
         }
 
         return result.Status switch
