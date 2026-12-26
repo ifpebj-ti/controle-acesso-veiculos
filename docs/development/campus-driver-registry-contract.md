@@ -149,6 +149,11 @@ expiração da sugestão diária. Não expõem nascimento, CPF, documento, telef
 e-mail ou autorização de evento. Banco e histórico continuam preservados após a
 expiração; apenas a conveniência de reutilização diária deixa de aparecer.
 
+Dois cadastros simultâneos sem relação são gravados. Se o PostgreSQL recusar a
+transação por concorrência, a API repete a operação inteira, até três tentativas.
+Cadastros iguais: um recebe 201 e o outro 409. Se as tentativas acabarem, a
+resposta é 409 com a chave `registration`. O vínculo de veículo segue a mesma regra.
+
 A busca recorrente antiga `/entry-candidates` permanece por compatibilidade;
 a interface nova deve usar `/entry-suggestions`. Cadastros conferidos e depois
 desativados são excluídos também da busca antiga e da seleção por IDs. A data
