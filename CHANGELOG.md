@@ -27,6 +27,8 @@ from its first published release.
   clock, whatever the time zone of the device is (Refs #1116).
 - Show the paper review status in the access history and in the access details
   (Refs #1116).
+- Warn when another person changed the same fleet vehicle, keep what was typed
+  and offer the current data (Refs #1114).
 
 ## [0.8.0] - 2026-12-26
 
