@@ -3,6 +3,10 @@ export { AccessExitDialog } from "./components/AccessExitDialog";
 export { ExceptionalClosureDialog } from "./components/ExceptionalClosureDialog";
 export { EntryCandidateSearch } from "./components/EntryCandidateSearch";
 export { EntryAdditionalDetails } from "./components/EntryAdditionalDetails";
+export {
+  EntryDriverField,
+  EntryPlateField,
+} from "./components/EntryIdentityFields";
 export { EntryObjectiveFieldset } from "./components/EntryObjectiveFieldset";
 export { EntryVehicleTypeField } from "./components/EntryVehicleTypeField";
 export { GateScene } from "./components/GateScene";

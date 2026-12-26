@@ -23,17 +23,18 @@ public static class PaperReconciliationEndpoints
             .WithName("RegisterPaperIncident").WithSummary("Registra o período e a referência da folha de contingência")
             .WithDescription("Transporte/Administrador. IncidentId identifica a mesma intenção de cadastro. Datas ISO 8601 com offset explícito.");
         group.MapGet("/incidents", ListIncidentsAsync)
-            .WithName("ListPaperIncidents").WithSummary("Lista incidentes para transcrição de papel");
+            .WithName("ListPaperIncidents").WithSummary("Lista incidentes para transcrição de papel")
+            .WithDescription("LastLineNumber é a maior linha já digitada na folha, por qualquer pessoa, ou null.");
         group.MapPost("/imports", ImportAsync)
             .WithName("ImportPaperAccess").WithSummary("Transcreve uma linha do papel sem substituir seus horários")
             .WithDescription("Perfis de negócio. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409.");
         group.MapGet("/imports", SearchAsync)
             .WithName("SearchPaperImports").WithSummary("Consulta a fila de conferência e as próprias transcrições")
-            .WithDescription("Operadores consultam suas próprias transcrições; Transporte/Administrador consultam a fila. Status Pendente, Conferida ou Recusada.");
+            .WithDescription("Operadores consultam suas próprias transcrições; Transporte/Administrador consultam a fila. Status Pendente, Conferida ou Recusada. IncidentId restringe a uma folha, na ordem das linhas. O documento do condutor não é devolvido; o nome de quem conferiu só aparece para Transporte/Administrador.");
         group.MapPost("/imports/{accessRecordId:int:min(1)}/review", ReviewAsync)
             .RequireAuthorization(AuthorizationPolicies.ManagePaperReconciliation)
             .WithName("ReviewPaperAccess").WithSummary("Confere a transcrição, preservando os fatos e a saída operacional")
-            .WithDescription("Outra pessoa autorizada decide com justificativa. Mesma decisão repetida conserva o primeiro instante; decisão divergente recebe 409. Recusa preserva acesso e evidência.");
+            .WithDescription("Outra pessoa autorizada decide com justificativa. Mesma decisão repetida conserva o primeiro instante; decisão divergente recebe 409. Conferir a própria linha recebe 403 com paper_self_review. Recusa preserva acesso e evidência.");
         return endpoints;
     }
 
@@ -80,7 +81,7 @@ public static class PaperReconciliationEndpoints
         ValidPage(page, pageSize) ? Results.Ok(await catalog.ListIncidentsAsync(page, pageSize, ct)) : InvalidPage();
 
     private static async Task<IResult> SearchAsync(HttpContext context, IPaperReconciliationCatalog catalog,
-        string? status = null, int page = 1, int pageSize = 25, CancellationToken ct = default)
+        string? status = null, Guid? incidentId = null, int page = 1, int pageSize = 25, CancellationToken ct = default)
     {
         if (!AuthenticatedUser.TryGetId(context.User, out var actor)) return Results.Unauthorized();
         if (!ValidPage(page, pageSize)) return InvalidPage();
@@ -88,13 +89,16 @@ public static class PaperReconciliationEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Informe um estado de conferência válido."] });
         int? importer = context.User.IsInRole(ProfileNames.Administrator) || context.User.IsInRole(ProfileNames.TransportationDepartment)
             ? null : actor;
-        return Results.Ok(await catalog.SearchAsync(status, importer, page, pageSize, ct));
+        return Results.Ok(await catalog.SearchAsync(status, importer, incidentId, page, pageSize, ct));
     }
 
     private static IResult Mutation(PaperReconciliationResult result) => result.Status switch
     {
         PaperReconciliationStatus.Success => Results.Ok(result.Receipt),
         PaperReconciliationStatus.Invalid => Results.ValidationProblem(result.Errors!.ToDictionary(x => x.Key, x => x.Value)),
+        PaperReconciliationStatus.Forbidden when result.Code is not null => Results.Json(
+            new { code = result.Code, message = "Quem digitou a linha não pode conferi-la. Peça a conferência a outra pessoa autorizada." },
+            statusCode: StatusCodes.Status403Forbidden),
         PaperReconciliationStatus.Forbidden => Results.Forbid(),
         PaperReconciliationStatus.NotFound => Results.NotFound(new { code = result.Code ?? "paper_import_not_found" }),
         _ => Results.Conflict(new { code = result.Code ?? "paper_conflict", message = "Confira o incidente, a linha e os registros existentes antes de tentar novamente." })

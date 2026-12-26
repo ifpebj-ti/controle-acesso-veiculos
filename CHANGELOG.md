@@ -13,6 +13,11 @@ from its first published release.
 - Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
 - Add a read-only queue of paper transcriptions and show the paper review status
   on open accesses (Refs #712).
+- Register the sheet of a system outage, type its lines with the times written
+  on paper and record the decision of a second person (Refs #712).
+- Show the reviewer every field of a paper line, who typed it and what was
+  corrected later, filter by sheet and continue from the last typed line
+  (Refs #1096).
 - Review fleet mileage corrections before applying them. The gatehouse requests
   with a justification and Transport or an administrator decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).

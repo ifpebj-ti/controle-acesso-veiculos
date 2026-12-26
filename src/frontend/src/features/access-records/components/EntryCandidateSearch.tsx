@@ -22,6 +22,8 @@ const inputId = "entry-search";
 type ReusableField = "plate" | "driverName";
 
 interface EntryCandidateSearchProps {
+  /** Off when the operator starts in another field of the same form. */
+  autoFocus?: boolean;
   /** Confirmations shown with the selected person. */
   children?: ReactNode;
   onClear: () => void;
@@ -44,6 +46,7 @@ function sourceLabel(candidate: AccessEntryCandidate) {
 }
 
 export function EntryCandidateSearch({
+  autoFocus = true,
   onClear,
   onReuse,
   reusableFields = ["plate", "driverName"],
@@ -291,7 +294,7 @@ export function EntryCandidateSearch({
             aria-controls={listId}
             aria-describedby={`${guidanceId} ${statusId}`}
             aria-expanded={open && status === "ready"}
-            autoFocus
+            autoFocus={autoFocus}
             autoComplete="off"
             className="entry-search-input"
             enterKeyHint="search"

@@ -19,6 +19,7 @@ export type ProtectedRoutePath =
   | "/acessos/historico"
   | "/utilizacoes-institucionais"
   | "/contingencia/transcricoes"
+  | "/contingencia/transcricoes/nova"
   | "/frota"
   | "/motoristas-institucionais"
   | "/eventos"
@@ -190,7 +191,11 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   },
   "/contingencia/transcricoes": {
     allowedProfiles: allProfiles,
-    title: "Transcrições de contingência",
+    title: "Registros em papel",
+  },
+  "/contingencia/transcricoes/nova": {
+    allowedProfiles: allProfiles,
+    title: "Digitar folha",
   },
   "/frota": {
     allowedProfiles: allProfiles,
@@ -290,6 +295,7 @@ export type ProfileCapability =
   | "manage-administration"
   | "manage-event-authorizations"
   | "manage-institutional-catalogs"
+  | "manage-paper-records"
   | "operate-general-access"
   | "operate-institutional-fleet"
   | "review-administrative-reports"
@@ -304,6 +310,7 @@ const profileCapabilities: Readonly<
     "manage-administration",
     "manage-event-authorizations",
     "manage-institutional-catalogs",
+    "manage-paper-records",
     "operate-general-access",
     "operate-institutional-fleet",
     "review-administrative-reports",
@@ -320,6 +327,7 @@ const profileCapabilities: Readonly<
     "exceptionally-close-general-access",
     "manage-event-authorizations",
     "manage-institutional-catalogs",
+    "manage-paper-records",
     "operate-general-access",
     "operate-institutional-fleet",
     "review-administrative-reports",

@@ -10,6 +10,8 @@ vi.mock("../../services/api", () => ({ api: { get: vi.fn() } }));
 
 const row = {
   accessRecordId: 1,
+  incidentId: "11111111-1111-4111-8111-111111111111",
+  importedById: 7,
   lineNumber: 2,
   paperAuthorReference: "Pessoa fictícia",
   observedEntryAtUtc: "2026-12-05T10:00:00Z",
@@ -18,9 +20,19 @@ const row = {
   justification: "Transcrição de ensaio.",
   reviewStatus: "Pendente",
   reviewedAtUtc: null,
+  reviewedById: null,
   reviewReason: null,
   plate: "",
   driverName: "Condutor fictício",
+  paperReference: "Folha fictícia 12",
+  categoryName: "Visitante",
+  objective: "Entrega fictícia",
+  vehicleType: "Automóvel",
+  observation: null,
+  eventAuthorizationName: null,
+  importedByName: "Operador fictício",
+  reviewedByName: null,
+  correctedFields: [],
 };
 const page = { items: [row], page: 2, pageSize: 25, totalCount: 26 };
 const signal = new AbortController().signal;
@@ -28,11 +40,20 @@ const signal = new AbortController().signal;
 describe("paper import queue contract", () => {
   it("reads a filtered page and accepts a row without an observed exit", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: page });
-    await expect(searchPaperImports(2, "Pendente", signal)).resolves.toEqual(
-      page,
-    );
+    await expect(
+      searchPaperImports(
+        2,
+        { incidentId: row.incidentId, status: "Pendente" },
+        signal,
+      ),
+    ).resolves.toEqual(page);
     expect(api.get).toHaveBeenLastCalledWith("/paper-reconciliation/imports", {
-      params: { page: 2, pageSize: 25, status: "Pendente" },
+      params: {
+        incidentId: row.incidentId,
+        page: 2,
+        pageSize: 25,
+        status: "Pendente",
+      },
       signal,
     });
   });
@@ -41,12 +62,14 @@ describe("paper import queue contract", () => {
     { ...page, page: 1 },
     { ...page, pageSize: 50 },
     { ...page, totalCount: 0 },
+    { ...page, items: [{ ...row, correctedFields: ["plate"] }] },
+    { ...page, items: [{ ...row, vehicleType: undefined }] },
     { ...page, items: [{ ...row, reviewStatus: "Desconhecida" }] },
     { ...page, items: [{ ...row, observedEntryAtUtc: "2026-12-05T10:00" }] },
   ])("rejects an incompatible queue response", async (data) => {
     vi.mocked(api.get).mockResolvedValueOnce({ data });
-    await expect(
-      searchPaperImports(2, undefined, signal),
-    ).rejects.toBeInstanceOf(PaperImportContractError);
+    await expect(searchPaperImports(2, {}, signal)).rejects.toBeInstanceOf(
+      PaperImportContractError,
+    );
   });
 });

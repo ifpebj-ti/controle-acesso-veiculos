@@ -345,6 +345,76 @@ const fleetReport = () => [
   },
 ];
 
+// Yesterday from 07:00 to 09:00, and an outage that crossed the night.
+const incidents = () =>
+  [
+    ["Folha fictícia 12 da portaria", -1, "07:00", -1, "09:00"],
+    ["Folha fictícia 11, noite sem energia", -6, "22:00", -5, "05:30"],
+  ].map(([paperReference, startDay, start, endDay, end], index) => ({
+    incidentId: `${index + 1}1111111-1111-4111-8111-111111111111`,
+    paperReference,
+    startedAtUtc: new Date(`${day(startDay)}T${start}:00-03:00`).toISOString(),
+    endedAtUtc: new Date(`${day(endDay)}T${end}:00-03:00`).toISOString(),
+    createdById: 3,
+    createdAtUtc: minutes(-300),
+    lastLineNumber: index ? null : 5,
+  }));
+// The last line was corrected later and fills every field of the sheet.
+const paperImports = (status, incidentId, profileName) =>
+  [
+    ["Pendente", 7],
+    ["Pendente", 1],
+    ["Conferida", 7],
+    ["Recusada", 7],
+    ["Pendente", 7],
+  ]
+    .map(([reviewStatus, importedById], index) => ({
+      accessRecordId: index + 1,
+      incidentId: incidents()[0].incidentId,
+      importedById,
+      lineNumber: index + 1,
+      paperAuthorReference: "Plantão fictício",
+      observedEntryAtUtc: incidents()[0].startedAtUtc,
+      observedExitAtUtc: index ? incidents()[0].endedAtUtc : null,
+      importedAtUtc: minutes(-400),
+      justification: "Queda de energia fictícia",
+      reviewStatus,
+      reviewedById: reviewStatus === "Pendente" ? null : 3,
+      reviewedAtUtc: reviewStatus === "Pendente" ? null : minutes(-300),
+      reviewReason:
+        reviewStatus === "Pendente"
+          ? null
+          : "Conferido com a folha guardada na portaria.",
+      plate: people[index % 3][0],
+      driverName: people[index % 3][1],
+      paperReference: incidents()[0].paperReference,
+      categoryName: index === 1 ? "Entrega" : "Visitante",
+      objective:
+        index === 4
+          ? "Entrega fictícia de equipamentos para o laboratório"
+          : "Reunião",
+      vehicleType: index === 1 ? null : "Automóvel",
+      observation:
+        index === 4
+          ? "Carga fictícia no porta-malas. Entrou acompanhado pelo setor que recebeu os equipamentos."
+          : null,
+      eventAuthorizationName: index === 4 ? "Semana fictícia de ciência" : null,
+      importedByName:
+        importedById === 7 ? "Operador Fictício Sete" : "Conta Fictícia 1",
+      // The API sends this name only to who reads the whole queue.
+      reviewedByName:
+        reviewStatus !== "Pendente" &&
+        ["Administrador", "SetorTransporte"].includes(profileName)
+          ? "Conta Fictícia 3"
+          : null,
+      correctedFields: index === 4 ? ["objective"] : [],
+    }))
+    .filter(
+      (item) =>
+        (!status || item.reviewStatus === status) &&
+        (!incidentId || item.incidentId === incidentId),
+    );
+
 export const sessionHeaders = () => ({
   "X-Session-Inactivity-Expires-At": minutes(14),
   "X-Session-Absolute-Expires-At": minutes(300),
@@ -458,24 +528,46 @@ export function respond(method, url, profileName, body) {
     "GET /audits": () => pageOf(audits()),
     "GET /reports/vehicle-movements": () => reportOf(movements()),
     "GET /reports/institutional-fleet": () => reportOf(fleetReport()),
-    "GET /paper-reconciliation/imports": () => ({
-      items: ["Pendente", "Conferida"].map((reviewStatus, index) => ({
-        accessRecordId: index + 1,
-        lineNumber: index + 1,
-        paperAuthorReference: "Plantão fictício",
-        observedEntryAtUtc: minutes(-600),
-        observedExitAtUtc: index ? minutes(-500) : null,
-        importedAtUtc: minutes(-400),
-        justification: "Queda de energia fictícia",
-        reviewStatus,
-        reviewedAtUtc: index ? minutes(-300) : null,
-        reviewReason: index ? "Confere com a folha" : null,
-        plate: people[index][0],
-        driverName: people[index][1],
-      })),
-      page: 1,
-      pageSize: 25,
-      totalCount: 2,
+    "GET /paper-reconciliation/incidents": incidents,
+    "POST /paper-reconciliation/incidents": () => {
+      const { incidentId, paperReference, startedAt, endedAt } = body;
+      return {
+        incidentId,
+        paperReference,
+        startedAtUtc: new Date(startedAt).toISOString(),
+        endedAtUtc: new Date(endedAt).toISOString(),
+        createdById: 1,
+        createdAtUtc: minutes(0),
+        lastLineNumber: null,
+      };
+    },
+    "GET /paper-reconciliation/imports": () => {
+      const items = paperImports(
+        url.searchParams.get("status"),
+        url.searchParams.get("incidentId"),
+        profileName,
+      );
+      return { items, page: 1, pageSize: 25, totalCount: items.length };
+    },
+    // Line 88 is taken and line 99 loses its answer, to see both messages.
+    "POST /paper-reconciliation/imports": () => {
+      const { lineNumber } = body;
+      if (lineNumber === 88)
+        return {
+          httpStatus: 409,
+          body: { code: "paper_line_already_imported" },
+        };
+      if (lineNumber === 99) return { httpStatus: 503, body: {} };
+      return {
+        accessRecordId: 900 + lineNumber,
+        reviewStatus: "Pendente",
+        importedAtUtc: minutes(0),
+      };
+    },
+    "POST /paper-reconciliation/imports/1/review": () => ({
+      accessRecordId: 1,
+      reviewStatus: body.accept ? "Conferida" : "Recusada",
+      importedAtUtc: minutes(-400),
     }),
     "GET /access-correction-requests": () => pageOf([]),
     "GET /operations/daily-summary": () => ({
