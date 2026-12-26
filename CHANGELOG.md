@@ -20,6 +20,8 @@ from its first published release.
   button that goes back to correct it (Refs #1119).
 - Mark everything missing in a new entry at once, with the driver confirmation
   beside its box (Refs #1119).
+- Show the name of who asked for and who decided a correction, when the API
+  sends it (Refs #1119).
 
 ### Fixed
 

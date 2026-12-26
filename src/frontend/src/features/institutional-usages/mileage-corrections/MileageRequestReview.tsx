@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 
+import { accountLabel } from "../../access-corrections/schemas";
 import { CorrectionDialog } from "../../access-corrections/CorrectionDialog";
 import { CorrectionFeedback } from "../../access-corrections/CorrectionFeedback";
 import {
@@ -129,7 +130,7 @@ export function MileageRequestReview({
       <p className="mt-1 text-sm text-text-muted">
         {own
           ? "Pedido por você"
-          : `Pedido pelo usuário #${request.requestedByUserId}`}{" "}
+          : `Pedido por ${accountLabel(request.requestedByName, request.requestedByUserId)}`}{" "}
         em {formatCampusDateTime(request.requestedAtUtc)} ·{" "}
         <strong className="text-text">{request.status}</strong>
       </p>
@@ -142,6 +143,8 @@ export function MileageRequestReview({
         <p className="mt-3 whitespace-pre-wrap break-words text-text">
           <strong>
             {request.status} em {formatCampusDateTime(request.decidedAtUtc)}
+            {request.decidedByUserId !== null &&
+              ` por ${accountLabel(request.decidedByName, request.decidedByUserId)}`}
             :{" "}
           </strong>
           {request.decisionReason}

@@ -8,7 +8,11 @@ import { CorrectionComparison } from "./CorrectionComparison";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { useCorrectionDecision } from "./useCorrectionDecision";
 import { formatCampusDateTime } from "../../lib/campusTime";
-import type { CorrectionAction, CorrectionRequest } from "./schemas";
+import {
+  accountLabel,
+  type CorrectionAction,
+  type CorrectionRequest,
+} from "./schemas";
 
 const actionLabels: Record<CorrectionAction, string> = {
   Approve: "Aprovar",
@@ -74,7 +78,7 @@ export function CorrectionRequestDialog({
         <div>
           <dt className="font-semibold">Solicitado por</dt>
           <dd>
-            Usuário #{request.requestedByUserId} ·{" "}
+            {accountLabel(request.requestedByName, request.requestedByUserId)} ·{" "}
             {formatCampusDateTime(request.requestedAtUtc)}
           </dd>
         </div>
@@ -90,7 +94,8 @@ export function CorrectionRequestDialog({
       {request.decidedByUserId !== null && (
         <p className="mt-3 whitespace-pre-wrap break-words text-sm text-text">
           <strong>Decisão: </strong>
-          {request.status} · Usuário #{request.decidedByUserId} ·{" "}
+          {request.status} ·{" "}
+          {accountLabel(request.decidedByName, request.decidedByUserId)} ·{" "}
           {formatCampusDateTime(request.decidedAtUtc!)}
           <br />
           {request.decisionReason}
