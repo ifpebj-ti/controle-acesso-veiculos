@@ -86,6 +86,13 @@ from its first published release.
 
 ### Fixed
 
+- Refuse a report above 1,000 records before the Google pass, bring the person back
+  to the reports when the database fails, and release the window when Google does
+  not open (Refs #699).
+- Keep a vehicle type marked by hand when a registered vehicle is chosen for a
+  paper line (Refs #1102).
+- Name the vehicle links of the home and the category filters of the history by
+  their visible text, for voice control (Refs #1069).
 - Validate access correction reasons and exceptional closure observations with the
   same character count as the database, and refuse the NUL character with 400
   instead of 500 (Refs #1086).

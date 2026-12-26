@@ -70,6 +70,19 @@ export const auditInventory: AuditInventoryItem[] = [
     sentence: "Entrada registrada",
   },
   {
+    action: "Inclusao",
+    entity: "RegistroAcesso",
+    newState: {
+      status: "Encerrado",
+      vehicleId: 1,
+      personId: 2,
+      accessCategoryId: 3,
+      eventAuthorizationId: null,
+      eventVehicleRuleId: null,
+    },
+    sentence: "Entrada e saída da folha de papel registradas",
+  },
+  {
     action: "Alteracao",
     entity: "RegistroAcesso",
     previousState: { status: "Aberto" },
@@ -341,7 +354,7 @@ export const auditInventory: AuditInventoryItem[] = [
     sentence,
   })),
   report("Consultation", "Success", "Relatório consultado"),
-  report("Export", "Success", "Relatório baixado em PDF"),
+  report("Export", "Success", "Relatório gerado em PDF"),
   report("Export", "Failure", "Relatório em PDF não foi gerado"),
   report(
     "ExportConfirmation",

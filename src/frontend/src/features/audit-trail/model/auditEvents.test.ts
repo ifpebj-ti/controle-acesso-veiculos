@@ -82,8 +82,9 @@ describe("audit events", () => {
   });
 
   // A failure here means that a store changed what it writes: review
-  // auditInventory.ts and auditEvents.ts, then update the count.
-  it("covers every store that writes to the audit trail", () => {
+  // auditInventory.ts and auditEvents.ts, then update the count. It counts the
+  // actions only, so a renamed field needs a manual review.
+  it("notices a store that changes how many audit actions it uses", () => {
     const root = resolve(
       process.cwd(),
       "../backend/ControleAcessoVeiculos.Infrastructure",

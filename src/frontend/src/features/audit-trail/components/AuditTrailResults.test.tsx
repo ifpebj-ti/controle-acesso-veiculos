@@ -133,7 +133,7 @@ describe("AuditTrailResults", () => {
       subject: null,
     });
     expect(
-      screen.getByRole("heading", { name: "Relatório baixado em PDF" }),
+      screen.getByRole("heading", { name: "Relatório gerado em PDF" }),
     ).toBeVisible();
     await openDetails();
     expect(field("Resultado")).toHaveTextContent("Concluído");

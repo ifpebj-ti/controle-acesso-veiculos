@@ -190,7 +190,8 @@ function AuditEntryCard({ entry }: { entry: AuditEntry }) {
                   <dd>{value}</dd>
                 </div>
               ))
-            : entry.details !== null && (
+            : entry.details !== null &&
+              entry.entity !== "AdministrativeReport" && (
                 <div>
                   <dt>
                     {detailsAreReason ? "Justificativa" : "Descrição original"}

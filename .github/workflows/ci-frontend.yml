@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "src/frontend/**"
+      # The audit sentences follow what these stores write.
+      - "src/backend/ControleAcessoVeiculos.Infrastructure/**"
       - ".gitattributes"
       - ".nvmrc"
       - ".github/workflows/ci-frontend.yml"
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - "src/frontend/**"
+      # The audit sentences follow what these stores write.
+      - "src/backend/ControleAcessoVeiculos.Infrastructure/**"
       - ".gitattributes"
       - ".nvmrc"
       - ".github/workflows/ci-frontend.yml"

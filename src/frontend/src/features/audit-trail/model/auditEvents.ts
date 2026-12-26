@@ -30,6 +30,14 @@ interface AuditEvent {
 export const auditEvents: readonly AuditEvent[] = [
   // Gatehouse
   {
+    // A paper line can bring both times. The row time is when it was typed.
+    entity: "RegistroAcesso",
+    action: "Inclusao",
+    after: { status: "Encerrado" },
+    icon: "clipboard",
+    sentence: "Entrada e saída da folha de papel registradas",
+  },
+  {
     entity: "RegistroAcesso",
     action: "Inclusao",
     icon: "gate-open",
@@ -260,7 +268,7 @@ export const auditEvents: readonly AuditEvent[] = [
     action: "Consulta",
     report: { operation: "Export", result: "Success" },
     icon: "chart",
-    sentence: "Relatório baixado em PDF",
+    sentence: "Relatório gerado em PDF",
   },
   {
     entity: "AdministrativeReport",
