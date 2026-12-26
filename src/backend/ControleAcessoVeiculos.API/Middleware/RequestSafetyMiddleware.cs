@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ControleAcessoVeiculos.Application.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ControleAcessoVeiculos.API.Middleware;
@@ -71,11 +72,29 @@ public sealed class RequestSafetyMiddleware(
                 }
             });
         }
-        catch (Exception exception) when (!context.Response.HasStarted)
+        catch (Exception exception) when (IsClientCancellation(context, exception))
+        {
+            // The client gave up, so nobody reads a response and nothing failed.
+            if (!context.Response.HasStarted)
+            {
+                context.Response.Clear();
+                context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            }
+        }
+        catch (Exception exception)
         {
             logger.LogError(
-                "Unhandled exception of type {ExceptionType}",
-                exception.GetType().FullName);
+                "Unhandled exception of type {ExceptionTypes} at {StackFrames}",
+                ExceptionDescription.Causes(exception),
+                ExceptionDescription.Frames(exception));
+
+            if (context.Response.HasStarted)
+            {
+                // Rethrowing would make the server log the message. Aborting has the same
+                // effect for the client: the response is not taken as complete.
+                context.Abort();
+                return;
+            }
 
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -99,6 +118,21 @@ public sealed class RequestSafetyMiddleware(
                 context.Response.StatusCode,
                 elapsed.TotalMilliseconds);
         }
+    }
+
+    private static bool IsClientCancellation(HttpContext context, Exception? exception)
+    {
+        if (!context.RequestAborted.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        while (exception is not null and not OperationCanceledException)
+        {
+            exception = exception.InnerException;
+        }
+
+        return exception is not null;
     }
 
     public static string? GetCorrelationId(HttpContext context) =>

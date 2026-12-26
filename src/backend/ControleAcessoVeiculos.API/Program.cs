@@ -43,6 +43,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -437,6 +438,7 @@ builder.Services.AddScoped<IEventAuthorizationStore, EventAuthorizationStore>();
 builder.Services.AddScoped<IAuditTrailStore, AuditTrailStore>();
 builder.Services.AddScoped<IOperationalSummaryStore, OperationalSummaryStore>();
 builder.Services.AddScoped<IAdministrativeReportStore, AdministrativeReportStore>();
+builder.Services.AddSingleton<IReportExportFailureLog, ReportExportFailureLog>();
 builder.Services.AddScoped<IAdministrativeReportExportSecurity,
     AdministrativeReportExportSecurity>();
 builder.Services.AddSingleton<IAdministrativeReportPdfRenderer,
@@ -477,7 +479,11 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
         "A connection string 'ConnectionStrings:DefaultConnection' não foi configurada.");
 
 builder.Services.AddDbContext<ControleAcessoVeiculosDbContext>(options =>
-    options.UseNpgsql(connectionString));
+    options.UseNpgsql(connectionString)
+        // These two events write the whole exception, with its message. The failed command is
+        // still logged, and RequestSafetyMiddleware records the causes of what was not handled.
+        .ConfigureWarnings(warnings => warnings.Ignore(
+            CoreEventId.SaveChangesFailed, CoreEventId.QueryIterationFailed)));
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseReadinessHealthCheck>(

@@ -17,6 +17,12 @@ from its first published release.
 
 ### Fixed
 
+- Store two campus driver registrations sent at the same time. One of them used to
+  fail with an internal error, even for unrelated people. Equal ones keep the first
+  and report a conflict (Refs #1112, #1117).
+- Record the causes, the database code and the stack frames of an internal error,
+  without its message, warn when a report PDF or its audit fails, and stop treating
+  a request cancelled by the client as an error (Refs #1112).
 - Find older plates typed with a hyphen in the reports, the official PDF, the open
   accesses, the fleet and the drivers (Refs #1111).
 - Open the history on the access of a paper line when its vehicle type must be

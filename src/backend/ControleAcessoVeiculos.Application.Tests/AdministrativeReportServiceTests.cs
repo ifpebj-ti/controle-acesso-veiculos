@@ -292,7 +292,8 @@ public sealed class AdministrativeReportServiceTests
                 : new TimeoutException()
         };
         var renderer = new FakePdfRenderer();
-        var service = CreateService(store, renderer: renderer);
+        var failureLog = new FakeFailureLog();
+        var service = CreateService(store, renderer: renderer, failureLog: failureLog);
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
@@ -303,6 +304,9 @@ public sealed class AdministrativeReportServiceTests
         Assert.Equal(AdministrativeReportExportStatus.GenerationFailed, result.Status);
         Assert.Null(result.Report);
         Assert.Null(renderer.LastVehicleReport);
+        Assert.Equal(("VehicleMovements", wrappedByEntityFramework
+            ? "System.InvalidOperationException < System.TimeoutException"
+            : "System.TimeoutException"), Assert.Single(failureLog.Failures));
         Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
         Assert.Equal(1, store.ExportAuditAttempts);
     }
@@ -473,13 +477,22 @@ public sealed class AdministrativeReportServiceTests
     private static AdministrativeReportService CreateService(
         FakeStore store,
         FakeExportSecurity? security = null,
-        FakePdfRenderer? renderer = null) =>
+        FakePdfRenderer? renderer = null,
+        FakeFailureLog? failureLog = null) =>
         new(
             store,
             security ?? new FakeExportSecurity(),
             renderer ?? new FakePdfRenderer(),
+            failureLog ?? new FakeFailureLog(),
             InstitutionalTimeZone,
             TimeProvider.System);
+
+    private sealed class FakeFailureLog : IReportExportFailureLog
+    {
+        public List<(string ReportType, string Causes)> Failures { get; } = [];
+
+        public void GenerationFailed(string reportType, string causes) => Failures.Add((reportType, causes));
+    }
 
     private sealed class FakeExportSecurity : IAdministrativeReportExportSecurity
     {

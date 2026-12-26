@@ -1,14 +1,18 @@
 using ControleAcessoVeiculos.Infrastructure.Search;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
+using ControleAcessoVeiculos.Application.Diagnostics;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ControleAcessoVeiculos.Infrastructure.AdministrativeReports;
 
-public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext dbContext)
+public sealed class AdministrativeReportStore(
+    ControleAcessoVeiculosDbContext dbContext,
+    ILogger<AdministrativeReportStore> logger)
     : IAdministrativeReportStore
 {
     public async Task<PagedAdministrativeReport<VehicleMovementReportItem>>
@@ -292,6 +296,7 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
         }
         catch (Exception exception) when (exception is DbUpdateException || DatabaseFailure.IsCauseOf(exception))
         {
+            LogAuditFailure(reportType, exception);
             return false;
         }
     }
@@ -312,9 +317,16 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
         }
         catch (Exception exception) when (exception is DbUpdateException || DatabaseFailure.IsCauseOf(exception))
         {
+            LogAuditFailure(reportType, exception);
             return false;
         }
     }
+
+    private void LogAuditFailure(string reportType, Exception exception) =>
+        logger.LogWarning(
+            "The audit of the export of {ReportType} could not be recorded: {ExceptionTypes}",
+            reportType,
+            ExceptionDescription.Causes(exception));
 
     private async Task RecordActionAsync(
         int actorUserId,

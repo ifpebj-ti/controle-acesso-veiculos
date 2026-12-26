@@ -1,5 +1,6 @@
 using System.Globalization;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
+using ControleAcessoVeiculos.Application.Diagnostics;
 using QuestPDF.Drawing.Exceptions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -131,7 +132,7 @@ public sealed class AdministrativeReportPdfRenderer(
             DocumentComposeException or DocumentDrawingException or DocumentLayoutException)
         {
             // QuestPDF exception messages can include fragments of the report.
-            throw new AdministrativeReportRenderingException();
+            throw new AdministrativeReportRenderingException(ExceptionDescription.Causes(exception));
         }
     }
 
