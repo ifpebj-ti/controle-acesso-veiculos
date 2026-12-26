@@ -452,6 +452,10 @@ aparece com o atalho para o cadastro da frota. Toda falha preserva os valores.
 Se o tipo mudou ou o resultado é incerto, **Conferir tipo gravado** apenas consulta
 e mostra a comparação; o reenvio é sempre uma ação da pessoa. Refs #1079.
 
+Na conferência de uma folha, o tipo escrito no papel e o do cadastro aparecem lado a
+lado quando diferem. O Transporte recebe o caminho até **Corrigir tipo**. Conferir a
+linha não muda o cadastro. Refs #1102.
+
 Autorizações de eventos usam `GET`, `POST`, `PUT` e `DELETE` em
 `/event-authorizations`. Os quatro perfis autenticados consultam; somente o
 Setor de Transporte cria, edita e cancela. A visibilidade das ações na interface reduz

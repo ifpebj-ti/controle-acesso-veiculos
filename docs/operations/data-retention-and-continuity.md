@@ -237,7 +237,9 @@ não equivale a exercício observado ou aceite de uma interface.
 2. O responsável operacional encerra a contingência e conta as linhas produzidas.
 3. Uma pessoa digita e outra confere placa, horários, categoria, evento e situação
    de cada veículo; divergências ficam registradas, não são corrigidas no papel sem
-   ressalva.
+   ressalva. Se o tipo do veículo na folha e no cadastro diferem, a tela mostra os
+   dois. Compare a linha com a folha e corrija o cadastro à parte, em **Corrigir
+   tipo**, nos detalhes do acesso no Histórico.
 4. O sistema associa cada item ao identificador e número sequencial da contingência,
    preserva horários observados, autor da digitação, autor do papel e momento da
    reconciliação.

@@ -18,6 +18,9 @@ from its first published release.
 - Show the reviewer every field of a paper line, who typed it and what was
   corrected later, filter by sheet and continue from the last typed line
   (Refs #1096).
+- Keep the vehicle type typed from a paper sheet and show it beside the registered
+  one when they differ. The import never replaces the registered type, and lines
+  typed before this version stay without it (Refs #1102).
 - Review fleet mileage corrections before applying them. The gatehouse requests
   with a justification and Transport decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).
