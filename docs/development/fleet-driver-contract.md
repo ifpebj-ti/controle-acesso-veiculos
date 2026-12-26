@@ -36,5 +36,25 @@ e `confirmPossibleDuplicate` não for `true`, nada é gravado e a resposta é 40
   há aviso de nome: o desativado é reativado e o ativo devolve 409 em
   `errors.driver`.
 
-Limite atual: um motorista desativado e cadastrado sem documento não pode ser
-reativado pela API. A confirmação cria um novo cadastro, com histórico separado.
+## Motoristas desativados (#1098)
+
+Regra proposta pela equipe, ainda sem confirmação do Transporte (#162). As duas
+ações são exclusivas de Transporte e Administrador; os demais perfis recebem 403.
+
+- `GET /institutional-drivers/inactive`: mesmo formato da lista de ativos, sem
+  dados de documento.
+- `POST /institutional-drivers/{id}/reactivation`: `id` é o da autorização, não o
+  `personId`. O corpo é opcional: `{ "confirmPossibleDuplicate": true }`.
+
+| Resposta | Chave em `errors`   | Situação                                                      |
+| -------- | ------------------- | ------------------------------------------------------------- |
+| 204      | —                   | Autorização reativada, com ou sem documento                   |
+| 400      | `id`                | Identificador menor que 1                                     |
+| 404      | —                   | Autorização inexistente                                       |
+| 409      | `possibleDuplicate` | Há outro motorista **ativo** com nome igual; pede confirmação |
+| 409      | `driver`            | O motorista já está ativo ou a pessoa está inativa            |
+
+A reativação mantém a autorização, a pessoa e o histórico de viagens. Pedidos
+simultâneos geram uma única mudança auditada. Uma pessoa tem no máximo uma
+autorização, garantida pelo índice `ux_motoristas_institucionais_pessoa_id`.
+Cadastros repetidos que já existem não são unidos.

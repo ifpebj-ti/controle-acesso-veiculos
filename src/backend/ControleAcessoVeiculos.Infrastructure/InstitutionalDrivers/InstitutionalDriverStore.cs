@@ -24,9 +24,7 @@ public sealed class InstitutionalDriverStore(
         try
         {
             // Authorizations are rare; one at a time keeps simultaneous homonyms visible.
-            await dbContext.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended('institutional-driver/authorize', 0))",
-                cancellationToken);
+            await LockAuthorizationsAsync(cancellationToken);
             var person = driver.DocumentNumber is null
                 ? null
                 : await dbContext.Pessoas.SingleOrDefaultAsync(
@@ -124,12 +122,13 @@ public sealed class InstitutionalDriverStore(
         }
     }
 
-    public async Task<IReadOnlyList<InstitutionalDriverRecord>> ListActiveAsync(
+    public async Task<IReadOnlyList<InstitutionalDriverRecord>> ListAsync(
+        bool active,
         CancellationToken cancellationToken) =>
         await (from authorization in dbContext.MotoristasInstitucionais.AsNoTracking()
                join person in dbContext.Pessoas.AsNoTracking()
                    on authorization.PessoaId equals person.Id
-               where authorization.Ativo && person.Ativo
+               where active ? authorization.Ativo && person.Ativo : !authorization.Ativo
                orderby person.Nome, authorization.Id
                select new InstitutionalDriverRecord(
                    authorization.Id,
@@ -140,6 +139,60 @@ public sealed class InstitutionalDriverStore(
                    authorization.DataAlteracao,
                    authorization.AtualizadoPorId))
             .ToListAsync(cancellationToken);
+
+    public async Task<InstitutionalDriverStoreReactivationStatus> TryReactivateAsync(
+        int driverId,
+        bool confirmPossibleDuplicate,
+        int actorUserId,
+        DateTime occurredAtUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            cancellationToken);
+        await LockAuthorizationsAsync(cancellationToken);
+        var authorization = await dbContext.MotoristasInstitucionais
+            .FromSqlInterpolated(
+                $"SELECT * FROM dbo.motoristas_institucionais WHERE id = {driverId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (authorization is null)
+        {
+            return InstitutionalDriverStoreReactivationStatus.NotFound;
+        }
+
+        if (authorization.Ativo)
+        {
+            return InstitutionalDriverStoreReactivationStatus.AlreadyActive;
+        }
+
+        var person = await dbContext.Pessoas.SingleAsync(
+            item => item.Id == authorization.PessoaId, cancellationToken);
+        if (!person.Ativo)
+        {
+            return InstitutionalDriverStoreReactivationStatus.PersonInactive;
+        }
+
+        // This driver is inactive, so an active match is always another person.
+        var hasActiveHomonym = (await FindDriversWithSimilarNameAsync(
+            person.Nome, cancellationToken)).Contains(true);
+        if (hasActiveHomonym && !confirmPossibleDuplicate)
+        {
+            return InstitutionalDriverStoreReactivationStatus.NameMatchesActiveDriver;
+        }
+
+        authorization.Reativar(occurredAtUtc, actorUserId);
+        dbContext.Auditorias.Add(CreateAuthorizationAudit(
+            authorization,
+            actorUserId,
+            occurredAtUtc,
+            TipoAcaoAuditoria.Alteracao,
+            active: true,
+            possibleDuplicateConfirmed: hasActiveHomonym));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return InstitutionalDriverStoreReactivationStatus.Success;
+    }
 
     public async Task<DeactivateInstitutionalDriverResult> TryDeactivateAsync(
         int driverId,
@@ -177,6 +230,11 @@ public sealed class InstitutionalDriverStore(
 
         return new(DeactivateInstitutionalDriverStatus.Success);
     }
+
+    private Task<int> LockAuthorizationsAsync(CancellationToken cancellationToken) =>
+        dbContext.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended('institutional-driver/authorize', 0))",
+            cancellationToken);
 
     /// <summary>Returns the active state of each driver with a similar name.</summary>
     private async Task<IReadOnlyList<bool>> FindDriversWithSimilarNameAsync(

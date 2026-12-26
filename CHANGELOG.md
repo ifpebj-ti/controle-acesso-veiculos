@@ -27,6 +27,8 @@ from its first published release.
 - Accept a return below a departure reported as mistyped, so the vehicle and the
   driver are released at once. The trip stays under review, without a distance,
   until a mileage correction is approved (Refs #1076).
+- List deactivated fleet drivers and reactivate the same registration, with or
+  without a document, for Transport and administrators (Refs #1098).
 
 ### Changed
 
