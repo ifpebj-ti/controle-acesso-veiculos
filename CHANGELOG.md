@@ -19,7 +19,7 @@ from its first published release.
   corrected later, filter by sheet and continue from the last typed line
   (Refs #1096).
 - Review fleet mileage corrections before applying them. The gatehouse requests
-  with a justification and Transport or an administrator decides. The vehicle
+  with a justification and Transport decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).
 - Request, follow and decide mileage corrections on the fleet screen, and warn
   when a departure is below the last return of the vehicle (Refs #1076).
@@ -33,10 +33,10 @@ from its first published release.
   driver are released at once. The trip stays under review, without a distance,
   until a mileage correction is approved (Refs #1076).
 - List deactivated fleet drivers and reactivate the same registration, with or
-  without a document, for Transport and administrators (Refs #1098).
+  without a document, for Transport (Refs #1098).
 - List and reactivate deactivated drivers on the driver screen, and lead a
   repeated name to the deactivated registration (Refs #1098).
-- Let Transport and administrators correct the stored type of a vehicle outside
+- Let Transport correct the stored type of a vehicle outside
   the fleet, with a reason and an audit of both values. An access occupying an
   event slot of another type blocks the change (Refs #1079).
 - Correct the type from the access details and from the linked drivers screen,
@@ -45,6 +45,11 @@ from its first published release.
 
 ### Changed
 
+- Make the Administrator profile read-only on the operation. It manages accounts,
+  reads the same lists as Transport and exports reports, and receives 403 on every
+  change to accesses, trips, fleet, drivers, events, corrections and paper sheets.
+  Entry suggestions are no longer available to it. The other profiles keep their
+  permissions (Refs #1104).
 - Pause password change and PDF export for five minutes after five wrong current
   passwords in 15 minutes, counted together, without affecting login. The screens
   show how long to wait (Refs #727).

@@ -167,7 +167,7 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 | TM-10 | Information disclosure             | PostgreSQL publicado em interface de rede inadequada                                                               |   2 |   3 |     6 | Não publicar banco, firewall, rede privada e exposição pública exclusiva pelo Load Balancer — #25, #382 e #468                                                                                                                                                                                                            | Mitigado na homologação técnica; produção ainda não implantada                                                                                                                                               |
 | TM-11 | Denial of service                  | Payload, consulta cara ou geração de relatório esgota API ou banco                                                 |   2 |   2 |     4 | Limite de payload, período, paginação, volume de exportação, timeout, rate limiting, índices e métricas medidos — #31, #49, #59, #63, #69, #78, #102 e #441                                                                                                                                                               | Limite global de 1 MiB, consultas paginadas, período máximo de 31 dias, exportação limitada a 1.000 registros e rate limit por Administrador; timeout dedicado e calibração com carga permanecem pendentes   |
 | TM-12 | Denial of service                  | Falha de rede, API ou PostgreSQL interrompe a portaria                                                             |   3 |   3 |     9 | Readiness, smoke test integrado, telemetria OTLP, monitoramento, backup e contingência reconciliável — #25, #30, #92 e #102                                                                                                                                                                                               | Inicialização integrada verificada e sinais exportáveis configurados; collector, alertas, reconciliação e validação institucional estão pendentes                                                            |
-| TM-13 | Elevation of privilege             | Usuário comum executa operação administrativa, corrige registro ou acessa histórico indevido                       |   3 |   3 |     9 | Políticas explícitas, deny-by-default, ciclo de contas, correção, consultas históricas, auditoria e leitura/gestão de catálogos separadas e testes por perfil — #29, #55, #57, #59, #63, #65, #73, #78 e #83                                                                                                              | Catálogo de eventos mantém leitura aos quatro perfis e gestão somente ao Administrador conforme a API; matriz institucional final pendente                                                                   |
+| TM-13 | Elevation of privilege             | Usuário comum executa operação administrativa, corrige registro ou acessa histórico indevido                       |   3 |   3 |     9 | Políticas explícitas, deny-by-default, ciclo de contas, correção, consultas históricas, auditoria e leitura/gestão de catálogos separadas e testes por perfil — #29, #55, #57, #59, #63, #65, #73, #78 e #83                                                                                                              | Administrador somente leitura na operação e gestão com Transporte (#1104); matriz por perfil testada em todos os endpoints; aceite pendente                                                                   |
 | TM-14 | Elevation of privilege             | Container executado como root amplia impacto de exploração                                                         |   2 |   3 |     6 | Usuário não privilegiado, filesystem e capabilities restritos — #25                                                                                                                                                                                                                                                       | Planejado                                                                                                                                                                                                    |
 | TM-15 | Information disclosure             | Backup desprotegido expõe dados e histórico                                                                        |   2 |   3 |     6 | Manifesto SHA-256 local; configuração reproduzível para OCI Object Storage privado, Vault, instance principal, MFA, separação IAM, retenção e alerta — #30, #67, #308 e #311                                                                                                                                              | Mitigado na homologação acadêmica; descarte real no bucket (#1017), exercício com a portaria e proteção em produção institucional permanecem pendentes                                                         |
 | TM-16 | Information disclosure             | Retenção indefinida mantém dados pessoais sem finalidade                                                           |   2 |   3 |     6 | Cinco anos para registros operacionais e papel, 90 dias para logs e 35 dias para backups; descarte rastreável — #30                                                                                                                                                                                                       | Prazo operacional aprovado; revisão arquivística e implementação do expurgo seguro pendentes                                                                                                                 |
@@ -229,13 +229,18 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
   [matriz de autorização](../architecture/transport-authorization-matrix.md);
 - políticas distintas para consultar e gerenciar a frota institucional;
 - políticas distintas para consultar e gerenciar autorizações de eventos, com
-  manutenção restrita ao Administrador e leitura preservada aos quatro perfis;
+  manutenção restrita ao Setor de Transporte e leitura preservada aos quatro perfis;
+- Administrador sem nenhuma política que altere a operação (#1104): uma conta
+  administrativa comprometida ainda gerencia contas, mas não registra nem corrige
+  acessos, viagens ou cadastros com o próprio perfil. Risco residual: ela pode criar uma
+  conta operacional ou mudar um perfil, ações auditadas e com sessões revogadas;
 - políticas distintas para o histórico geral e o histórico institucional;
 - política de correção separada da operação e da consulta, concedida a Porteiro,
-  Vigilante, Setor de Transporte e Administrador, com justificativa e auditoria;
-- política de encerramento excepcional separada, limitada a Porteiro, Vigilante e Administrador, sem ampliar a supervisão somente leitura do Setor de Transporte;
+  Vigilante e Setor de Transporte, com justificativa e auditoria;
+- política de encerramento excepcional separada, limitada a Porteiro, Vigilante e Setor de Transporte;
 - contratos operacionais e catálogo inicial protegidos, com validação no servidor e erros previsíveis;
-- consulta de veículo e condutor recorrentes restrita à política operacional, limitada e
+- consulta de veículo e condutor recorrentes restrita à política operacional, que não
+  inclui o Administrador, limitada e
   sem documento, e-mail ou histórico; a entrada revalida o vínculo e usa os dados
   canônicos do servidor em vez de confiar nos textos ou identificadores do navegador;
 - entrada e saída regular definidas pelo servidor; no encerramento excepcional, o
@@ -452,7 +457,7 @@ da ativação; a inclusão deste desenho não representa uma implementação na 
 O #607 implementa índices de idempotência/pendência, snapshots, restrição de
 exclusão por FK, validação de estado, consulta própria por chave, políticas de
 revisão e transação única. Operadores só consultam os próprios pedidos;
-Transporte/Administrador revisam, sem autoavaliação. O caminho direto antigo é
+Transporte revisa, sem autoavaliação, e o Administrador consulta (#1104). O caminho direto antigo é
 bloqueado por padrão e a configuração false é recusada fora de Development/Testing.
 Isso não equivale a provar que o fluxo está implantado: a interface e o ensaio
 HTTPS continuam pendentes. A nova tabela não replica documento ou credencial;
@@ -480,7 +485,7 @@ interface e a implantação estão pendentes.
 ### Contingência em papel — incremento candidato #100/#611 (04/11/2026)
 
 A orquestração de aplicação candidata separa importação por Porteiro/Vigilante da
-conferência por Transporte/Administrador. O payload não escolhe ator ou horário
+conferência por Transporte. O payload não escolhe ator ou horário
 de digitação. Datas observadas são preservadas e normalizadas; dados inválidos
 não alcançam a porta de persistência. Falha incerta não produz retry automático.
 Esses controles têm testes unitários, mas não estão registrados na API/DI.
@@ -511,7 +516,7 @@ foi exercitada localmente em PostgreSQL descartável, sem alterar a hospedagem.
 
 O fluxo usa as mesmas fronteiras API/PostgreSQL do modelo: nasce um dado pessoal
 adicional (nascimento) para conferência de maioridade, restrito ao cadastro por
-Transporte/Administrador. Não acrescenta provedor de CPF, armazenamento no
+Transporte. Não acrescenta provedor de CPF, armazenamento no
 navegador ou leitura de imagem. Ver [contrato e limites](../development/campus-driver-registry-contract.md).
 
 | Risco                                              | Controle candidato                                                                               | Limite residual                                                                   |

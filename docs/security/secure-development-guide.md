@@ -235,8 +235,8 @@ horário de fechamento não é codificado como bloqueio fixo, pois existem exce�
 autorizadas e residentes.
 
 Na Issue #271, o encerramento posterior de uma saída não registrada usa política
-dedicada para Porteiro, Vigilante e Administrador; o Setor de Transporte não recebe
-essa permissão operacional. Motivo categorizado, observação e ator são obrigatórios. Um
+dedicada, hoje concedida a Porteiro, Vigilante e Setor de Transporte. O Administrador
+apenas consulta a operação (#1104). Motivo categorizado, observação e ator são obrigatórios. Um
 horário observado só é persistido quando informado a partir de fonte confiável;
 caso contrário, permanece nulo e não é apresentado como estimativa. O momento da
 regularização é registrado separadamente. Registro e auditoria falham ou são

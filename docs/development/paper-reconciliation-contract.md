@@ -9,13 +9,13 @@ continua na composição f7ee701 com 22 migrations. Esta branch acrescenta a mig
 
 ## Fluxo e permissões
 
-1. Transporte ou Administrador registra o incidente, período observado e referência
+1. Transporte registra o incidente, período observado e referência
    da folha preservada. A chave UUID da intenção identifica o incidente.
 2. Um perfil operacional transcreve cada linha, mantendo chave UUID da intenção,
    incidente, número da linha, referência do autor do papel, entrada/saída observadas
-   e justificativa. Os quatro perfis podem importar, conforme a ampliação das funções
-   de negócio autorizada em 12/11. O fluxo habitual é Porteiro/Vigilante digitarem.
-3. Transporte ou Administrador confere com motivo. Quem digitou fica impedido de
+   e justificativa. Porteiro, Vigilante e Transporte podem importar. O Administrador
+   apenas consulta desde a #1104. O fluxo habitual é Porteiro/Vigilante digitarem.
+3. Transporte confere com motivo. Quem digitou fica impedido de
    conferir a própria linha, inclusive após mudar de perfil.
 4. Um acesso sem saída observada fica operacionalmente aberto. Pode receber a saída
    normal antes da conferência. Conferência recusada preserva os fatos e o histórico.
@@ -32,11 +32,11 @@ Todos exigem autenticação e respondem com Cache-Control no-store.
 
 | Método e caminho                                           | Permissão e resposta                                                       |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| POST /paper-reconciliation/incidents                       | Transporte/Admin, 200 com incidente canônico                               |
+| POST /paper-reconciliation/incidents                       | Transporte, 200 com incidente canônico                                     |
 | GET /paper-reconciliation/incidents                        | Quatro perfis, lista paginada, ordem por início descendente e ID           |
-| POST /paper-reconciliation/imports                         | Quatro perfis, 200 com recibo canônico                                     |
+| POST /paper-reconciliation/imports                         | Porteiro, Vigilante e Transporte, 200 com recibo canônico                  |
 | GET /paper-reconciliation/imports                          | Operador vê as próprias linhas; Transporte/Admin vê a fila, página e total |
-| POST /paper-reconciliation/imports/{accessRecordId}/review | Transporte/Admin diferente do digitador, 200 com recibo                    |
+| POST /paper-reconciliation/imports/{accessRecordId}/review | Transporte diferente do digitador, 200 com recibo                          |
 
 A autenticação e autorização são revalidadas pelo pipeline existente. Gestão
 de contas permanece exclusiva do Administrador. A conferência não altera essa regra.

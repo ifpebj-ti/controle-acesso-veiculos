@@ -2,29 +2,56 @@
 
 ## Decisão de 12/11/2026
 
-José autorizou o Setor de Transporte nas funções de negócio do Administrador.
+José autorizou o Setor de Transporte nas funções de negócio que eram do Administrador.
 A concessão de acesso e o gerenciamento de contas continuam sob responsabilidade
 do Administrador, incluindo perfis, credenciais, desativação e reativação.
 A política `ManageUsers` protege todas essas operações no servidor.
 
-## Matriz da API na main
+## Decisão de 26/12/2026 — Administrador somente leitura (#1104)
 
-| Função                                                  | Porteiro e Vigilante       | Transporte           | Administrador |
-| ------------------------------------------------------- | -------------------------- | -------------------- | ------------- |
-| Registrar entrada geral (ajuste candidato #823)         | Sim                        | Não                  | Sim           |
-| Registrar saída e encerramento excepcional justificado  | Sim                        | Sim                  | Sim           |
-| Consultar acessos e resumo operacional                  | Sim                        | Sim                  | Sim           |
-| Correção descritiva vigente com auditoria               | Sim                        | Sim                  | Sim           |
-| Solicitar correção de quilometragem (#1076)             | Sim                        | Sim                  | Sim           |
-| Decidir correção de quilometragem de outra pessoa       | Não                        | Sim                  | Sim           |
-| Consultar catálogos da frota, motoristas e eventos      | Sim                        | Sim                  | Sim           |
-| Manter frota, motoristas, eventos e pré-cadastros       | Não                        | Sim                  | Sim           |
-| Corrigir tipo de veículo fora da frota (proposta #1079) | Não                        | Sim                  | Sim           |
-| Consultar utilizações e relatórios administrativos      | Conforme fluxo operacional | Sim                  | Sim           |
-| Consultar trilha de auditoria                           | Não                        | Sim                  | Sim           |
-| Criar ou gerenciar contas, perfis e credenciais         | Não                        | Não                  | Sim           |
-| Exportar PDF com confirmação de senha local válida      | Não                        | Conta local elegível | Sim           |
-| Exportar PDF pela conta Google                          | Não                        | Pendente #699        | Não se aplica |
+José informou, já conversado com Eurico, que o Administrador deixa de alterar a
+operação. Ele gerencia contas e perfis, consulta o que o Transporte consulta, vê
+a auditoria completa e exporta relatórios. Esta decisão substitui a de 12/11 no
+que ela dava ao Administrador. Porteiro, Vigilante e Transporte não mudam.
+
+Consultas e alterações usam políticas separadas no servidor. `operations:read` e
+`transportation-registry:read` incluem o Administrador. Nenhuma política que altera a
+operação o inclui. `ProfilePermissionMatrixTests` confere os quatro perfis em
+todos os endpoints e falha quando um endpoint novo não é classificado.
+
+Os registros que um Administrador já fez continuam no histórico. Um pedido de
+correção que ele deixou pendente não pode mais ser cancelado por ele: outra pessoa
+do Transporte aprova ou rejeita. Um pedido feito pelo próprio Transporte precisa de
+uma **segunda conta de Transporte** para ser decidido, e o mesmo vale para a linha
+de papel digitada pelo Transporte. Por isso o Transporte precisa de pelo menos
+duas contas ativas.
+
+## Matriz da API
+
+| Função                                                        | Porteiro e Vigilante  | Transporte           | Administrador |
+| ------------------------------------------------------------- | --------------------- | -------------------- | ------------- |
+| Registrar entrada geral e sugestões de preenchimento          | Sim                   | Só sugestões         | Não           |
+| Registrar saída e encerramento excepcional justificado        | Sim                   | Sim                  | Não           |
+| Consultar acessos, histórico e resumo operacional             | Sim                   | Sim                  | Sim           |
+| Corrigir ou solicitar correção descritiva de acesso           | Sim                   | Sim                  | Não           |
+| Registrar saída e retorno da frota                            | Sim                   | Sim                  | Não           |
+| Solicitar correção de quilometragem (#1076)                   | Sim                   | Sim                  | Não           |
+| Cancelar o próprio pedido de correção pendente                | Sim                   | Sim                  | Não           |
+| Consultar pedidos de correção e quilometragem                 | Só os próprios        | Todos                | Todos         |
+| Decidir correção pedida por outra pessoa                      | Não                   | Sim                  | Não           |
+| Consultar frota, motoristas ativos, eventos e viagens abertas | Sim                   | Sim                  | Sim           |
+| Consultar frota e motoristas desativados e pré-cadastros      | Não                   | Sim                  | Sim           |
+| Consultar o histórico de viagens                              | Não                   | Sim                  | Sim           |
+| Manter frota, motoristas, eventos e pré-cadastros             | Não                   | Sim                  | Não           |
+| Corrigir tipo de veículo fora da frota (proposta #1079)       | Não                   | Sim                  | Não           |
+| Cadastrar folha de papel e conferir linha de outra pessoa     | Não                   | Sim                  | Não           |
+| Digitar linha de papel                                        | Sim                   | Sim                  | Não           |
+| Consultar folhas e linhas de papel                            | Só as próprias linhas | Todas                | Todas         |
+| Consultar relatórios administrativos                          | Não                   | Sim                  | Sim           |
+| Consultar trilha de auditoria                                 | Não                   | Escopo operacional   | Completa      |
+| Criar ou gerenciar contas, perfis e credenciais               | Não                   | Não                  | Sim           |
+| Exportar PDF com confirmação de senha local válida            | Não                   | Conta local elegível | Sim           |
+| Exportar PDF pela conta Google                                | Não                   | Pendente #699        | Não se aplica |
 
 O pré-cadastro foi incorporado pelo #695. O fluxo novo de proposta e revisão de correção
 continua nos candidatos #607/#613. A matriz descreve permissões da API na main `8b61ccd`. A integração dos controles
@@ -97,8 +124,9 @@ até a implantação de uma versão revisada.
 
 ## Complemento candidato de papel — #611/#100, 14/11/2026
 
-Os quatro perfis podem transcrever as linhas de um incidente já cadastrado.
-Transporte/Admin cadastram o incidente e conferem as linhas de outra pessoa.
+Porteiro, Vigilante e Transporte transcrevem as linhas de um incidente já cadastrado.
+Transporte cadastra o incidente e confere as linhas de outra pessoa. O
+Administrador apenas consulta (#1104).
 Quem importa fica impedido de aprovar o próprio lançamento, inclusive quando tem
 perfil de gestão ou muda de perfil depois. Operadores consultam suas transcrições;
 gestores consultam a fila. Esses endpoints pertencem ao candidato #611 e ainda
