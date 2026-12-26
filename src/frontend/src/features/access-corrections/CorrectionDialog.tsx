@@ -3,11 +3,15 @@ import { Button } from "../../components/ui/Button";
 
 export function CorrectionDialog({
   title,
+  className = "",
+  closeLabel = "Fechar janela de correção",
   onClose,
   returnFocusTo,
   children,
 }: {
   title: string;
+  className?: string;
+  closeLabel?: string;
   onClose: () => void;
   returnFocusTo: HTMLElement | null;
   children: ReactNode;
@@ -20,6 +24,7 @@ export function CorrectionDialog({
     close.current = onClose;
   }, [onClose]);
   useEffect(() => {
+    const dialog = root.current;
     const existingError =
       root.current?.querySelector<HTMLElement>('[role="alert"]');
     (existingError ?? heading.current)?.focus();
@@ -70,7 +75,9 @@ export function CorrectionDialog({
         element.inert = inert;
       });
       requestAnimationFrame(() => {
-        if (returnFocusTo?.isConnected) returnFocusTo.focus();
+        // StrictMode repeats this effect while the dialog stays open.
+        if (!dialog?.isConnected && returnFocusTo?.isConnected)
+          returnFocusTo.focus();
       });
     };
   }, [returnFocusTo]);
@@ -81,7 +88,7 @@ export function CorrectionDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-3xl sm:rounded-xl sm:p-7"
+        className={`max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-3xl sm:rounded-xl sm:p-7 ${className}`}
       >
         <div className="flex items-start justify-between gap-4">
           <h2
@@ -93,7 +100,7 @@ export function CorrectionDialog({
             {title}
           </h2>
           <Button
-            aria-label="Fechar janela de correção"
+            aria-label={closeLabel}
             className="size-12 shrink-0 p-0 text-xl"
             variant="secondary"
             onClick={onClose}

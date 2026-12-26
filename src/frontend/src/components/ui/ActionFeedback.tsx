@@ -12,7 +12,7 @@ interface ActionFeedbackProps {
   onDismiss?: () => void;
   /** Decorative drawing shown in place of the symbol. */
   scene?: ReactNode;
-  tone: "error" | "success";
+  tone: "error" | "info" | "success";
 }
 
 export function ActionFeedback({
@@ -50,19 +50,22 @@ export function ActionFeedback({
       } ${
         error
           ? "border-danger-border bg-danger-surface text-danger-text"
-          : "border-success-border bg-success-surface text-success-text"
+          : tone === "info"
+            ? "border-line bg-surface text-text"
+            : "border-success-border bg-success-surface text-success-text"
       } ${className}`}
       ref={feedbackRef}
       role={error ? "alert" : "status"}
       tabIndex={focusOnChange ? -1 : undefined}
     >
-      {scene ?? (
-        <Icon
-          className="mt-0.5 shrink-0"
-          name={error ? "alert-triangle" : "check"}
-          size={20}
-        />
-      )}
+      {scene ??
+        (tone !== "info" && (
+          <Icon
+            className="mt-0.5 shrink-0"
+            name={error ? "alert-triangle" : "check"}
+            size={20}
+          />
+        ))}
       <div className={`min-w-0 flex-1 break-words ${scene ? "basis-48" : ""}`}>
         <p>{message}</p>
         {action && <div className="mt-2">{action}</div>}
