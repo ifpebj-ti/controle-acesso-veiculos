@@ -210,8 +210,8 @@ public static class EventAuthorizationEndpoints
             request.ResponsibleEmail,
             request.ResponsiblePhone);
 
-    private static EventVehicleRuleInput ToInput(EventVehicleRuleRequest request) =>
-        new(request.VehicleType, request.Quantity, request.Plate);
+    private static EventVehicleRuleInput? ToInput(EventVehicleRuleRequest? request) =>
+        request is null ? null : new(request.VehicleType, request.Quantity, request.Plate);
 }
 
 public sealed record SearchEventAuthorizationsRequest(
@@ -232,7 +232,7 @@ public sealed record EventAuthorizationRequest(
     string? Area,
     bool OvernightAllowed,
     string? ParkingLocation,
-    IReadOnlyList<EventVehicleRuleRequest>? VehicleRules,
+    IReadOnlyList<EventVehicleRuleRequest?>? VehicleRules,
     string? Notes = null,
     string? ResponsibleEmail = null,
     string? ResponsiblePhone = null,

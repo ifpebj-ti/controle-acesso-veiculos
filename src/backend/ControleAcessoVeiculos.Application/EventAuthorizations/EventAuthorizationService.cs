@@ -159,7 +159,7 @@ public sealed class EventAuthorizationService(
             ParseParkingLocation(command.ParkingLocation!),
             NormalizeOptional(command.Notes),
             command.VehicleRules!.Select(rule => new EventVehicleRuleData(
-                rule.VehicleType!.Trim().ToUpperInvariant(),
+                rule!.VehicleType!.Trim().ToUpperInvariant(),
                 rule.Quantity,
                 NormalizePlate(rule.Plate))).ToArray(),
             ExpectedVersion.ToStoredPrecision(expectedVersionUtc));
@@ -219,6 +219,12 @@ public sealed class EventAuthorizationService(
         {
             var rule = command.VehicleRules[index];
             var key = $"vehicleRules[{index}]";
+
+            if (rule is null)
+            {
+                errors[key] = ["Informe a regra de veículo."];
+                continue;
+            }
 
             if (string.IsNullOrWhiteSpace(rule.VehicleType) ||
                 rule.VehicleType.Trim().Length > 50 ||

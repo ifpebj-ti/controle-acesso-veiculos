@@ -33,6 +33,11 @@ from its first published release.
 - Store two campus driver registrations sent at the same time. One of them used to
   fail with an internal error, even for unrelated people. Equal ones keep the first
   and report a conflict (Refs #1112, #1117).
+- Answer 400 with the field name, instead of an internal error, when a text has the
+  NUL character, a history ends in the first days of the calendar or an event has an
+  empty vehicle rule. Accesses with an identifier below 1 are not found (Refs #1117).
+- Require the mileage of a fleet departure or return and the decision of a paper
+  review. A missing value used to count as zero or as a refusal (Refs #1117).
 - Record the causes, the database code and the stack frames of an internal error,
   without its message, warn when a report PDF or its audit fails, and stop treating
   a request cancelled by the client as an error (Refs #1112).

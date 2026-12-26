@@ -68,10 +68,12 @@ public sealed class PaperReconciliationService(
         var errors = new Dictionary<string, string[]>();
         if (accessRecordId <= 0)
             errors["accessRecordId"] = ["Informe um acesso positivo."];
+        if (command.Accept is null)
+            errors["accept"] = ["Informe se a transcrição foi aceita."];
         ValidateText(command.Reason, 10, 500, "reason", errors);
         if (errors.Count > 0)
             return new(PaperReconciliationStatus.Invalid, Errors: errors);
-        return await store.TryReviewAsync(accessRecordId, command.Accept, command.Reason.Trim(),
+        return await store.TryReviewAsync(accessRecordId, command.Accept!.Value, command.Reason.Trim(),
             actorUserId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
     }
 

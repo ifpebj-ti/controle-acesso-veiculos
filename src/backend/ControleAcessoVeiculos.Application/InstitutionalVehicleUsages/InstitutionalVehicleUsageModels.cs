@@ -3,11 +3,11 @@ namespace ControleAcessoVeiculos.Application.InstitutionalVehicleUsages;
 public sealed record RegisterInstitutionalVehicleDepartureCommand(
     int VehicleId,
     int DriverId,
-    int DepartureMileage,
+    int? DepartureMileage,
     string? Itinerary);
 
 public sealed record RegisterInstitutionalVehicleReturnCommand(
-    int ReturnMileage,
+    int? ReturnMileage,
     bool DepartureMileageDisputed = false);
 
 public sealed record SearchInstitutionalVehicleUsagesCommand(

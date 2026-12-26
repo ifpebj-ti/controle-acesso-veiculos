@@ -92,7 +92,9 @@ hora. José decidiu essa regra em 25/12/2026. Ela ainda será apresentada ao Tra
 { "returnMileage": 12580, "departureMileageDisputed": true }
 ```
 
-- Sem o campo, ou com `false`, um retorno menor que a saída recebe 400 em `returnMileage`.
+- `returnMileage` é obrigatório. Ausente ou `null` recebe 400 no próprio campo; `0` é um
+  valor válido. A saída segue a mesma regra em `departureMileage`.
+- Sem `departureMileageDisputed`, ou com `false`, um retorno menor que a saída recebe 400 em `returnMileage`.
 - Com `true`, a viagem é concluída com o valor digitado. O veículo e o motorista ficam livres.
 - Se o retorno não é menor que a saída, o campo é ignorado.
 

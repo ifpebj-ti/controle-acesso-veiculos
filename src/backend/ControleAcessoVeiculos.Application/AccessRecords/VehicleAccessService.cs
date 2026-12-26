@@ -81,7 +81,7 @@ public sealed class VehicleAccessService(
     {
         var now = timeProvider.GetUtcNow();
         var to = command.To?.ToUniversalTime() ?? now;
-        var from = command.From?.ToUniversalTime() ?? to.AddDays(-30);
+        var from = command.From?.ToUniversalTime() ?? SearchPeriod.DefaultStart(to);
         var errors = ValidateSearch(command, from, to);
 
         if (errors.Count > 0)
@@ -128,8 +128,12 @@ public sealed class VehicleAccessService(
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(accessRecordId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return Task.FromResult(new CloseVehicleAccessResult(CloseVehicleAccessStatus.NotFound, null));
+        }
 
         return vehicleAccessStore.TryCloseAsync(
             accessRecordId,
@@ -144,8 +148,12 @@ public sealed class VehicleAccessService(
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(accessRecordId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return new(CloseVehicleAccessStatus.NotFound, null);
+        }
 
         var now = timeProvider.GetUtcNow();
         var errors = ValidateExceptionalClosure(command, now);
@@ -176,8 +184,13 @@ public sealed class VehicleAccessService(
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(accessRecordId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return new(CorrectVehicleAccessStatus.NotFound, null, new Dictionary<string, string[]>());
+        }
+
         var errors = ValidateCorrection(command);
 
         if (errors.Count > 0)
