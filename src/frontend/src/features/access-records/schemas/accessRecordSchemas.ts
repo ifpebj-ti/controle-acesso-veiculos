@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseCampusTime } from "../../../lib/campusTime";
 import {
   isValidVehiclePlate,
   vehiclePlateFormatError,
@@ -160,11 +161,8 @@ export const exceptionalClosureFormSchema = z
     }
 
     if (values.observedExitAtLocal) {
-      const observedAt = new Date(values.observedExitAtLocal);
-      if (
-        Number.isNaN(observedAt.getTime()) ||
-        observedAt.getTime() > Date.now()
-      ) {
+      const observedAt = parseCampusTime(values.observedExitAtLocal);
+      if (Number.isNaN(observedAt) || observedAt > Date.now()) {
         context.addIssue({
           code: "custom",
           message:

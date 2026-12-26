@@ -202,6 +202,38 @@ describe("ExceptionalClosureDialog", () => {
     );
   });
 
+  it.each([
+    // 09:30 in Recife is still ahead for a device in Los Angeles.
+    ["America/Los_Angeles", "2026-09-10T09:30", true],
+    ["Asia/Tokyo", "2026-09-10T10:30", false],
+  ])(
+    "compares the observed time with the campus clock in %s",
+    async (timeZone, localTime, accepted) => {
+      vi.stubEnv("TZ", timeZone);
+      // 10:00 in Recife.
+      vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-09-10T13:00:00Z"));
+      const user = userEvent.setup();
+      const onConfirm = vi.fn().mockResolvedValue(closedRecord);
+      render(<DialogHarness onConfirm={onConfirm} />);
+      await openDialog(user);
+      await fillRequiredFields(user);
+      await user.type(
+        screen.getByLabelText("Horário observado da saída (opcional)"),
+        localTime,
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: "Confirmar regularização excepcional",
+        }),
+      );
+
+      expect(onConfirm).toHaveBeenCalledTimes(accepted ? 1 : 0);
+      expect(
+        screen.queryAllByText(/horário observado válido que não esteja/),
+      ).toHaveLength(accepted ? 0 : 1);
+    },
+  );
+
   it("traps focus, cancels with Escape and restores the trigger", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
