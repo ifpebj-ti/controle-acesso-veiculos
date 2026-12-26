@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using ControleAcessoVeiculos.API.Endpoints;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Application.Authentication;
@@ -115,6 +116,88 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(first.ConferidoEmUtc, after.ConferidoEmUtc);
         Assert.Equal(1, await db.Auditorias.CountAsync(x => x.Entidade == nameof(ReconciliacaoContingencia) && x.RegistroId == receipt.AccessRecordId && x.Detalhes == "paper_reviewed", Ct));
         Assert.Equal(StatusRegistroAcesso.Encerrado, (await db.RegistrosAcesso.SingleAsync(x => x.Id == receipt.AccessRecordId, Ct)).Status);
+    }
+    [Fact]
+    public async Task RefusedLineLeavesTheReportAndStaysInTheHistory()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        // One driver and one plate for the three lines, so the filters below see only them.
+        var template = Request(Guid.Empty, false).Entry;
+        var start = DateTimeOffset.UtcNow.AddHours(-2);
+        var ids = new List<int>();
+        for (var line = 0; line < 3; line++)
+        {
+            var incident = await IncidentAsync(manager);
+            var request = Request(incident.IncidentId, true) with
+            {
+                Entry = template,
+                ObservedEntryAt = start.AddMinutes(line * 10).ToString("O"),
+                ObservedExitAt = start.AddMinutes((line * 10) + 5).ToString("O"),
+            };
+            ids.Add((await ImportAsync(client, request)).AccessRecordId);
+        }
+
+        var (accepted, refused, pending) = (ids[0], ids[1], ids[2]);
+        async Task ReviewAsync(int id, bool accept) => Assert.Equal(HttpStatusCode.OK,
+            (await manager.PostAsJsonAsync($"/paper-reconciliation/imports/{id}/review", new { accept, reason = Reason }, Ct)).StatusCode);
+        await ReviewAsync(accepted, true);
+        await ReviewAsync(refused, false);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var report = await manager.GetFromJsonAsync<JsonElement>(
+            $"/reports/vehicle-movements?from={today.AddDays(-1):yyyy-MM-dd}&to={today:yyyy-MM-dd}&plate={template.Plate}", Ct);
+        Assert.Equal(2, report.GetProperty("totalCount").GetInt32());
+        Assert.Equal([pending, accepted],
+            report.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetInt32()));
+
+        var history = await manager.GetFromJsonAsync<JsonElement>(
+            $"/access-records/history?plate={template.Plate}", Ct);
+        Assert.Contains(refused,
+            history.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetInt32()));
+    }
+    [Fact]
+    public async Task RefusedLineCanBeTypedAgainOnlyAfterItIsRefusedAndClosed()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var wrong = Request(incident.IncidentId, false);
+        var first = await ImportAsync(client, wrong);
+        var right = wrong with
+        {
+            RequestKey = Guid.NewGuid(),
+            Entry = wrong.Entry with { DriverName = "Condutor fictício corrigido" },
+        };
+        async Task<string> RefusalAsync()
+        {
+            var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", right, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            return await response.Content.ReadAsStringAsync(Ct);
+        }
+
+        Assert.Contains("paper_line_already_imported", await RefusalAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = false, reason = Reason }, Ct)).StatusCode);
+        // The vehicle still counts as inside until someone registers the exit.
+        Assert.Contains("paper_access_overlap", await RefusalAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct)).StatusCode);
+
+        var second = await ImportAsync(client, right);
+        Assert.NotEqual(first.AccessRecordId, second.AccessRecordId);
+        Assert.Contains("paper_line_already_imported",
+            await (await client.PostAsJsonAsync("/paper-reconciliation/imports", right with { RequestKey = Guid.NewGuid() }, Ct))
+                .Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        // Retrying the refused request returns its own receipt, never the new line.
+        Assert.Equal(first.AccessRecordId, (await ImportAsync(client, wrong)).AccessRecordId);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(2, await db.ReconciliacoesContingencia.CountAsync(x => x.IncidenteId == incident.IncidentId, Ct));
     }
     [Fact]
     public async Task ClosedPaperEntryCanPrecedeCurrentOpenEntryButCannotOverlapIt()

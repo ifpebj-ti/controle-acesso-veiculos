@@ -692,7 +692,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("IncidenteId", "NumeroLinha")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("status <> 'Recusada'");
 
                     b.HasIndex("Status", "DigitadoEmUtc", "RegistroAcessoId");
 

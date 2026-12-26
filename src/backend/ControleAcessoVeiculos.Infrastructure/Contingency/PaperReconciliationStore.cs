@@ -33,7 +33,8 @@ public sealed class PaperReconciliationStore(
                 return previous.AssinaturaIntencao == fingerprint
                     ? Success(previous) : Conflict("paper_request_changed");
             if (await db.ReconciliacoesContingencia.AnyAsync(
-                x => x.IncidenteId == data.IncidentId && x.NumeroLinha == data.LineNumber, cancellationToken))
+                x => x.IncidenteId == data.IncidentId && x.NumeroLinha == data.LineNumber &&
+                    x.Status != StatusConferenciaContingencia.Recusada, cancellationToken))
                 return Conflict("paper_line_already_imported");
             var incident = await db.IncidentesContingencia.AsNoTracking().SingleOrDefaultAsync(
                 x => x.ChaveIncidente == data.IncidentId, cancellationToken);
@@ -53,7 +54,11 @@ public sealed class PaperReconciliationStore(
                        join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
                        where vehicle.Placa == selectedPlate && record.DataHoraEntrada < until &&
                            ((record.DataHoraSaida ?? record.DataHoraRegularizacao) == null ||
-                               (record.DataHoraSaida ?? record.DataHoraRegularizacao) > data.ObservedEntryAtUtc)
+                               (record.DataHoraSaida ?? record.DataHoraRegularizacao) > data.ObservedEntryAtUtc) &&
+                           // A closed refused line gives its place to the line typed again.
+                           (record.Status == StatusRegistroAcesso.Aberto ||
+                               !db.ReconciliacoesContingencia.Any(paper => paper.RegistroAcessoId == record.Id &&
+                                   paper.Status == StatusConferenciaContingencia.Recusada))
                        select record.Id).AnyAsync(cancellationToken))
                 return Conflict("paper_access_overlap");
             // The paper may describe the past, so compare intervals instead of the current state.

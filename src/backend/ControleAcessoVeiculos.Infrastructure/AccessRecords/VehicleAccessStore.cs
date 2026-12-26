@@ -307,7 +307,10 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         // An exceptional closure may have no observed exit; the regularization then frees the slot.
         var stays = await dbContext.RegistrosAcesso
             .AsNoTracking()
-            .Where(record => record.AutorizacaoVeiculoEventoId == eventVehicleRuleId)
+            .Where(record => record.AutorizacaoVeiculoEventoId == eventVehicleRuleId &&
+                (record.Status == StatusRegistroAcesso.Aberto ||
+                    !dbContext.ReconciliacoesContingencia.Any(paper => paper.RegistroAcessoId == record.Id &&
+                        paper.Status == StatusConferenciaContingencia.Recusada)))
             .Select(record => new
             {
                 record.DataHoraEntrada,

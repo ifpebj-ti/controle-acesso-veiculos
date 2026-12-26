@@ -67,7 +67,11 @@ public sealed class AdministrativeReportStore(
                 on authorization.EventoAcessoId equals eventAccess.Id into events
             from eventAccess in events.DefaultIfEmpty()
             where access.DataHoraEntrada >= criteria.FromUtc &&
-                access.DataHoraEntrada < criteria.ToExclusiveUtc
+                access.DataHoraEntrada < criteria.ToExclusiveUtc &&
+                // The refused paper line stays in the system, never in the official document.
+                !dbContext.ReconciliacoesContingencia.Any(paper =>
+                    paper.RegistroAcessoId == access.Id &&
+                    paper.Status == StatusConferenciaContingencia.Recusada)
             select new
             {
                 Access = access,

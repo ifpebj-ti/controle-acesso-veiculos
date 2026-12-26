@@ -38,6 +38,9 @@ from its first published release.
 - Say reserved spaces in the event form and mark its fields only after trying to
   save (Refs #1119).
 - Use everyday words to register an exit that nobody registered (Refs #1119).
+- Leave refused paper lines out of the vehicle movement report and its PDF. The
+  system keeps the line, the refusal and its reason. Once the refused access is
+  closed, the right line can be typed again with the same number (Refs #1120).
 
 ### Removed
 

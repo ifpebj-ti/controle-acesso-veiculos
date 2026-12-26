@@ -106,7 +106,8 @@ A repetição exata da mesma intenção devolve identidade e instante originais.
 ReviewStatus reflete o estado canônico atual. A mesma chave com conteúdo
 normalizado divergente recebe paper_request_changed. O tipo do veículo digitado faz
 parte desse conteúdo desde a primeira versão. Outra intenção/ator usando
-a mesma linha recebe paper_line_already_imported. Conflitos de veículo, período,
+a mesma linha recebe paper_line_already_imported, salvo se a anterior foi recusada
+(#1120). Conflitos de veículo, período,
 evento ou quota também recebem 409 com código sanitizado.
 
 Um acesso fechado de papel pode anteceder um acesso atual já aberto. Intervalos
@@ -290,6 +291,11 @@ de schema, ajustado para 15 com verificação das tabelas novas.
 Divergências de horário, pessoa ou placa exigem tratamento próprio acompanhado
 na #100. A revisão descritiva da #607 não altera esses campos. O módulo atual
 preserva a recusa e a evidência e não oferece uma edição irrestrita desses fatos.
+A linha recusada não entra no relatório de movimentação nem no PDF. Ela continua
+no histórico, na fila de papel e na auditoria (#1120). O resumo do dia ainda a conta.
+Depois da recusa, e com o acesso encerrado, o número da linha, o horário do veículo e
+a vaga do evento ficam livres para digitar a linha certa. Enquanto o acesso recusado
+estiver aberto, registre a saída primeiro.
 A integração visual segue na #712, separada da hospedagem atual e da release 0.5.0.
 
 ## Entrega técnica e aceite operacional
