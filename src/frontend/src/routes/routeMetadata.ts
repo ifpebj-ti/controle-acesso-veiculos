@@ -191,6 +191,14 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   },
   "/contingencia/transcricoes": {
     allowedProfiles: allProfiles,
+    navigation: {
+      icon: "clipboard",
+      label: "Registros em papel",
+      placements: [
+        { profiles: portariaProfiles, section: "support" },
+        { profiles: managementProfiles, section: "supervision" },
+      ],
+    },
     title: "Registros em papel",
   },
   "/contingencia/transcricoes/nova": {

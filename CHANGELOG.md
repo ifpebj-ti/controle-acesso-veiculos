@@ -8,6 +8,12 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Show Transport, on the home screen, how many mileage requests, access corrections
+  and paper lines wait for a decision, with a link that opens each queue. Paper
+  records are now in the menu (Refs #1118).
+
 ### Changed
 
 - Read only the records that can count in the daily summary, with an index on the

@@ -18,12 +18,17 @@ import {
 } from "./service";
 import type { CorrectionPage, CorrectionRequest } from "./schemas";
 
+import { countPendingAccessCorrections } from "../pending-decisions/pendingDecisionsService";
+
 vi.mock("../authentication", () => ({ useAuthenticatedSession: vi.fn() }));
 vi.mock("./service", async (original) => ({
   ...(await original<typeof import("./service")>()),
   searchCorrectionRequests: vi.fn(),
   decideCorrectionRequest: vi.fn(),
   getCorrectionRequest: vi.fn(),
+}));
+vi.mock("../pending-decisions/pendingDecisionsService", () => ({
+  countPendingAccessCorrections: vi.fn(),
 }));
 const session = { user: { id: 2, profileName: "SetorTransporte" } };
 const page = (
@@ -59,6 +64,10 @@ describe("correction queue and authorized review", () => {
       session as ReturnType<typeof useAuthenticatedSession>,
     );
     vi.mocked(searchCorrectionRequests).mockResolvedValue(page());
+    vi.mocked(countPendingAccessCorrections).mockResolvedValue({
+      own: 0,
+      waiting: 2,
+    });
   });
   it("does not close another request when a previous decision finishes after closing", async () => {
     let resolve!: (request: CorrectionRequest) => void;
@@ -144,6 +153,28 @@ describe("correction queue and authorized review", () => {
       expect(searchCorrectionRequests).toHaveBeenLastCalledWith("Pendente", 2),
     );
     expect(await screen.findByText(/Página 2 de 2/)).toBeInTheDocument();
+  });
+  it.each([
+    ["SetorTransporte", "2 pedidos aguardam sua decisão.", 2],
+    ["Administrador", "2 pedidos aguardam o Setor de Transporte.", 0],
+  ])("tells %s how many requests wait", async (profileName, text, excluded) => {
+    vi.mocked(useAuthenticatedSession).mockReturnValue({
+      user: { id: 2, profileName },
+    } as ReturnType<typeof useAuthenticatedSession>);
+    mount();
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(countPendingAccessCorrections).toHaveBeenCalledWith(excluded);
+  });
+  it("opens on what is pending when the person came for it", async () => {
+    render(
+      <CorrectionReviewScope>
+        <CorrectionQueue onApproved={vi.fn()} onResume={vi.fn()} startOpen />
+      </CorrectionReviewScope>,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Conferir solicitação #31" }),
+    ).toBeVisible();
+    expect(searchCorrectionRequests).toHaveBeenCalledWith("Pendente", 1);
   });
   it("shows empty/error states and ignores an obsolete query response", async () => {
     let resolve!: (value: CorrectionPage) => void;

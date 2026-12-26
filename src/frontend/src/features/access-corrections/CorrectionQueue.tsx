@@ -13,29 +13,46 @@ import {
   type CorrectionRequest,
   type CorrectionStatus,
 } from "./schemas";
+import { countPendingAccessCorrections } from "../pending-decisions/pendingDecisionsService";
 import { searchCorrectionRequests } from "./service";
 import { correctionReadError } from "./useCorrectionSubmission";
 
 export function CorrectionQueue({
   onResume,
   onApproved,
+  startOpen = false,
 }: {
   onResume: (record: AccessRecord, trigger: HTMLButtonElement) => void;
   onApproved: (request: CorrectionRequest) => void;
+  /** The person came from a link to what is pending. */
+  startOpen?: boolean;
 }) {
   const { user } = useAuthenticatedSession();
   const canAct = profileHasCapability(
     user.profileName,
     "correct-general-access",
   );
+  const canDecide = profileHasCapability(
+    user.profileName,
+    "decide-corrections",
+  );
+  const canViewAll = profileHasCapability(
+    user.profileName,
+    "view-supervision-records",
+  );
+  // A supervisor looks for what awaits a decision; a requester, for the answer.
+  const initialStatus = canViewAll ? "Pendente" : "";
   const { snapshot } = useCorrectionIntentStore();
-  const [open, setOpen] = useState(false);
-  const [draftStatus, setDraftStatus] = useState<CorrectionStatus | "">("");
+  const [open, setOpen] = useState(startOpen);
+  const [draftStatus, setDraftStatus] = useState<CorrectionStatus | "">(
+    initialStatus,
+  );
+  const [waiting, setWaiting] = useState<number>();
   const [query, setQuery] = useState<{
     status: CorrectionStatus | "";
     page: number;
     revision: number;
-  }>({ status: "", page: 1, revision: 0 });
+  }>({ status: initialStatus, page: 1, revision: 0 });
   const [result, setResult] = useState<CorrectionPage | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -70,6 +87,22 @@ export function CorrectionQueue({
       current = false;
     };
   }, [open, query]);
+  useEffect(() => {
+    if (!canViewAll) return;
+    let current = true;
+    void countPendingAccessCorrections(canDecide ? user.id : 0).then(
+      (count) => {
+        if (current) setWaiting(count.waiting);
+      },
+      () => {
+        // A number that may be old would hide a request. The list still works.
+        if (current) setWaiting(undefined);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [canDecide, canViewAll, query.revision, user.id]);
   function refresh() {
     setStatus("loading");
     setQuery((value) => ({ ...value, revision: value.revision + 1 }));
@@ -93,6 +126,22 @@ export function CorrectionQueue({
             >
               Pedidos de correção
             </h2>
+            {waiting !== undefined && (
+              <p
+                className={
+                  waiting > 0 && canDecide
+                    ? "font-semibold text-text"
+                    : "text-sm text-text-muted"
+                }
+              >
+                {waiting === 0
+                  ? "Nenhum pedido aguarda"
+                  : waiting === 1
+                    ? "1 pedido aguarda"
+                    : `${waiting} pedidos aguardam`}{" "}
+                {canDecide ? "sua decisão" : "o Setor de Transporte"}.
+              </p>
+            )}
             <p className="text-sm text-text-muted">
               O Setor de Transporte confere os pedidos. Ninguém aprova o próprio
               pedido.

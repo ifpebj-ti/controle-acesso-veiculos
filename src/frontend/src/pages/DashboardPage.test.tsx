@@ -41,6 +41,14 @@ vi.mock("../features/access-records/services/accessRecordsService", () => ({
   exceptionallyCloseAccessRecord: vi.fn(),
   listOpenAccessRecords: vi.fn(),
 }));
+vi.mock("../features/pending-decisions/pendingDecisionsService", () => {
+  const none = () => Promise.resolve({ own: 0, waiting: 0 });
+  return {
+    countPendingAccessCorrections: none,
+    countPendingMileageCorrections: none,
+    countPendingPaperLines: none,
+  };
+});
 vi.mock("../services/api-errors", () => ({ describeApiError: vi.fn() }));
 
 const summary: DailyOperationalSummary = {
@@ -518,6 +526,19 @@ describe("DashboardPage", () => {
       expect(getDailyOperationalSummary).toHaveBeenLastCalledWith("2030-06-11");
     },
   );
+
+  it("shows what waits for a decision only to who decides", async () => {
+    const title = { name: "Para você decidir" };
+    const { unmount } = renderPage("SetorTransporte");
+    expect(await screen.findByText("Nada aguarda sua decisão.")).toBeVisible();
+    expect(screen.getByRole("heading", title)).toBeVisible();
+    unmount();
+    for (const profile of ["Porteiro", "Vigilante", "Administrador"] as const) {
+      const view = renderPage(profile);
+      expect(screen.queryByRole("heading", title)).toBeNull();
+      view.unmount();
+    }
+  });
 
   it("waits for a valid date and applies keyboard input without moving focus", async () => {
     const user = userEvent.setup();
