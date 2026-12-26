@@ -142,6 +142,9 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
     setRequest(null);
     current.resolve(confirmed);
     window.requestAnimationFrame(() => {
+      // A fast answer may already have moved the focus to its own message.
+      const { activeElement } = document;
+      if (activeElement && activeElement !== document.body) return;
       if (current.returnFocusTo?.isConnected) current.returnFocusTo.focus();
     });
   }, []);

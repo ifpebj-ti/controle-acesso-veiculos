@@ -54,6 +54,25 @@ describe("ConfirmationProvider", () => {
     await expectNoSeriousAccessibilityViolations(container);
   });
 
+  it("leaves the focus on a message that received it before the next frame", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderHarness();
+    const focusMessage = () => screen.getByRole("alert").focus();
+    rerender(
+      <ConfirmationProvider>
+        <ConfirmationHarness onConfirm={focusMessage} />
+        <p role="alert" tabIndex={-1}>
+          Falha fictícia
+        </p>
+      </ConfirmationProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Abrir confirmação" }));
+    await user.click(screen.getByRole("button", { name: "Desativar item" }));
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+
+    expect(screen.getByRole("alert")).toHaveFocus();
+  });
+
   it("traps Tab in both directions and cancels with Escape", async () => {
     const user = userEvent.setup();
     const { onConfirm } = renderHarness();
