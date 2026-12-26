@@ -1,25 +1,23 @@
+import {
+  campusInstant,
+  dayMilliseconds,
+  toCampusInput,
+} from "../../../lib/campusTime";
 import type { InstitutionalUsageHistoryFilters } from "../types";
-
-function toLocalInput(date: Date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
 
 /** Rounded up: a movement of the current minute is still inside the period. */
 export function endOfCurrentMinute() {
-  return toLocalInput(new Date(Date.now() + 60_000));
+  return toCampusInput(Date.now() + 60_000);
 }
 
 export function initialFilters(): InstitutionalUsageHistoryFilters {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - 30);
+  const now = Date.now();
   return {
-    fromUtc: toLocalInput(from),
+    fromUtc: toCampusInput(now - 30 * dayMilliseconds),
     page: 1,
     pageSize: 25,
     plate: "",
-    toUtc: toLocalInput(to),
+    toUtc: toCampusInput(now),
     vehicleIdentification: "",
   };
 }
@@ -29,18 +27,16 @@ export function asRequestFilters(
 ): InstitutionalUsageHistoryFilters {
   return {
     ...filters,
-    fromUtc: new Date(filters.fromUtc).toISOString(),
-    toUtc: new Date(filters.toUtc).toISOString(),
+    fromUtc: campusInstant(filters.fromUtc),
+    toUtc: campusInstant(filters.toUtc),
   };
 }
 
 /** The longest period the server accepts, so that no trip waits unseen. */
 export function underReviewFilters(): InstitutionalUsageHistoryFilters {
-  const from = new Date();
-  from.setDate(from.getDate() - 365);
   return {
     ...initialFilters(),
-    fromUtc: toLocalInput(from),
+    fromUtc: toCampusInput(Date.now() - 365 * dayMilliseconds),
     mileageUnderReview: true,
     toUtc: endOfCurrentMinute(),
   };

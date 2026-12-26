@@ -404,9 +404,21 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("será registrado com 12540 km");
+    expect(dialog).toHaveTextContent(
+      "rodou 40 km. Saiu com 12.500 km e volta com 12.540 km.",
+    );
+    // Nothing is being sent while the question waits.
+    expect(screen.queryByText("Registrando…")).not.toBeInTheDocument();
     await user.click(
-      within(dialog).getByRole("button", { name: "Confirmar retorno" }),
+      within(dialog).getByRole("button", { name: "Voltar e corrigir" }),
+    );
+    await waitFor(() => expect(mileage).toHaveFocus());
+    expect(registerInstitutionalReturn).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Confirmar retorno",
+      }),
     );
     await waitFor(() =>
       expect(registerInstitutionalReturn).toHaveBeenCalledWith(12, {

@@ -593,6 +593,23 @@ describe("EventsPage", () => {
     );
   });
 
+  it("marks what is missing only after trying to save", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(authorization.name);
+    await user.click(screen.getByRole("button", { name: "Nova autorização" }));
+    const name = screen.getByLabelText("Nome do evento");
+    await user.click(name);
+    await user.tab();
+    await user.click(screen.getByLabelText("Responsável"));
+    expect(name).toBeValid();
+
+    await user.click(screen.getByRole("button", { name: "Criar autorização" }));
+    await waitFor(() => expect(name).toBeInvalid());
+    expect(name).toHaveFocus();
+    expect(createEventAuthorization).not.toHaveBeenCalled();
+  });
+
   it("clears the missing contact error when the e-mail is typed", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -637,14 +654,14 @@ describe("EventsPage", () => {
       screen.queryByRole("button", { name: /Remover veículo/ }),
     ).not.toBeInTheDocument();
 
-    const quantity = screen.getByLabelText("Quantidade");
+    const quantity = screen.getByLabelText("Número de vagas");
     expect(quantity).toHaveAttribute("min", "2");
     await user.clear(quantity);
     await user.type(quantity, "1");
     await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(
       await screen.findByText(
-        "A quantidade não pode ser menor que os veículos no campus agora (2).",
+        "O número de vagas não pode ser menor que os veículos no campus agora (2).",
       ),
     ).toBeInTheDocument();
     expect(quantity).toHaveFocus();
@@ -687,16 +704,16 @@ describe("EventsPage", () => {
     await screen.findByText(authorization.name);
     await user.click(screen.getByRole("button", { name: "Nova autorização" }));
     await fillRequiredForm(user);
-    expect(screen.queryByLabelText("Quantidade")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Número de vagas")).not.toBeInTheDocument();
     await user.click(
-      screen.getByRole("radio", { name: "Sem placa: tipo e quantidade" }),
+      screen.getByRole("radio", { name: "Sem placa: reservar vagas" }),
     );
     expect(screen.queryByLabelText("Placa")).not.toBeInTheDocument();
     expect(
       screen.getByText(/outro veículo do mesmo tipo pode usar a vaga/),
     ).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Quantidade"));
-    await user.type(screen.getByLabelText("Quantidade"), "4");
+    await user.clear(screen.getByLabelText("Número de vagas"));
+    await user.type(screen.getByLabelText("Número de vagas"), "4");
     await user.click(screen.getByRole("button", { name: "Criar autorização" }));
     await waitFor(() =>
       expect(createEventAuthorization).toHaveBeenCalledWith(
@@ -893,6 +910,37 @@ describe("EventsPage", () => {
         ),
       );
     });
+  });
+
+  it("shows and saves the campus clock on a device in another time zone", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    vi.mocked(searchEventAuthorizations).mockResolvedValue({
+      ...populatedPage,
+      items: [{ ...authorization, endsAtUtc: "2030-05-11T02:00:00Z" }],
+    });
+    vi.mocked(updateEventAuthorization).mockResolvedValue(authorization);
+    const user = userEvent.setup();
+    renderPage();
+    expect(
+      await screen.findByText(/10\/05\/2030, 09:00 até 10\/05\/2030, 23:00/),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    const start = screen.getByLabelText("Início");
+    expect(start).toHaveValue("2030-05-10T09:00");
+    expect(screen.getByLabelText("Fim")).toHaveValue("2030-05-10T23:00");
+    fireEvent.change(start, { target: { value: "2030-05-10T22:30" } });
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() =>
+      expect(updateEventAuthorization).toHaveBeenCalledWith(
+        authorization.id,
+        expect.objectContaining({
+          endsAtUtc: "2030-05-11T02:00:00.000Z",
+          startsAtUtc: "2030-05-11T01:30:00.000Z",
+        }),
+      ),
+    );
+    vi.unstubAllEnvs();
   });
 
   it("does not carry the data of one event into another", async () => {

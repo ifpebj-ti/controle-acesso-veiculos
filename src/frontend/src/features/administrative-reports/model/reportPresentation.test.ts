@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { AdministrativeReportFilters } from "../types";
 import {
   createInitialReportFilters,
+  fleetStatusOptions,
   formatReportDateTime,
+  movementStatusOptions,
   validateReportPeriod,
 } from "./reportPresentation";
 
@@ -61,6 +63,21 @@ describe("administrative report period", () => {
     expect(validateReportPeriod({ ...filters, to: "2026-02-01" })).toBe(
       "O período máximo permitido é de 31 dias.",
     );
+  });
+});
+
+describe("administrative report status filters", () => {
+  it("offers only the values the system records", () => {
+    expect(movementStatusOptions.map(({ value }) => value)).toEqual([
+      "",
+      "Aberto",
+      "Encerrado",
+    ]);
+    expect(fleetStatusOptions.map(({ value }) => value)).toEqual([
+      "",
+      "EmUso",
+      "Concluido",
+    ]);
   });
 });
 

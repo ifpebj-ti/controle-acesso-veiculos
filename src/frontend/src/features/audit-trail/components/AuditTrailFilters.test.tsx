@@ -56,6 +56,16 @@ function renderFilters({
 }
 
 describe("AuditTrailFilters", () => {
+  it("offers only the actions the system records", async () => {
+    const user = userEvent.setup();
+    renderFilters();
+    await user.click(screen.getByLabelText("Ação"));
+
+    expect(
+      screen.getAllByRole("option").map((option) => option.dataset.value),
+    ).toEqual(["", "Inclusao", "Alteracao", "Consulta", "Login", "Logout"]);
+  });
+
   it("associates API errors with every affected field and preserves period guidance", () => {
     const errors = {
       period: "Revise o período.",

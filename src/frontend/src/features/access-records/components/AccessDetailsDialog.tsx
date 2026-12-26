@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "../../../components/ui/Button";
 import { Icon, type IconName } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import {
   exceptionalClosureReasonLabels,
   exceptionalClosureReasons,
@@ -12,6 +13,7 @@ import { formatElapsedTime } from "../model/openAccessTime";
 import type { AccessRecord } from "../types";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { CorrectVehicleTypeButton } from "./CorrectVehicleTypeButton";
+import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface AccessDetailsDialogProps {
@@ -21,11 +23,6 @@ interface AccessDetailsDialogProps {
   record: AccessRecord;
   returnFocusTo: HTMLElement | null;
 }
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 function isExceptionalClosure(record: AccessRecord) {
   return record.closureType?.toLocaleLowerCase("pt-BR") === "excepcional";
@@ -187,6 +184,7 @@ export function AccessDetailsDialog({
               <p className="mt-0.5 text-xs text-ink-soft">
                 Categoria: {getAccessCategoryLabel(record.categoryName)}
               </p>
+              <PaperReviewStatusBadge status={record.paperReviewStatus} />
               {onCorrectType && (
                 <CorrectVehicleTypeButton
                   onClick={onCorrectType}
@@ -236,7 +234,7 @@ export function AccessDetailsDialog({
                 Entrada registrada
               </p>
               <p className="mt-1 text-sm font-semibold text-ink">
-                {dateFormatter.format(new Date(record.entryAtUtc))}
+                {formatCampusDateTime(record.entryAtUtc)}
               </p>
               <p className="mt-1 text-xs text-ink-soft">
                 Registrado pelo usuário #{record.createdById}.
@@ -247,7 +245,7 @@ export function AccessDetailsDialog({
               <p className="text-sm font-bold text-ink">
                 {record.exitAtUtc
                   ? isExceptionalClosure(record)
-                    ? "Saída regularizada"
+                    ? "Saída registrada depois"
                     : "Saída registrada"
                   : isExceptionalClosure(record)
                     ? "Saída sem horário conhecido"
@@ -255,7 +253,7 @@ export function AccessDetailsDialog({
               </p>
               {record.exitAtUtc && (
                 <p className="mt-1 text-sm text-ink">
-                  {dateFormatter.format(new Date(record.exitAtUtc))}
+                  {formatCampusDateTime(record.exitAtUtc)}
                 </p>
               )}
               <p className="mt-1 text-xs text-ink-soft">
@@ -267,11 +265,10 @@ export function AccessDetailsDialog({
 
         {isExceptionalClosure(record) && (
           <section className="mt-4 rounded-xl border border-warning-border bg-warning-surface p-4 text-sm text-warning-text">
-            <h3 className="font-bold">Regularização excepcional</h3>
+            <h3 className="font-bold">Saída registrada depois</h3>
             {record.regularizedAtUtc && (
               <p className="mt-2">
-                Regularizado em:{" "}
-                {dateFormatter.format(new Date(record.regularizedAtUtc))}
+                Registrada em: {formatCampusDateTime(record.regularizedAtUtc)}
               </p>
             )}
             {reason && <p className="mt-1">Motivo: {reason}</p>}

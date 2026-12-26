@@ -4,6 +4,7 @@ import {
   customEntryOption,
   type AccessEntryFormValues,
 } from "../access-records";
+import { campusDay } from "../../lib/campusTime";
 import { normalizeVehiclePlate } from "../vehicle-plates/vehiclePlate";
 import type {
   PaperIncident,
@@ -13,7 +14,6 @@ import { paperText } from "./paperText";
 import {
   describePeriod,
   onlyDayOf,
-  paperDay,
   paperInstant,
   parseTime,
 } from "./paperTime";
@@ -142,6 +142,6 @@ export const suggestedJustification = (incident: PaperIncident) =>
   );
 
 export const periodDays = (incident: PaperIncident) => ({
-  max: paperDay(incident.endedAtUtc),
-  min: paperDay(incident.startedAtUtc),
+  max: campusDay(incident.endedAtUtc),
+  min: campusDay(incident.startedAtUtc),
 });

@@ -1,14 +1,12 @@
 import type { z } from "zod";
 
 import type {
-  accessEntryCandidateSchema,
   accessRecordSchema,
   pagedAccessRecordsSchema,
 } from "./schemas/accessRecordSchemas";
 import type { ExceptionalClosureReason } from "./model/exceptionalClosure";
 
 export type AccessRecord = z.infer<typeof accessRecordSchema>;
-export type AccessEntryCandidate = z.infer<typeof accessEntryCandidateSchema>;
 export type PagedAccessRecords = z.infer<typeof pagedAccessRecordsSchema>;
 
 interface RegisterAccessEntryFields {

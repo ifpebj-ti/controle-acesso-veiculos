@@ -395,9 +395,7 @@ describe("NewAccessPage", () => {
       screen.getByRole("button", { name: "Registrar e continuar" }),
     );
     expect(
-      await screen.findByText(
-        "Confirme quem está dirigindo agora e confira o objetivo antes de registrar.",
-      ),
+      await screen.findByText("Confira o objetivo anterior ou escolha outro."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("checkbox", {
@@ -2160,6 +2158,41 @@ describe("NewAccessPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("marks the driver confirmation and the fields in the first submission", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
+    vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(candidateSearch(), "REC");
+    await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
+    const save = screen.getByRole("button", { name: "Registrar e continuar" });
+    await user.click(save);
+
+    expect(
+      await screen.findByText("Selecione o objetivo do acesso."),
+    ).toBeVisible();
+    const confirmation = screen.getByRole("checkbox", {
+      name: "Confirmei quem está dirigindo agora.",
+    });
+    expect(confirmation).toBeInvalid();
+    expect(confirmation).toHaveAccessibleDescription(
+      "Confirme quem está dirigindo agora.",
+    );
+    // The first problem on screen.
+    await waitFor(() => expect(confirmation).toHaveFocus());
+
+    await user.click(confirmation);
+    expect(confirmation).toBeValid();
+    await user.click(save);
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Reunião" })).toBeInvalid(),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toHaveAttribute("role", "radio"),
+    );
+    expect(registerAccessEntry).not.toHaveBeenCalled();
+  });
+
   it("does not register from the objective before the driver is confirmed", async () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([recurringCandidate]);
     const user = userEvent.setup();
@@ -2174,9 +2207,14 @@ describe("NewAccessPage", () => {
     const objective = screen.getByRole("radio", { name: "Reunião" });
     await user.click(objective);
     await user.keyboard("{Enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /Confirme quem está dirigindo/,
+    const confirmation = screen.getByRole("checkbox", {
+      name: "Confirmei quem está dirigindo agora.",
+    });
+    await waitFor(() => expect(confirmation).toHaveFocus());
+    expect(confirmation).toHaveAccessibleDescription(
+      "Confirme quem está dirigindo agora.",
     );
+    expect(screen.queryByText(/Confira o objetivo/)).not.toBeInTheDocument();
     expect(registerAccessEntry).not.toHaveBeenCalled();
   });
 

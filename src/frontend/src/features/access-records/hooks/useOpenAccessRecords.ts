@@ -15,7 +15,6 @@ export type OpenAccessRequestStatus = "loading" | "ready" | "error" | "denied";
 
 interface RefreshOptions {
   exitPlate?: string;
-  regularizedPlate?: string;
   preserveRecords?: boolean;
   keepQueryErrorUntilSuccess?: boolean;
 }
@@ -75,9 +74,7 @@ export function useOpenAccessRecords() {
       if (preserveRecords) {
         const context = options.exitPlate
           ? `A saída de ${options.exitPlate} foi registrada, mas não foi possível atualizar a lista.`
-          : options.regularizedPlate
-            ? `A saída de ${options.regularizedPlate} foi regularizada, mas não foi possível atualizar a lista.`
-            : "Não foi possível atualizar a lista.";
+          : "Não foi possível atualizar a lista.";
         setQueryError(
           `${context} Os dados exibidos podem estar desatualizados. Tente novamente sem repetir a saída.`,
         );
@@ -164,11 +161,11 @@ export function useOpenAccessRecords() {
           current.filter((item) => item.id !== closedRecord.id),
         );
         setNotice(
-          `Saída do veículo ${closedRecord.plate} regularizada com sucesso.`,
+          `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );
         void refresh({
           preserveRecords: true,
-          regularizedPlate: closedRecord.plate,
+          exitPlate: closedRecord.plate,
         });
         return closedRecord;
       } catch (error) {

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { useRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoSeriousAccessibilityViolations } from "../../../test/accessibility";
 import { selectFieldOption } from "../../../test/selectField";
@@ -102,6 +102,8 @@ async function fillRequiredFields(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("ExceptionalClosureDialog", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("shows immutable context, all reasons and safe time guidance", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
@@ -109,7 +111,7 @@ describe("ExceptionalClosureDialog", () => {
     await openDialog(user);
 
     expect(
-      screen.getByRole("dialog", { name: "Regularizar saída não registrada" }),
+      screen.getByRole("dialog", { name: "Já saiu e ninguém registrou" }),
     ).toHaveTextContent("DEM1A23");
     expect(screen.getByRole("dialog")).toHaveTextContent("Pessoa Fictícia");
     expect(screen.getByLabelText("Motivo *")).toHaveFocus();
@@ -124,11 +126,14 @@ describe("ExceptionalClosureDialog", () => {
     }
     await user.click(screen.getByRole("option", { name: "Outro motivo" }));
     expect(
-      screen.getByText(/somente quando a saída não foi registrada/i),
+      screen.getByText(/só quando o veículo já saiu e ninguém registrou/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/o sistema não estima esse horário/i),
-    ).toBeInTheDocument();
+      screen.getByLabelText("Hora da saída (opcional)"),
+    ).toHaveAccessibleDescription(/Só preencha se alguém viu a hora/);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(
+      /servidor|fonte confiável|excepcional/i,
+    );
     await expectNoSeriousAccessibilityViolations(container);
   });
 
@@ -139,13 +144,11 @@ describe("ExceptionalClosureDialog", () => {
     await openDialog(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
-    expect(
-      await screen.findByText("Selecione o motivo da regularização."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Selecione o motivo.")).toBeInTheDocument();
     expect(
       screen.getByText("A observação deve possuir pelo menos 10 caracteres."),
     ).toBeInTheDocument();
@@ -160,7 +163,7 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
@@ -172,32 +175,65 @@ describe("ExceptionalClosureDialog", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("DEM1A23");
   });
 
-  it("converts an explicitly observed local time to UTC", async () => {
+  it("reads the observed time on the campus clock, not on the device", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue({
       ...closedRecord,
-      exitAtUtc: "2026-09-10T13:30:00.000Z",
+      exitAtUtc: "2026-09-11T02:30:00.000Z",
     });
     render(<DialogHarness onConfirm={onConfirm} />);
     await openDialog(user);
     await fillRequiredFields(user);
-    const localTime = "2026-09-10T10:30";
+    const localTime = "2026-09-10T23:30";
     await user.type(
-      screen.getByLabelText("Horário observado da saída (opcional)"),
+      screen.getByLabelText("Hora da saída (opcional)"),
       localTime,
     );
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        observedExitAtUtc: new Date(localTime).toISOString(),
+        observedExitAtUtc: "2026-09-11T02:30:00.000Z",
       }),
     );
   });
+
+  it.each([
+    // 09:30 in Recife is still ahead for a device in Los Angeles.
+    ["America/Los_Angeles", "2026-09-10T09:30", true],
+    ["Asia/Tokyo", "2026-09-10T10:30", false],
+  ])(
+    "compares the observed time with the campus clock in %s",
+    async (timeZone, localTime, accepted) => {
+      vi.stubEnv("TZ", timeZone);
+      // 10:00 in Recife.
+      vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-09-10T13:00:00Z"));
+      const user = userEvent.setup();
+      const onConfirm = vi.fn().mockResolvedValue(closedRecord);
+      render(<DialogHarness onConfirm={onConfirm} />);
+      await openDialog(user);
+      await fillRequiredFields(user);
+      await user.type(
+        screen.getByLabelText("Hora da saída (opcional)"),
+        localTime,
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: "Confirmar saída",
+        }),
+      );
+
+      expect(onConfirm).toHaveBeenCalledTimes(accepted ? 1 : 0);
+      expect(
+        screen.queryAllByText("Informe uma data e hora que já passaram."),
+      ).toHaveLength(accepted ? 0 : 1);
+    },
+  );
 
   it("traps focus, cancels with Escape and restores the trigger", async () => {
     const user = userEvent.setup();
@@ -206,10 +242,10 @@ describe("ExceptionalClosureDialog", () => {
     const trigger = await openDialog(user);
     const dialog = screen.getByRole("dialog");
     const close = within(dialog).getByRole("button", {
-      name: "Fechar regularização",
+      name: "Fechar",
     });
     const confirm = within(dialog).getByRole("button", {
-      name: "Confirmar regularização excepcional",
+      name: "Confirmar saída",
     });
 
     close.focus();
@@ -237,13 +273,13 @@ describe("ExceptionalClosureDialog", () => {
     await openDialog(user);
     await fillRequiredFields(user);
     const confirm = screen.getByRole("button", {
-      name: "Confirmar regularização excepcional",
+      name: "Confirmar saída",
     });
     await user.dblClick(confirm);
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByRole("button", { name: "Regularizando saída…" }),
+      screen.getByRole("button", { name: "Registrando saída…" }),
     ).toBeDisabled();
     expect(screen.getByLabelText("Observação *")).toHaveValue(
       "Saída confirmada posteriormente.",
@@ -269,7 +305,7 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
@@ -302,7 +338,7 @@ describe("ExceptionalClosureDialog", () => {
       await fillRequiredFields(user);
       await user.click(
         screen.getByRole("button", {
-          name: "Confirmar regularização excepcional",
+          name: "Confirmar saída",
         }),
       );
 
@@ -322,7 +358,7 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 

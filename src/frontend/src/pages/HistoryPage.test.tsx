@@ -217,28 +217,28 @@ describe("HistoryPage", () => {
     });
   });
 
-  it("opens on the access another screen asked for", async () => {
+  it("opens on the campus day of the access another screen asked for", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
     vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
     renderPage(
       "SetorTransporte",
-      historyTargetState(
-        "ABC1D23",
-        new Date(2026, 11, 20, 23, 30).toISOString(),
-      ),
+      // 23:30 of the day before in Recife.
+      historyTargetState("ABC1D23", "2026-12-21T02:30:00Z"),
     );
 
     await waitFor(() =>
       expect(searchAccessHistory).toHaveBeenCalledWith(
         expect.objectContaining({
-          from: new Date("2026-12-20T00:00:00").toISOString(),
+          from: "2026-12-20T03:00:00.000Z",
           plate: "ABC1D23",
-          to: new Date("2026-12-20T23:59:59.999").toISOString(),
+          to: "2026-12-21T02:59:59.999Z",
         }),
       ),
     );
     expect(
       screen.getByRole("button", { name: "Personalizado" }),
     ).toHaveAttribute("aria-pressed", "true");
+    vi.unstubAllEnvs();
   });
 
   it.each([null, "x", { historyTarget: { date: "ontem", plate: "ABC1D23" } }])(
@@ -253,6 +253,24 @@ describe("HistoryPage", () => {
       ).toBeUndefined();
     },
   );
+
+  it("marks only the accesses that came from paper", async () => {
+    vi.mocked(searchAccessHistory).mockResolvedValue(
+      pageResult([
+        { ...record, paperReviewStatus: "Recusada" },
+        { ...record, id: 11, paperReviewStatus: null },
+      ]),
+    );
+    renderPage();
+
+    // Once in the card and once in the table.
+    expect(
+      await screen.findAllByText("Conferência do papel recusada"),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByText("Situação da conferência indisponível"),
+    ).not.toBeInTheDocument();
+  });
 
   it("clears previous results when a new request fails", async () => {
     vi.mocked(searchAccessHistory)
@@ -367,7 +385,7 @@ describe("HistoryPage", () => {
       within(observedCard).getByText(/Saída observada:/),
     ).toBeInTheDocument();
     expect(
-      within(observedCard).getByText(/Regularizado em:/),
+      within(observedCard).getByText(/Registrada em:/),
     ).toBeInTheDocument();
     expect(
       within(observedCard).getByText("Motivo: Indisponibilidade do sistema"),
@@ -378,9 +396,7 @@ describe("HistoryPage", () => {
     expect(
       within(unknownCard).getByText("Horário de saída desconhecido"),
     ).toBeInTheDocument();
-    expect(
-      within(unknownCard).getByText(/Regularizado em:/),
-    ).toBeInTheDocument();
+    expect(within(unknownCard).getByText(/Registrada em:/)).toBeInTheDocument();
     expect(
       within(unknownCard).getByText(
         "Observação: Saída confirmada sem horário confiável.",

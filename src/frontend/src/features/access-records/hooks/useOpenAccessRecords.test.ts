@@ -200,7 +200,7 @@ describe("useOpenAccessRecords recovery", () => {
     });
 
     expect(result.current.records).toEqual([]);
-    expect(result.current.queryError).toMatch(/DEM1A23 foi regularizada/);
+    expect(result.current.queryError).toMatch(/DEM1A23 foi registrada/);
     expect(result.current.operationError).toBeNull();
     expect(exceptionallyCloseAccessRecord).toHaveBeenCalledExactlyOnceWith(
       record.id,

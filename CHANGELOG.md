@@ -20,6 +20,17 @@ from its first published release.
   exit time, instead of the whole history (Refs #1110).
 - Stop writing the text of every SQL query to the application log. Failed queries
   are still logged (Refs #1112).
+- Offer in the report and audit filters only the values that the system records.
+  Older records keep their labels (Refs #1116).
+- Show how far the vehicle went before confirming its return, and name the
+  button that goes back to correct it (Refs #1119).
+- Mark everything missing in a new entry at once, with the driver confirmation
+  beside its box (Refs #1119).
+- Show the name of who asked for and who decided a correction, when the API
+  sends it (Refs #1119).
+- Say reserved spaces in the event form and mark its fields only after trying to
+  save (Refs #1119).
+- Use everyday words to register an exit that nobody registered (Refs #1119).
 
 ### Fixed
 
@@ -27,6 +38,12 @@ from its first published release.
   accesses, the fleet and the drivers (Refs #1111).
 - Open the history on the access of a paper line when its vehicle type must be
   corrected (Refs #712).
+- Read and show the times of accesses, events, fleet trips and audit on the campus
+  clock, whatever the time zone of the device is (Refs #1116).
+- Show the paper review status in the access history and in the access details
+  (Refs #1116).
+- Warn when another person changed the same fleet vehicle, keep what was typed
+  and offer the current data (Refs #1114).
 
 ## [0.8.0] - 2026-12-26
 

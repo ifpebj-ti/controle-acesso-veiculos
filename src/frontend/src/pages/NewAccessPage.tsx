@@ -5,7 +5,7 @@ import { useAuthenticatedSession } from "../features/authentication";
 import type { EntrySuggestion as AccessEntryCandidate } from "../features/person-preregistration/schemas/campusDriverSchemas";
 import { useInstitutionalDay } from "../features/person-preregistration/model/institutionalDay";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -91,6 +91,10 @@ function NewAccessWorkspace() {
   const [objectiveConfirmed, setObjectiveConfirmed] = useState(false);
   const [eventSectionOpen, setEventSectionOpen] = useState(false);
   const [additionalDetailsOpen, setAdditionalDetailsOpen] = useState(false);
+  /** A submission found something missing. The marks go away as it is solved. */
+  const [confirmationAsked, setConfirmationAsked] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [refusedSubmissions, setRefusedSubmissions] = useState(0);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
@@ -117,6 +121,8 @@ function NewAccessWorkspace() {
     mode: "onBlur",
     reValidateMode: "onChange",
     resolver: zodResolver(accessEntryFormSchema),
+    // The confirmations are outside this form and may come first on screen.
+    shouldFocusError: false,
   });
   const eventAuthorizations = useCurrentEventAuthorizations(eventSectionOpen);
   const selectedEventAuthorizationId = useWatch({
@@ -126,6 +132,36 @@ function NewAccessWorkspace() {
   const currentPlate = useWatch({ control, name: "plate" });
   const currentDriver = useWatch({ control, name: "driverName" });
   const selectedVehicleType = useWatch({ control, name: "vehicleType" });
+  const [objective, objectiveOther] = useWatch({
+    control,
+    name: ["objective", "objectiveOther"],
+  });
+  const missing = missingConfirmations({ objective, objectiveOther });
+  const driverUnconfirmed = confirmationAsked && missing.driver;
+  const objectiveUnconfirmed = confirmationAsked && missing.objective;
+
+  useEffect(() => {
+    if (refusedSubmissions > 0)
+      formRef.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+  }, [refusedSubmissions]);
+
+  function missingConfirmations(
+    values: Pick<AccessEntryFormValues, "objective" | "objectiveOther">,
+  ) {
+    const chosen =
+      values.objective === customEntryOption
+        ? values.objectiveOther
+        : values.objective;
+    const previous = selectedCandidate?.previousObjective;
+    return {
+      driver: Boolean(selectedCandidate) && !driverConfirmed,
+      objective:
+        Boolean(previous) && !objectiveConfirmed && chosen === previous,
+    };
+  }
+
   const selectedEvent = eventAuthorizations.events.find(
     (event) => String(event.id) === selectedEventAuthorizationId,
   );
@@ -226,6 +262,7 @@ function NewAccessWorkspace() {
     setSelectedCandidate(candidate);
     setKeptVehicle(false);
     setDriverConfirmed(false);
+    setConfirmationAsked(false);
     setValue("eventAuthorizationId", "", {
       shouldDirty: true,
       shouldValidate: false,
@@ -293,10 +330,6 @@ function NewAccessWorkspace() {
     setRequestError(null);
     setRegistered(null);
     if (selectedCandidate) {
-      const objective =
-        values.objective === customEntryOption
-          ? values.objectiveOther
-          : values.objective;
       const expired = !isEntrySuggestionCurrent(selectedCandidate);
       if (expired) {
         resetEntry();
@@ -309,21 +342,9 @@ function NewAccessWorkspace() {
         );
         return;
       }
-      if (
-        !driverConfirmed ||
-        (!objectiveConfirmed &&
-          objective === selectedCandidate.previousObjective)
-      ) {
-        setRequestError(
-          "Confirme quem está dirigindo agora e confira o objetivo antes de registrar.",
-        );
-        document
-          .getElementById(
-            !driverConfirmed
-              ? "current-driver-confirmation"
-              : "objective-confirmation",
-          )
-          ?.focus();
+      const { driver, objective } = missingConfirmations(values);
+      if (driver || objective) {
+        refuse();
         return;
       }
     }
@@ -418,19 +439,25 @@ function NewAccessWorkspace() {
     }
   }
 
-  function handleInvalidSubmission() {
-    setRequestError(null);
-    setRegistered(null);
+  /** Marks everything missing at once. The first one on screen gets the focus. */
+  function refuse() {
+    setConfirmationAsked(true);
+    setRefusedSubmissions((current) => current + 1);
   }
 
-  const submitAndContinue = handleSubmit(
-    (values) => submit(values, "continue"),
-    handleInvalidSubmission,
-  );
-  const submitAndReview = handleSubmit(
-    (values) => submit(values, "review"),
-    handleInvalidSubmission,
-  );
+  async function trySubmit(intent: SubmitIntent, event?: SyntheticEvent) {
+    let invalid = false;
+    await handleSubmit(
+      (values) => submit(values, intent),
+      () => {
+        invalid = true;
+        setRequestError(null);
+        setRegistered(null);
+      },
+    )(event);
+    // Only now are the marks of the fields on their way to the screen.
+    if (invalid) refuse();
+  }
 
   // A known person only needs the objective, so it comes before filled fields.
   const objectiveField = (
@@ -500,7 +527,8 @@ function NewAccessWorkspace() {
           )
             event.preventDefault();
         }}
-        onSubmit={submitAndContinue}
+        onSubmit={(event) => void trySubmit("continue", event)}
+        ref={formRef}
       >
         <div className="space-y-6">
           <EntryCandidateSearch
@@ -519,6 +547,12 @@ function NewAccessWorkspace() {
               <div className="mt-4 grid gap-3 border-t border-line pt-4 text-sm leading-6">
                 <label className="flex items-start gap-3 text-base font-semibold text-text">
                   <input
+                    aria-describedby={
+                      driverUnconfirmed
+                        ? "current-driver-confirmation-error"
+                        : undefined
+                    }
+                    aria-invalid={driverUnconfirmed}
                     aria-required
                     checked={driverConfirmed}
                     className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -537,9 +571,21 @@ function NewAccessWorkspace() {
                     </span>
                   </span>
                 </label>
+                {driverUnconfirmed && (
+                  <FieldError
+                    id="current-driver-confirmation-error"
+                    message="Confirme quem está dirigindo agora."
+                  />
+                )}
                 {selectedCandidate.previousObjective && (
                   <label className="flex items-start gap-3">
                     <input
+                      aria-describedby={
+                        objectiveUnconfirmed
+                          ? "objective-confirmation-error"
+                          : undefined
+                      }
+                      aria-invalid={objectiveUnconfirmed}
                       checked={objectiveConfirmed}
                       className="mt-1 size-5 shrink-0 accent-primary"
                       id="objective-confirmation"
@@ -551,6 +597,12 @@ function NewAccessWorkspace() {
                     Conferi o objetivo anterior para esta nova entrada; também
                     posso alterá-lo abaixo.
                   </label>
+                )}
+                {objectiveUnconfirmed && (
+                  <FieldError
+                    id="objective-confirmation-error"
+                    message="Confira o objetivo anterior ou escolha outro."
+                  />
                 )}
                 {selectedCandidate.hasOpenAccess && (
                   <p role="status">
@@ -743,7 +795,7 @@ function NewAccessWorkspace() {
             <Button
               className="ui-button--large mt-3 w-full sm:mt-0 sm:w-auto"
               disabled={isSubmitting}
-              onClick={() => void submitAndReview()}
+              onClick={() => void trySubmit("review")}
               type="button"
               variant="secondary"
             >

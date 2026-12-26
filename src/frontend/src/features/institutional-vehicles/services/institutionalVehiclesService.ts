@@ -6,7 +6,7 @@ import {
 import type {
   CreateInstitutionalVehicleInput,
   InstitutionalVehicle,
-  InstitutionalVehicleInput,
+  UpdateInstitutionalVehicleInput,
 } from "../types";
 
 export class InstitutionalVehiclesContractError extends Error {
@@ -49,7 +49,7 @@ export async function createInstitutionalVehicle(
 
 export async function updateInstitutionalVehicle(
   id: number,
-  input: InstitutionalVehicleInput,
+  input: UpdateInstitutionalVehicleInput,
 ): Promise<InstitutionalVehicle> {
   const response = await api.put<unknown>(
     `/institutional-vehicles/${id}`,

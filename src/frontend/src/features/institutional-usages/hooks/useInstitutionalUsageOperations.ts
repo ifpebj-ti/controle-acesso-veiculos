@@ -45,8 +45,9 @@ function returnQuestion(
       tone: "positive",
     };
   return {
+    cancelLabel: "Voltar e corrigir",
     confirmLabel: "Confirmar retorno",
-    description: `O retorno do ${vehicle} será registrado com ${returnMileage} km. Confira a quilometragem antes de continuar.`,
+    description: `O ${vehicle} rodou ${formatKilometres(returnMileage - departureMileage)}. Saiu com ${formatKilometres(departureMileage)} e volta com ${formatKilometres(returnMileage)}.`,
     title: "Confirmar retorno?",
     tone: "positive",
   };
@@ -241,7 +242,6 @@ export function useInstitutionalUsageOperations(
     if (!returningUsage || actionInFlight.current) return;
     actionInFlight.current = true;
     const usage = returningUsage;
-    setPendingAction(`return-${usage.id}`);
 
     try {
       const vehicleLabel =
@@ -255,6 +255,7 @@ export function useInstitutionalUsageOperations(
       );
       if (!confirmed) return;
 
+      setPendingAction(`return-${usage.id}`);
       setNotice(null);
       setErrorMessage(null);
       resetFormMessages();
