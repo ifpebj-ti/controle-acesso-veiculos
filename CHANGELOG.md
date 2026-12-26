@@ -16,6 +16,8 @@ from its first published release.
   are still logged (Refs #1112).
 - Offer in the report and audit filters only the values that the system records.
   Older records keep their labels (Refs #1116).
+- Show how far the vehicle went before confirming its return, and name the
+  button that goes back to correct it (Refs #1119).
 
 ### Fixed
 

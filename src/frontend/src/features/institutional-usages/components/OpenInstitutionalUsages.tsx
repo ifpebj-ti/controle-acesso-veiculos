@@ -130,7 +130,7 @@ function ReturnForm({
           Cancelar
         </Button>
         <Button disabled={disabled} type="submit">
-          {disabled ? "Registrando…" : "Confirmar retorno"}
+          {busy ? "Registrando…" : "Confirmar retorno"}
         </Button>
       </div>
     </form>
