@@ -1,16 +1,17 @@
 # Contrato dos relatórios administrativos
 
 O contrato foi introduzido na #441 e a matriz de perfis foi ampliada na #693.
-A API aplica a política `reports:read` para as quatro rotas de relatórios.
+A API aplica a política `reports:read` a todas as rotas de relatórios.
 A tabela descreve a API. Na interface atual, o botão de exportação é habilitado
-para Administrador. O Setor de Transporte usa a tela para consulta.
+para Administrador. O Setor de Transporte usa a tela para consulta até a
+interface da confirmação Google ser integrada.
 
-| Perfil e método            | Consulta  | Exportação PDF                                                                                                       |
-| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| Administrador Local        | Permitida | Exige a senha local vigente.                                                                                         |
-| Setor de Transporte Local  | Permitida | Exige a senha local vigente.                                                                                         |
-| Setor de Transporte Google | Permitida | Indisponível até a confirmação federada da [#699](https://github.com/ifpebj-ti/controle-acesso-veiculos/issues/699). |
-| Porteiro e Vigilante       | Negada    | Negada.                                                                                                              |
+| Perfil e método            | Consulta  | Exportação PDF                                      |
+| -------------------------- | --------- | --------------------------------------------------- |
+| Administrador Local        | Permitida | Exige a senha local vigente.                        |
+| Setor de Transporte Local  | Permitida | Exige a senha local vigente.                        |
+| Setor de Transporte Google | Permitida | Exige nova passagem pela mesma conta Google (#699). |
+| Porteiro e Vigilante       | Negada    | Negada.                                             |
 
 ## Consultas disponíveis
 
@@ -20,6 +21,8 @@ para Administrador. O Setor de Transporte usa a tela para consulta.
 | Utilizações da frota institucional | `GET /reports/institutional-fleet`      |
 | PDF de movimentações               | `POST /reports/vehicle-movements/pdf`   |
 | PDF de utilizações da frota        | `POST /reports/institutional-fleet/pdf` |
+
+As rotas de confirmação estão em [Confirmação pela conta Google](#confirmação-pela-conta-google).
 
 Parâmetros comuns:
 
@@ -69,6 +72,41 @@ Senhas incorretas na exportação e na troca de senha usam o mesmo contador. Cin
 falhas em 15 minutos pausam as duas operações por cinco minutos, com `429` e
 `Retry-After` em segundos. A sessão e as consultas continuam disponíveis. Consulte
 [limites e recuperação](../security/local-auth-throttling.md).
+
+### Confirmação pela conta Google
+
+Conta Google não envia senha. A decisão e os limites estão no
+[ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md).
+
+1. `POST /reports/vehicle-movements/pdf/confirmation` ou
+   `POST /reports/institutional-fleet/pdf/confirmation`, com o período e os filtros da
+   exportação no corpo, devolve `200` com `authorizationUrl` e `expiresAtUtc`.
+2. A página navega para `authorizationUrl`. A passagem vale 5 minutos e só termina no
+   mesmo navegador.
+3. O navegador volta para `/relatorios?exportStatus=<situação>`, com `confirmed`,
+   `cancelled`, `wrong-account`, `expired` ou `failed`. O valor serve só para exibição.
+4. `GET /reports/pdf-confirmation` devolve `method` (`google` ou `password`), `status`,
+   `expiresAtUtc` e `request`, com o relatório e os filtros. A tela recupera os filtros
+   daqui e não precisa guardá-los no navegador nem na URL.
+5. O `POST` de exportação, sem `currentPassword`, usa a confirmação em até 2 minutos,
+   uma única vez, para o mesmo relatório e filtros.
+
+`status` pode ser `none`, `pending`, `confirmed`, `expired`, `cancelled`,
+`wrong-account` ou `failed`.
+
+| Resposta | Código                                          | Significado                                                             |
+| -------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
+| `403`    | `report_export_confirmation_required`           | Sem confirmação para este relatório e filtros, ou confirmação já usada  |
+| `403`    | `report_export_confirmation_expired`            | A passagem ou a confirmação venceu                                      |
+| `403`    | `report_export_confirmation_wrong_account`      | Foi escolhida outra conta Google                                        |
+| `403`    | `report_export_confirmation_cancelled`          | A passagem foi cancelada no Google                                      |
+| `403`    | `report_export_reauthentication_failed`         | Senha incorreta, ou conta, perfil ou sessão sem permissão para exportar |
+| `409`    | `report_export_google_confirmation_unavailable` | Ao iniciar: a conta usa senha, ou o login Google está desabilitado      |
+
+A conta com senha que exporta sem `currentPassword` continua recebendo `400`. Início da
+confirmação e exportação somam no limite de 5 requisições por minuto (`429`). Depois de
+um `503`, ou de um `400` por excesso de registros, é preciso confirmar de novo.
+A auditoria registra relatório, provedor e resultado, sem filtros nem dados do Google.
 
 O servidor:
 

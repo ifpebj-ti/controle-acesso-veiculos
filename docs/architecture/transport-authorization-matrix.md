@@ -24,7 +24,7 @@ A política `ManageUsers` protege todas essas operações no servidor.
 | Consultar trilha de auditoria                           | Não                        | Sim                  | Sim           |
 | Criar ou gerenciar contas, perfis e credenciais         | Não                        | Não                  | Sim           |
 | Exportar PDF com confirmação de senha local válida      | Não                        | Conta local elegível | Sim           |
-| Exportar PDF pela conta Google                          | Não                        | Pendente #699        | Não se aplica |
+| Exportar PDF pela conta Google                          | Não                        | Sim (#699)           | Não se aplica |
 
 O pré-cadastro foi incorporado pelo #695. O fluxo novo de proposta e revisão de correção
 continua nos candidatos #607/#613. A matriz descreve permissões da API na main `8b61ccd`. A integração dos controles
@@ -81,8 +81,9 @@ A interface e o roteiro da #162 aguardam validação da composição identificad
 A API mantém confirmação de senha local válida e auditoria da exportação.
 A habilitação de uma política de papel não substitui essa confirmação.
 O vínculo Google remove a senha local conforme a política existente.
-A conta Transporte Google pode consultar relatórios e fica impedida de confirmar
-exportação com a senha antiga. A #699 acompanha a confirmação federada.
+A conta Transporte Google não exporta com a senha antiga. Ela confirma com uma nova
+passagem pela mesma conta Google, conforme o
+[ADR 0015](decisions/0015-google-account-confirmation-for-pdf-export.md).
 
 ## Evidência e integração
 

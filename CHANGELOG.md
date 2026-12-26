@@ -42,6 +42,9 @@ from its first published release.
 - Correct the type from the access details and from the linked drivers screen,
   compare it when someone else changed it first, and name the change in the
   audit trail (Refs #1079).
+- Let Google accounts of the Transport department confirm a PDF export with a new
+  pass through the same Google account, valid once for the same report and filters.
+  Password accounts are unchanged. The screen is a separate step (Refs #699).
 
 ### Changed
 

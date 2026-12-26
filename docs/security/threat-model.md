@@ -533,8 +533,8 @@ eventos, relatórios e leitura de auditoria. A política ManageUsers continua
 exclusiva do Administrador. Testes negativos cobrem consulta/criação de contas,
 troca de perfil, credencial, reativação e desativação pelo Transporte.
 
-A exportação preserva confirmação local e auditoria. O método Google exige a
-confirmação compatível acompanhada pela #699. A renovação da sessão não constitui
+A exportação preserva confirmação local e auditoria. O método Google usa a
+confirmação própria descrita na seção da #699. A renovação da sessão não constitui
 prova de autenticação recente. Ver a [matriz candidata](../architecture/transport-authorization-matrix.md).
 
 ## Controles candidatos de contingência — #100/#611, 14/11/2026
@@ -632,6 +632,25 @@ minutos após cinco falhas em 15 minutos. Permanece o risco de quem controla a s
 repetir a pausa e adiar a troca do titular; a recuperação é a redefinição por outro
 administrador. A borda e o ensaio acompanhado ainda dependem do ambiente hospedado.
 Detalhes em [limites e recuperação](local-auth-throttling.md).
+
+## Confirmação Google da exportação PDF — #699, 26/12/2026
+
+Decisão e limites no
+[ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md).
+
+| Ameaça                                                  | Controle no servidor                                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Token do DAT roubado usado em outro navegador (`TM-01`) | O `sub` do Google precisa ser o da mesma conta. O `state` só vale no navegador que recebeu os cookies de correlação |
+| Confirmação virar login, ou login virar confirmação     | A finalidade fica no `state` cifrado e o callback termina sem cookie de identidade, sessão ou vínculo               |
+| Repetição, concorrência e troca de filtros (`TM-08`)    | Uso único e atômico, 2 minutos, mesmo relatório, filtros, sessão e versão da credencial                             |
+| Perfil, conta ou sessão revogados entre as etapas       | Nova verificação ao concluir a passagem e ao consumir, com a linha da conta bloqueada                               |
+| CSRF e redirecionamento aberto                          | Início exige bearer, sem CORS. O retorno é um caminho fixo com uma situação de lista fechada                        |
+| Exposição de filtros ou identidade                      | Filtros só no corpo e na memória da API. URL, log e auditoria não os recebem                                        |
+
+Risco residual: a passagem comprova a conta Google disponível no navegador, e não uma
+nova digitação da senha Google. Em computador compartilhado com as duas contas abertas,
+outra pessoa pode confirmar. A confirmação fica em memória e exige uma única instância
+da API. A validação HTTPS com titular consentido continua pendente.
 
 ## Leitor local de placas — contrato experimental #1032
 
