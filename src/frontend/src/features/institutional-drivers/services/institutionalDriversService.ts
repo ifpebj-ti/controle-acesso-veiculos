@@ -28,6 +28,13 @@ export async function listInstitutionalDrivers(): Promise<
   return parseContract(institutionalDriverListSchema.safeParse(response.data));
 }
 
+export async function listInactiveInstitutionalDrivers(): Promise<
+  InstitutionalDriver[]
+> {
+  const response = await api.get<unknown>("/institutional-drivers/inactive");
+  return parseContract(institutionalDriverListSchema.safeParse(response.data));
+}
+
 export async function authorizeInstitutionalDriver(
   input: InstitutionalDriverInput,
 ): Promise<InstitutionalDriver> {
@@ -37,4 +44,12 @@ export async function authorizeInstitutionalDriver(
 
 export async function deactivateInstitutionalDriver(id: number): Promise<void> {
   await api.delete(`/institutional-drivers/${id}`);
+}
+
+/** The id is the one of the authorization, not of the person. */
+export async function reactivateInstitutionalDriver(
+  id: number,
+  confirmation?: { confirmPossibleDuplicate: true },
+): Promise<void> {
+  await api.post(`/institutional-drivers/${id}/reactivation`, confirmation);
 }
