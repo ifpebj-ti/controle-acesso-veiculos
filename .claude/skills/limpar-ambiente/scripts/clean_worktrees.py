@@ -5,10 +5,12 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
+import time
 
 GENERATED = {"bin", "obj", "node_modules", "dist", "coverage", "TestResults",
              "__pycache__", ".pytest_cache", ".terraform"}
 REPARSE_POINT = 0x400
+RECENT_SECONDS = 24 * 60 * 60
 
 
 def git(folder, *arguments):
@@ -26,7 +28,7 @@ def parse_worktrees(porcelain):
     return entries[1:]
 
 
-def reasons(status, unpushed, locked):
+def reasons(status, unpushed, locked, recent=False):
     """Explain why a worktree must stay. An empty list means it can be removed."""
     found = ["bloqueada"] if locked else []
     lines = status.splitlines()
@@ -38,6 +40,8 @@ def reasons(status, unpushed, locked):
         found.append("arquivo ignorado: " + ", ".join(kept[:3]))
     if unpushed:
         found.append(f"{unpushed} commit(s) sem push")
+    if recent:
+        found.append("criada há menos de 24 horas")
     return found
 
 
@@ -47,7 +51,9 @@ def inspect(entry):
         return path, ["pasta ausente, use git worktree prune"]
     status = git(path, "status", "--porcelain", "--ignored")
     unpushed = int(git(path, "rev-list", "--count", "HEAD", "--not", "--remotes"))
-    return path, reasons(status, unpushed, locked)
+    # Git writes this file once, when it creates the worktree.
+    recent = time.time() - Path(path, ".git").stat().st_mtime < RECENT_SECONDS
+    return path, reasons(status, unpushed, locked, recent)
 
 
 def unlink_junctions(path):

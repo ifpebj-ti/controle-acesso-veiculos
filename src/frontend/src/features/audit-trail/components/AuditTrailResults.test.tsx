@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoSeriousAccessibilityViolations } from "../../../test/accessibility";
@@ -7,6 +7,8 @@ import { AuditTrailResults } from "./AuditTrailResults";
 
 const entry: AuditEntry = {
   action: "Alteracao",
+  actorName: "Conta Fictícia Um",
+  actorProfile: "SetorTransporte",
   actorType: "Human",
   actorUserId: 1,
   details:
@@ -14,6 +16,8 @@ const entry: AuditEntry = {
   entity: "Usuario",
   id: 11,
   recordId: 2,
+  report: null,
+  subject: { name: "Conta Fictícia Dois", plate: null },
   occurredAtUtc: "2030-06-10T11:00:00Z",
   previousState: { profileName: "Porteiro", authenticationMethod: "Google" },
   newState: {
@@ -40,101 +44,171 @@ function show(item = entry) {
   );
 }
 
+const openDetails = () =>
+  userEvent.click(screen.getByText("Detalhes", { exact: false }));
+const field = (label: string) =>
+  screen.getByText(label, { selector: "dt" }).parentElement!;
+
 describe("AuditTrailResults", () => {
-  it("shows a Portuguese summary and keeps canonical details in an explicit disclosure", async () => {
+  it("answers what, to whom, who and when, and keeps the numbers in the details", async () => {
     show();
-    expect(screen.getByText("Alteração de perfil registrada.")).toBeVisible();
-    expect(screen.getByText(entry.details!)).not.toBeVisible();
-    const user = userEvent.setup();
-    await user.click(screen.getByText("Detalhes técnicos originais"));
-    expect(screen.getByText(entry.details!)).toBeVisible();
-    expect(screen.getByText("Usuario", { exact: true })).toBeVisible();
-    expect(screen.getByText("Usuário #1")).toBeVisible();
-    expect(screen.getByText("#11", { exact: true })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Perfil da conta alterado" }),
+    ).toBeVisible();
+    expect(screen.getByText("Conta Fictícia Dois")).toBeVisible();
+    expect(
+      screen.getByText(/^por Conta Fictícia Um \(Setor de Transporte\)$/),
+    ).toBeVisible();
     expect(document.querySelector("time")).toHaveAttribute(
       "dateTime",
       entry.occurredAtUtc,
     );
+    expect(screen.getByText("#11")).not.toBeVisible();
+
+    await openDetails();
+    expect(field("Evento de auditoria")).toHaveTextContent("#11");
+    expect(field("Quem")).toHaveTextContent(
+      "Usuário #1 (nome e perfil de hoje)",
+    );
+    expect(field("Registro")).toHaveTextContent("Conta de acesso #2");
+    expect(field("Entidade e ação")).toHaveTextContent("Usuario, Alteração");
+    expect(field("Descrição original")).toHaveTextContent(entry.details!);
   });
 
-  it("keeps free reasons and unknown data accessible alongside readable state fields", async () => {
-    show();
-    const user = userEvent.setup();
-    await user.click(screen.getByText("Novo estado", { exact: true }));
-    expect(screen.getByText("Justificativa")).toBeVisible();
-    expect(screen.getByText("Justificativa fictícia")).toBeVisible();
-    await user.click(
-      screen.getByText("Dados originais — novo estado", { exact: true }),
+  it("draws the plate and names the record on the button of a screen reader", () => {
+    show({
+      ...entry,
+      entity: "RegistroAcesso",
+      action: "Inclusao",
+      previousState: null,
+      newState: { status: "Aberto" },
+      subject: { name: null, plate: "ABC1D23" },
+    });
+    expect(screen.getByText("ABC1D23")).toHaveClass("vehicle-plate");
+    expect(document.querySelector("summary")).toHaveTextContent(
+      "Detalhes de Entrada registrada, ABC1D23",
     );
-    const raw = screen.getByLabelText("Dados originais — novo estado");
-    expect(raw).toBeVisible();
-    expect(raw.textContent).toBe(JSON.stringify(entry.newState, null, 2));
-    expect(raw).toHaveAttribute("tabindex", "0");
+  });
+
+  it("compares before and after and keeps free reasons and unknown data", async () => {
+    show();
+    await openDetails();
+    expect(field("Perfil")).toHaveTextContent(
+      "PerfilAntes: PorteiroDepois: Vigilante",
+    );
+    expect(field("Forma de entrar")).toHaveTextContent("Antes: Google");
+    expect(field("Justificativa")).toHaveTextContent("Justificativa fictícia");
+    expect(field("unknown")).toHaveTextContent('{"keep":"Valor futuro"}');
+  });
+
+  it("calls the typed reason of a direct correction by its name", async () => {
+    show({
+      ...entry,
+      entity: "RegistroAcesso",
+      details: "Motivo fictício digitado",
+      previousState: null,
+      newState: { changedFields: ["objective"] },
+    });
+    await openDetails();
+    expect(field("Justificativa")).toHaveTextContent(
+      "Motivo fictício digitado",
+    );
+    expect(field("Campos alterados")).toHaveTextContent("objetivo");
+  });
+
+  it("shows a report without the period that was consulted", async () => {
+    show({
+      ...entry,
+      action: "Consulta",
+      entity: "AdministrativeReport",
+      details:
+        '{"Operation":"Export","ReportType":"VehicleMovements","From":"2030-01-02","To":"2030-01-03","Result":"Success"}',
+      previousState: null,
+      newState: null,
+      report: {
+        operation: "Export",
+        reportType: "VehicleMovements",
+        result: "Success",
+      },
+      subject: null,
+    });
+    expect(
+      screen.getByRole("heading", { name: "Relatório gerado em PDF" }),
+    ).toBeVisible();
+    await openDetails();
+    expect(field("Resultado")).toHaveTextContent("Concluído");
+    expect(document.body).not.toHaveTextContent("2030-01-02");
+  });
+
+  it("does not say that the person caused the lock of the account", () => {
+    show({
+      ...entry,
+      action: "Login",
+      recordId: 1,
+      previousState: null,
+      newState: { outcome: "AccountLocked" },
+      subject: { name: "Conta Fictícia Um", plate: null },
+    });
+    expect(
+      screen.getByText("Conta de Conta Fictícia Um (Setor de Transporte)"),
+    ).toBeVisible();
   });
 
   it("uses neutral text for an unknown entity and preserves hostile/long content as text", async () => {
     const unsafe = '<img src=x onerror="alert(1)">';
-    const value = { unknown: "X".repeat(2000), note: unsafe };
+    const long = "X".repeat(2000);
     show({
       ...entry,
       entity: "FutureEntity",
       details: unsafe,
       previousState: ["future", 0, false],
-      newState: value,
+      newState: { unknown: long, note: unsafe },
+      subject: null,
     });
-    expect(screen.getByText("Alteração registrada.")).toBeVisible();
-    const user = userEvent.setup();
-    await user.click(screen.getByText("Detalhes técnicos originais"));
-    expect(screen.getByText(unsafe)).toBeVisible();
-    await user.click(screen.getByText("Novo estado", { exact: true }));
     expect(
-      within(
-        screen.getByText("Novo estado", { exact: true }).closest("details")!,
-      ).getByText("Conteúdo disponível nos dados originais."),
+      screen.getByRole("heading", { name: "Alteração registrada" }),
     ).toBeVisible();
-    await user.click(
-      screen.getByText("Dados originais — novo estado", { exact: true }),
-    );
-    expect(
-      screen.getByLabelText("Dados originais — novo estado").textContent,
-    ).toBe(JSON.stringify(value, null, 2));
+    await openDetails();
+    expect(field("Entidade e ação")).toHaveTextContent("FutureEntity");
+    expect(field("Descrição original")).toHaveTextContent(unsafe);
+    expect(field("Conteúdo")).toHaveTextContent('["future",0,false]');
+    expect(field("unknown")).toHaveTextContent(long);
+    expect(field("note")).toHaveTextContent(unsafe);
     expect(document.querySelector("img[src='x']")).toBeNull();
   });
 
-  it("keeps disclosures in Tab order and preserves focus on activation", async () => {
+  it("keeps a single disclosure in Tab order and preserves focus on activation", async () => {
     show();
     const user = userEvent.setup();
-    const technical = screen.getByText("Detalhes técnicos originais");
+    const summary = document.querySelector("summary")!;
+    expect(document.querySelectorAll("summary")).toHaveLength(1);
     await user.tab();
-    expect(technical).toHaveFocus();
+    expect(summary).toHaveFocus();
     // Native summary keyboard activation is checked in the real-browser run;
     // jsdom 30 does not implement that browser default action.
-    await user.click(technical);
-    expect(technical.closest("details")).toHaveAttribute("open");
-    expect(technical).toHaveFocus();
-    await user.click(technical);
-    expect(technical.closest("details")).not.toHaveAttribute("open");
-    await user.tab();
-    expect(screen.getByText("Estado anterior", { exact: true })).toHaveFocus();
-    await user.click(screen.getByText("Estado anterior", { exact: true }));
-    expect(screen.getByText("Porteiro")).toBeVisible();
+    await user.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    expect(summary).toHaveFocus();
+    await user.click(summary);
+    expect(summary.closest("details")).not.toHaveAttribute("open");
   });
 
   it("preserves null states and system authorship", async () => {
     show({
       ...entry,
+      actorName: null,
+      actorProfile: null,
       actorType: "System",
       actorUserId: null,
       previousState: null,
       newState: null,
       details: null,
     });
-    expect(screen.getByText("Sistema")).toBeVisible();
-    await userEvent.click(screen.getByText("Estado anterior", { exact: true }));
-    const state = screen
-      .getByText("Estado anterior", { exact: true })
-      .closest("details")!;
-    expect(within(state).getByText("Não informado")).toBeVisible();
+    await openDetails();
+    expect(screen.getByText("pelo sistema")).toBeVisible();
+    expect(field("Quem")).toHaveTextContent("Sistema");
+    expect(screen.queryByText("Dados gravados")).not.toBeInTheDocument();
+    expect(screen.queryByText("Descrição original")).not.toBeInTheDocument();
   });
 
   it("preserves pagination and read states without presenting failure as empty", async () => {
@@ -172,10 +246,7 @@ describe("AuditTrailResults", () => {
 
   it("has no serious automated accessibility violations with expanded states", async () => {
     const { container } = show();
-    await userEvent.click(screen.getByText("Novo estado", { exact: true }));
-    await userEvent.click(
-      screen.getByText("Dados originais — novo estado", { exact: true }),
-    );
+    await openDetails();
     await expectNoSeriousAccessibilityViolations(container);
   });
 });

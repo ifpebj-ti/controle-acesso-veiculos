@@ -218,8 +218,11 @@ usuário que ainda está sendo criado. Nome, e-mail, senha e hash não são copi
 Na Issue #78, a trilha passa a ser consultável sem acesso direto ao PostgreSQL.
 A política dedicada `audits:read` começa restrita a Administrador, o período
 padrão é de 30 dias, o máximo é de 90 dias e as páginas possuem até 100 eventos.
-Filtros distinguem ator humano e origem de sistema. A resposta não faz joins com
-pessoa, conta ou veículo e projeta somente os campos já persistidos na auditoria.
+Filtros distinguem ator humano e origem de sistema. A resposta projeta os campos já
+persistidos na auditoria. Desde a Issue #1106 ela lê também o nome e o perfil atuais
+de quem agiu e a placa, a identificação ou o nome do registro, somente quando o
+perfil já consulta esse dado em outra tela. Nada disso é gravado na auditoria.
+E-mail, documento, contato e credencial não entram nesses campos.
 Justificativas de correção fazem parte da trilha e não devem receber dados
 pessoais desnecessários. A leitura não gera outro evento neste recorte para evitar
 recursão e ruído; essa decisão, a retenção e a matriz final ainda dependem de

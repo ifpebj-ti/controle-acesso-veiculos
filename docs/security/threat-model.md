@@ -587,6 +587,22 @@ com origem operacional registrada pelo servidor. Eventos desconhecidos
 permanecem restritos. A trilha completa continua disponível ao
 Administrador. [Catálogo aprovado para revisão](../architecture/transport-authorization-matrix.md#catálogo-de-auditoria-operacional--candidato-857).
 
+Desde a #1106, a leitura também devolve o nome e o perfil atuais de quem agiu e a
+identificação do registro.
+
+| Ameaça                                                          | Controle no servidor                                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Transporte descobrir contas pela trilha                         | O escopo é aplicado antes. O nome de uma conta como registro só é lido no escopo completo                             |
+| Nome de pessoa sem relação com a operação ser exposto           | O nome só é lido para as duas origens de motorista já visíveis em outra tela. Outra origem devolve valor nulo         |
+| Resposta ampliar dados pessoais ou credenciais                  | A leitura projeta placa, identificação e nome. E-mail, documento, contato, senha e token não são consultados          |
+| Perfil atual ser lido como o perfil da época                    | O contrato e a tela informam que nome e perfil são os de hoje                                                         |
+| Página grande causar uma consulta por linha                     | Cada tipo de registro é lido uma vez por página, com teste da quantidade de consultas                                 |
+
+Risco residual: o Transporte passa a conhecer o nome e o perfil atual de quem fez as
+ações do seu escopo, inclusive de um Administrador em registros antigos. O texto
+original de um relatório ainda contém o período consultado na resposta ao
+Administrador, como antes. A tela não mostra esse período.
+
 ## Arquivamento contínuo de WAL — candidato #312
 
 O [ADR 0014](../architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md)

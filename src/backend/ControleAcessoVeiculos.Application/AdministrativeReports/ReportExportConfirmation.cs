@@ -21,6 +21,7 @@ public sealed record ReportExportConfirmation(
     ReportExportSession Session,
     ReportExportRequest Request,
     ReportExportConfirmationState State,
-    DateTime ExpiresAtUtc);
+    DateTime ExpiresAtUtc,
+    bool Answered = false);
 
 public sealed record ReportExportAccount(string Name, bool UsesGoogle, string? GoogleSubject);

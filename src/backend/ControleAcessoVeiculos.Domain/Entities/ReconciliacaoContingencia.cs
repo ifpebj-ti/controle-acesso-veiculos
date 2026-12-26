@@ -16,7 +16,8 @@ public sealed class ReconciliacaoContingencia
         DateTime digitadoEmUtc,
         string justificativa,
         Guid chaveIntencao,
-        string assinaturaIntencao)
+        string assinaturaIntencao,
+        string? tipoVeiculoNoPapel = null)
     {
         if (incidenteId == Guid.Empty) throw new ArgumentException("Informe o incidente.", nameof(incidenteId));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(numeroLinha);
@@ -49,6 +50,10 @@ public sealed class ReconciliacaoContingencia
         SaidaObservadaNoPapelUtc = saidaObservadaNoPapelUtc;
         DigitadoEmUtc = digitadoEmUtc;
         Justificativa = Normalize(justificativa, 10, 500, nameof(justificativa));
+        // Same rules as the type of the vehicle, which this value never changes.
+        TipoVeiculoNoPapel = string.IsNullOrWhiteSpace(tipoVeiculoNoPapel) ? null : tipoVeiculoNoPapel.Trim();
+        if (TipoVeiculoNoPapel?.Length > 50)
+            throw new ArgumentException("Informe até 50 caracteres.", nameof(tipoVeiculoNoPapel));
     }
 
     public Guid ChaveIntencao { get; }
@@ -62,6 +67,8 @@ public sealed class ReconciliacaoContingencia
     public DateTime? SaidaObservadaNoPapelUtc { get; }
     public DateTime DigitadoEmUtc { get; }
     public string Justificativa { get; }
+    /// <summary>Null when it was not typed, or when the line is older than this column.</summary>
+    public string? TipoVeiculoNoPapel { get; }
     public StatusConferenciaContingencia Status { get; private set; } = StatusConferenciaContingencia.Pendente;
     public int? ConferidoPorId { get; private set; }
     public DateTime? ConferidoEmUtc { get; private set; }

@@ -206,6 +206,7 @@ public static class AdministrativeReportEndpoints
                 request.DriverName,
                 request.CategoryName,
                 request.Status)),
+            reports,
             confirmations,
             google.Value,
             httpContext,
@@ -226,6 +227,7 @@ public static class AdministrativeReportEndpoints
                 request.VehicleIdentification,
                 request.DriverName,
                 request.Status)),
+            reports,
             confirmations,
             google.Value,
             httpContext,
@@ -233,6 +235,7 @@ public static class AdministrativeReportEndpoints
 
     private static async Task<IResult> StartConfirmationAsync(
         (ReportExportRequest? Request, IReadOnlyDictionary<string, string[]> Errors) prepared,
+        AdministrativeReportService reports,
         ReportExportConfirmationService confirmations,
         GoogleOidcOptions google,
         HttpContext httpContext,
@@ -247,6 +250,12 @@ public static class AdministrativeReportEndpoints
         if (prepared.Request is null)
         {
             return Results.ValidationProblem(prepared.Errors);
+        }
+
+        if (google.Enabled &&
+            await reports.CheckExportSizeAsync(prepared.Request, cancellationToken) is { Count: > 0 } sizeErrors)
+        {
+            return Results.ValidationProblem(sizeErrors);
         }
 
         var confirmation = google.Enabled

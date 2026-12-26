@@ -2,9 +2,8 @@
 
 O contrato foi introduzido na #441 e a matriz de perfis foi ampliada na #693.
 A API aplica a política `reports:read` a todas as rotas de relatórios.
-A tabela descreve a API. Na interface atual, o botão de exportação é habilitado
-para Administrador. O Setor de Transporte usa a tela para consulta até a
-interface da confirmação Google ser integrada.
+A tabela vale para a API e para a interface. A conta define a confirmação: senha
+para conta local e nova passagem pelo Google para conta Google.
 
 | Perfil e método            | Consulta  | Exportação PDF                                      |
 | -------------------------- | --------- | --------------------------------------------------- |
@@ -80,7 +79,8 @@ Conta Google não envia senha. A decisão e os limites estão no
 
 1. `POST /reports/vehicle-movements/pdf/confirmation` ou
    `POST /reports/institutional-fleet/pdf/confirmation`, com o período e os filtros da
-   exportação no corpo, devolve `200` com `authorizationUrl` e `expiresAtUtc`.
+   exportação no corpo, devolve `200` com `authorizationUrl` e `expiresAtUtc`. Acima de
+   1.000 registros, devolve `400` antes de abrir o Google.
 2. A página navega para `authorizationUrl`. A passagem vale 5 minutos e só termina no
    mesmo navegador.
 3. O navegador volta para `/relatorios?exportStatus=<situação>`, com `confirmed`,

@@ -239,10 +239,41 @@ public sealed class AdministrativeReportServiceTests
         Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
     }
 
-    [Fact]
-    public async Task ExportAuditsQueryFailureWithoutInvokingRenderer()
+    [Theory]
+    [InlineData(1000, false)]
+    [InlineData(1001, true)]
+    public async Task SizeIsCheckedBeforeTheGooglePassForBothReports(int totalCount, bool refused)
     {
-        var store = new FakeStore { VehicleQueryFailure = new TimeoutException() };
+        var store = new FakeStore { TotalCount = totalCount };
+        var service = CreateService(store);
+        var day = new DateOnly(2026, 10, 1);
+
+        foreach (var (request, _) in new[]
+        {
+            service.PrepareVehicleMovementExport(new(day, day)),
+            service.PrepareInstitutionalFleetExport(new(day, day))
+        })
+        {
+            var errors = await service.CheckExportSizeAsync(request!, TestContext.Current.CancellationToken);
+
+            Assert.Equal(refused, errors.ContainsKey("report"));
+            Assert.Equal(1, store.Criteria!.PageSize);
+        }
+
+        Assert.Null(store.LastExportAudit);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportAuditsQueryFailureWithoutInvokingRenderer(bool wrappedByEntityFramework)
+    {
+        var store = new FakeStore
+        {
+            VehicleQueryFailure = wrappedByEntityFramework
+                ? new InvalidOperationException("transient failure", new TimeoutException())
+                : new TimeoutException()
+        };
         var renderer = new FakePdfRenderer();
         var service = CreateService(store, renderer: renderer);
 
@@ -257,6 +288,18 @@ public sealed class AdministrativeReportServiceTests
         Assert.Null(renderer.LastVehicleReport);
         Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
         Assert.Equal(1, store.ExportAuditAttempts);
+    }
+
+    [Fact]
+    public async Task ExportDoesNotHideAProgrammingErrorAsADatabaseFailure()
+    {
+        var service = CreateService(new FakeStore { VehicleQueryFailure = new InvalidOperationException() });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExportVehicleMovementsAsync(
+            new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
+            Session,
+            "Current-test-password-123!",
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]

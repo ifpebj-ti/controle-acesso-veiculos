@@ -14,7 +14,11 @@ public static class AuditTrailEndpoints
             .RequireAuthorization(AuthorizationPolicies.ReviewAuditTrail)
             .WithTags("Auditing")
             .WithName("SearchAuditTrail")
-            .WithSummary("Consulta a trilha de auditoria com filtros e paginação");
+            .WithSummary("Consulta a trilha de auditoria com filtros e paginação")
+            .WithDescription(
+                "actorName e actorProfile mostram o nome e o perfil atuais da conta que agiu, mesmo desativada. " +
+                "O perfil pode ser diferente do que ela tinha na data. subject mostra a placa, a identificação " +
+                "ou o nome atual do registro e é nulo quando ele não foi reconhecido.");
 
         return endpoints;
     }
@@ -78,7 +82,11 @@ public static class AuditTrailEndpoints
             audit.ActorUserId.HasValue ? "Human" : "System",
             audit.Details,
             ParseJson(audit.PreviousStateJson),
-            ParseJson(audit.NewStateJson));
+            ParseJson(audit.NewStateJson),
+            audit.ActorName,
+            audit.ActorProfile,
+            audit.Subject,
+            audit.Report);
 
     private static JsonElement? ParseJson(string? value)
     {
@@ -113,7 +121,11 @@ public sealed record AuditTrailResponse(
     string ActorType,
     string? Details,
     JsonElement? PreviousState,
-    JsonElement? NewState);
+    JsonElement? NewState,
+    string? ActorName,
+    string? ActorProfile,
+    AuditTrailSubject? Subject,
+    AuditTrailReport? Report);
 
 public sealed record AuditTrailPageResponse(
     IReadOnlyList<AuditTrailResponse> Items,

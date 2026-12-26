@@ -1,4 +1,3 @@
-using System.Data.Common;
 using ControleAcessoVeiculos.Infrastructure.Search;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
@@ -291,7 +290,7 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
             await dbContext.SaveChangesAsync(cancellationToken);
             return true;
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException)
+        catch (Exception exception) when (exception is DbUpdateException || DatabaseFailure.IsCauseOf(exception))
         {
             return false;
         }
@@ -311,7 +310,7 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
                 actorUserId, "Export", reportType, from, to, succeeded, cancellationToken);
             return true;
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException)
+        catch (Exception exception) when (exception is DbUpdateException || DatabaseFailure.IsCauseOf(exception))
         {
             return false;
         }

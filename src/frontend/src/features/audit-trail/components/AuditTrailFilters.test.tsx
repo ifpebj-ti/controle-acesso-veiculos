@@ -34,6 +34,7 @@ function renderFilters({
     const [draft, setDraft] = useState(initialDraft);
     return (
       <AuditTrailFilters
+        allSubjects
         disabled={disabled}
         draft={draft}
         errors={errors}
@@ -77,7 +78,7 @@ describe("AuditTrailFilters", () => {
 
     for (const [label, message] of [
       ["Ação", errors.action],
-      ["Entidade", errors.entity],
+      ["Assunto", errors.entity],
       ["ID do registro", errors.recordId],
       ["Origem", errors.actor],
     ]) {
@@ -144,9 +145,12 @@ describe("AuditTrailFilters", () => {
     fireEvent.change(screen.getByLabelText("Fim do período"), {
       target: { value: "2026-12-03T17:00" },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Entidade" }), {
-      target: { value: "Evento" },
-    });
+    await userEvent.click(screen.getByText("Mais filtros"));
+    await selectFieldOption(
+      user,
+      screen.getByRole("combobox", { name: "Assunto" }),
+      "EventoAcesso",
+    );
     await selectFieldOption(
       user,
       screen.getByRole("combobox", { name: "Ação" }),
@@ -156,7 +160,7 @@ describe("AuditTrailFilters", () => {
     expect(onChange).toHaveBeenLastCalledWith({
       ...initialDraft,
       action: "Alteracao",
-      entity: "Evento",
+      entity: "EventoAcesso",
       fromUtc: "2026-12-02T09:00",
       toUtc: "2026-12-03T17:00",
     });
@@ -198,7 +202,7 @@ describe("AuditTrailFilters", () => {
       "Início do período",
       "Fim do período",
       "Ação",
-      "Entidade",
+      "Assunto",
       "ID do registro",
       "Origem",
       "ID do usuário",
@@ -226,6 +230,7 @@ describe("AuditTrailFilters extra section", () => {
   ) =>
     render(
       <AuditTrailFilters
+        allSubjects
         disabled={false}
         draft={{ ...initialDraft, ...filters }}
         errors={errors}
@@ -238,11 +243,37 @@ describe("AuditTrailFilters extra section", () => {
   it("keeps the technical filters aside until they are asked for", async () => {
     show();
     expect(screen.getByLabelText("Ação")).toBeVisible();
-    expect(screen.getByLabelText("Entidade")).not.toBeVisible();
+    expect(screen.getByLabelText("Assunto")).not.toBeVisible();
 
     await userEvent.click(screen.getByText("Mais filtros"));
-    expect(screen.getByLabelText("Entidade")).toBeVisible();
+    expect(screen.getByLabelText("Assunto")).toBeVisible();
   });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    "offers accounts and reports only in the full trail: %s",
+    async (allSubjects, offered) => {
+      const user = userEvent.setup();
+      render(
+        <AuditTrailFilters
+          allSubjects={allSubjects}
+          disabled={false}
+          draft={initialDraft}
+          errors={{}}
+          onApply={vi.fn()}
+          onChange={vi.fn()}
+          onClear={vi.fn()}
+        />,
+      );
+      await user.click(screen.getByText("Mais filtros"));
+      await user.click(screen.getByRole("combobox", { name: "Assunto" }));
+      expect(screen.getByRole("option", { name: "Veículo" })).toBeVisible();
+      for (const name of ["Conta de acesso", "Relatório administrativo"])
+        expect(Boolean(screen.queryByRole("option", { name }))).toBe(offered);
+    },
+  );
 
   it("says how many closed filters are in use", () => {
     show({ actorUserId: 4, systemOnly: false });

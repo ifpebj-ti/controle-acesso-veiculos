@@ -24,6 +24,8 @@ public sealed class PaperReconciliationStore(
         {
             await LockAsync($"paper/request/{actorUserId}/{data.RequestKey}", cancellationToken);
             await LockAsync($"paper/line/{data.IncidentId}/{data.LineNumber}", cancellationToken);
+            // The typed vehicle type was already part of the entry before it had a column. Keep the shape
+            // of PaperImportData, or the retry of a stored line would become a different payload.
             var fingerprint = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(data)));
             var previous = await db.ReconciliacoesContingencia.AsNoTracking().SingleOrDefaultAsync(
                 x => x.DigitadoPorId == actorUserId && x.ChaveIntencao == data.RequestKey, cancellationToken);
@@ -69,7 +71,7 @@ public sealed class PaperReconciliationStore(
             var row = new ReconciliacaoContingencia(data.IncidentId, data.LineNumber,
                 result.AccessRecord!.Id, data.PaperAuthorReference, actorUserId,
                 data.ObservedEntryAtUtc, data.ObservedExitAtUtc, Microseconds(importedAtUtc),
-                data.Justification, data.RequestKey, fingerprint);
+                data.Justification, data.RequestKey, fingerprint, data.Entry.VehicleType);
             db.ReconciliacoesContingencia.Add(row);
             db.Auditorias.Add(Audit(row, actorUserId, importedAtUtc, "paper_imported"));
             await db.SaveChangesAsync(cancellationToken);
@@ -207,7 +209,7 @@ public sealed class PaperReconciliationStore(
                                       where reviewer.Id == row.ConferidoPorId
                                       select reviewerPerson.Nome).FirstOrDefault()
                                    : null,
-                               Array.Empty<string>())).ToListAsync(ct);
+                               Array.Empty<string>(), row.TipoVeiculoNoPapel)).ToListAsync(ct);
         var corrected = await FindCorrectedFieldsAsync([.. items.Select(x => x.AccessRecordId)], ct);
         return new([.. items.Select(x => x with { CorrectedFields = [.. corrected[x.AccessRecordId]] })],
             count, page, pageSize);

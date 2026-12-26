@@ -18,6 +18,9 @@ from its first published release.
 - Show the reviewer every field of a paper line, who typed it and what was
   corrected later, filter by sheet and continue from the last typed line
   (Refs #1096).
+- Keep the vehicle type typed from a paper sheet and show it beside the registered
+  one when they differ. The import never replaces the registered type, and lines
+  typed before this version stay without it (Refs #1102).
 - Review fleet mileage corrections before applying them. The gatehouse requests
   with a justification and Transport decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).
@@ -48,6 +51,8 @@ from its first published release.
 - Download the official sheet from the reports screen with a Google account. The
   page returns from Google with the same report and filters and starts the
   download once (Refs #699).
+- Return the current name and profile of who acted and the plate or name of the
+  record in the audit trail, with the same scope for each profile (Refs #1106).
 
 ### Changed
 
@@ -75,9 +80,19 @@ from its first published release.
   PDF shows the driver document masked on the server, while the JSON query stays
   without it (Refs #496).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
+- Describe each audit event with its own sentence, plate or name and author, and
+  keep numbers, original text and stored values in a single details section
+  (Refs #1106).
 
 ### Fixed
 
+- Refuse a report above 1,000 records before the Google pass, bring the person back
+  to the reports when the database fails, and release the window when Google does
+  not open (Refs #699).
+- Keep a vehicle type marked by hand when a registered vehicle is chosen for a
+  paper line (Refs #1102).
+- Name the vehicle links of the home and the category filters of the history by
+  their visible text, for voice control (Refs #1069).
 - Validate access correction reasons and exceptional closure observations with the
   same character count as the database, and refuse the NUL character with 400
   instead of 500 (Refs #1086).

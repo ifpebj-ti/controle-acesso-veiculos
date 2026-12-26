@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Security.Claims;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
 using Microsoft.AspNetCore.Authentication;
@@ -75,7 +74,7 @@ public static class ReportExportGooglePass
                 context.RequestServices.GetRequiredService<ReportExportConfirmationService>(),
                 context.RequestAborted);
         }
-        catch (Exception exception) when (exception is DbException or TimeoutException)
+        catch (Exception exception) when (DatabaseFailure.IsCauseOf(exception))
         {
             // The confirmation stays pending and expires; the person may start again.
         }

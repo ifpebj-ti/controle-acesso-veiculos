@@ -39,6 +39,10 @@ class QualityGateTests(unittest.TestCase):
                          {"ci-backend.yml", "ci-containers.yml", "ci-demo-data.yml", "dependency-review.yml"})
         self.assertTrue(gate.requires_codeql(["src/backend/API/Program.cs"]))
 
+    def test_stores_also_require_the_frontend_test_of_the_audit_sentences(self):
+        path = "src/backend/ControleAcessoVeiculos.Infrastructure/Auditing/AuditTrailStore.cs"
+        self.assertIn("ci-frontend.yml", gate.required_workflows([path], ROOT))
+
     def test_frontend_requires_frontend_and_container_validation(self):
         self.assertEqual(set(gate.required_workflows(["src/frontend/src/Page.tsx"], ROOT)),
                          {"ci-frontend.yml", "ci-containers.yml", "dependency-review.yml"})

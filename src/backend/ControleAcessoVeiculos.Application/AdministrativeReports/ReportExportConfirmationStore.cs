@@ -60,12 +60,29 @@ public sealed class ReportExportConfirmationStore(TimeProvider timeProvider)
         }
     }
 
-    // Only the first answer to a pending pass counts.
+    // Only the first answer to a pending pass counts. Claiming it before the audit keeps the
+    // audited outcome equal to the stored one.
+    public bool TryClaimAnswer(string id)
+    {
+        lock (gate)
+        {
+            if (Find(id) is not { State: ReportExportConfirmationState.Pending, Answered: false } entry)
+            {
+                return false;
+            }
+
+            entries[entry.Session] = entry with { Answered = true };
+            return true;
+        }
+    }
+
+    // The deadline was checked by the claim, so it is not checked again here.
     public ReportExportConfirmationState Resolve(string id, ReportExportConfirmationState outcome)
     {
         lock (gate)
         {
-            if (Find(id) is not { State: ReportExportConfirmationState.Pending } entry)
+            if (entries.Values.FirstOrDefault(item => item.Id == id) is not
+                { State: ReportExportConfirmationState.Pending, Answered: true } entry)
             {
                 return ReportExportConfirmationState.Expired;
             }

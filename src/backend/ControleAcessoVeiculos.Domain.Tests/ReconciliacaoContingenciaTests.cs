@@ -155,10 +155,33 @@ public sealed class ReconciliacaoContingenciaTests
         Assert.Throws<ArgumentException>(() => Create().Conferir(true, 3, new string('A', 501), Entry.AddHours(3)));
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData("  Motor home ", "Motor home")]
+    public void Constructor_ShouldKeepTheTypedVehicleTypeOrNothing(string? typed, string? expected)
+    {
+        var row = Create(vehicleType: typed);
+        Assert.Equal(expected, row.TipoVeiculoNoPapel);
+        row.Conferir(false, 3, Reason, Entry.AddHours(3));
+        Assert.Equal(expected, row.TipoVeiculoNoPapel);
+    }
+
+    [Fact]
+    public void Constructor_ShouldLimitTheTypedVehicleTypeAfterTrimming()
+    {
+        var longest = new string('x', 50);
+        Assert.Equal(longest, Create(vehicleType: $" {longest} ").TipoVeiculoNoPapel);
+        Assert.Throws<ArgumentException>(() => Create(vehicleType: longest + "x"));
+    }
+
     private static ReconciliacaoContingencia Create(
         Guid? incident = null, int line = 1, int accessId = 1, int importer = 2,
         string? paperAuthor = " Operador fictício A ", string? reason = " Transcrição da folha fictícia. ",
-        DateTime? entry = null, DateTime? exit = null, DateTime? importedAt = null) =>
+        DateTime? entry = null, DateTime? exit = null, DateTime? importedAt = null,
+        string? vehicleType = null) =>
         new(incident ?? Guid.NewGuid(), line, accessId, paperAuthor!, importer,
-            entry ?? Entry, exit, importedAt ?? Entry.AddHours(2), reason!, Guid.NewGuid(), new string('a', 64));
+            entry ?? Entry, exit, importedAt ?? Entry.AddHours(2), reason!, Guid.NewGuid(), new string('a', 64),
+            vehicleType);
 }

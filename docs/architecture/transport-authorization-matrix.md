@@ -86,6 +86,29 @@ com lista vazia, `totalCount=0` e `totalPages=0`. Porteiro e Vigilante
 continuam sem acesso à trilha. Nenhum evento persistido ou estado original
 é alterado por essa consulta.
 
+### Quem agiu e em qual registro (#1106)
+
+Cada item de `GET /audits` traz também os campos abaixo. Eles são calculados na
+leitura e podem ser nulos. O escopo da tabela anterior não muda.
+
+| Campo          | Conteúdo                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `actorName`    | Nome atual da conta que agiu, mesmo desativada. Nulo quando foi o sistema                                                 |
+| `actorProfile` | Perfil **atual** dessa conta. Pode ser diferente do perfil que ela tinha na data do evento                                |
+| `subject`      | `plate` e `name` atuais do registro: placa e identificação do veículo, nome do evento, do motorista, da conta ou da folha |
+| `report`       | `operation`, `reportType` e `result` de uma ação sobre relatório. O período consultado não faz parte                      |
+
+`subject` segue o que o perfil já consulta em outra tela. Para acessos, linhas de
+papel, viagens e pedidos de correção é o veículo. O nome de uma pessoa só aparece
+quando a origem gravada é `campus-driver-registry` ou
+`institutional-driver-authorization`. O nome de uma conta só aparece no escopo
+completo. Registro desconhecido ou inexistente devolve `subject` nulo.
+E-mail, documento e contato não são devolvidos. O Transporte vê o nome e o perfil de
+quem fez cada ação que já estava no seu escopo.
+
+A quantidade de consultas ao banco depende dos tipos de registro presentes na
+página, e não do número de linhas.
+
 ## Governança de contas (#449)
 
 O perfil Administrador é único. Com a política Google operacional ativa,

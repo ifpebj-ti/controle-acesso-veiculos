@@ -43,6 +43,10 @@ function PaperImports() {
     user.profileName,
     "manage-paper-records",
   );
+  const canCorrectType = profileHasCapability(
+    user.profileName,
+    "manage-institutional-catalogs",
+  );
   const canType = canProfileAccessRoute(
     user.profileName,
     "/contingencia/transcricoes/nova",
@@ -244,6 +248,7 @@ function PaperImports() {
                 return (
                   <li key={item.accessRecordId}>
                     <PaperImportCard
+                      canCorrectType={canCorrectType}
                       comparing={manager && pending && !own}
                       item={item}
                       userId={user.id}

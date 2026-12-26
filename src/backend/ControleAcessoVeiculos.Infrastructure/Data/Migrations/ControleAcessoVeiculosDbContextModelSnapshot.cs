@@ -679,6 +679,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TipoVeiculoNoPapel")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tipo_veiculo_papel");
+
                     b.HasKey("RegistroAcessoId");
 
                     b.HasIndex("ConferidoPorId");

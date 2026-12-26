@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { SelectField } from "../../../components/ui/SelectField";
 import { Button } from "../../../components/ui/Button";
+import { auditSubjectOptions } from "../model/auditPresentation";
 import { auditActions, type AuditTrailFilters } from "../types";
 import type { AuditTrailFilterErrors } from "../types";
 
@@ -26,6 +27,7 @@ function describedBy(...ids: Array<string | false | undefined>) {
 }
 
 interface AuditTrailFiltersProps {
+  allSubjects: boolean;
   disabled: boolean;
   draft: AuditTrailFilters;
   errors: AuditTrailFilterErrors;
@@ -35,6 +37,7 @@ interface AuditTrailFiltersProps {
 }
 
 export function AuditTrailFilters({
+  allSubjects,
   disabled,
   draft,
   errors,
@@ -153,9 +156,9 @@ export function AuditTrailFilters({
         <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label className="text-sm font-semibold" htmlFor="audit-entity">
-              Entidade
+              Assunto
             </label>
-            <input
+            <SelectField
               aria-describedby={
                 errors.entity ? "audit-entity-error" : undefined
               }
@@ -163,11 +166,11 @@ export function AuditTrailFilters({
               className={fieldClass}
               disabled={disabled}
               id="audit-entity"
-              maxLength={100}
-              onChange={(event) =>
-                onChange({ ...draft, entity: event.target.value })
-              }
-              placeholder="Ex.: Usuario"
+              onValueChange={(entity) => onChange({ ...draft, entity })}
+              options={[
+                { label: "Todos", value: "" },
+                ...auditSubjectOptions(allSubjects),
+              ]}
               value={draft.entity}
             />
             {errors.entity && (

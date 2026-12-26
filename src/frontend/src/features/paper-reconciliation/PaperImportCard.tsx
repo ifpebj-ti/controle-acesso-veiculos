@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
@@ -15,13 +16,20 @@ const tones: Record<
   ComponentProps<typeof StatusBadge>["tone"]
 > = { Conferida: "success", Pendente: "warning", Recusada: "danger" };
 
+const sameType = (left: string, right: string) =>
+  left.trim().toLocaleLowerCase("pt-BR") ===
+  right.trim().toLocaleLowerCase("pt-BR");
+
 /** What the sheet says, in its order. The times never mix with the typing time. */
 export function PaperImportCard({
+  canCorrectType,
   children,
   comparing,
   item,
   userId,
 }: {
+  /** Whether this person can change the register from the access details. */
+  canCorrectType: boolean;
   /** What this person can do with the line now. */
   children?: ReactNode;
   /** Also shows what was left empty, because the sheet may have it. */
@@ -31,9 +39,15 @@ export function PaperImportCard({
 }) {
   const corrected = (field: CorrectableField) =>
     item.correctedFields.includes(field) && "Corrigido depois da digitação";
+  const { paperVehicleType, vehicleType } = item;
+  const typesDiffer =
+    paperVehicleType !== null &&
+    (vehicleType === null || !sameType(paperVehicleType, vehicleType));
   const facts: {
     empty?: string;
     label: string;
+    /** The note says where the value is from. The others are warnings. */
+    muted?: boolean;
     note?: string | false;
     value: string | null;
     wide?: boolean;
@@ -45,12 +59,26 @@ export function PaperImportCard({
         ? formatPaperDateTime(item.observedExitAtUtc)
         : "Não anotada",
     },
-    {
-      label: "Tipo do veículo",
-      note:
-        comparing && item.vehicleType !== null && "Vem do cadastro do veículo",
-      value: item.vehicleType,
-    },
+    ...(typesDiffer
+      ? [
+          { label: "Tipo escrito na folha", value: paperVehicleType },
+          {
+            label: "Tipo no cadastro",
+            note: "Diferente da folha",
+            value: vehicleType,
+          },
+        ]
+      : [
+          {
+            label: "Tipo do veículo",
+            muted: true,
+            note:
+              paperVehicleType === null &&
+              vehicleType !== null &&
+              "Vem do cadastro. Não há tipo da folha guardado.",
+            value: vehicleType,
+          },
+        ]),
     {
       label: "Categoria",
       note: corrected("categoryName"),
@@ -90,29 +118,46 @@ export function PaperImportCard({
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 [overflow-wrap:anywhere] lg:grid-cols-4">
         {facts
           .filter(({ note, value }) => value !== null || comparing || note)
-          .map(({ empty = "Não informado", label, note, value, wide }) => (
-            <div
-              className={wide ? "col-span-full lg:col-span-1" : undefined}
-              key={label}
-            >
-              <dt className="text-sm text-text-muted">{label}</dt>
-              <dd
-                className={
-                  value === null ? "text-text-muted" : "font-semibold text-text"
-                }
+          .map(
+            ({ empty = "Não informado", label, muted, note, value, wide }) => (
+              <div
+                className={wide ? "col-span-full lg:col-span-1" : undefined}
+                key={label}
               >
-                {value ?? empty}
-              </dd>
-              {note && (
+                <dt className="text-sm text-text-muted">{label}</dt>
                 <dd
-                  className={`text-sm ${label === "Tipo do veículo" ? "text-text-muted" : "font-semibold text-warning-text"}`}
+                  className={
+                    value === null
+                      ? "text-text-muted"
+                      : "font-semibold text-text"
+                  }
                 >
-                  {note}
+                  {value ?? empty}
                 </dd>
-              )}
-            </div>
-          ))}
+                {note && (
+                  <dd
+                    className={`text-sm ${muted ? "text-text-muted" : "font-semibold text-warning-text"}`}
+                  >
+                    {note}
+                  </dd>
+                )}
+              </div>
+            ),
+          )}
       </dl>
+      {typesDiffer && canCorrectType && (
+        <p className="mt-3 text-sm text-text">
+          Conferir a linha não muda o cadastro. Se ele estiver errado, abra este
+          acesso no{" "}
+          <Link
+            className="font-semibold underline underline-offset-4"
+            to="/acessos/historico"
+          >
+            Histórico de acessos
+          </Link>{" "}
+          e use “{vehicleType === null ? "Informar tipo" : "Corrigir tipo"}”.
+        </p>
+      )}
       <div className="mt-3 border-t border-line pt-3 text-sm text-text-muted [overflow-wrap:anywhere]">
         <p>
           Digitada em {formatPaperDateTime(item.importedAtUtc)} por{" "}

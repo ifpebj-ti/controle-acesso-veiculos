@@ -43,6 +43,8 @@ const paperImportPageSchema = z.object({
       objective: z.string(),
       /** The type stored for the vehicle, which may not be the typed one. */
       vehicleType: z.string().nullable(),
+      /** Null when it was not typed, or when the line is older than #1102. */
+      paperVehicleType: z.string().nullable(),
       observation: z.string().nullable(),
       eventAuthorizationName: z.string().nullable(),
       importedByName: z.string(),

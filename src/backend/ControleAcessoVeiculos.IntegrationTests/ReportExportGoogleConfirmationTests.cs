@@ -10,6 +10,7 @@ using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Infrastructure.AdministrativeReports;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -357,6 +358,43 @@ public sealed class ReportExportGoogleConfirmationTests : IDisposable
         Assert.Equal("none", (await ReadStateAsync(client)).GetProperty("status").GetString());
     }
 
+    [Fact]
+    public async Task ReportAboveTheLimitIsRefusedBeforeThePass()
+    {
+        using var crowded = CreateFactory(services =>
+            services.AddScoped<IAdministrativeReportStore>(provider => new StubReportStore(
+                ActivatorUtilities.CreateInstance<AdministrativeReportStore>(provider))
+            { TotalCount = 1001 }));
+        using var client = CreateClient(await CreateGoogleAccountAsync(), crowded);
+
+        foreach (var report in new[] { Movements, Fleet })
+        {
+            using var response = await client.PostAsJsonAsync($"/reports/{report}/pdf/confirmation", Filters(), Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("1000 registros", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+
+        Assert.Equal("none", (await ReadStateAsync(client)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task DatabaseFailureDuringTheReturnStillBringsThePersonBack()
+    {
+        using var unavailable = CreateFactory(services =>
+            services.AddScoped<IAdministrativeReportStore>(provider => new StubReportStore(
+                ActivatorUtilities.CreateInstance<AdministrativeReportStore>(provider))
+            {
+                ConfirmationFailure = new InvalidOperationException("transient failure", new TimeoutException())
+            }));
+        var account = await CreateGoogleAccountAsync();
+        using var client = CreateClient(account, unavailable);
+
+        using var callback = await CompleteAsync(client, await StartAsync(client), account.Subject);
+
+        AssertReturned(callback, "failed");
+        await AssertRefusedAsync(client, Movements, Required);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static WebApplicationFactoryClientOptions Options => new()
@@ -561,5 +599,43 @@ public sealed class ReportExportGoogleConfirmationTests : IDisposable
 
         public byte[] RenderInstitutionalFleet(AdministrativeReportExport<InstitutionalFleetReportItem> report) =>
             throw new AdministrativeReportRenderingException();
+    }
+
+    private sealed class StubReportStore(IAdministrativeReportStore inner) : IAdministrativeReportStore
+    {
+        public int? TotalCount { get; init; }
+        public Exception? ConfirmationFailure { get; init; }
+
+        public async Task<PagedAdministrativeReport<VehicleMovementReportItem>> SearchVehicleMovementsAsync(
+            AdministrativeReportCriteria criteria, string timeZoneId, CancellationToken cancellationToken) =>
+            WithTotal(await inner.SearchVehicleMovementsAsync(criteria, timeZoneId, cancellationToken));
+
+        public Task<PagedAdministrativeReport<VehicleMovementExportItem>> LoadVehicleMovementExportAsync(
+            AdministrativeReportCriteria criteria, string timeZoneId, CancellationToken cancellationToken) =>
+            inner.LoadVehicleMovementExportAsync(criteria, timeZoneId, cancellationToken);
+
+        public async Task<PagedAdministrativeReport<InstitutionalFleetReportItem>> SearchInstitutionalFleetAsync(
+            AdministrativeReportCriteria criteria, string timeZoneId, CancellationToken cancellationToken) =>
+            WithTotal(await inner.SearchInstitutionalFleetAsync(criteria, timeZoneId, cancellationToken));
+
+        public Task RecordConsultationAsync(
+            int actorUserId, string reportType, DateOnly from, DateOnly to, bool succeeded,
+            CancellationToken cancellationToken) =>
+            inner.RecordConsultationAsync(actorUserId, reportType, from, to, succeeded, cancellationToken);
+
+        public Task<bool> TryRecordExportConfirmationAsync(
+            int actorUserId, string reportType, ReportExportConfirmationState outcome,
+            CancellationToken cancellationToken) =>
+            ConfirmationFailure is null
+                ? inner.TryRecordExportConfirmationAsync(actorUserId, reportType, outcome, cancellationToken)
+                : Task.FromException<bool>(ConfirmationFailure);
+
+        public Task<bool> TryRecordExportAsync(
+            int actorUserId, string reportType, DateOnly from, DateOnly to, bool succeeded,
+            CancellationToken cancellationToken) =>
+            inner.TryRecordExportAsync(actorUserId, reportType, from, to, succeeded, cancellationToken);
+
+        private PagedAdministrativeReport<TItem> WithTotal<TItem>(PagedAdministrativeReport<TItem> page) =>
+            TotalCount is { } total ? page with { TotalCount = total } : page;
     }
 }

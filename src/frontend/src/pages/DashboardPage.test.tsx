@@ -165,7 +165,7 @@ describe("DashboardPage", () => {
 
     // The API returns the oldest entry first. The screen starts by the latest.
     const vehicle = await screen.findByRole("link", {
-      name: "Ir para a saída de DEM1A11, Pessoa Fictícia 11, Retroescavadeira",
+      name: /^Ir para a saída de DEM1A11 Retroescavadeira Pessoa Fictícia 11/,
     });
     expect(screen.getAllByRole("link", { name: /^Ir para a saída/ })[0]).toBe(
       vehicle,
