@@ -1,16 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using ControleAcessoVeiculos.API.Security;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
@@ -33,7 +27,7 @@ public sealed class GoogleOidcSignedTokenTests
         using var wrongRsa = RSA.Create(2048);
         var key = new RsaSecurityKey(signingRsa) { KeyId = "fictional-provider-key" };
         var wrongKey = new RsaSecurityKey(wrongRsa) { KeyId = key.KeyId };
-        using var backchannel = new TokenResponseHandler();
+        using var backchannel = new FakeGoogleTokenHandler();
         using var factory = CreateFactory(key, backchannel);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -106,7 +100,7 @@ public sealed class GoogleOidcSignedTokenTests
     {
         using var rsa = RSA.Create(2048);
         var key = new RsaSecurityKey(rsa) { KeyId = "fictional-provider-key" };
-        using var backchannel = new TokenResponseHandler();
+        using var backchannel = new FakeGoogleTokenHandler();
         using var factory = CreateFactory(key, backchannel, completionPath);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -165,12 +159,12 @@ public sealed class GoogleOidcSignedTokenTests
 
     private static WebApplicationFactory<Program> CreateFactory(
         SecurityKey key,
-        TokenResponseHandler handler,
+        FakeGoogleTokenHandler handler,
         string completionPath = "/login") =>
         new SignedTokenFactory(key, handler, completionPath);
 
     private sealed class SignedTokenFactory(
-        SecurityKey key, TokenResponseHandler handler, string completionPath)
+        SecurityKey key, FakeGoogleTokenHandler handler, string completionPath)
         : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -183,48 +177,7 @@ public sealed class GoogleOidcSignedTokenTests
             builder.UseSetting("Authentication:Google:ClientId", "fictional-client");
             builder.UseSetting("Authentication:Google:ClientSecret", "fictional-client-secret");
             builder.UseSetting("Authentication:Google:FrontendCompletionPath", completionPath);
-            builder.ConfigureServices(services => services.PostConfigure<OpenIdConnectOptions>(GoogleOidcOptions.Scheme, options =>
-            {
-                var configuration = new OpenIdConnectConfiguration
-                {
-                    Issuer = "https://provider.example.test",
-                    AuthorizationEndpoint = "https://provider.example.test/authorize",
-                    TokenEndpoint = "https://provider.example.test/token"
-                };
-                configuration.SigningKeys.Add(key);
-                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
-                options.Backchannel = new HttpClient(handler, disposeHandler: false);
-            }));
-        }
-    }
-
-    private sealed class TokenResponseHandler : HttpMessageHandler
-    {
-        public string IdToken { get; set; } = string.Empty;
-        public string CodeChallenge { get; set; } = string.Empty;
-        public int RequestCount { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            RequestCount++;
-            Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal("https://provider.example.test/token", request.RequestUri?.AbsoluteUri);
-            var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
-            Assert.Equal("authorization_code", form["grant_type"].ToString());
-            Assert.Equal("fictional-code", form["code"].ToString());
-            Assert.False(string.IsNullOrEmpty(form["code_verifier"]));
-            var verifier = System.Text.Encoding.ASCII.GetBytes(form["code_verifier"].ToString());
-            Assert.Equal(CodeChallenge, Base64UrlEncoder.Encode(SHA256.HashData(verifier)));
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new
-                {
-                    access_token = "fictional-provider-access-token",
-                    token_type = "Bearer",
-                    expires_in = 300,
-                    id_token = IdToken
-                })
-            };
+            builder.ConfigureServices(services => FakeGoogleProvider.Configure(services, key, handler));
         }
     }
 }

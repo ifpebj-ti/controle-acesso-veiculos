@@ -16,7 +16,7 @@ public static class InstitutionalVehicleUsageEndpoints
             .WithName("RegisterInstitutionalVehicleDeparture")
             .WithSummary("Registra a saída de um veículo institucional");
         group.MapGet("/open", ListOpenAsync)
-            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
+            .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithName("ListOpenInstitutionalVehicleUsages")
             .WithSummary("Lista utilizações institucionais ainda abertas");
         group.MapPost("/{usageId:int}/returns", RegisterReturnAsync)

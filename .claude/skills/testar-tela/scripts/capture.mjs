@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -12,11 +13,17 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { respond, sessionHeaders, setOpenVehicles } from "./fixtures.mjs";
+import {
+  respond,
+  sessionHeaders,
+  setExportScenario,
+  setOpenVehicles,
+} from "./fixtures.mjs";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    axe: { type: "boolean", default: false },
     frames: { type: "string", default: "" },
     keys: { type: "string", default: "" },
     only: { type: "string", default: "" },
@@ -29,16 +36,24 @@ setOpenVehicles(Number(values.vehicles));
 // Git Bash rewrites arguments that start with a slash, so routes come without it.
 const screens = (name ?? "").split(",").map((item) => {
   const [path, profile = values.profile] = item.split("@");
+  const [pathname, search = ""] = path.split("?");
   return {
-    folder: `${path.replaceAll("/", "-")}-${profile}`,
+    exportStatus: new URLSearchParams(search).get("exportStatus"),
+    folder: `${path.replaceAll(/[/?=]/g, "-")}-${profile}`,
+    pathname: `/${pathname}`,
     profile,
     route: `/${path}`,
   };
 });
-let { profile, route } = screens[0];
-if (screens.some((screen) => !/^\/[\w/-]+$/.test(screen.route)) || !output) {
+let { pathname, profile, route } = screens[0];
+if (
+  screens.some(
+    (screen) => !/^\/[\w/-]+(\?exportStatus=[\w-]+)?$/.test(screen.route),
+  ) ||
+  !output
+) {
   console.error(
-    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100]",
+    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100] [--axe]",
   );
   process.exit(2);
 }
@@ -160,8 +175,9 @@ async function main() {
       profile,
       request.postData && JSON.parse(request.postData),
     );
+    if (reply?.hold) return;
     // A fixture can refuse a request with { httpStatus, body }.
-    const body = reply?.httpStatus ? reply.body : reply;
+    const body = reply?.httpStatus ? reply.body : (reply?.pdf ?? reply);
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
@@ -169,10 +185,17 @@ async function main() {
       requestId,
       responseCode: reply?.httpStatus ?? (body === undefined ? 404 : 200),
       responseHeaders: Object.entries({
-        "Content-Type": "application/json; charset=utf-8",
+        "Content-Type": reply?.pdf
+          ? "application/pdf"
+          : "application/json; charset=utf-8",
+        ...(reply?.pdf && {
+          "Content-Disposition": `attachment; filename="${reply.fileName}"`,
+        }),
         ...sessionHeaders(),
       }).map(([name, value]) => ({ name, value })),
-      body: Buffer.from(JSON.stringify(body ?? {})).toString("base64"),
+      body: Buffer.from(reply?.pdf ?? JSON.stringify(body ?? {})).toString(
+        "base64",
+      ),
     });
   });
   // A page that warns before leaving would stop the next size.
@@ -209,7 +232,10 @@ async function main() {
       async () => (await evaluate("location.pathname")) !== "/login",
       "session",
     );
-    if ((await evaluate("location.pathname")) !== route) {
+    if (pathname !== route) {
+      // The restored session keeps the query, as when Google sends the person back.
+      await send("Page.navigate", { url: base + route });
+    } else if ((await evaluate("location.pathname")) !== route) {
       await evaluate(`history.pushState({}, "", ${JSON.stringify(route)});
         dispatchEvent(new PopStateEvent("popstate"))`);
     }
@@ -266,6 +292,33 @@ async function main() {
       });
   }
 
+  // jsdom has no layout, so contrast and target size only get a real answer here.
+  const axeSource =
+    values.axe &&
+    readFileSync(join(frontend, "node_modules/axe-core/axe.min.js"), "utf8");
+  async function audit() {
+    await evaluate(`${axeSource};undefined`);
+    const { result, exceptionDetails } = await send("Runtime.evaluate", {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] })
+        .then(({ incomplete, passes, violations }) => {
+          const list = (rules) => rules.map(({ id, nodes }) => ({
+            id, nodes: nodes.map(({ any, target }) => ({
+              target: target.join(" "), message: any[0]?.message,
+            })),
+          }));
+          return {
+            contrastPassed: passes.find(({ id }) => id === "color-contrast")?.nodes.length ?? 0,
+            unsure: list(incomplete),
+            violations: list(violations),
+          };
+        })`,
+    });
+    if (exceptionDetails) throw new Error("axe-core did not run");
+    return result.value;
+  }
+
   let healthy = true;
   const steps = values.keys.split(",").filter(Boolean);
   const keystrokes = steps.reduce(
@@ -280,11 +333,13 @@ async function main() {
   );
   const views = [
     [320, 640, "light"],
+    [320, 640, "dark"],
     [360, 800, "light"],
     [360, 800, "dark"],
     [390, 844, "light"],
     [412, 915, "light"],
     [720, 450, "light"],
+    [720, 450, "dark"],
     [768, 1024, "light"],
     [768, 1024, "dark"],
     [844, 390, "light"],
@@ -297,7 +352,8 @@ async function main() {
       !values.only || values.only.split(",").includes(`${width}-${theme}`),
   );
   for (const screen of screens) {
-    ({ profile, route } = screen);
+    ({ pathname, profile, route } = screen);
+    setExportScenario(screen.exportStatus);
     const folder = screens.length > 1 ? join(output, screen.folder) : output;
     mkdirSync(folder, { recursive: true });
     for (const [width, height, theme] of views) {
@@ -344,7 +400,7 @@ async function main() {
       height: document.documentElement.scrollHeight,
     })`),
       );
-      healthy &&= state.path === route && !state.overflow;
+      healthy &&= state.path === pathname && !state.overflow;
       // Resizing the page would restart animations.
       await send("Emulation.setEmulatedMedia", {
         features: [
@@ -365,8 +421,18 @@ async function main() {
       await send("Emulation.setScrollbarsHidden", { hidden: false });
       const file = join(folder, `${width}-${theme}.png`);
       writeFileSync(file, Buffer.from(image.data, "base64"));
+      const axe = values.axe ? await audit() : undefined;
+      healthy &&= !axe?.violations.length;
       console.log(
-        JSON.stringify({ width, theme, ...state, keystrokes, saved, file }),
+        JSON.stringify({
+          width,
+          theme,
+          ...state,
+          keystrokes,
+          saved,
+          file,
+          axe,
+        }),
       );
     }
   }

@@ -13,21 +13,16 @@ Não muda autorização, backend, API, contas ou infraestrutura.
   o catálogo administrativo de usuários. Administrador também pode usá-la.
 - `/administracao`, criação/desativação de contas, mudança de perfil e
   credenciais continuam exclusivas do Administrador. Não há novo perfil.
-- Relatórios permitem consulta para Transporte. Exportação fica indisponível
-  nesse acesso, com explicação junto à ação. Não se solicita senha Google.
+- Relatórios permitem consulta e download do PDF para Transporte. Não se
+  solicita senha Google.
 
-## Limite concreto da exportação
+## Confirmação da exportação
 
-A resposta atual de login contém id, email, profileName e requiresPasswordChange;
-não fornece o authenticationMethod canônico da própria sessão. A tela não deve
-inferi-lo pelo perfil, domínio, conta administrada ou `/auth/providers`.
-Por isso não oferece confirmação local para Transporte enquanto não existir uma
-forma compatível de descobrir/confirmar o método. A #699 acompanha a confirmação
-federada. O fluxo local já existente do Administrador foi preservado.
-
-Essa restrição visual temporária não remove a capacidade autorizada pelo servidor.
-Uma evolução deve usar o contrato real para cada método e validar integração.
-Nenhum token, senha Google, SDK ou storage de credencial foi acrescentado.
+O limite registrado na #703 foi encerrado pela #699. O servidor informa, em
+`GET /reports/pdf-confirmation`, se a conta confirma por senha ou pelo Google. A
+tela não infere o método pelo perfil, domínio ou `/auth/providers`. O fluxo está
+descrito no [README do frontend](../README.md). Nenhum token, senha Google, SDK ou
+armazenamento de credencial foi acrescentado.
 
 ## Evidências e pendências
 

@@ -72,7 +72,7 @@ public sealed class AuditTrailStore(ControleAcessoVeiculosDbContext dbContext)
             .ToListAsync(cancellationToken);
 
         return new(
-            items,
+            await new AuditTrailContext(dbContext, criteria.Scope).DescribeAsync(items, cancellationToken),
             criteria.Page,
             criteria.PageSize,
             totalCount,

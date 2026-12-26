@@ -32,13 +32,11 @@ public sealed class CampusDriverTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/campus-drivers/1/deactivate", new { }, Ct)).StatusCode);
     }
 
-    [Theory]
-    [InlineData(ProfileNames.Administrator)]
-    [InlineData(ProfileNames.TransportationDepartment)]
-    public async Task ManagersCreateReuseAndDeactivateWithoutCreatingLoginOrExposingBirthDate(string role)
+    [Fact]
+    public async Task ManagersCreateReuseAndDeactivateWithoutCreatingLoginOrExposingBirthDate()
     {
         using var client = factory.CreateClient();
-        var actor = await LoginAsync(client, role);
+        var actor = await LoginAsync(client, ProfileNames.TransportationDepartment);
         var request = Request();
         using var beforeScope = factory.Services.CreateScope();
         var beforeDb = beforeScope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -71,11 +69,8 @@ public sealed class CampusDriverTests(ApiFactory factory)
         person = await db.Pessoas.SingleAsync(x => x.Id == record.PersonId, Ct);
         Assert.False(person.CadastroCampusAtivo);
         Assert.True(person.Ativo);
-        if (role == ProfileNames.Administrator)
-        {
-            var suggestions = await client.GetFromJsonAsync<List<EntrySuggestion>>("/access-records/entry-suggestions?query=" + record.Plate, Ct);
-            Assert.Empty(suggestions!);
-        }
+        var suggestions = await client.GetFromJsonAsync<List<EntrySuggestion>>("/access-records/entry-suggestions?query=" + record.Plate, Ct);
+        Assert.Empty(suggestions!);
     }
 
     [Fact]
@@ -85,7 +80,7 @@ public sealed class CampusDriverTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/campus-drivers", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/access-records/entry-suggestions?query=ABC", Ct)).StatusCode);
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
         foreach (var query in new[] { "?page=0", "?page=2147483647", "?pageSize=101", "?query=%00" })
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/campus-drivers" + query, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/access-records/entry-suggestions?query=%00ABC", Ct)).StatusCode);
@@ -97,7 +92,7 @@ public sealed class CampusDriverTests(ApiFactory factory)
     public async Task DuplicateRequiresExplicitReviewAndDoesNotMergeHomonyms()
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
         var request = Request();
         var first = await client.PostAsJsonAsync("/campus-drivers", request, Ct);
         var original = (await first.Content.ReadFromJsonAsync<CampusDriverRecord>(Ct))!;
@@ -153,7 +148,7 @@ public sealed class CampusDriverTests(ApiFactory factory)
     public async Task SuggestionsSeparatePermanentRegistryAndSameDayOwnVisits()
     {
         using var client = factory.CreateClient();
-        var actor = await LoginAsync(client, ProfileNames.Administrator);
+        var actor = await LoginAsync(client, ProfileNames.TransportationDepartment);
         using var otherClient = factory.CreateClient();
         var other = await LoginAsync(otherClient, ProfileNames.Doorman);
         using var scope = factory.Services.CreateScope();
@@ -191,7 +186,9 @@ public sealed class CampusDriverTests(ApiFactory factory)
     public async Task SuggestionIsOpenOnlyUntilExceptionalClosureWithoutObservedExit(string source)
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
         var driver = Request();
         object entry = new { driverName = driver.Name, plate = driver.Plate, objective = "Visita fictícia", categoryName = "Visitante", vehicleType = driver.VehicleType };
         if (source == "CampusRegistration")
@@ -203,17 +200,17 @@ public sealed class CampusDriverTests(ApiFactory factory)
         }
 
         async Task<EntrySuggestion> SuggestionAsync() => Assert.Single(
-            (await client.GetFromJsonAsync<List<EntrySuggestion>>("/access-records/entry-suggestions?query=" + driver.Plate, Ct))!);
+            (await gate.GetFromJsonAsync<List<EntrySuggestion>>("/access-records/entry-suggestions?query=" + driver.Plate, Ct))!);
 
-        var opened = await client.PostAsJsonAsync("/access-records/entries", entry, Ct);
+        var opened = await gate.PostAsJsonAsync("/access-records/entries", entry, Ct);
         Assert.Equal(HttpStatusCode.Created, opened.StatusCode);
         var accessId = (await opened.Content.ReadFromJsonAsync<AccessIdResponse>(Ct))!.Id;
         var whileOpen = await SuggestionAsync();
         Assert.Equal(source, whileOpen.Source);
         Assert.True(whileOpen.HasOpenAccess);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/access-records/entries", entry, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await gate.PostAsJsonAsync("/access-records/entries", entry, Ct)).StatusCode);
 
-        var closure = await client.PostAsJsonAsync($"/access-records/{accessId}/exceptional-closure",
+        var closure = await gate.PostAsJsonAsync($"/access-records/{accessId}/exceptional-closure",
             new { reason = "RegistroDeSaidaOmitido", observation = "Saída fictícia sem horário observado." }, Ct);
         Assert.Equal(HttpStatusCode.OK, closure.StatusCode);
         var afterClosure = await SuggestionAsync();
@@ -221,7 +218,7 @@ public sealed class CampusDriverTests(ApiFactory factory)
 
         // The gatehouse form re-enters with the suggested identifiers.
         var reentry = new { driverName = driver.Name, plate = driver.Plate, personId = afterClosure.PersonId, vehicleId = afterClosure.VehicleId, objective = "Visita fictícia", categoryName = "Visitante" };
-        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/access-records/entries", reentry, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await gate.PostAsJsonAsync("/access-records/entries", reentry, Ct)).StatusCode);
         Assert.True((await SuggestionAsync()).HasOpenAccess);
     }
     private sealed record AccessIdResponse(int Id);
@@ -230,7 +227,7 @@ public sealed class CampusDriverTests(ApiFactory factory)
     public async Task AccentedNameDoesNotBecomePlatePrefixAndSharedPlateReturnsBothDrivers()
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, ProfileNames.Administrator);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
         var marker = Guid.NewGuid().ToString("N");
         var first = Request() with { Name = $"José {marker}", Plate = "JOS1A23" };
         var second = first with { Name = $"Outro {marker}" };
@@ -256,7 +253,7 @@ public sealed class CampusDriverTests(ApiFactory factory)
     public async Task AuditFailureRollsBackPersonVehicleAndRelationship()
     {
         using var client = factory.CreateClient();
-        var actor = await LoginAsync(client, ProfileNames.Administrator);
+        var actor = await LoginAsync(client, ProfileNames.TransportationDepartment);
         var request = Request();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();

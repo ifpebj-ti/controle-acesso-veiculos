@@ -113,6 +113,14 @@ function receiptMessage(receipt: PaperReceipt, draft: PaperLineDraft) {
   return `Linha ${draft.line.lineNumber} salva, ${formatVehiclePlateInput(draft.entry.plate)}. ${review}${exit}`;
 }
 
+/** The choice that stands for a registered type. */
+function typeOption(vehicleType: string | null | undefined) {
+  const known = vehicleTypeOptions.find(
+    (option) => option !== customEntryOption && option === vehicleType,
+  );
+  return known ?? (vehicleType ? customEntryOption : "");
+}
+
 function startingLine(incidents: PaperIncident[], requested: string | null) {
   const incident =
     incidents.find(({ incidentId }) => incidentId === requested) ??
@@ -161,6 +169,13 @@ export function PaperTranscriptionForm({
   );
   // A recovered line had been compared with the sheet before it was sent.
   const [confirmed, setConfirmed] = useState(Boolean(intent.draft));
+  const [confirmedType, setConfirmedType] = useState(
+    intent.draft?.selected?.vehicleType ?? "",
+  );
+  // The line keeps the type of the sheet, so a value from the register says so.
+  const [registeredType, setRegisteredType] = useState(
+    () => intent.draft?.selected?.vehicleType ?? "",
+  );
   const [confirmationError, setConfirmationError] = useState(false);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [manualCategory, setManualCategory] = useState(Boolean(intent.draft));
@@ -186,6 +201,19 @@ export function PaperTranscriptionForm({
   const plate = useWatch({ control: entry.control, name: "plate" });
   const driver = useWatch({ control: entry.control, name: "driverName" });
   const vehicleType = useWatch({ control: entry.control, name: "vehicleType" });
+  const vehicleTypeOther = useWatch({
+    control: entry.control,
+    name: "vehicleTypeOther",
+  });
+  const currentType =
+    vehicleType === customEntryOption
+      ? (vehicleTypeOther ?? "").trim()
+      : vehicleType;
+  const typeFromRegister =
+    Boolean(currentType) && currentType === registeredType;
+  // The sentence names a type of the register, so it only holds for that type.
+  const sheetConfirmed =
+    confirmed && (!typeFromRegister || confirmedType === currentType);
   const eventId = useWatch({
     control: entry.control,
     name: "eventAuthorizationId",
@@ -237,17 +265,20 @@ export function PaperTranscriptionForm({
 
   // The register only fills fields. The sheet says who was driving.
   function select(candidate: EntrySuggestion) {
-    const known = vehicleTypeOptions.find(
-      (option) =>
-        option !== customEntryOption && option === candidate.vehicleType,
-    );
+    const type = typeOption(candidate.vehicleType);
+    // A type marked by hand was read from the sheet, so the register never replaces it.
+    const keepsType = Boolean(currentType) && !typeFromRegister;
     suggestCategory(candidate.affiliation);
     setEntry({
       driverName: candidate.driverName,
       plate: candidate.plate,
-      vehicleType: known ?? (candidate.vehicleType ? customEntryOption : ""),
-      vehicleTypeOther: known ? "" : (candidate.vehicleType ?? ""),
+      ...(!keepsType && {
+        vehicleType: type,
+        vehicleTypeOther:
+          type === customEntryOption ? (candidate.vehicleType ?? "") : "",
+      }),
     });
+    setRegisteredType(keepsType ? "" : (candidate.vehicleType ?? ""));
     setSelected(candidate);
     setConfirmed(false);
     setConfirmationError(false);
@@ -257,11 +288,11 @@ export function PaperTranscriptionForm({
   function clearSelection() {
     suggestCategory(null);
     setSelected(null);
+    setRegisteredType("");
     setEntry({
       driverName: "",
       plate: "",
-      vehicleType: "",
-      vehicleTypeOther: "",
+      ...(typeFromRegister && { vehicleType: "", vehicleTypeOther: "" }),
     });
     window.requestAnimationFrame(() =>
       document.getElementById("entry-search")?.focus(),
@@ -274,7 +305,13 @@ export function PaperTranscriptionForm({
     suggestCategory(null);
     setSelected(null);
     if (field === "driverName") setKeptVehicle(true);
-    else setEntry({ driverName: "", vehicleType: "", vehicleTypeOther: "" });
+    else {
+      setRegisteredType("");
+      setEntry({
+        driverName: "",
+        ...(typeFromRegister && { vehicleType: "", vehicleTypeOther: "" }),
+      });
+    }
   }
 
   function reuseSearchText(field: "driverName" | "plate", value: string) {
@@ -341,7 +378,7 @@ export function PaperTranscriptionForm({
         markLineError(times.field, times.error);
         return;
       }
-      if (selected && !confirmed) {
+      if (selected && !sheetConfirmed) {
         setConfirmationError(true);
         document.getElementById("current-driver-confirmation")?.focus();
         return;
@@ -368,6 +405,7 @@ export function PaperTranscriptionForm({
     line.reset(nextPaperLine(draft.line));
     entry.reset(emptyEntry);
     setSelected(null);
+    setRegisteredType("");
     setKeptVehicle(false);
     setManualCategory(false);
     setSheetOpen(false);
@@ -488,17 +526,20 @@ export function PaperTranscriptionForm({
                       }
                       aria-invalid={confirmationError}
                       aria-required
-                      checked={confirmed}
+                      checked={sheetConfirmed}
                       className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       id="current-driver-confirmation"
                       onChange={(event) => {
                         setConfirmed(event.target.checked);
+                        setConfirmedType(typeFromRegister ? currentType : "");
                         setConfirmationError(false);
                       }}
                       type="checkbox"
                     />
                     <span>
-                      A folha mostra este condutor e esta placa.
+                      {typeFromRegister
+                        ? `A folha mostra este condutor e esta placa, e não indica tipo diferente de ${currentType}.`
+                        : "A folha mostra este condutor e esta placa."}
                       <span aria-hidden="true" className="text-danger-text">
                         {" "}
                         *
@@ -615,6 +656,11 @@ export function PaperTranscriptionForm({
                 clearErrors={entry.clearErrors}
                 control={entry.control}
                 errors={entryErrors}
+                origin={
+                  typeFromRegister
+                    ? "Preenchido pelo cadastro. Mude se a folha mostra outro tipo."
+                    : undefined
+                }
                 register={entry.register}
                 selectedVehicleType={vehicleType}
                 setFocus={entry.setFocus}

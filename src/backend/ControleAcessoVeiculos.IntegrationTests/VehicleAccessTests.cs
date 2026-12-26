@@ -331,7 +331,6 @@ public sealed class VehicleAccessTests(ApiFactory factory)
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
     [InlineData(ProfileNames.TransportationDepartment)]
-    [InlineData(ProfileNames.Administrator)]
     public async Task AuthorizedProfileCanCorrectClosedAccessWithoutRewritingHistory(
         string correctorProfile)
     {
@@ -449,7 +448,7 @@ public sealed class VehicleAccessTests(ApiFactory factory)
     public async Task AccessCorrectionRejectsInvalidMissingAndUnchangedRecords()
     {
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (_, email) = await CreateUserAsync(ProfileNames.Doorman, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var suffix = Guid.NewGuid().ToString("N");
@@ -573,7 +572,6 @@ public sealed class VehicleAccessTests(ApiFactory factory)
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
-    [InlineData(ProfileNames.Administrator)]
     public async Task AuthorizedProfilesCanRegisterGeneralAccessEntries(string profileName)
     {
         const string password = "Test-only-password-123!";
@@ -833,7 +831,6 @@ public sealed class VehicleAccessTests(ApiFactory factory)
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
-    [InlineData(ProfileNames.Administrator)]
     public async Task AuthorizedProfileCanExceptionallyCloseAccessWithoutInventingExitTime(
         string profileName)
     {
@@ -908,20 +905,16 @@ public sealed class VehicleAccessTests(ApiFactory factory)
         await AuthenticateClientAsync(transportationClient, transportationEmail, password);
         Assert.Equal(
             HttpStatusCode.BadRequest,
-            (await transportationClient.PostAsJsonAsync("/access-records/1/exceptional-closure", new { reason = "Desconhecido", observation = "curta" }, cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
+            (await transportationClient.PostAsJsonAsync("/access-records/1/exceptional-closure", new { reason = "Desconhecido", observation = "curta", observedExitAtUtc = DateTimeOffset.UtcNow.AddHours(1) }, cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
 
         var (_, administratorEmail) = await CreateUserAsync(
             ProfileNames.Administrator,
             password);
         using var administratorClient = factory.CreateClient();
         await AuthenticateClientAsync(administratorClient, administratorEmail, password);
-        var invalid = await administratorClient.PostAsJsonAsync("/access-records/1/exceptional-closure", new
-        {
-            reason = "Desconhecido",
-            observation = "curta",
-            observedExitAtUtc = DateTimeOffset.UtcNow.AddHours(1)
-        }, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await administratorClient.PostAsJsonAsync("/access-records/1/exceptional-closure", request, cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
     }
 
     [Fact]

@@ -143,9 +143,10 @@ async function openPage(profileName: ProfileName = "Porteiro") {
   await waitFor(() => {
     expect(screen.queryByText("Carregando veículos em uso…")).toBeNull();
     expect(screen.queryByText("Consultando pedidos…")).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Registrar saída" }),
-    ).toBeEnabled();
+    if (profileName !== "Administrador")
+      expect(
+        screen.getByRole("button", { name: "Registrar saída" }),
+      ).toBeEnabled();
   });
   return { user, view };
 }
@@ -617,7 +618,7 @@ describe("deciding on a mileage correction", () => {
 
   it("needs a reason to reject", async () => {
     stored = [pendingRequest];
-    const { user } = await openPage("Administrador");
+    const { user } = await openPage("SetorTransporte");
     await openReview(user);
     await user.click(dialog().getByRole("button", { name: "Rejeitar pedido" }));
     await user.click(dialog().getByRole("button", { name: "Rejeitar pedido" }));
@@ -632,7 +633,7 @@ describe("deciding on a mileage correction", () => {
       const { user } = await openPage(profile);
       await openReview(user);
       expect(
-        dialog().getByText(/Outra pessoa, do Transporte ou da Administração/),
+        dialog().getByText(/Outra pessoa do Setor de Transporte/),
       ).toBeVisible();
       expect(
         dialog().queryByRole("button", { name: "Aprovar correção" }),
@@ -750,7 +751,7 @@ describe("deciding on a mileage correction", () => {
       },
       { ...pendingRequest, id: 32, plate: null },
     ];
-    const { user } = await openPage("Administrador");
+    const { user } = await openPage("SetorTransporte");
     // The own request does not count as something this person can decide.
     expect(queue().getByText("2 pedidos aguardam sua decisão.")).toBeVisible();
     await user.click(queue().getByRole("button", { name: "Ver pedidos" }));
@@ -768,6 +769,30 @@ describe("deciding on a mileage correction", () => {
       dialog().getByRole("row", { name: "Retorno 12.540 km 12.640 km" }),
     ).toBeVisible();
   });
+
+  it.each([1, 9])(
+    "lets Administrador read the request of user %i without deciding or cancelling",
+    async (requestedByUserId) => {
+      stored = [
+        {
+          ...pendingRequest,
+          current: { departureMileage: 12_500, returnMileage: 12_250 },
+          requestedByUserId,
+        },
+      ];
+      const { user } = await openPage("Administrador");
+      expect(
+        queue().getByText("1 pedido aguarda o Setor de Transporte."),
+      ).toBeVisible();
+      await openReview(user);
+      expect(
+        dialog().getByText(/Ele não pode mais ser aprovado\.$/),
+      ).toBeVisible();
+      expect(
+        dialog().queryByRole("button", { name: /Aprovar|Rejeitar|Cancelar/ }),
+      ).toBeNull();
+    },
+  );
 
   it("tells the requester to cancel a request that got outdated", async () => {
     stored = [

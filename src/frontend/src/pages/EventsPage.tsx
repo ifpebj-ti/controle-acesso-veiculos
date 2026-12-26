@@ -14,13 +14,20 @@ import {
   sumOccupancy,
   useEventAuthorizations,
 } from "../features/event-authorizations";
-import { profileHasCapability } from "../routes/routeMetadata";
+import {
+  consultOnlyDescription,
+  profileHasCapability,
+} from "../routes/routeMetadata";
 
 export function EventsPage() {
   const { user } = useAuthenticatedSession();
   const canManage = profileHasCapability(
     user.profileName,
     "manage-event-authorizations",
+  );
+  const supervises = profileHasCapability(
+    user.profileName,
+    "view-supervision-records",
   );
   const events = useEventAuthorizations();
 
@@ -47,10 +54,12 @@ export function EventsPage() {
         description={
           canManage
             ? "Planeje autorizações antecipadas e acompanhe os veículos no campus."
-            : "Consulte períodos, organizadores, veículos autorizados e vagas livres."
+            : supervises
+              ? consultOnlyDescription
+              : "Consulte períodos, organizadores, veículos autorizados e vagas livres."
         }
         title={
-          canManage
+          supervises
             ? "Eventos e autorizações"
             : "Consultar eventos e autorizações"
         }

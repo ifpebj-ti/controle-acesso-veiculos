@@ -21,7 +21,6 @@ public sealed class PaperReconciliationServiceTests
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
-    [InlineData(ProfileNames.Administrator)]
     [InlineData(ProfileNames.TransportationDepartment)]
     public async Task ImportsAsOperationAndPreservesIndependentTimes(string profile)
     {
@@ -58,6 +57,7 @@ public sealed class PaperReconciliationServiceTests
     [InlineData("Porteiro ")]
     [InlineData("unknown")]
     [InlineData("")]
+    [InlineData(ProfileNames.Administrator)]
     public async Task OtherProfilesCannotImport(string profile)
     {
         var result = await Service.ImportAsync(Valid, 10, profile, TestContext.Current.CancellationToken);
@@ -73,7 +73,7 @@ public sealed class PaperReconciliationServiceTests
         var result = await Service.ImportAsync(Valid, actor, ProfileNames.Doorman, TestContext.Current.CancellationToken);
         Assert.Equal(PaperReconciliationStatus.Forbidden, result.Status);
         var review = await Service.ReviewAsync(1, new(true, "Conferência da folha."), actor,
-            ProfileNames.Administrator, TestContext.Current.CancellationToken);
+            ProfileNames.TransportationDepartment, TestContext.Current.CancellationToken);
         Assert.Equal(PaperReconciliationStatus.Forbidden, review.Status);
         Assert.Equal(0, store.ImportCalls + store.ReviewCalls);
     }
@@ -136,12 +136,12 @@ public sealed class PaperReconciliationServiceTests
     }
 
     [Theory]
-    [InlineData(ProfileNames.TransportationDepartment, true)]
-    [InlineData(ProfileNames.Administrator, false)]
-    public async Task ReviewUsesServerActorTimeAndPreservesDecision(string profile, bool accept)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReviewUsesServerActorTimeAndPreservesDecision(bool accept)
     {
         var result = await Service.ReviewAsync(42, new(accept, " Conferido contra a folha. "), 20,
-            profile, TestContext.Current.CancellationToken);
+            ProfileNames.TransportationDepartment, TestContext.Current.CancellationToken);
         Assert.Equal(PaperReconciliationStatus.Success, result.Status);
         Assert.Equal(1, store.ReviewCalls);
         Assert.Equal(42, store.ReviewAccessId);
@@ -154,8 +154,9 @@ public sealed class PaperReconciliationServiceTests
     [Theory]
     [InlineData(ProfileNames.Doorman)]
     [InlineData(ProfileNames.SecurityGuard)]
+    [InlineData(ProfileNames.Administrator)]
     [InlineData("unknown")]
-    public async Task OperationCannotReview(string profile)
+    public async Task OtherProfilesCannotReview(string profile)
     {
         var result = await Service.ReviewAsync(42, new(true, "Conferido na folha."), 20,
             profile, TestContext.Current.CancellationToken);
@@ -169,7 +170,7 @@ public sealed class PaperReconciliationServiceTests
     public async Task InvalidReviewDoesNotReachStore(int id, string reason)
     {
         var result = await Service.ReviewAsync(id, new(true, reason), 20,
-            ProfileNames.Administrator, TestContext.Current.CancellationToken);
+            ProfileNames.TransportationDepartment, TestContext.Current.CancellationToken);
         Assert.Equal(PaperReconciliationStatus.Invalid, result.Status);
         Assert.Equal(0, store.ReviewCalls);
     }
@@ -185,7 +186,7 @@ public sealed class PaperReconciliationServiceTests
         Assert.Same(store.Result, result);
         Assert.Equal(1, store.ImportCalls);
         var review = await Service.ReviewAsync(42, new(true, "Conferido na folha."), 20,
-            ProfileNames.Administrator, TestContext.Current.CancellationToken);
+            ProfileNames.TransportationDepartment, TestContext.Current.CancellationToken);
         Assert.Same(store.Result, review);
         Assert.Equal(1, store.ReviewCalls);
     }
@@ -207,7 +208,7 @@ public sealed class PaperReconciliationServiceTests
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             Service.ImportAsync(Valid, 10, ProfileNames.Doorman, source.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            Service.ReviewAsync(42, new(true, "Conferido na folha."), 20, ProfileNames.Administrator, source.Token));
+            Service.ReviewAsync(42, new(true, "Conferido na folha."), 20, ProfileNames.TransportationDepartment, source.Token));
         Assert.Equal(0, store.ImportCalls + store.ReviewCalls);
     }
 

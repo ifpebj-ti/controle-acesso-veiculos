@@ -9,13 +9,13 @@ continua na composição f7ee701 com 22 migrations. Esta branch acrescenta a mig
 
 ## Fluxo e permissões
 
-1. Transporte ou Administrador registra o incidente, período observado e referência
+1. Transporte registra o incidente, período observado e referência
    da folha preservada. A chave UUID da intenção identifica o incidente.
 2. Um perfil operacional transcreve cada linha, mantendo chave UUID da intenção,
    incidente, número da linha, referência do autor do papel, entrada/saída observadas
-   e justificativa. Os quatro perfis podem importar, conforme a ampliação das funções
-   de negócio autorizada em 12/11. O fluxo habitual é Porteiro/Vigilante digitarem.
-3. Transporte ou Administrador confere com motivo. Quem digitou fica impedido de
+   e justificativa. Porteiro, Vigilante e Transporte podem importar. O Administrador
+   apenas consulta desde a #1104. O fluxo habitual é Porteiro/Vigilante digitarem.
+3. Transporte confere com motivo. Quem digitou fica impedido de
    conferir a própria linha, inclusive após mudar de perfil.
 4. Um acesso sem saída observada fica operacionalmente aberto. Pode receber a saída
    normal antes da conferência. Conferência recusada preserva os fatos e o histórico.
@@ -32,11 +32,11 @@ Todos exigem autenticação e respondem com Cache-Control no-store.
 
 | Método e caminho                                           | Permissão e resposta                                                       |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| POST /paper-reconciliation/incidents                       | Transporte/Admin, 200 com incidente canônico                               |
+| POST /paper-reconciliation/incidents                       | Transporte, 200 com incidente canônico                                     |
 | GET /paper-reconciliation/incidents                        | Quatro perfis, lista paginada, ordem por início descendente e ID           |
-| POST /paper-reconciliation/imports                         | Quatro perfis, 200 com recibo canônico                                     |
+| POST /paper-reconciliation/imports                         | Porteiro, Vigilante e Transporte, 200 com recibo canônico                  |
 | GET /paper-reconciliation/imports                          | Operador vê as próprias linhas; Transporte/Admin vê a fila, página e total |
-| POST /paper-reconciliation/imports/{accessRecordId}/review | Transporte/Admin diferente do digitador, 200 com recibo                    |
+| POST /paper-reconciliation/imports/{accessRecordId}/review | Transporte diferente do digitador, 200 com recibo                          |
 
 A autenticação e autorização são revalidadas pelo pipeline existente. Gestão
 de contas permanece exclusiva do Administrador. A conferência não altera essa regra.
@@ -104,7 +104,8 @@ uma nova mutação é necessária.
 
 A repetição exata da mesma intenção devolve identidade e instante originais.
 ReviewStatus reflete o estado canônico atual. A mesma chave com conteúdo
-normalizado divergente recebe paper_request_changed. Outra intenção/ator usando
+normalizado divergente recebe paper_request_changed. O tipo do veículo digitado faz
+parte desse conteúdo desde a primeira versão. Outra intenção/ator usando
 a mesma linha recebe paper_line_already_imported. Conflitos de veículo, período,
 evento ou quota também recebem 409 com código sanitizado.
 
@@ -152,6 +153,7 @@ Campos acrescentados na #1096, para comparar a linha com o papel:
 | `paperReference`                           | Referência da folha                                                           |
 | `categoryName`, `objective`, `observation` | Valores atuais do acesso                                                      |
 | `vehicleType`                              | Tipo guardado no cadastro do veículo, ou null                                 |
+| `paperVehicleType`                         | Tipo digitado da folha, ou null (#1102)                                       |
 | `eventAuthorizationName`                   | Nome atual do evento vinculado, ou null                                       |
 | `importedByName`                           | Nome de quem digitou. Operadores só leem as próprias linhas                   |
 | `reviewedByName`                           | Nome de quem decidiu, só para Transporte/Admin. Porteiro e Vigilante: null    |
@@ -159,17 +161,22 @@ Campos acrescentados na #1096, para comparar a linha com o papel:
 
 O documento do condutor não entra na resposta.
 
-A proveniência guarda como digitados os horários, o autor do papel e a
-justificativa. Os demais fatos são lidos do acesso e dos cadastros:
+A proveniência guarda como digitados os horários, o autor do papel, a
+justificativa e o tipo do veículo. Os demais fatos são lidos do acesso e dos cadastros:
 
 - Uma correção substitui categoria, objetivo ou observação. `correctedFields`
   avisa quem confere.
-- Se o veículo já tinha tipo, o tipo digitado é descartado e vale o do cadastro.
-  A API não sabe dizer se eram diferentes. A tela informa a origem.
+- `vehicleType` vem do cadastro e `paperVehicleType` é o que foi digitado, sem
+  espaços nas pontas e com até 50 caracteres. A importação só preenche o cadastro
+  de um veículo fora da frota que ainda não tinha tipo. Ela nunca troca um tipo
+  gravado. A correção segue em `PUT /vehicles/{vehicleId}/type` (#1079).
+- `paperVehicleType` null significa que o tipo não foi digitado ou que a linha é
+  anterior à #1102. A API não distingue os dois casos.
 - Se a pessoa foi escolhida no cadastro ou achada pelo documento, o nome é o do
   cadastro. A tela não envia documento.
 
-Cada página usa quatro consultas, sem consulta por linha. Não há migration.
+Cada página usa quatro consultas, sem consulta por linha. A #1096 não tem
+migration; a #1102 acrescenta uma coluna.
 
 As respostas de acessos em aberto, histórico e saída acrescentam o campo opcional
 paperReviewStatus, com Pendente, Conferida ou Recusada; acessos comuns recebem
@@ -194,13 +201,22 @@ simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
 - A digitação de uma folha começa na linha seguinte à última digitada. A tela
   mostra qual foi, e o número pode ser trocado.
 - Quem confere vê todos os campos da linha, inclusive os vazios, e pode filtrar
-  uma folha. A tela avisa o que foi corrigido e que o tipo vem do cadastro.
+  uma folha. A tela avisa o que foi corrigido.
+- O tipo aparece uma vez quando a folha e o cadastro coincidem, sem diferenciar
+  maiúsculas. Se diferem, aparecem "Tipo escrito na folha" e "Tipo no cadastro", e o
+  Transporte lê onde corrigir o cadastro. Sem tipo digitado, aparece só o do
+  cadastro, com essa informação.
+- Escolher um cadastro na digitação preenche o tipo. A tela diz que ele veio do
+  cadastro e pede para mudar se a folha mostra outro. Se ninguém mudar, esse valor
+  fica guardado como o da folha.
 - A folha, o autor do papel e o motivo ficam de uma linha para a outra. O número
   avança. Horários, placa, condutor e objetivo começam vazios.
 - Os horários saem com `-03:00`. O dia só é pedido quando o período da folha
   passa de um dia. Sem hora de saída, `observedExitAt` vai `null`.
 - A busca da entrada preenche campos. A pessoa ainda confirma que a folha mostra
   aquele condutor e aquela placa.
+  Um tipo marcado à mão antes da busca é mantido. Quando o tipo vem do cadastro, a
+  confirmação cita o tipo.
 - O motivo da linha e a observação de quem confere chegam sugeridos e editáveis.
   A recusa exige texto próprio.
 - Cada linha ou folha tem uma chave. Sem resposta, com 5xx ou recibo ilegível, os
@@ -214,7 +230,6 @@ simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
 Lacunas do contrato:
 
 - Não há consulta por `requestKey`. A confirmação é a repetição idempotente.
-- O tipo do veículo digitado não é guardado quando difere do cadastro.
 - A lista de folhas não traz o total. A tela pede as 100 mais recentes.
 
 ## Transação e integridade
@@ -233,6 +248,13 @@ incoerentes. FKs usam Restrict para preservar referências. O hash da intenção
 documentos ou referências integrais do papel.
 
 ## Implantação e limites
+
+A migration `20261226190603_AddPaperVehicleType` acrescenta a coluna opcional
+`tipo_veiculo_papel` em `dbo.reconciliacoes_contingencia`. Linhas antigas ficam com
+null: nada é deduzido do cadastro. A assinatura da intenção não mudou, então repetir
+uma linha enviada antes da atualização devolve o mesmo recibo e a coluna continua
+null. O downgrade remove a coluna e perde os tipos digitados. Para voltar a versão da
+aplicação, mantenha a coluna: a versão anterior a ignora.
 
 Revisar migration e backup antes da promoção. O downgrade remove as duas tabelas
 novas e suas evidências, por isso foi ensaiado somente em banco descartável. Em

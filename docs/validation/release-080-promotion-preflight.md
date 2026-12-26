@@ -1,10 +1,11 @@
 # Pré-verificação da promoção v0.8.0
 
-Ensaio de 26/12/2026 (#1099), feito em um banco isolado e com dados fictícios. A
-homologação não foi acessada. A versão 0.8.0 ainda não foi publicada.
+Ensaio de 26/12/2026 (#1099), feito em um banco isolado e com dados fictícios, e
+repetido no mesmo dia após a entrada da 30ª e da 31ª migrations. A homologação não foi
+acessada. A versão 0.8.0 ainda não foi publicada.
 
 - **Origem:** banco com as 25 migrations da v0.7.4.
-- **Destino:** `main` em `9ce3a3db`, com 29 migrations.
+- **Destino:** composição local `a57634af`, sobre o PR #1105, com 31 migrations.
 - **Volume:** poucas dezenas de registros. O tempo medido não representa o banco
   da homologação.
 
@@ -15,13 +16,14 @@ Se outra migration entrar antes da tag, repita o ensaio no commit liberado.
 | Verificação                            | Resultado                                                                                            |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Motorista com duas viagens abertas     | A primeira migration nova parou com mensagem própria. O histórico e os dados comparados não mudaram. |
-| Atualização após registrar o retorno   | Concluída em 475 ms. As colunas antigas de viagens e as tabelas comparadas ficaram idênticas.        |
+| Atualização após registrar o retorno   | Concluída em 385 ms. As colunas antigas de viagens e as tabelas comparadas ficaram idênticas.        |
 | Segunda aplicação do mesmo script      | Concluída sem mudanças.                                                                              |
 | Contato do organizador                 | E-mail e telefone reconhecidos foram separados. "Ramal 210" e contato vazio ficaram como estavam.    |
 | Imagem v0.7.4 sobre o banco atualizado | Prontidão, login de Porteiro e Transporte, consultas e uma entrada funcionaram.                      |
 
 As tabelas comparadas foram acessos, auditoria, contas, pessoas, veículos,
-veículos de eventos e correções de acesso.
+veículos de eventos e correções de acesso. Na tabela de contas, a comparação
+desconsiderou apenas as três colunas novas.
 
 ## Volta para a v0.7.4
 
@@ -37,6 +39,12 @@ banco com pressa. Enquanto a v0.7.4 estiver sobre o banco novo:
 A reversão das migrations é uma decisão separada. A última recusa a volta se
 houver viagem com retorno menor que a saída, para não alterar o registro.
 
+A migration `LimitAuthenticatedPasswordConfirmation` só acrescenta três colunas
+à tabela de contas. A v0.7.4 não usa essas colunas e funcionou com elas presentes.
+
+A migration `AddPaperVehicleType` só acrescenta uma coluna opcional às linhas de papel.
+Mantenha a coluna ao voltar a imagem, porque a reversão apaga os tipos digitados.
+
 ## Roteiro da janela
 
 O [runbook de implantação](../operations/versioned-container-deployment.md) tem os
@@ -48,7 +56,7 @@ comandos. A ordem desta versão é:
    Se houver linhas, o Transporte registra os retornos pela aplicação antes da
    janela.
 4. Fazer o backup de corte e restaurá-lo em um banco isolado.
-5. Aplicar as migrations e confirmar 29.
+5. Aplicar as migrations e confirmar 31.
 6. Trocar frontend e backend juntos. O contrato entre eles mudou.
 7. Conferir prontidão, versão, login administrativo, renovação de sessão, uma
    entrada e uma saída fictícias, uma viagem da frota e um evento.

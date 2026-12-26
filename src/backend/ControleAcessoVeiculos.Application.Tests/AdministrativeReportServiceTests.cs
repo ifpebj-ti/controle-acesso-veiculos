@@ -7,6 +7,8 @@ public sealed class AdministrativeReportServiceTests
     private static readonly TimeZoneInfo InstitutionalTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById("America/Recife");
 
+    private static readonly ReportExportSession Session = new(7, 3, Guid.NewGuid());
+
     [Fact]
     public async Task VehicleMovementQueryUsesInstitutionalBoundariesAndAuditsConsultation()
     {
@@ -105,8 +107,7 @@ public sealed class AdministrativeReportServiceTests
                 new DateOnly(2026, 10, 1),
                 new DateOnly(2026, 10, 2),
                 Plate: " abc1234 "),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -127,8 +128,7 @@ public sealed class AdministrativeReportServiceTests
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             "Wrong-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -146,8 +146,7 @@ public sealed class AdministrativeReportServiceTests
 
         var result = await service.ExportInstitutionalFleetAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -170,8 +169,7 @@ public sealed class AdministrativeReportServiceTests
                 new DateOnly(2026, 10, 1),
                 new DateOnly(2026, 10, 2),
                 VehicleIdentification: " van-01 "),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -188,7 +186,7 @@ public sealed class AdministrativeReportServiceTests
     [Theory]
     [InlineData(null)]
     [InlineData("   ")]
-    public async Task ExportRequiresCurrentPasswordBeforeCallingSecurity(string? password)
+    public async Task ExportWithoutPasswordIsRefusedForAnAccountThatConfirmsWithPassword(string? password)
     {
         var store = new FakeStore();
         var security = new FakeExportSecurity();
@@ -196,8 +194,7 @@ public sealed class AdministrativeReportServiceTests
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             password,
             TestContext.Current.CancellationToken);
 
@@ -216,8 +213,7 @@ public sealed class AdministrativeReportServiceTests
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -235,8 +231,7 @@ public sealed class AdministrativeReportServiceTests
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -244,17 +239,47 @@ public sealed class AdministrativeReportServiceTests
         Assert.Equal((7, "VehicleMovements", false), store.LastExportAudit);
     }
 
-    [Fact]
-    public async Task ExportAuditsQueryFailureWithoutInvokingRenderer()
+    [Theory]
+    [InlineData(1000, false)]
+    [InlineData(1001, true)]
+    public async Task SizeIsCheckedBeforeTheGooglePassForBothReports(int totalCount, bool refused)
     {
-        var store = new FakeStore { VehicleQueryFailure = new TimeoutException() };
+        var store = new FakeStore { TotalCount = totalCount };
+        var service = CreateService(store);
+        var day = new DateOnly(2026, 10, 1);
+
+        foreach (var (request, _) in new[]
+        {
+            service.PrepareVehicleMovementExport(new(day, day)),
+            service.PrepareInstitutionalFleetExport(new(day, day))
+        })
+        {
+            var errors = await service.CheckExportSizeAsync(request!, TestContext.Current.CancellationToken);
+
+            Assert.Equal(refused, errors.ContainsKey("report"));
+            Assert.Equal(1, store.Criteria!.PageSize);
+        }
+
+        Assert.Null(store.LastExportAudit);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportAuditsQueryFailureWithoutInvokingRenderer(bool wrappedByEntityFramework)
+    {
+        var store = new FakeStore
+        {
+            VehicleQueryFailure = wrappedByEntityFramework
+                ? new InvalidOperationException("transient failure", new TimeoutException())
+                : new TimeoutException()
+        };
         var renderer = new FakePdfRenderer();
         var service = CreateService(store, renderer: renderer);
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -266,6 +291,18 @@ public sealed class AdministrativeReportServiceTests
     }
 
     [Fact]
+    public async Task ExportDoesNotHideAProgrammingErrorAsADatabaseFailure()
+    {
+        var service = CreateService(new FakeStore { VehicleQueryFailure = new InvalidOperationException() });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExportVehicleMovementsAsync(
+            new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
+            Session,
+            "Current-test-password-123!",
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task ExportDoesNotReturnPdfOrRetryWhenAuditCannotBeRecorded()
     {
         var store = new FakeStore { ExportAuditAvailable = false };
@@ -274,8 +311,7 @@ public sealed class AdministrativeReportServiceTests
 
         var result = await service.ExportVehicleMovementsAsync(
             new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-            7,
-            3,
+            Session,
             "Current-test-password-123!",
             TestContext.Current.CancellationToken);
 
@@ -300,8 +336,7 @@ public sealed class AdministrativeReportServiceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.ExportVehicleMovementsAsync(
                 new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)),
-                7,
-                3,
+                Session,
                 "Current-test-password-123!",
                 cancellation.Token));
 
@@ -358,6 +393,17 @@ public sealed class AdministrativeReportServiceTests
                 criteria.From, criteria.To, timeZoneId));
         }
 
+        public async Task<PagedAdministrativeReport<VehicleMovementExportItem>>
+            LoadVehicleMovementExportAsync(
+                AdministrativeReportCriteria criteria,
+                string timeZoneId,
+                CancellationToken cancellationToken)
+        {
+            await SearchVehicleMovementsAsync(criteria, timeZoneId, cancellationToken);
+            return new([], criteria.Page, criteria.PageSize, TotalCount, 0,
+                criteria.From, criteria.To, timeZoneId);
+        }
+
         public Task<PagedAdministrativeReport<InstitutionalFleetReportItem>>
             SearchInstitutionalFleetAsync(
                 AdministrativeReportCriteria criteria,
@@ -381,6 +427,13 @@ public sealed class AdministrativeReportServiceTests
             LastAudit = (actorUserId, reportType);
             return Task.CompletedTask;
         }
+
+        public Task<bool> TryRecordExportConfirmationAsync(
+            int actorUserId,
+            string reportType,
+            ReportExportConfirmationState outcome,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(true);
 
         public Task<bool> TryRecordExportAsync(
             int actorUserId,
@@ -435,19 +488,30 @@ public sealed class AdministrativeReportServiceTests
                 ? AdministrativeReportExportConfirmation.Success("Administrador")
                 : AdministrativeReportExportConfirmation.Unauthorized());
         }
+
+        public Task<ReportExportAccount?> FindAccountAsync(
+            ReportExportSession session,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<ReportExportAccount?>(new("Administrador", false, null));
+
+        public Task<AdministrativeReportExportConfirmation> ConsumeGoogleConfirmationAsync(
+            ReportExportSession session,
+            ReportExportRequest request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(AdministrativeReportExportConfirmation.PasswordRequired());
     }
 
     private sealed class FakePdfRenderer : IAdministrativeReportPdfRenderer
     {
         public bool ThrowOnRender { get; init; }
-        public AdministrativeReportExport<VehicleMovementReportItem>? LastVehicleReport
+        public AdministrativeReportExport<VehicleMovementExportItem>? LastVehicleReport
         { get; private set; }
         public AdministrativeReportExport<InstitutionalFleetReportItem>?
             LastInstitutionalFleetReport
         { get; private set; }
 
         public byte[] RenderVehicleMovements(
-            AdministrativeReportExport<VehicleMovementReportItem> report)
+            AdministrativeReportExport<VehicleMovementExportItem> report)
         {
             if (ThrowOnRender)
             {

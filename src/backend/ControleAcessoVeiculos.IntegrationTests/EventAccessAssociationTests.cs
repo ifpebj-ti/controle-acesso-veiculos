@@ -19,7 +19,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
     [Fact]
     public async Task SpecificPlateTakesPrecedenceAndExitRestoresCapacityForItsReturn()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var plate = TestPlate.From(suffix);
         var eventAuthorization = await CreateEventAsync(
@@ -30,7 +31,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             ]);
 
         var response = await RegisterEntryAsync(
-            client,
+            gate,
             plate,
             "Automóvel",
             eventAuthorization.Id);
@@ -48,7 +49,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         AssertUsage(plateRule, present: 1, remaining: 0, totalEntries: 1);
         AssertUsage(quotaRule, present: 0, remaining: 2, totalEntries: 0);
 
-        (await client.PostAsync($"/access-records/{access.Id}/exit", null, TestContext.Current.CancellationToken))
+        (await gate.PostAsync($"/access-records/{access.Id}/exit", null, TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
         AssertUsage(
             await FindRuleAsync(client, eventAuthorization.Name, plate),
@@ -56,7 +57,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             remaining: 1,
             totalEntries: 1);
 
-        var returned = await EnterAsync(client, plate, "Automóvel", eventAuthorization.Id);
+        var returned = await EnterAsync(gate, plate, "Automóvel", eventAuthorization.Id);
         Assert.Equal(plateRule.Id, returned.EventVehicleRuleId);
         AssertUsage(
             await FindRuleAsync(client, eventAuthorization.Name, plate),
@@ -71,7 +72,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             remaining: 2,
             totalEntries: 0);
         await AssertConflictAsync(
-            await RegisterEntryAsync(client, plate, "Automóvel", eventAuthorization.Id),
+            await RegisterEntryAsync(gate, plate, "Automóvel", eventAuthorization.Id),
             "acesso aberto");
 
         var history = await client.GetFromJsonAsync<AccessHistoryResponse>($"/access-records/history?plate={plate}", cancellationToken: TestContext.Current.CancellationToken);
@@ -84,15 +85,16 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
     [Fact]
     public async Task ConcurrentEntriesCannotExceedVehicleTypeQuota()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var eventAuthorization = await CreateEventAsync(
             client,
             [new { vehicleType = "Van", quantity = 1, plate = (string?)null }]);
 
         var responses = await Task.WhenAll(
-            RegisterEntryAsync(client, TestPlate.From($"A{suffix}"), "Van", eventAuthorization.Id),
-            RegisterEntryAsync(client, TestPlate.From($"B{suffix}"), "Van", eventAuthorization.Id));
+            RegisterEntryAsync(gate, TestPlate.From($"A{suffix}"), "Van", eventAuthorization.Id),
+            RegisterEntryAsync(gate, TestPlate.From($"B{suffix}"), "Van", eventAuthorization.Id));
 
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Created);
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict);
@@ -111,10 +113,11 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
     [Fact]
     public async Task EventAssociationRejectsMissingInactiveOutsideAndUnauthorizedEvents()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var missing = await RegisterEntryAsync(
-            client,
+            gate,
             TestPlate.From($"M{suffix}"),
             "Van",
             int.MaxValue);
@@ -126,7 +129,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             DateTimeOffset.UtcNow.AddDays(2),
             DateTimeOffset.UtcNow.AddDays(3));
         var outside = await RegisterEntryAsync(
-            client,
+            gate,
             TestPlate.From($"F{suffix}"),
             "Van",
             future.Id);
@@ -136,7 +139,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             client,
             [new { vehicleType = "Ônibus", quantity = 2, plate = (string?)null }]);
         var unauthorized = await RegisterEntryAsync(
-            client,
+            gate,
             TestPlate.From($"U{suffix}"),
             "Motocicleta",
             active.Id);
@@ -145,7 +148,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         (await client.DeleteAsync($"/event-authorizations/{active.Id}", TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
         var inactive = await RegisterEntryAsync(
-            client,
+            gate,
             TestPlate.From($"I{suffix}"),
             "Ônibus",
             active.Id);
@@ -155,26 +158,27 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
     [Fact]
     public async Task VehicleTypeQuotaLimitsVehiclesPresentAtTheSameTime()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var eventAuthorization = await CreateEventAsync(
             client,
             [new { vehicleType = "Van", quantity = 2, plate = (string?)null }]);
         var thirdPlate = TestPlate.From($"C{suffix}");
 
-        var first = await EnterAsync(client, TestPlate.From($"A{suffix}"), "Van", eventAuthorization.Id);
-        await EnterAsync(client, TestPlate.From($"B{suffix}"), "Van", eventAuthorization.Id);
+        var first = await EnterAsync(gate, TestPlate.From($"A{suffix}"), "Van", eventAuthorization.Id);
+        await EnterAsync(gate, TestPlate.From($"B{suffix}"), "Van", eventAuthorization.Id);
         await AssertConflictAsync(
-            await RegisterEntryAsync(client, thirdPlate, "Van", eventAuthorization.Id),
+            await RegisterEntryAsync(gate, thirdPlate, "Van", eventAuthorization.Id),
             "cota");
 
-        await ExitAsync(client, first.Id);
+        await ExitAsync(gate, first.Id);
         AssertUsage(await FindRuleAsync(client, eventAuthorization.Name, null), present: 1, remaining: 1, totalEntries: 2);
 
         // The freed slot may be taken by another vehicle of the same type.
-        await EnterAsync(client, thirdPlate, "Van", eventAuthorization.Id);
+        await EnterAsync(gate, thirdPlate, "Van", eventAuthorization.Id);
         await AssertConflictAsync(
-            await RegisterEntryAsync(client, first.Plate, "Van", eventAuthorization.Id),
+            await RegisterEntryAsync(gate, first.Plate, "Van", eventAuthorization.Id),
             "cota");
         AssertUsage(await FindRuleAsync(client, eventAuthorization.Name, null), present: 2, remaining: 0, totalEntries: 3);
     }
@@ -182,16 +186,17 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
     [Fact]
     public async Task ConcurrentEntriesTakeAFreedLastSlotOnlyOnce()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var eventAuthorization = await CreateEventAsync(
             client,
             [new { vehicleType = "Van", quantity = 2, plate = (string?)null }]);
-        await EnterAsync(client, NewPlate(), "Van", eventAuthorization.Id);
-        var leaving = await EnterAsync(client, NewPlate(), "Van", eventAuthorization.Id);
-        await ExitAsync(client, leaving.Id);
+        await EnterAsync(gate, NewPlate(), "Van", eventAuthorization.Id);
+        var leaving = await EnterAsync(gate, NewPlate(), "Van", eventAuthorization.Id);
+        await ExitAsync(gate, leaving.Id);
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
-            RegisterEntryAsync(client, NewPlate(), "Van", eventAuthorization.Id)));
+            RegisterEntryAsync(gate, NewPlate(), "Van", eventAuthorization.Id)));
 
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Created);
         Assert.Equal(4, responses.Count(item => item.StatusCode == HttpStatusCode.Conflict));
@@ -201,33 +206,35 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
     [Fact]
     public async Task ExceptionalClosureWithoutObservedExitFreesTheSlot()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var plate = NewPlate();
         var eventAuthorization = await CreateEventAsync(
             client,
             [new { vehicleType = "Van", quantity = 1, plate }]);
-        var access = await EnterAsync(client, plate, "Van", eventAuthorization.Id);
+        var access = await EnterAsync(gate, plate, "Van", eventAuthorization.Id);
 
-        (await client.PostAsJsonAsync($"/access-records/{access.Id}/exceptional-closure", new
+        (await gate.PostAsJsonAsync($"/access-records/{access.Id}/exceptional-closure", new
         {
             reason = "RegistroDeSaidaOmitido",
             observation = "Saída fictícia confirmada posteriormente pela portaria."
         }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         AssertUsage(await FindRuleAsync(client, eventAuthorization.Name, plate), present: 0, remaining: 1, totalEntries: 1);
-        await EnterAsync(client, plate, "Van", eventAuthorization.Id);
+        await EnterAsync(gate, plate, "Van", eventAuthorization.Id);
     }
 
     [Fact]
     public async Task ReturnIsRefusedAfterTheEventEndsButExitRemainsPossible()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var eventAuthorization = await CreateEventAsync(
             client,
             [new { vehicleType = "Van", quantity = 3, plate = (string?)null }]);
-        var left = await EnterAsync(client, NewPlate(), "Van", eventAuthorization.Id);
-        var present = await EnterAsync(client, NewPlate(), "Van", eventAuthorization.Id);
-        await ExitAsync(client, left.Id);
+        var left = await EnterAsync(gate, NewPlate(), "Van", eventAuthorization.Id);
+        var present = await EnterAsync(gate, NewPlate(), "Van", eventAuthorization.Id);
+        await ExitAsync(gate, left.Id);
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -241,33 +248,35 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         }
 
         await AssertConflictAsync(
-            await RegisterEntryAsync(client, left.Plate, "Van", eventAuthorization.Id),
+            await RegisterEntryAsync(gate, left.Plate, "Van", eventAuthorization.Id),
             "janela");
-        await ExitAsync(client, present.Id);
+        await ExitAsync(gate, present.Id);
     }
 
     [Fact]
     public async Task ReturnIsRefusedAfterCancellation()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var plate = NewPlate();
         var eventAuthorization = await CreateEventAsync(
             client,
             [new { vehicleType = "Van", quantity = 2, plate = (string?)null }]);
-        var access = await EnterAsync(client, plate, "Van", eventAuthorization.Id);
-        await ExitAsync(client, access.Id);
+        var access = await EnterAsync(gate, plate, "Van", eventAuthorization.Id);
+        await ExitAsync(gate, access.Id);
 
         (await client.DeleteAsync($"/event-authorizations/{eventAuthorization.Id}", TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
         await AssertConflictAsync(
-            await RegisterEntryAsync(client, plate, "Van", eventAuthorization.Id),
+            await RegisterEntryAsync(gate, plate, "Van", eventAuthorization.Id),
             "cancelada");
     }
 
     [Fact]
     public async Task FilledTypeDecidesTheQuotaOfTheNextTrips()
     {
-        using var client = await CreateAdministratorClientAsync();
+        using var client = await CreateClientAsync(ProfileNames.TransportationDepartment);
+        using var gate = await CreateClientAsync(ProfileNames.Doorman);
         var plate = NewPlate();
         using (var scope = factory.Services.CreateScope())
         {
@@ -283,14 +292,14 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
                 new { vehicleType = "Automóvel", quantity = 1, plate = (string?)null }
             ]);
 
-        var first = await EnterAsync(client, plate, "Van", eventAuthorization.Id);
-        await ExitAsync(client, first.Id);
+        var first = await EnterAsync(gate, plate, "Van", eventAuthorization.Id);
+        await ExitAsync(gate, first.Id);
 
         // Declaring another type later must not move the vehicle to the other quota.
-        var second = await EnterAsync(client, plate, "Automóvel", eventAuthorization.Id);
+        var second = await EnterAsync(gate, plate, "Automóvel", eventAuthorization.Id);
         Assert.Equal(first.EventVehicleRuleId, second.EventVehicleRuleId);
         await AssertConflictAsync(
-            await RegisterEntryAsync(client, NewPlate(), "Van", eventAuthorization.Id),
+            await RegisterEntryAsync(gate, NewPlate(), "Van", eventAuthorization.Id),
             "cota");
     }
 
@@ -337,9 +346,9 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         string? plate) =>
         Assert.Single((await FindEventAsync(client, eventName)).VehicleRules, rule => rule.Plate == plate);
 
-    private async Task<HttpClient> CreateAdministratorClientAsync()
+    private async Task<HttpClient> CreateClientAsync(string profileName)
     {
-        var (_, email) = await CreateUserAsync(ProfileNames.Administrator, Password);
+        var (_, email) = await CreateUserAsync(profileName, Password);
         var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, Password);
         return client;

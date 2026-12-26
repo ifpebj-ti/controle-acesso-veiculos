@@ -73,7 +73,11 @@ export function EventAuthorizationCatalog({
         <>
           <ContentState
             className="mt-4 "
-            description="Revise os filtros ou cadastre uma nova autorização."
+            description={
+              canManage
+                ? "Revise os filtros ou cadastre uma nova autorização."
+                : "Revise os filtros."
+            }
             icon="calendar"
             title="Nenhuma autorização encontrada"
             variant="empty"

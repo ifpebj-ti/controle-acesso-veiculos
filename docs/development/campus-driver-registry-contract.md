@@ -35,7 +35,7 @@ uma irregularidade conhecida. A portaria continua conferindo a pessoa real.
 
 ### `POST /campus-drivers`
 
-Somente Transporte e Administrador:
+Somente Transporte. O Administrador consulta a lista e recebe 403 nas alterações (#1104):
 
 ```json
 {
@@ -84,7 +84,7 @@ Vale para o pré-cadastro, para o vínculo de outro veículo e para
 > **Proposta da equipe (#1079).** Falta a confirmação do responsável pelo produto e
 > do Transporte. A portaria mantém o comportamento descrito acima.
 
-`PUT /vehicles/{vehicleId}/type`, exclusivo de Transporte e Administrador:
+`PUT /vehicles/{vehicleId}/type`, exclusivo de Transporte:
 
 ```json
 {
@@ -129,7 +129,7 @@ Vale para o pré-cadastro, para o vínculo de outro veículo e para
   sugestões, sem apagar pessoa, usuário, veículo, auditoria ou histórico.
   Não desativa uma eventual conta de login da pessoa.
 
-As três operações também são exclusivas de Transporte/Administrador.
+A consulta é de Transporte e Administrador. As alterações são exclusivas de Transporte.
 A alteração de dados de nascimento, reativação e importação em massa não têm
 endpoint neste recorte: exigem política e auditoria próprias.
 

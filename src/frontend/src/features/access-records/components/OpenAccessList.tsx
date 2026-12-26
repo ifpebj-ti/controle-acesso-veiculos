@@ -15,7 +15,8 @@ interface OpenAccessListProps {
   canExceptionallyClose: boolean;
   closingId: number | null;
   closingOperation: "normal" | "exceptional" | null;
-  onExit: (record: AccessRecord, trigger: HTMLButtonElement) => void;
+  /** Absent when the profile only consults the list. */
+  onExit?: (record: AccessRecord, trigger: HTMLButtonElement) => void;
   onExceptionalClosure: (
     record: AccessRecord,
     trigger: HTMLButtonElement,
@@ -58,11 +59,15 @@ export function OpenAccessList({
   function showMore() {
     const next = records[limit];
     flushSync(() => setLimit(limit + batchSize));
-    // One of the two layouts is hidden and ignores the focus.
+    // One of the two layouts is hidden and ignores the focus. Without the exit
+    // button, the record itself receives it.
     listRef.current
       ?.querySelectorAll<HTMLElement>(`[data-exit="${next.id}"]`)
       .forEach((button) => button.focus());
   }
+
+  const focusTarget = (record: AccessRecord) =>
+    onExit ? {} : { "data-exit": record.id, tabIndex: -1 };
 
   return (
     <div ref={listRef}>
@@ -77,6 +82,7 @@ export function OpenAccessList({
             <article
               className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4"
               key={record.id}
+              {...focusTarget(record)}
             >
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <PlateBadge plate={record.plate} />
@@ -115,38 +121,40 @@ export function OpenAccessList({
                   </dd>
                 </div>
               </dl>
-              <div className="mt-auto grid gap-1 pt-4">
-                <Button
-                  aria-label={exitLabel(record)}
-                  className="w-full"
-                  data-exit={record.id}
-                  disabled={closingId !== null}
-                  onClick={(event) => onExit(record, event.currentTarget)}
-                  type="button"
-                >
-                  <Icon name="gate-exit" size={18} />
-                  {closingId === record.id && closingOperation === "normal"
-                    ? "Registrando saída…"
-                    : "Registrar saída"}
-                </Button>
-                {canExceptionallyClose && (
+              {onExit && (
+                <div className="mt-auto grid gap-1 pt-4">
                   <Button
-                    aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
-                    className="w-full border-transparent! bg-transparent! text-sm underline underline-offset-4"
+                    aria-label={exitLabel(record)}
+                    className="w-full"
+                    data-exit={record.id}
                     disabled={closingId !== null}
-                    onClick={(event) =>
-                      onExceptionalClosure(record, event.currentTarget)
-                    }
+                    onClick={(event) => onExit(record, event.currentTarget)}
                     type="button"
-                    variant="secondary"
                   >
-                    {closingId === record.id &&
-                    closingOperation === "exceptional"
-                      ? "Regularizando…"
-                      : "Regularizar saída não registrada"}
+                    <Icon name="gate-exit" size={18} />
+                    {closingId === record.id && closingOperation === "normal"
+                      ? "Registrando saída…"
+                      : "Registrar saída"}
                   </Button>
-                )}
-              </div>
+                  {canExceptionallyClose && (
+                    <Button
+                      aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
+                      className="w-full border-transparent! bg-transparent! text-sm underline underline-offset-4"
+                      disabled={closingId !== null}
+                      onClick={(event) =>
+                        onExceptionalClosure(record, event.currentTarget)
+                      }
+                      type="button"
+                      variant="secondary"
+                    >
+                      {closingId === record.id &&
+                      closingOperation === "exceptional"
+                        ? "Regularizando…"
+                        : "Regularizar saída não registrada"}
+                    </Button>
+                  )}
+                </div>
+              )}
             </article>
           );
         })}
@@ -180,9 +188,11 @@ export function OpenAccessList({
               <th className="w-[11%] px-3 py-3" scope="col">
                 Tempo transcorrido
               </th>
-              <th className="w-[22%] px-3 py-3 text-center" scope="col">
-                Ações
-              </th>
+              {onExit && (
+                <th className="w-[22%] px-3 py-3 text-center" scope="col">
+                  Ações
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -191,6 +201,7 @@ export function OpenAccessList({
                 <tr
                   className="open-access-table-row border-b border-line align-middle last:border-0 hover:bg-surface-subtle"
                   key={record.id}
+                  {...focusTarget(record)}
                 >
                   <td className="px-3 py-4">
                     <div className="flex items-center gap-2.5">
@@ -215,41 +226,45 @@ export function OpenAccessList({
                   <td className="px-3 py-4 font-semibold tabular-nums text-ink">
                     {elapsed(record)}
                   </td>
-                  <td className="px-3 py-4 text-right">
-                    <div className="mx-auto flex w-full max-w-64 flex-col items-stretch gap-2">
-                      <Button
-                        aria-label={exitLabel(record)}
-                        className="w-full justify-center whitespace-normal text-center text-xs leading-snug"
-                        data-exit={record.id}
-                        disabled={closingId !== null}
-                        onClick={(event) => onExit(record, event.currentTarget)}
-                        type="button"
-                      >
-                        <Icon name="gate-exit" size={17} />
-                        {closingId === record.id &&
-                        closingOperation === "normal"
-                          ? "Registrando…"
-                          : "Registrar saída"}
-                      </Button>
-                      {canExceptionallyClose && (
+                  {onExit && (
+                    <td className="px-3 py-4 text-right">
+                      <div className="mx-auto flex w-full max-w-64 flex-col items-stretch gap-2">
                         <Button
-                          aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
-                          className="w-full justify-center whitespace-normal border-transparent! bg-transparent! text-center text-xs leading-snug underline underline-offset-4"
+                          aria-label={exitLabel(record)}
+                          className="w-full justify-center whitespace-normal text-center text-xs leading-snug"
+                          data-exit={record.id}
                           disabled={closingId !== null}
                           onClick={(event) =>
-                            onExceptionalClosure(record, event.currentTarget)
+                            onExit(record, event.currentTarget)
                           }
                           type="button"
-                          variant="secondary"
                         >
+                          <Icon name="gate-exit" size={17} />
                           {closingId === record.id &&
-                          closingOperation === "exceptional"
-                            ? "Regularizando…"
-                            : "Regularizar saída não registrada"}
+                          closingOperation === "normal"
+                            ? "Registrando…"
+                            : "Registrar saída"}
                         </Button>
-                      )}
-                    </div>
-                  </td>
+                        {canExceptionallyClose && (
+                          <Button
+                            aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
+                            className="w-full justify-center whitespace-normal border-transparent! bg-transparent! text-center text-xs leading-snug underline underline-offset-4"
+                            disabled={closingId !== null}
+                            onClick={(event) =>
+                              onExceptionalClosure(record, event.currentTarget)
+                            }
+                            type="button"
+                            variant="secondary"
+                          >
+                            {closingId === record.id &&
+                            closingOperation === "exceptional"
+                              ? "Regularizando…"
+                              : "Regularizar saída não registrada"}
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               );
             })}

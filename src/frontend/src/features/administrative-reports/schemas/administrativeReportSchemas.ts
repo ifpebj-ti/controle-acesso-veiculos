@@ -62,3 +62,34 @@ export const vehicleMovementReportPageSchema = reportPageSchema(
 export const institutionalFleetReportPageSchema = reportPageSchema(
   institutionalFleetReportItemSchema,
 );
+
+export const reportExportConfirmationSchema = z.object({
+  method: z.enum(["google", "password"]),
+  status: z.enum([
+    "none",
+    "pending",
+    "confirmed",
+    "expired",
+    "cancelled",
+    "wrong-account",
+    "failed",
+  ]),
+  expiresAtUtc: dateTime.nullable(),
+  request: z
+    .object({
+      report: z.enum(["vehicle-movements", "institutional-fleet"]),
+      from: localDate,
+      to: localDate,
+      plate: z.string().nullable(),
+      driverName: z.string().nullable(),
+      categoryName: z.string().nullable(),
+      vehicleIdentification: z.string().nullable(),
+      status: z.string().nullable(),
+    })
+    .nullable(),
+});
+
+export const reportExportConfirmationStartSchema = z.object({
+  authorizationUrl: z.string().min(1),
+  expiresAtUtc: dateTime,
+});

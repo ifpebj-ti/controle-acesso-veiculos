@@ -28,6 +28,7 @@ public sealed class ReconciliacaoContingenciaConfiguration : IEntityTypeConfigur
         b.Property(x => x.SaidaObservadaNoPapelUtc).HasColumnName("saida_observada_utc");
         b.Property(x => x.DigitadoEmUtc).HasColumnName("digitado_em_utc");
         b.Property(x => x.Justificativa).HasColumnName("justificativa").HasMaxLength(500).IsRequired();
+        b.Property(x => x.TipoVeiculoNoPapel).HasColumnName("tipo_veiculo_papel").HasMaxLength(50);
         b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.ConferidoPorId).HasColumnName("conferido_por_id");
         b.Property(x => x.ConferidoEmUtc).HasColumnName("conferido_em_utc");

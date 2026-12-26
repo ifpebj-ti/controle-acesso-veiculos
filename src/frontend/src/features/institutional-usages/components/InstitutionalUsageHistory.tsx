@@ -447,7 +447,9 @@ export function InstitutionalUsageHistory({
                             </div>
                           )}
                         </dl>
-                        <div className="mt-3">{renderMileageAction(usage)}</div>
+                        <div className="mt-3 empty:hidden">
+                          {renderMileageAction(usage)}
+                        </div>
                       </article>
                     );
                   })}
@@ -552,7 +554,7 @@ export function InstitutionalUsageHistory({
                                   ? "Em uso"
                                   : "Concluído"}
                               </span>
-                              <div className="mt-2">
+                              <div className="mt-2 empty:hidden">
                                 {renderMileageAction(usage)}
                               </div>
                             </td>

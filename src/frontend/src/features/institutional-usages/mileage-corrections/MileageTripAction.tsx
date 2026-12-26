@@ -13,7 +13,8 @@ export function MileageTripAction({
   pending,
   usage,
 }: {
-  onCorrect: (trigger: HTMLElement) => void;
+  /** Absent when the profile only consults the trips. */
+  onCorrect?: (trigger: HTMLElement) => void;
   onOpen: (request: MileageCorrection, trigger: HTMLElement) => void;
   pending: MileageCorrection | undefined;
   usage: InstitutionalVehicleUsage;
@@ -32,7 +33,7 @@ export function MileageTripAction({
         Ver pedido
       </Button>
     </>
-  ) : (
+  ) : onCorrect ? (
     <Button
       aria-label={`Corrigir quilometragem de ${trip}`}
       className="border-transparent! bg-transparent! px-0! underline underline-offset-4"
@@ -41,7 +42,9 @@ export function MileageTripAction({
     >
       Corrigir quilometragem
     </Button>
-  );
+  ) : null;
+
+  if (!action && !usage.mileageUnderReview) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

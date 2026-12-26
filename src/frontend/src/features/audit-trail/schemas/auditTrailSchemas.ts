@@ -19,6 +19,8 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
 
 export const auditEntrySchema = z.object({
   action: z.enum(auditActions),
+  actorName: z.string().nullable(),
+  actorProfile: z.string().nullable(),
   actorType: z.enum(["Human", "System"]),
   actorUserId: z.number().int().positive().nullable(),
   details: z.string().nullable(),
@@ -28,6 +30,16 @@ export const auditEntrySchema = z.object({
   occurredAtUtc: validInstant,
   previousState: jsonValueSchema.nullable(),
   recordId: z.number().int().positive(),
+  report: z
+    .object({
+      operation: z.string(),
+      reportType: z.string(),
+      result: z.string(),
+    })
+    .nullable(),
+  subject: z
+    .object({ name: z.string().nullable(), plate: z.string().nullable() })
+    .nullable(),
 });
 
 export const auditTrailPageSchema = z.object({

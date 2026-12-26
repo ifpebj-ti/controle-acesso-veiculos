@@ -93,7 +93,7 @@ export function PaperSheetFields({
           <p className="mt-1.5 text-sm text-text-muted" id="paper-sheet-help">
             {incidents.length >= incidentPageSize
               ? `Estas são as ${incidentPageSize} folhas mais recentes.`
-              : "A folha é cadastrada pelo Transporte ou pelo Administrador."}
+              : "A folha é cadastrada pelo Setor de Transporte."}
           </p>
         )}
       </div>

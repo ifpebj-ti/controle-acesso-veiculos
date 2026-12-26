@@ -35,7 +35,10 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
-import { profileHasCapability } from "../routes/routeMetadata";
+import {
+  consultOnlyDescription,
+  profileHasCapability,
+} from "../routes/routeMetadata";
 
 const vehicleFieldNames: Record<string, InstitutionalVehicleField> = {
   brand: "brand",
@@ -78,6 +81,10 @@ export function FleetPage() {
   const canManageFleet = profileHasCapability(
     user.profileName,
     "manage-institutional-catalogs",
+  );
+  const canViewInactive = profileHasCapability(
+    user.profileName,
+    "view-supervision-records",
   );
   const [vehicles, setVehicles] = useState<InstitutionalVehicle[]>([]);
   const [status, setStatus] = useState<
@@ -436,10 +443,12 @@ export function FleetPage() {
         description={
           canManageFleet
             ? "Mantenha os dados dos veículos ativos usados pelo campus."
-            : "Consulte a identificação já cadastrada antes da movimentação; a manutenção é feita pelo setor responsável."
+            : canViewInactive
+              ? consultOnlyDescription
+              : "Consulte a identificação já cadastrada antes da movimentação; a manutenção é feita pelo setor responsável."
         }
         title={
-          canManageFleet
+          canViewInactive
             ? "Frota institucional"
             : "Conferir frota institucional"
         }
@@ -495,6 +504,7 @@ export function FleetPage() {
 
       <InstitutionalVehicleCatalog
         canManage={canManageFleet}
+        canViewInactive={canViewInactive}
         filteredVehicles={filteredVehicles}
         focusRequest={catalogFocusRequest}
         onDeactivate={(vehicle) => void deactivateVehicle(vehicle)}

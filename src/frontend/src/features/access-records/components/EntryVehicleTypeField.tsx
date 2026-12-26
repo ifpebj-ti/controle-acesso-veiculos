@@ -17,6 +17,8 @@ interface EntryVehicleTypeFieldProps {
   clearErrors: UseFormClearErrors<AccessEntryFormValues>;
   control: Control<AccessEntryFormValues>;
   errors: FieldErrors<AccessEntryFormValues>;
+  /** Where a value that the person did not choose came from. */
+  origin?: string;
   register: UseFormRegister<AccessEntryFormValues>;
   selectedVehicleType: AccessEntryFormValues["vehicleType"];
   setFocus: UseFormSetFocus<AccessEntryFormValues>;
@@ -31,17 +33,20 @@ export function EntryVehicleTypeField({
   clearErrors,
   control,
   errors,
+  origin,
   register,
   selectedVehicleType,
   setFocus,
 }: EntryVehicleTypeFieldProps) {
   const typeError = errors.vehicleType?.message;
+  const describedBy = typeError
+    ? "vehicleType-error"
+    : origin
+      ? "vehicleType-origin"
+      : undefined;
 
   return (
-    <fieldset
-      aria-describedby={typeError ? "vehicleType-error" : undefined}
-      className="col-span-full"
-    >
+    <fieldset aria-describedby={describedBy} className="col-span-full">
       <legend className="field-label" id="vehicleType-label">
         Tipo do veículo{" "}
         <span className="font-normal text-text-muted">(opcional)</span>
@@ -52,7 +57,7 @@ export function EntryVehicleTypeField({
         render={({ field }) => (
           <ChoiceGroup
             clearable
-            describedBy={typeError ? "vehicleType-error" : undefined}
+            describedBy={describedBy}
             firstOptionRef={field.ref}
             invalid={Boolean(typeError)}
             labelledBy="vehicleType-label"
@@ -70,6 +75,11 @@ export function EntryVehicleTypeField({
           />
         )}
       />
+      {origin && (
+        <p className="mt-1.5 text-sm text-text-muted" id="vehicleType-origin">
+          {origin}
+        </p>
+      )}
       {errors.vehicleType?.message && (
         <p className="mt-1.5 text-sm text-danger-text" id="vehicleType-error">
           {errors.vehicleType.message}

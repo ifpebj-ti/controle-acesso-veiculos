@@ -69,7 +69,7 @@ const inactiveDriver: InstitutionalDriver = {
   personId: 90,
 };
 
-function renderPage(profileName: ProfileName = "Administrador") {
+function renderPage(profileName: ProfileName = "SetorTransporte") {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
     completePasswordChange: vi.fn(),
     expiresAtUtc: "2026-09-06T22:00:00Z",
@@ -746,7 +746,9 @@ describe("InstitutionalDriversPage", () => {
     expect(alert).toHaveFocus();
   });
 
-  async function openInactiveList(profileName: ProfileName = "Administrador") {
+  async function openInactiveList(
+    profileName: ProfileName = "SetorTransporte",
+  ) {
     const user = userEvent.setup();
     renderPage(profileName);
     await user.click(
@@ -770,7 +772,7 @@ describe("InstitutionalDriversPage", () => {
     },
   );
 
-  it.each<ProfileName>(["Administrador", "SetorTransporte"])(
+  it.each<ProfileName>(["SetorTransporte"])(
     "lets %s reactivate the same authorization once",
     async (profileName) => {
       let finish: (() => void) | undefined;
@@ -1029,5 +1031,19 @@ describe("InstitutionalDriversPage", () => {
     expect(
       screen.getByRole("heading", { name: "Motoristas institucionais" }),
     ).toBeVisible();
+  });
+
+  it("lets Administrador consult active and deactivated drivers without changing them", async () => {
+    const user = userEvent.setup();
+    renderPage("Administrador");
+    await screen.findByText(driver.name);
+    for (const name of ["Nova autorização", "Desativar autorização"])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ver desativados" }));
+    expect(await screen.findByText(inactiveDriver.name)).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /Reativar/ }),
+    ).not.toBeInTheDocument();
   });
 });

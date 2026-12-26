@@ -92,8 +92,7 @@
   text-underline-offset: 0.25em;
 }
 
-.filter-more > summary::-webkit-details-marker,
-.audit-entry__disclosure > summary::-webkit-details-marker {
+.filter-more > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -353,46 +352,47 @@
 
 .audit-entry {
   min-width: 0;
-  padding: 1rem 1.25rem 0.5rem;
-  border: 1px solid var(--ui-line);
-  border-radius: 0.75rem;
-  background: var(--ui-surface);
+  padding: 0.625rem 0 0;
+  border-bottom: 1px solid var(--ui-line);
 }
 
-.audit-entry :where(p, dd, dt, summary, time) {
+.audit-trail > li:last-child .audit-entry {
+  border-bottom: 0;
+}
+
+.audit-entry :where(p, dd, dt, h3, summary, time) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.audit-entry__disclosures {
+/* The disclosure button shares the line of who acted. */
+.audit-entry__actor {
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 1.5rem;
-  margin-top: 0.5rem;
-  border-top: 1px solid var(--ui-line);
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.25rem 6.5rem 0.25rem 0;
+  color: var(--ui-text-muted);
 }
 
-.audit-entry__disclosure {
-  min-width: 0;
-}
-
-.audit-entry__disclosure[open] {
-  flex-basis: 100%;
-  padding-bottom: 0.75rem;
-}
-
-.audit-entry__disclosure > summary {
-  display: inline-flex;
+.audit-entry__details > summary {
+  display: flex;
+  width: max-content;
   min-height: 2.75rem;
   cursor: pointer;
   align-items: center;
   gap: 0.375rem;
+  margin: -2.75rem 0 0 auto;
+  border-radius: 0.375rem;
   color: var(--ui-primary);
   font-weight: 600;
   list-style: none;
 }
 
-.audit-entry__disclosure > summary::after,
+.audit-entry__details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.audit-entry__details > summary::after,
 .filter-more > summary::after {
   width: 0.5rem;
   height: 0.5rem;
@@ -403,21 +403,38 @@
   translate: 0 -0.125rem;
 }
 
-.audit-entry__disclosure[open] > summary::after,
+.audit-entry__details[open] > summary::after,
 .filter-more[open] > summary::after {
   rotate: 225deg;
   translate: 0 0.125rem;
 }
 
-.audit-entry__raw {
-  max-width: 100%;
-  max-height: 16rem;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+.audit-entry__details[open] {
+  padding-bottom: 1rem;
 }
 
-.audit-entry :where(summary, pre):focus-visible {
+.audit-entry__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
+.audit-entry__facts dt {
+  color: var(--ui-text-muted);
+}
+
+.audit-entry__facts dd {
+  font-weight: 600;
+}
+
+.audit-entry__data-title {
+  margin: 1rem 0 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ui-line);
+  font-weight: 700;
+}
+
+.audit-entry summary:focus-visible {
   outline: 3px solid var(--ui-focus);
   outline-offset: 3px;
 }

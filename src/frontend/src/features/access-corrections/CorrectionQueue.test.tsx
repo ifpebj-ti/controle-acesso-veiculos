@@ -170,7 +170,7 @@ describe("correction queue and authorized review", () => {
   });
   it("does not offer self review; preserves cancellation reason after a recoverable error", async () => {
     vi.mocked(useAuthenticatedSession).mockReturnValue({
-      user: { id: 1, profileName: "Administrador" },
+      user: { id: 1, profileName: "SetorTransporte" },
     } as ReturnType<typeof useAuthenticatedSession>);
     const user = userEvent.setup();
     const { approved } = mount();
@@ -199,6 +199,20 @@ describe("correction queue and authorized review", () => {
     );
     await screen.findByText(/Cancelada. O registro efetivo foi preservado/);
     expect(approved).not.toHaveBeenCalled();
+  });
+  it("offers neither the decision nor the cancellation of an old own request to Administrador", async () => {
+    vi.mocked(useAuthenticatedSession).mockReturnValue({
+      user: { id: 1, profileName: "Administrador" },
+    } as ReturnType<typeof useAuthenticatedSession>);
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Consultar pedidos" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Ver solicitação #31" }),
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Pendente");
+    for (const name of ["Aprovar", "Rejeitar", "Cancelar pedido"])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
   it.each(["Porteiro", "Vigilante"] as const)(
     "does not offer review to %s for another requester",

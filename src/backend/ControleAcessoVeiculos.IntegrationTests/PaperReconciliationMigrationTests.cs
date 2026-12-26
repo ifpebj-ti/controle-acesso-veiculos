@@ -38,14 +38,15 @@ public sealed class PaperReconciliationMigrationTests(ApiFactory factory)
             db.Pessoas.Add(person);
             await db.SaveChangesAsync(ct);
             await migrator.MigrateAsync(paper, ct);
-            Assert.Empty(await db.ReconciliacoesContingencia.ToListAsync(ct));
+            // The current model has later columns, so the lines of this older schema are counted.
+            Assert.Equal(0, await CountLinesAsync(db, ct));
             Assert.Empty(await db.IncidentesContingencia.ToListAsync(ct));
             Assert.False(db.Database.HasPendingModelChanges());
             await migrator.MigrateAsync(previous, ct);
             Assert.Equal(person.Id, (await db.Pessoas.SingleAsync(ct)).Id);
             await migrator.MigrateAsync(paper, ct);
             Assert.Equal(person.Id, (await db.Pessoas.SingleAsync(ct)).Id);
-            Assert.Empty(await db.ReconciliacoesContingencia.ToListAsync(ct));
+            Assert.Equal(0, await CountLinesAsync(db, ct));
         }
         finally
         {
@@ -56,4 +57,8 @@ public sealed class PaperReconciliationMigrationTests(ApiFactory factory)
             await drop.ExecuteNonQueryAsync(CancellationToken.None);
         }
     }
+
+    private static async Task<int> CountLinesAsync(ControleAcessoVeiculosDbContext db, CancellationToken ct) =>
+        (await db.Database.SqlQuery<int>(
+            $"""SELECT count(*)::int AS "Value" FROM dbo.reconciliacoes_contingencia""").ToListAsync(ct)).Single();
 }

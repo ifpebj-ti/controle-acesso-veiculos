@@ -156,7 +156,7 @@ homologação em tablet físico.
 
 ## Estado atual
 
-A #689 integra o contrato de condutores vinculados incorporado na main `8b61ccd`: nomes, vínculo, nascimento confirmado e veículo. A rota `/condutores-vinculados` é destinada a Administrador/Transporte, sem criação de conta. A busca existente da entrada usa sugestões com fonte e expiração. A integração ainda depende de candidato identificado e critérios pendentes; consulte [`docs/person-preregistration.md`](docs/person-preregistration.md).
+A #689 integra o contrato de condutores vinculados incorporado na main `8b61ccd`: nomes, vínculo, nascimento confirmado e veículo. A rota `/condutores-vinculados` é mantida pelo Transporte e consultada pelo Administrador, sem criação de conta. A busca existente da entrada usa sugestões com fonte e expiração. A integração ainda depende de candidato identificado e critérios pendentes; consulte [`docs/person-preregistration.md`](docs/person-preregistration.md).
 
 A reativação segura #669 está montada na página de contas com o contrato
 Local/Google do #530 incorporado. A API #668 também foi incorporada; as
@@ -246,21 +246,22 @@ na rota `/auditoria`, para Administrador e Transporte. Usuários e permissões
 permanece dedicado às contas, sem aba de auditoria ou consulta a seus eventos.
 Esse recorte do candidato não significa implantação na URL pública.
 
-Na trilha, resumos em português usam somente a ação, a entidade e os estados
-estruturados de `GET /audits`. Uma ação de login não comprova sucesso: o resultado
-é apresentado somente quando o estado contém um código reconhecido. Mensagens
-livres, inclusive descrições JSON de relatórios, não são interpretadas como novos
-contratos ou traduzidas por comparação de texto. Quando faltam dados suficientes,
-o resumo permanece genérico.
+Cada linha da trilha diz o que aconteceu, com qual veículo ou pessoa, quem fez e
+quando. A frase vem da tabela de `audit-trail/model/auditEvents.ts`, que compara a
+entidade, a ação e os estados estruturados de `GET /audits`. O texto livre não é
+interpretado. Uma ação de login só aparece como entrada concluída quando o estado
+contém esse resultado, e um bloqueio é apresentado como algo que aconteceu com a
+conta. Evento desconhecido continua visível com texto neutro.
 
-“Estado anterior” e “Novo estado” apresentam campos conhecidos de contas com
-rótulos legíveis, preservando nomes, justificativas e valores livres. Campos,
-formatos e entidades não reconhecidos permanecem conferíveis em “Dados originais”.
-“Detalhes técnicos originais” mantém a entidade e a descrição recebidas, como
-texto, sem HTML executável. Essas expansões não alteram filtros, paginação,
-autoria ou autorização. Um resumo específico de exportação, por exemplo, depende
-de um discriminador estruturado estável do backend; a interface não deduz seu
-resultado da descrição livre. Refs #638.
+`auditInventory.ts` lista o que os stores do backend gravam. O teste falha quando um
+item não tem frase, quando um campo gravado não tem nome em português e quando um
+store passa a usar outro número de ações de auditoria.
+
+O nome e o perfil são os atuais da conta que agiu. Os números, a entidade, a descrição
+original e os valores antes e depois ficam em “Detalhes”. Campo desconhecido
+aparece com o nome e o valor originais, sempre como texto. O período consultado em
+um relatório não é mostrado. As entradas no sistema não são escondidas: o filtro
+“Ação” separa cada tipo de evento. Refs #638 e #1106.
 
 Fluxo sugerido para validação local:
 
@@ -275,10 +276,9 @@ Fluxo sugerido para validação local:
    com foco na placa; conferir também a associação opcional com uma autorização
    de evento vigente, sem impedir uma entrada comum quando a consulta falhar;
 4. localizar o veículo em `/acessos/abertos` e registrar a saída;
-5. como Transporte, consultar eventos e manter os catálogos ativos da frota e de
-   motoristas;
-6. como Administrador, manter as autorizações de eventos, filtrar o histórico,
-   gerenciar contas fictícias e consultar a trilha de auditoria em
+5. como Transporte, manter as autorizações de eventos e os catálogos ativos da
+   frota e de motoristas;
+6. como Administrador, filtrar o histórico sem nenhuma ação sobre ele, gerenciar contas fictícias e consultar a trilha de auditoria em
    `/administracao`.
 
 O retorno Google contém somente `status=success` ou `status=denied`. O frontend
@@ -297,16 +297,18 @@ para aceitar o método da conta e para definir o perfil. A validação completa 
 Google permanece dependente de HTTPS, domínio e cliente OAuth reais.
 
 Porteiro e Vigilante possuem a mesma navegação operacional. O Setor de Transporte
-mantém os catálogos da frota e consulta eventos na área de supervisão. O
-Administrador gerencia contas, frota e eventos e possui o acesso operacional
-excepcional permitido pelo backend, embora entrada e saída continuem ocultas de
-seu menu rotineiro.
+mantém os catálogos da frota, os eventos e as decisões sobre correções. O
+Administrador trabalha na TI: gerencia contas e perfis e consulta o que o Setor de
+Transporte vê (listas, histórico, desativados, filas, auditoria e relatórios), sem
+nenhuma ação sobre a operação. As telas que só registram (`/acessos/novo` e
+`/contingencia/transcricoes/nova`) mostram acesso negado para ele. Refs #1104.
 
 A navegação apresenta `Operações` e `Consultas de apoio` para Porteiro e
-Vigilante; `Supervisão` e `Gestão` para o Setor de Transporte; e `Supervisão`,
-`Consultas de apoio` e `Gestão técnica` para o Administrador. A matriz visual,
+Vigilante; `Supervisão` e `Gestão` para o Setor de Transporte; e `Gestão técnica`,
+`Supervisão` e `Consultas de apoio` para o Administrador, com as contas primeiro. A matriz visual,
 as rotas permitidas e as capacidades de cada página possuem uma fonte
-centralizada em `src/routes/routeMetadata.ts`. Um item oculto não representa
+centralizada em `src/routes/routeMetadata.ts`. Ver e agir são capacidades
+separadas, conferidas em teste contra a matriz do servidor. Um item oculto não representa
 negação de autorização: o frontend ainda protege o acesso direto conforme o
 perfil autenticado, e o backend permanece como autoridade final em cada
 requisição. Os nomes e agrupamentos são hipóteses reversíveis do MVP; sua
@@ -352,14 +354,14 @@ horário da última resposta bem-sucedida da API. A atualização da lista é ma
 não há polling ou classificação de atraso. O volume real representativo de pico
 e a aceitação institucional desse formato permanecem para a Issue #162.
 
-Porteiro, Vigilante e Administrador podem regularizar excepcionalmente uma saída
+Porteiro, Vigilante e Setor de Transporte podem regularizar excepcionalmente uma saída
 que não foi registrada no momento real. Essa ação permanece secundária à saída
 normal e exige motivo e observação. O horário observado é opcional e só deve ser
 informado quando existir fonte confiável; quando estiver vazio, o frontend envia
 `observedExitAtUtc: null` e não cria estimativas. O histórico distingue a saída
 normal, a saída excepcional observada, o horário de saída desconhecido e o
-momento posterior da regularização. O Setor de Transporte permanece somente para
-consulta, e a visibilidade da interface não substitui a autorização da API.
+momento posterior da regularização. O Administrador somente consulta, e a
+visibilidade da interface não substitui a autorização da API.
 
 Quando necessário, o operador pode abrir a seção opcional de eventos, consultar
 as autorizações ativas e vigentes e escolher explicitamente uma delas. A interface
@@ -370,10 +372,10 @@ bloqueia o fluxo geral; conflitos retornados ao registrar preservam o formulári
 para conferência. O histórico identifica pelo nome somente os acessos que foram
 associados a uma autorização.
 
-No histórico geral, os quatro perfis podem solicitar uma correção de objetivo,
+No histórico geral, Porteiro, Vigilante e Setor de Transporte podem solicitar uma correção de objetivo,
 categoria e observação, com original canônico, proposta e justificativa. O pedido
-pendente não modifica o acesso nem bloqueia a saída normal. Administrador ou
-Transporte distinto do solicitante decide com justificativa; o solicitante pode
+pendente não modifica o acesso nem bloqueia a saída normal. Uma pessoa do
+Transporte distinta do solicitante decide com justificativa; o solicitante pode
 cancelar o próprio pedido pendente. Placa, condutor, horários, situação, autoria
 original e eventual associação com evento permanecem imutáveis neste fluxo.
 Após aprovação confirmada, a interface reconsulta o histórico e as contagens das
@@ -395,12 +397,12 @@ descarte por período não são apresentados enquanto seus contratos e política
 institucionais permanecerem pendentes.
 
 O catálogo integrado usa `GET`, `POST`, `PUT` e `DELETE` em
-`/institutional-vehicles`. Porteiro e Vigilante apenas consultam; Setor de
-Transporte e Administrador podem criar, editar, desativar e reativar. A lista
+`/institutional-vehicles`. Porteiro, Vigilante e Administrador apenas consultam;
+somente o Setor de Transporte pode criar, editar, desativar e reativar. A lista
 principal contém somente veículos ativos. **Ver desativados** consulta
 `GET /institutional-vehicles/inactive` e reativa por
-`POST /institutional-vehicles/{id}/reactivation`; os perfis de consulta não veem
-essa opção. A desativação preserva viagens e histórico no servidor.
+`POST /institutional-vehicles/{id}/reactivation`; o Administrador vê a lista sem
+reativar, e a portaria não vê essa opção. A desativação preserva viagens e histórico no servidor.
 
 Ao cadastrar uma placa já conhecida pela portaria, a tela explica que o veículo
 passa a ser da frota, mantém o histórico e não volta atrás pelo sistema. Só depois
@@ -422,8 +424,8 @@ descritiva posterior exige nova ação explícita. Refs #665.
 
 O catálogo de motoristas usa `GET`, `POST` e `DELETE` em
 `/institutional-drivers`. Os quatro perfis autenticados consultam os motoristas
-ativos; somente Setor de Transporte e Administrador autorizam, desativam ou
-reativam. Nome é obrigatório. Tipo e número do documento são opcionais, mas devem
+ativos; somente o Setor de Transporte autoriza, desativa ou
+reativa, e o Administrador também vê os desativados. Nome é obrigatório. Tipo e número do documento são opcionais, mas devem
 ser enviados juntos; esses dados não retornam no catálogo nem são mantidos pela
 interface. O backend não oferece edição de autorizações.
 
@@ -442,7 +444,7 @@ de mesmo nome estiver desativado, o formulário oferece a lista de desativados j
 filtrada pelo nome ou a autorização de outra pessoa. O próximo passo é escolhido
 pelo texto do servidor. Refs #1098.
 
-Transporte e Administrador corrigem o tipo gravado de um veículo fora da frota por
+O Setor de Transporte corrige o tipo gravado de um veículo fora da frota por
 `PUT /vehicles/{vehicleId}/type`, em **Corrigir tipo**, nos detalhes do histórico e
 em Condutores vinculados. O formulário pede o tipo e o motivo, avisa que acessos
 anteriores e relatórios também mudam e pede para não escrever dados pessoais. O
@@ -451,9 +453,13 @@ aparece com o atalho para o cadastro da frota. Toda falha preserva os valores.
 Se o tipo mudou ou o resultado é incerto, **Conferir tipo gravado** apenas consulta
 e mostra a comparação; o reenvio é sempre uma ação da pessoa. Refs #1079.
 
+Na conferência de uma folha, o tipo escrito no papel e o do cadastro aparecem lado a
+lado quando diferem. O Transporte recebe o caminho até **Corrigir tipo**. Conferir a
+linha não muda o cadastro. Refs #1102.
+
 Autorizações de eventos usam `GET`, `POST`, `PUT` e `DELETE` em
 `/event-authorizations`. Os quatro perfis autenticados consultam; somente o
-Administrador cria, edita e cancela. A visibilidade das ações na interface reduz
+Setor de Transporte cria, edita e cancela. A visibilidade das ações na interface reduz
 ações enganosas, mas não substitui a política de autorização aplicada pela API.
 A criação e a edição registram e-mail e telefone do organizador, com pelo menos
 um obrigatório, e uma opção fechada de estacionamento: A definir, Interno ou
@@ -727,6 +733,30 @@ permanecem preservadas. O limite de 31 dias, a confirmação de exportação e o
 contratos de API não mudam. Os filtros permanecem apenas em memória, sem
 persistência de dados de consulta em localStorage ou sessionStorage.
 
+## Download do PDF pela conta Google — Issue #699
+
+"Baixar PDF" vale para Administrador e Setor de Transporte. Ao clicar, a tela
+consulta `GET /reports/pdf-confirmation`: `method` decide entre a janela de senha e
+a do Google, nunca o nome do perfil. Filtros digitados e ainda não aplicados são
+aplicados antes, para o arquivo corresponder à tela.
+
+A janela do Google mostra relatório, planilha oficial, período, filtros e a conta a
+escolher. A página só navega para `https://accounts.google.com`. Antes de sair,
+deixa `?exportStatus=pending` no endereço, porque quem desiste costuma usar o botão
+Voltar do navegador.
+
+Na volta, `useExportReturn` retira o parâmetro e trata a resposta do servidor como
+verdade: ela traz a situação, o relatório e os filtros. Com `confirmed`,
+`useGoogleExport` pede o arquivo uma única vez. "Baixar de novo" salva o arquivo
+que já está na memória da página, sem outra requisição. Falha ou resposta perdida
+exige nova confirmação. Depois de um `429`, a confirmação não foi usada: um novo
+clique com o mesmo relatório e filtros a aproveita.
+
+Filtros, nomes e placas não vão para a URL nem para o armazenamento do navegador. Se
+a sessão tiver vencido, a pessoa volta ao login e o resultado é descartado.
+
+Pendente: passagem real com conta Google consentida no HTTPS publicado.
+
 ## Testes e acessibilidade
 
 O [roteiro de homologação dos relatórios](../../docs/validation/administrative-report-homologation.md)
@@ -868,9 +898,8 @@ src/
 
 ## Limites atuais
 
-- a exportação de relatórios confirma a senha apenas para a conta administrativa
-  local; a confirmação de contas Google depende do contrato de reautenticação
-  OIDC e não é simulada pelo frontend;
+- a confirmação da exportação pela conta Google foi testada somente com respostas
+  simuladas; falta o ensaio no HTTPS publicado;
 - a troca obrigatória no primeiro acesso depende da integração coordenada com o
   contrato de credencial temporária do backend no PR #259;
 - recuperação autônoma de senha sem sessão;
@@ -913,5 +942,5 @@ npm test
 ## Funções de negócio do Transporte
 
 O alinhamento de navegação/ações ao contrato incorporado está documentado em
-[`docs/transport-business-ui.md`](docs/transport-business-ui.md), incluindo o
-limite temporário da confirmação de exportação e os ensaios pendentes.
+[`docs/transport-business-ui.md`](docs/transport-business-ui.md), incluindo os
+ensaios pendentes.

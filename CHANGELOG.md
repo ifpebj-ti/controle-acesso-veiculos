@@ -18,8 +18,11 @@ from its first published release.
 - Show the reviewer every field of a paper line, who typed it and what was
   corrected later, filter by sheet and continue from the last typed line
   (Refs #1096).
+- Keep the vehicle type typed from a paper sheet and show it beside the registered
+  one when they differ. The import never replaces the registered type, and lines
+  typed before this version stay without it (Refs #1102).
 - Review fleet mileage corrections before applying them. The gatehouse requests
-  with a justification and Transport or an administrator decides. The vehicle
+  with a justification and Transport decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).
 - Request, follow and decide mileage corrections on the fleet screen, and warn
   when a departure is below the last return of the vehicle (Refs #1076).
@@ -33,18 +36,34 @@ from its first published release.
   driver are released at once. The trip stays under review, without a distance,
   until a mileage correction is approved (Refs #1076).
 - List deactivated fleet drivers and reactivate the same registration, with or
-  without a document, for Transport and administrators (Refs #1098).
+  without a document, for Transport (Refs #1098).
 - List and reactivate deactivated drivers on the driver screen, and lead a
   repeated name to the deactivated registration (Refs #1098).
-- Let Transport and administrators correct the stored type of a vehicle outside
+- Let Transport correct the stored type of a vehicle outside
   the fleet, with a reason and an audit of both values. An access occupying an
   event slot of another type blocks the change (Refs #1079).
 - Correct the type from the access details and from the linked drivers screen,
   compare it when someone else changed it first, and name the change in the
   audit trail (Refs #1079).
+- Let Google accounts of the Transport department confirm a PDF export with a new
+  pass through the same Google account, valid once for the same report and filters.
+  Password accounts are unchanged (Refs #699).
+- Download the official sheet from the reports screen with a Google account. The
+  page returns from Google with the same report and filters and starts the
+  download once (Refs #699).
+- Return the current name and profile of who acted and the plate or name of the
+  record in the audit trail, with the same scope for each profile (Refs #1106).
 
 ### Changed
 
+- Make the Administrator profile read-only on the operation. It manages accounts,
+  reads the same lists as Transport and exports reports, and receives 403 on every
+  change to accesses, trips, fleet, drivers, events, corrections and paper sheets.
+  Entry suggestions are no longer available to it. The other profiles keep their
+  permissions (Refs #1104).
+- Hide every operational action from the Administrator screens, put accounts first
+  in its menu and home, and keep the deactivated lists and the correction and paper
+  queues for consultation (Refs #1104).
 - Pause password change and PDF export for five minutes after five wrong current
   passwords in 15 minutes, counted together, without affecting login. The screens
   show how long to wait (Refs #727).
@@ -55,10 +74,25 @@ from its first published release.
   edit based on an outdated version when the client sends it (Refs #1081).
 - Replace the direct access correction form, which the API already rejects by
   default, with an audited request and review flow (Refs #610).
+- Print administrative PDFs in the layout of the official campus sheets no. 01 and
+  no. 02: A4 landscape, same header, title and columns, a blank signature line and
+  the IF symbol. A last column keeps the data the sheets do not have. The movement
+  PDF shows the driver document masked on the server, while the JSON query stays
+  without it (Refs #496).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
+- Describe each audit event with its own sentence, plate or name and author, and
+  keep numbers, original text and stored values in a single details section
+  (Refs #1106).
 
 ### Fixed
 
+- Refuse a report above 1,000 records before the Google pass, bring the person back
+  to the reports when the database fails, and release the window when Google does
+  not open (Refs #699).
+- Keep a vehicle type marked by hand when a registered vehicle is chosen for a
+  paper line (Refs #1102).
+- Name the vehicle links of the home and the category filters of the history by
+  their visible text, for voice control (Refs #1069).
 - Validate access correction reasons and exceptional closure observations with the
   same character count as the database, and refuse the NUL character with 400
   instead of 500 (Refs #1086).

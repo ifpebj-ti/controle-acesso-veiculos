@@ -56,7 +56,7 @@ public sealed record PaperIncidentRecord(
     int CreatedById, DateTime CreatedAtUtc, int? LastLineNumber = null);
 
 /// <summary>
-/// One line of the queue. Times, paper author and justification are the typed values. The other
+/// One line of the queue. Times, paper author, justification and PaperVehicleType are the typed values. The other
 /// facts are read from the access and its registers, which may differ from what was typed:
 /// CorrectedFields names the access fields changed later, VehicleType is the type stored for the
 /// vehicle and EventAuthorizationName is the current name of the event.
@@ -64,6 +64,9 @@ public sealed record PaperIncidentRecord(
 /// </summary>
 /// <param name="ReviewedByName">Only for the profiles that read the whole queue.</param>
 /// <param name="CorrectedFields">Any of categoryName, objective and observation.</param>
+/// <param name="PaperVehicleType">
+/// Type typed from the sheet. Null when it was not typed and in every line typed before it was kept.
+/// </param>
 public sealed record PaperReconciliationItem(
     int AccessRecordId, Guid IncidentId, int LineNumber, string PaperAuthorReference,
     int ImportedById, DateTime ObservedEntryAtUtc, DateTime? ObservedExitAtUtc,
@@ -72,7 +75,8 @@ public sealed record PaperReconciliationItem(
     string Plate, string DriverName,
     string PaperReference, string CategoryName, string Objective, string? VehicleType,
     string? Observation, string? EventAuthorizationName,
-    string ImportedByName, string? ReviewedByName, IReadOnlyList<string> CorrectedFields);
+    string ImportedByName, string? ReviewedByName, IReadOnlyList<string> CorrectedFields,
+    string? PaperVehicleType);
 
 public sealed record PaperReconciliationPage(
     IReadOnlyList<PaperReconciliationItem> Items, int TotalCount, int Page, int PageSize);

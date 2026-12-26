@@ -228,7 +228,8 @@ confere diariamente, com justificativa para aceitar ou recusar; Administrador
 A operação continua sem esperar essa revisão. Veículo ainda dentro deve aparecer
 em aberto com conferência pendente e permitir a saída normal. Recusa preserva
 fatos e papel, encaminhando correção rastreada. A #100 ainda não entrega esse fluxo
-integrado; o [ADR 0011](../architecture/decisions/0011-paper-reconciliation-and-asynchronous-review.md)
+integrado. Desde 26/12/2026 (#1104) o Administrador apenas consulta e a continuidade da
+conferência depende de outra conta do Transporte; o [ADR 0011](../architecture/decisions/0011-paper-reconciliation-and-asynchronous-review.md)
 registra o modelo candidato e as proteções ainda necessárias. Essa definição
 não equivale a exercício observado ou aceite de uma interface.
 
@@ -236,7 +237,9 @@ não equivale a exercício observado ou aceite de uma interface.
 2. O responsável operacional encerra a contingência e conta as linhas produzidas.
 3. Uma pessoa digita e outra confere placa, horários, categoria, evento e situação
    de cada veículo; divergências ficam registradas, não são corrigidas no papel sem
-   ressalva.
+   ressalva. Se o tipo do veículo na folha e no cadastro diferem, a tela mostra os
+   dois. Compare a linha com a folha e corrija o cadastro à parte, em **Corrigir
+   tipo**, nos detalhes do acesso no Histórico.
 4. O sistema associa cada item ao identificador e número sequencial da contingência,
    preserva horários observados, autor da digitação, autor do papel e momento da
    reconciliação.

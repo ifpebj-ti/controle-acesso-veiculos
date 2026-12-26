@@ -3,6 +3,7 @@ import { CorrectionFeedback } from "./CorrectionFeedback";
 import { Button } from "../../components/ui/Button";
 import { TextArea } from "../../components/ui/TextField";
 import type { ProfileName } from "../authentication";
+import { profileHasCapability } from "../../routes/routeMetadata";
 import { CorrectionComparison } from "./CorrectionComparison";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { useCorrectionDecision } from "./useCorrectionDecision";
@@ -37,8 +38,10 @@ export function CorrectionRequestDialog({
   const decision = useCorrectionDecision();
   const intent = decision.snapshot.decisions[request.id];
   const own = request.requestedByUserId === userId;
-  const reviewer =
-    profileName === "Administrador" || profileName === "SetorTransporte";
+  const canCancel =
+    own && profileHasCapability(profileName, "correct-general-access");
+  const canDecide =
+    !own && profileHasCapability(profileName, "decide-corrections");
   const pending = request.status === "Pendente";
   async function perform(readOnly: boolean) {
     const result = readOnly
@@ -102,30 +105,32 @@ export function CorrectionRequestDialog({
           acesso. O servidor confere escopo, autoria e conflitos.
         </p>
       )}
-      {pending && (!intent || intent.phase === "draft") && (
-        <div className="mt-4 flex flex-wrap gap-3">
-          {own ? (
-            <Button
-              variant="secondary"
-              onClick={() => decision.prepare(request.id, "Cancel")}
-            >
-              Cancelar pedido
-            </Button>
-          ) : reviewer ? (
-            <>
-              <Button onClick={() => decision.prepare(request.id, "Approve")}>
-                Aprovar
-              </Button>
+      {(canCancel || canDecide) &&
+        pending &&
+        (!intent || intent.phase === "draft") && (
+          <div className="mt-4 flex flex-wrap gap-3">
+            {canCancel ? (
               <Button
                 variant="secondary"
-                onClick={() => decision.prepare(request.id, "Reject")}
+                onClick={() => decision.prepare(request.id, "Cancel")}
               >
-                Rejeitar
+                Cancelar pedido
               </Button>
-            </>
-          ) : null}
-        </div>
-      )}
+            ) : (
+              <>
+                <Button onClick={() => decision.prepare(request.id, "Approve")}>
+                  Aprovar
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => decision.prepare(request.id, "Reject")}
+                >
+                  Rejeitar
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       {pending && intent && (
         <form
           className="mt-4 space-y-3"

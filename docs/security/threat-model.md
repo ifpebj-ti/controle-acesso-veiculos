@@ -162,12 +162,12 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 | TM-05 | Tampering                          | Workflow, dependency ou imagem comprometida altera o artefato entregue                                             |   2 |   3 |     6 | Branch protegida, Dependabot, lockfiles, actions fixadas, build e scan por arquitetura antes do push, bloqueio de todo achado crítico, tags por commit, ciclo candidato de release revisável (#698), manifesto multi-plataforma validado, proveniência assinada e SBOM SPDX por arquitetura — #25, #90, #104, #106 e #218 | Parcial; artefatos AMD64/ARM64 verificáveis implementados, mas a política de admissão depende do ambiente de destino                                                                                         |
 | TM-06 | Repudiation                        | Operador nega inclusão, correção ou encerramento de registro                                                       |   3 |   3 |     9 | Usuário autenticado, ator persistido, justificativa, correlation ID e auditoria imutável suficiente — #29, #31, #47, #51, #53, #55, #57, #61, #65, #271 e #274                                                                                                                                                            | Correção descritiva e encerramento excepcional auditados; imutabilidade por privilégios de banco permanece pendente                                                                                          |
 | TM-07 | Information disclosure             | Stack trace, log, erro ou telemetria expõe documento, token ou configuração                                        |   2 |   3 |     6 | Erros seguros, logs mínimos, OTLP limitado a métricas/traces e testes de não exposição — #31, #49 e #102                                                                                                                                                                                                                  | Parcialmente mitigado; collector, retenção e revisão de atributos pendentes                                                                                                                                  |
-| TM-08 | Information disclosure             | Consulta ou exportação expõe histórico além da necessidade                                                         |   2 |   3 |     6 | Menor privilégio, período máximo, paginação, minimização, confirmação da senha administrativa por exportação, resposta sem cache e auditoria de consulta/exportação — #29, #31, #59, #63, #78, #80, #274 e #441                                                                                                           | Consulta e PDF restritos ao Administrador local, limitados a 31 dias e 1.000 registros na exportação, com autoria canônica, confirmação da senha vigente e auditoria mínima                                  |
+| TM-08 | Information disclosure             | Consulta ou exportação expõe histórico além da necessidade                                                         |   2 |   3 |     6 | Menor privilégio, período máximo, paginação, minimização, confirmação por senha ou conta Google em cada exportação, resposta sem cache e auditoria de consulta/exportação — #29, #31, #59, #63, #78, #80, #274, #441 e #496                                                                                                     | Consulta e PDF restritos a Transporte e Administrador, com senha local ou nova passagem pela conta Google (ADR 0015), limitados a 31 dias e 1.000 registros na exportação, com autoria canônica, documento do condutor mascarado no servidor e presente só no PDF, confirmação da senha vigente e auditoria mínima                                  |
 | TM-09 | Information disclosure             | Segredo entra no Git, imagem, artefato ou Wiki                                                                     |   2 |   3 |     6 | `.gitignore`, exemplos fictícios, secret scanning e rotação — #25                                                                                                                                                                                                                                                         | Parcial                                                                                                                                                                                                      |
 | TM-10 | Information disclosure             | PostgreSQL publicado em interface de rede inadequada                                                               |   2 |   3 |     6 | Não publicar banco, firewall, rede privada e exposição pública exclusiva pelo Load Balancer — #25, #382 e #468                                                                                                                                                                                                            | Mitigado na homologação técnica; produção ainda não implantada                                                                                                                                               |
 | TM-11 | Denial of service                  | Payload, consulta cara ou geração de relatório esgota API ou banco                                                 |   2 |   2 |     4 | Limite de payload, período, paginação, volume de exportação, timeout, rate limiting, índices e métricas medidos — #31, #49, #59, #63, #69, #78, #102 e #441                                                                                                                                                               | Limite global de 1 MiB, consultas paginadas, período máximo de 31 dias, exportação limitada a 1.000 registros e rate limit por Administrador; timeout dedicado e calibração com carga permanecem pendentes   |
 | TM-12 | Denial of service                  | Falha de rede, API ou PostgreSQL interrompe a portaria                                                             |   3 |   3 |     9 | Readiness, smoke test integrado, telemetria OTLP, monitoramento, backup e contingência reconciliável — #25, #30, #92 e #102                                                                                                                                                                                               | Inicialização integrada verificada e sinais exportáveis configurados; collector, alertas, reconciliação e validação institucional estão pendentes                                                            |
-| TM-13 | Elevation of privilege             | Usuário comum executa operação administrativa, corrige registro ou acessa histórico indevido                       |   3 |   3 |     9 | Políticas explícitas, deny-by-default, ciclo de contas, correção, consultas históricas, auditoria e leitura/gestão de catálogos separadas e testes por perfil — #29, #55, #57, #59, #63, #65, #73, #78 e #83                                                                                                              | Catálogo de eventos mantém leitura aos quatro perfis e gestão somente ao Administrador conforme a API; matriz institucional final pendente                                                                   |
+| TM-13 | Elevation of privilege             | Usuário comum executa operação administrativa, corrige registro ou acessa histórico indevido                       |   3 |   3 |     9 | Políticas explícitas, deny-by-default, ciclo de contas, correção, consultas históricas, auditoria e leitura/gestão de catálogos separadas e testes por perfil — #29, #55, #57, #59, #63, #65, #73, #78 e #83                                                                                                              | Administrador somente leitura na operação e gestão com Transporte (#1104); matriz por perfil testada em todos os endpoints; aceite pendente                                                                   |
 | TM-14 | Elevation of privilege             | Container executado como root amplia impacto de exploração                                                         |   2 |   3 |     6 | Usuário não privilegiado, filesystem e capabilities restritos — #25                                                                                                                                                                                                                                                       | Planejado                                                                                                                                                                                                    |
 | TM-15 | Information disclosure             | Backup desprotegido expõe dados e histórico                                                                        |   2 |   3 |     6 | Manifesto SHA-256 local; configuração reproduzível para OCI Object Storage privado, Vault, instance principal, MFA, separação IAM, retenção e alerta — #30, #67, #308 e #311                                                                                                                                              | Mitigado na homologação acadêmica; descarte real no bucket (#1017), exercício com a portaria e proteção em produção institucional permanecem pendentes                                                         |
 | TM-16 | Information disclosure             | Retenção indefinida mantém dados pessoais sem finalidade                                                           |   2 |   3 |     6 | Cinco anos para registros operacionais e papel, 90 dias para logs e 35 dias para backups; descarte rastreável — #30                                                                                                                                                                                                       | Prazo operacional aprovado; revisão arquivística e implementação do expurgo seguro pendentes                                                                                                                 |
@@ -229,13 +229,18 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
   [matriz de autorização](../architecture/transport-authorization-matrix.md);
 - políticas distintas para consultar e gerenciar a frota institucional;
 - políticas distintas para consultar e gerenciar autorizações de eventos, com
-  manutenção restrita ao Administrador e leitura preservada aos quatro perfis;
+  manutenção restrita ao Setor de Transporte e leitura preservada aos quatro perfis;
+- Administrador sem nenhuma política que altere a operação (#1104): uma conta
+  administrativa comprometida ainda gerencia contas, mas não registra nem corrige
+  acessos, viagens ou cadastros com o próprio perfil. Risco residual: ela pode criar uma
+  conta operacional ou mudar um perfil, ações auditadas e com sessões revogadas;
 - políticas distintas para o histórico geral e o histórico institucional;
 - política de correção separada da operação e da consulta, concedida a Porteiro,
-  Vigilante, Setor de Transporte e Administrador, com justificativa e auditoria;
-- política de encerramento excepcional separada, limitada a Porteiro, Vigilante e Administrador, sem ampliar a supervisão somente leitura do Setor de Transporte;
+  Vigilante e Setor de Transporte, com justificativa e auditoria;
+- política de encerramento excepcional separada, limitada a Porteiro, Vigilante e Setor de Transporte;
 - contratos operacionais e catálogo inicial protegidos, com validação no servidor e erros previsíveis;
-- consulta de veículo e condutor recorrentes restrita à política operacional, limitada e
+- consulta de veículo e condutor recorrentes restrita à política operacional, que não
+  inclui o Administrador, limitada e
   sem documento, e-mail ou histórico; a entrada revalida o vínculo e usa os dados
   canônicos do servidor em vez de confiar nos textos ou identificadores do navegador;
 - entrada e saída regular definidas pelo servidor; no encerramento excepcional, o
@@ -452,7 +457,7 @@ da ativação; a inclusão deste desenho não representa uma implementação na 
 O #607 implementa índices de idempotência/pendência, snapshots, restrição de
 exclusão por FK, validação de estado, consulta própria por chave, políticas de
 revisão e transação única. Operadores só consultam os próprios pedidos;
-Transporte/Administrador revisam, sem autoavaliação. O caminho direto antigo é
+Transporte revisa, sem autoavaliação, e o Administrador consulta (#1104). O caminho direto antigo é
 bloqueado por padrão e a configuração false é recusada fora de Development/Testing.
 Isso não equivale a provar que o fluxo está implantado: a interface e o ensaio
 HTTPS continuam pendentes. A nova tabela não replica documento ou credencial;
@@ -480,7 +485,7 @@ interface e a implantação estão pendentes.
 ### Contingência em papel — incremento candidato #100/#611 (04/11/2026)
 
 A orquestração de aplicação candidata separa importação por Porteiro/Vigilante da
-conferência por Transporte/Administrador. O payload não escolhe ator ou horário
+conferência por Transporte. O payload não escolhe ator ou horário
 de digitação. Datas observadas são preservadas e normalizadas; dados inválidos
 não alcançam a porta de persistência. Falha incerta não produz retry automático.
 Esses controles têm testes unitários, mas não estão registrados na API/DI.
@@ -511,7 +516,7 @@ foi exercitada localmente em PostgreSQL descartável, sem alterar a hospedagem.
 
 O fluxo usa as mesmas fronteiras API/PostgreSQL do modelo: nasce um dado pessoal
 adicional (nascimento) para conferência de maioridade, restrito ao cadastro por
-Transporte/Administrador. Não acrescenta provedor de CPF, armazenamento no
+Transporte. Não acrescenta provedor de CPF, armazenamento no
 navegador ou leitura de imagem. Ver [contrato e limites](../development/campus-driver-registry-contract.md).
 
 | Risco                                              | Controle candidato                                                                               | Limite residual                                                                   |
@@ -533,8 +538,8 @@ eventos, relatórios e leitura de auditoria. A política ManageUsers continua
 exclusiva do Administrador. Testes negativos cobrem consulta/criação de contas,
 troca de perfil, credencial, reativação e desativação pelo Transporte.
 
-A exportação preserva confirmação local e auditoria. O método Google exige a
-confirmação compatível acompanhada pela #699. A renovação da sessão não constitui
+A exportação preserva confirmação local e auditoria. O método Google usa a
+confirmação própria descrita na seção da #699. A renovação da sessão não constitui
 prova de autenticação recente. Ver a [matriz candidata](../architecture/transport-authorization-matrix.md).
 
 ## Controles candidatos de contingência — #100/#611, 14/11/2026
@@ -581,6 +586,22 @@ positiva de pares entidade/ação. Eventos genéricos de pessoa só entram
 com origem operacional registrada pelo servidor. Eventos desconhecidos
 permanecem restritos. A trilha completa continua disponível ao
 Administrador. [Catálogo aprovado para revisão](../architecture/transport-authorization-matrix.md#catálogo-de-auditoria-operacional--candidato-857).
+
+Desde a #1106, a leitura também devolve o nome e o perfil atuais de quem agiu e a
+identificação do registro.
+
+| Ameaça                                                          | Controle no servidor                                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Transporte descobrir contas pela trilha                         | O escopo é aplicado antes. O nome de uma conta como registro só é lido no escopo completo                             |
+| Nome de pessoa sem relação com a operação ser exposto           | O nome só é lido para as duas origens de motorista já visíveis em outra tela. Outra origem devolve valor nulo         |
+| Resposta ampliar dados pessoais ou credenciais                  | A leitura projeta placa, identificação e nome. E-mail, documento, contato, senha e token não são consultados          |
+| Perfil atual ser lido como o perfil da época                    | O contrato e a tela informam que nome e perfil são os de hoje                                                         |
+| Página grande causar uma consulta por linha                     | Cada tipo de registro é lido uma vez por página, com teste da quantidade de consultas                                 |
+
+Risco residual: o Transporte passa a conhecer o nome e o perfil atual de quem fez as
+ações do seu escopo, inclusive de um Administrador em registros antigos. O texto
+original de um relatório ainda contém o período consultado na resposta ao
+Administrador, como antes. A tela não mostra esse período.
 
 ## Arquivamento contínuo de WAL — candidato #312
 
@@ -632,6 +653,25 @@ minutos após cinco falhas em 15 minutos. Permanece o risco de quem controla a s
 repetir a pausa e adiar a troca do titular; a recuperação é a redefinição por outro
 administrador. A borda e o ensaio acompanhado ainda dependem do ambiente hospedado.
 Detalhes em [limites e recuperação](local-auth-throttling.md).
+
+## Confirmação Google da exportação PDF — #699, 26/12/2026
+
+Decisão e limites no
+[ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md).
+
+| Ameaça                                                  | Controle no servidor                                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Token do DAT roubado usado em outro navegador (`TM-01`) | O `sub` do Google precisa ser o da mesma conta. O `state` só vale no navegador que recebeu os cookies de correlação |
+| Confirmação virar login, ou login virar confirmação     | A finalidade fica no `state` cifrado e o callback termina sem cookie de identidade, sessão ou vínculo               |
+| Repetição, concorrência e troca de filtros (`TM-08`)    | Uso único e atômico, 2 minutos, mesmo relatório, filtros, sessão e versão da credencial                             |
+| Perfil, conta ou sessão revogados entre as etapas       | Nova verificação ao concluir a passagem e ao consumir, com a linha da conta bloqueada                               |
+| CSRF e redirecionamento aberto                          | Início exige bearer, sem CORS. O retorno é um caminho fixo com uma situação de lista fechada                        |
+| Exposição de filtros ou identidade                      | Filtros só no corpo e na memória da API. URL, log e auditoria não os recebem                                        |
+
+Risco residual: a passagem comprova a conta Google disponível no navegador, e não uma
+nova digitação da senha Google. Em computador compartilhado com as duas contas abertas,
+outra pessoa pode confirmar. A confirmação fica em memória e exige uma única instância
+da API. A validação HTTPS com titular consentido continua pendente.
 
 ## Leitor local de placas — contrato experimental #1032
 

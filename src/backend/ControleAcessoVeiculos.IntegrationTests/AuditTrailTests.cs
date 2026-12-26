@@ -1,14 +1,18 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using ControleAcessoVeiculos.Application.Auditing;
 using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Infrastructure.Auditing;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
@@ -253,9 +257,245 @@ public sealed class AuditTrailTests(ApiFactory factory)
         var changed = Assert.Single(entries, item => item.GetProperty("action").GetString() == "Alteracao");
         Assert.Equal(reason, changed.GetProperty("newState").GetProperty("reason").GetString());
 
-        // The trail identifies the account by id; its name appears only in free text.
+        // The stored state never copies the name; the response reads the current one.
         var created = Assert.Single(entries, item => item.GetProperty("action").GetString() == "Inclusao");
         Assert.False(created.GetProperty("newState").TryGetProperty("name", out _));
+        Assert.Equal(accountName, created.GetProperty("subject").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task BothProfilesReadWhoActedAndWhatTheRecordIsAbout()
+    {
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        var transportation = await CreateUserAsync(ProfileNames.TransportationDepartment);
+        var actor = await CreateUserAsync(ProfileNames.Doorman);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        var records = await SeedRecordsAsync(actor.Id, now);
+        await DeactivateAsync(actor.Id);
+
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), records.DriverPersonId, actor.Id,
+            dadosNovos: """{"source":"institutional-driver-authorization"}"""));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Pessoa), records.DriverPersonId, actor.Id,
+            dadosNovos: """{"source":"campus-driver-registry","operation":"deactivate"}"""));
+        foreach (var (entity, action, recordId) in new[]
+                 {
+                     (nameof(RegistroAcesso), TipoAcaoAuditoria.Inclusao, records.AccessId),
+                     (nameof(ReconciliacaoContingencia), TipoAcaoAuditoria.Alteracao, records.AccessId),
+                     (nameof(SolicitacaoCorrecaoAcesso), TipoAcaoAuditoria.Inclusao, records.AccessCorrectionId),
+                     (nameof(Veiculo), TipoAcaoAuditoria.Alteracao, records.FleetVehicleId),
+                     (nameof(UsoVeiculoInstitucional), TipoAcaoAuditoria.Inclusao, records.UsageId),
+                     (nameof(SolicitacaoCorrecaoQuilometragem), TipoAcaoAuditoria.Inclusao, records.MileageCorrectionId),
+                     (nameof(EventoAcesso), TipoAcaoAuditoria.Inclusao, records.EventId),
+                     (nameof(MotoristaInstitucional), TipoAcaoAuditoria.Alteracao, records.DriverId),
+                     (nameof(IncidenteContingencia), TipoAcaoAuditoria.Inclusao, records.SheetId),
+                     (nameof(Veiculo), TipoAcaoAuditoria.Alteracao, 900_000_201)
+                 })
+        {
+            await AddAuditAsync(new Auditoria(now, action, entity, recordId, actor.Id));
+        }
+
+        foreach (var reader in new[] { administrator, transportation })
+        {
+            using var client = factory.CreateClient();
+            await AuthenticateClientAsync(client, reader.Email);
+            var page = await ReadPageAsync(client, $"actorUserId={actor.Id}&pageSize=50");
+            var items = page.GetProperty("items").EnumerateArray().ToArray();
+
+            Assert.Equal(12, items.Length);
+            Assert.All(items, item =>
+            {
+                Assert.Equal(actor.Name, item.GetProperty("actorName").GetString());
+                Assert.Equal(ProfileNames.Doorman, item.GetProperty("actorProfile").GetString());
+                Assert.Equal(JsonValueKind.Null, item.GetProperty("report").ValueKind);
+            });
+            AssertSubject(items, nameof(RegistroAcesso), records.AccessId, records.VisitorPlate, null);
+            AssertSubject(items, nameof(ReconciliacaoContingencia), records.AccessId, records.VisitorPlate, null);
+            AssertSubject(items, nameof(SolicitacaoCorrecaoAcesso), records.AccessCorrectionId, records.VisitorPlate, null);
+            AssertSubject(items, nameof(Veiculo), records.FleetVehicleId, null, records.FleetIdentification);
+            AssertSubject(items, nameof(UsoVeiculoInstitucional), records.UsageId, null, records.FleetIdentification);
+            AssertSubject(items, nameof(SolicitacaoCorrecaoQuilometragem), records.MileageCorrectionId, null, records.FleetIdentification);
+            AssertSubject(items, nameof(EventoAcesso), records.EventId, null, records.EventName);
+            AssertSubject(items, nameof(MotoristaInstitucional), records.DriverId, null, records.DriverName);
+            AssertSubject(items, nameof(IncidenteContingencia), records.SheetId, null, records.SheetReference);
+            Assert.All(items.Where(item => item.GetProperty("entity").GetString() == nameof(Pessoa)), item =>
+                Assert.Equal(records.DriverName, item.GetProperty("subject").GetProperty("name").GetString()));
+            Assert.Equal(JsonValueKind.Null, Assert.Single(items, item =>
+                item.GetProperty("recordId").GetInt32() == 900_000_201).GetProperty("subject").ValueKind);
+
+            var json = page.GetRawText();
+            Assert.DoesNotContain(actor.Email, json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(records.DriverDocument, json, StringComparison.Ordinal);
+            Assert.DoesNotContain(records.EventContact, json, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task AccountAndUnclassifiedPeopleAreNamedOnlyWhereTheProfileAlreadyReadsThem()
+    {
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        var transportation = await CreateUserAsync(ProfileNames.TransportationDepartment);
+        var account = await CreateUserAsync(ProfileNames.SecurityGuard);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Alteracao, nameof(Usuario), account.Id, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Login, nameof(Usuario), account.Id, account.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), account.PersonId, administrator.Id));
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, nameof(Pessoa), account.PersonId, administrator.Id,
+            dadosNovos: """{"source":"future-source"}"""));
+
+        using var administratorClient = factory.CreateClient();
+        await AuthenticateClientAsync(administratorClient, administrator.Email);
+        var accounts = await ReadPageAsync(administratorClient, $"entity=Usuario&recordId={account.Id}");
+        Assert.Equal(2, accounts.GetProperty("totalCount").GetInt32());
+        Assert.All(accounts.GetProperty("items").EnumerateArray(), item =>
+            Assert.Equal(account.Name, item.GetProperty("subject").GetProperty("name").GetString()));
+        var people = await ReadPageAsync(administratorClient, $"entity=Pessoa&recordId={account.PersonId}");
+        Assert.Equal(2, people.GetProperty("totalCount").GetInt32());
+        Assert.All(people.GetProperty("items").EnumerateArray(), item =>
+            Assert.Equal(JsonValueKind.Null, item.GetProperty("subject").ValueKind));
+
+        using var transportationClient = factory.CreateClient();
+        await AuthenticateClientAsync(transportationClient, transportation.Email);
+        foreach (var filter in new[]
+                 {
+                     $"recordId={account.Id}&entity=Usuario", $"recordId={account.PersonId}&entity=Pessoa",
+                     $"actorUserId={account.Id}"
+                 })
+        {
+            var restricted = await ReadPageAsync(transportationClient, filter);
+            Assert.Equal(0, restricted.GetProperty("totalCount").GetInt32());
+            Assert.DoesNotContain(account.Name, restricted.GetRawText(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ReportFactsLeaveTheConsultedPeriodOut()
+    {
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, administrator.Email);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        foreach (var details in new[]
+                 {
+                     """{"Operation":"Export","ReportType":"VehicleMovements","From":"2030-01-02","To":"2030-01-03","Result":"Success"}""",
+                     """{"Operation":"Export"}""", "[]", "not json", null
+                 })
+        {
+            await AddAuditAsync(new Auditoria(
+                now, TipoAcaoAuditoria.Consulta, "AdministrativeReport", administrator.Id, administrator.Id, detalhes: details));
+        }
+
+        var page = await ReadPageAsync(client, $"entity=AdministrativeReport&actorUserId={administrator.Id}");
+        var reports = page.GetProperty("items").EnumerateArray()
+            .OrderBy(item => item.GetProperty("id").GetInt32())
+            .Select(item => item.GetProperty("report")).ToArray();
+
+        Assert.Equal(5, reports.Length);
+        Assert.Equal("""{"operation":"Export","reportType":"VehicleMovements","result":"Success"}""", reports[0].GetRawText());
+        Assert.All(reports[1..], report => Assert.Equal(JsonValueKind.Null, report.ValueKind));
+    }
+
+    [Theory]
+    [InlineData(AuditTrailScope.Operational)]
+    [InlineData(AuditTrailScope.Complete)]
+    public async Task NumberOfQueriesDoesNotGrowWithTheRowsOfThePage(AuditTrailScope scope)
+    {
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        var entity = nameof(RegistroAcesso);
+        var firstActor = await CreateUserAsync(ProfileNames.Doorman);
+        await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, entity,
+            (await SeedRecordsAsync(firstActor.Id, now)).AccessId, firstActor.Id));
+        for (var row = 0; row < 4; row++)
+        {
+            var actor = await CreateUserAsync(ProfileNames.Doorman);
+            await AddAuditAsync(new Auditoria(now, TipoAcaoAuditoria.Inclusao, entity,
+                (await SeedRecordsAsync(actor.Id, now)).AccessId, actor.Id));
+        }
+
+        var single = await CountQueriesAsync(scope, entity, now, pageSize: 1);
+        var several = await CountQueriesAsync(scope, entity, now, pageSize: 5);
+
+        Assert.Equal(1, single.Rows);
+        Assert.Equal(5, several.Rows);
+        // Count, page, accounts and accesses.
+        Assert.Equal(4, single.Queries);
+        Assert.Equal(single.Queries, several.Queries);
+    }
+
+    private async Task<(int Rows, int Queries)> CountQueriesAsync(
+        AuditTrailScope scope, string entity, DateTime at, int pageSize)
+    {
+        using var services = factory.Services.CreateScope();
+        var connectionString = services.ServiceProvider
+            .GetRequiredService<ControleAcessoVeiculosDbContext>().Database.GetConnectionString();
+        var counter = new QueryCounter();
+        await using var dbContext = new ControleAcessoVeiculosDbContext(
+            new DbContextOptionsBuilder<ControleAcessoVeiculosDbContext>()
+                .UseNpgsql(connectionString).AddInterceptors(counter).Options);
+        var page = await new AuditTrailStore(dbContext).SearchAsync(
+            new(scope, at.AddSeconds(-1), at.AddSeconds(1), null, entity, null, null, null, 1, pageSize),
+            TestContext.Current.CancellationToken);
+        Assert.All(page.Items, item =>
+        {
+            Assert.NotNull(item.ActorName);
+            Assert.NotNull(item.Subject?.Plate);
+        });
+        return (page.Items.Count, counter.Queries);
+    }
+
+    private static void AssertSubject(
+        JsonElement[] items, string entity, int recordId, string? plate, string? name)
+    {
+        var subject = Assert.Single(items, item =>
+            item.GetProperty("entity").GetString() == entity &&
+            item.GetProperty("recordId").GetInt32() == recordId).GetProperty("subject");
+        Assert.Equal(plate, subject.GetProperty("plate").GetString());
+        Assert.Equal(name, subject.GetProperty("name").GetString());
+    }
+
+    private async Task DeactivateAsync(int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await dbContext.Usuarios.Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(user => user.SetProperty(item => item.Ativo, false));
+    }
+
+    /// <summary>One fictitious record of each kind that an audit row can point to.</summary>
+    private async Task<SeededRecords> SeedRecordsAsync(int actorId, DateTime at)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var suffix = Guid.NewGuid().ToString("N");
+        var plate = $"TST{Random.Shared.Next(1000, 9999)}";
+        while (await dbContext.Veiculos.AnyAsync(vehicle => vehicle.Placa == plate))
+            plate = $"TST{Random.Shared.Next(1000, 9999)}";
+        var visitor = new Veiculo(plate, "Automóvel", null, false);
+        var fleet = new Veiculo(null, "Van", $"Van Fictícia {suffix}", true);
+        var driver = new Pessoa($"Motorista Fictício {suffix}", "Matricula", $"DOC-{suffix[..12]}");
+        var category = new CategoriaAcesso($"Categoria {suffix}");
+        dbContext.AddRange(visitor, fleet, driver, category);
+        await dbContext.SaveChangesAsync();
+
+        var access = new RegistroAcesso(visitor.Id, driver.Id, category.Id, at, "Visita fictícia", actorId);
+        var usage = new UsoVeiculoInstitucional(fleet.Id, driver.Id, at, 100, "Rota fictícia", actorId);
+        var authorization = new MotoristaInstitucional(driver.Id, actorId, at);
+        var contact = $"evento-{suffix}@example.test";
+        var gathering = new EventoAcesso($"Evento Fictício {suffix}", "Responsável Fictício", null,
+            at, at.AddHours(1), "Auditório", false, LocalEstacionamentoEvento.Interno, null, actorId, at);
+        gathering.DefinirContato(contact, null);
+        var sheet = new IncidenteContingencia(Guid.NewGuid(), $"Folha {suffix}", at.AddMinutes(-2), at.AddMinutes(-1), actorId, at);
+        dbContext.AddRange(access, usage, authorization, gathering, sheet);
+        await dbContext.SaveChangesAsync();
+
+        var accessCorrection = new SolicitacaoCorrecaoAcesso(Guid.NewGuid(), access.Id, actorId,
+            new(category.Id, "Visita fictícia", null), new(category.Id, "Entrega fictícia", null), "Motivo fictício", at);
+        var mileageCorrection = new SolicitacaoCorrecaoQuilometragem(
+            Guid.NewGuid(), usage.Id, actorId, new(100, null), new(110, null), "Motivo fictício", at);
+        dbContext.AddRange(accessCorrection, mileageCorrection);
+        await dbContext.SaveChangesAsync();
+        return new(access.Id, accessCorrection.Id, plate, fleet.Id, fleet.IdentificacaoVeiculo!, usage.Id,
+            mileageCorrection.Id, gathering.Id, gathering.Nome, contact, authorization.Id, driver.Id, driver.Nome,
+            driver.DocumentoNumero!, sheet.Id, sheet.ReferenciaPapel);
     }
 
     private static StringContent RawUtf8Json(string json) => new(json, Encoding.UTF8, "application/json");
@@ -298,7 +538,7 @@ public sealed class AuditTrailTests(ApiFactory factory)
         var user = new Usuario(email, passwordHasher.Hash(Password), person.Id, profile.Id);
         dbContext.Usuarios.Add(user);
         await dbContext.SaveChangesAsync();
-        return new TestUser(user.Id, email);
+        return new TestUser(user.Id, email, person.Id, person.Nome);
     }
 
     private static async Task AuthenticateClientAsync(HttpClient client, string email)
@@ -323,7 +563,24 @@ public sealed class AuditTrailTests(ApiFactory factory)
         await dbContext.SaveChangesAsync();
     }
 
-    private sealed record TestUser(int Id, string Email);
+    private sealed record TestUser(int Id, string Email, int PersonId, string Name);
+    private sealed record SeededRecords(
+        int AccessId, int AccessCorrectionId, string VisitorPlate, int FleetVehicleId, string FleetIdentification,
+        int UsageId, int MileageCorrectionId, int EventId, string EventName, string EventContact, int DriverId,
+        int DriverPersonId, string DriverName, string DriverDocument, int SheetId, string SheetReference);
+    private sealed class QueryCounter : DbCommandInterceptor
+    {
+        public int Queries { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Queries++;
+            return new(result);
+        }
+    }
+
     private sealed record LoginResponse(string AccessToken, DateTime ExpiresAtUtc);
 }
 

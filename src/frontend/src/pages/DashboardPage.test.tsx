@@ -134,6 +134,9 @@ describe("DashboardPage", () => {
     });
     renderPage("Administrador");
     expect(await screen.findByText("Servidor federal")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Usuários e permissões" }),
+    ).toHaveAttribute("href", "/administracao");
     expect(screen.getByText("Aluno")).toBeInTheDocument();
     expect(screen.getByText("Terceirizado")).toBeInTheDocument();
   });
@@ -162,7 +165,7 @@ describe("DashboardPage", () => {
 
     // The API returns the oldest entry first. The screen starts by the latest.
     const vehicle = await screen.findByRole("link", {
-      name: "Ir para a saída de DEM1A11, Pessoa Fictícia 11, Retroescavadeira",
+      name: /^Ir para a saída de DEM1A11 Retroescavadeira Pessoa Fictícia 11/,
     });
     expect(screen.getAllByRole("link", { name: /^Ir para a saída/ })[0]).toBe(
       vehicle,

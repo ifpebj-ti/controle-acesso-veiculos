@@ -12,6 +12,7 @@ import { listOpenInstitutionalUsages } from "../features/institutional-usages/se
 import {
   createInstitutionalVehicle,
   deactivateInstitutionalVehicle,
+  listInactiveInstitutionalVehicles,
   listInstitutionalVehicles,
   updateInstitutionalVehicle,
   type InstitutionalVehicle,
@@ -34,6 +35,7 @@ vi.mock("../features/institutional-vehicles", async (importOriginal) => {
     ...original,
     createInstitutionalVehicle: vi.fn(),
     deactivateInstitutionalVehicle: vi.fn(),
+    listInactiveInstitutionalVehicles: vi.fn(),
     listInstitutionalVehicles: vi.fn(),
     updateInstitutionalVehicle: vi.fn(),
   };
@@ -61,7 +63,7 @@ const vehicle: InstitutionalVehicle = {
   year: 2024,
 };
 
-function renderPage(profileName: ProfileName = "Administrador") {
+function renderPage(profileName: ProfileName = "SetorTransporte") {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
     completePasswordChange: vi.fn(),
     expiresAtUtc: "2026-09-03T22:00:00Z",
@@ -611,5 +613,29 @@ describe("FleetPage", () => {
     expect(
       screen.queryByRole("button", { name: "Novo veículo" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lets Administrador consult active and deactivated vehicles without changing them", async () => {
+    vi.mocked(listInactiveInstitutionalVehicles).mockResolvedValue([
+      { ...vehicle, id: 9, plate: "INA1C23" },
+    ]);
+    const user = userEvent.setup();
+    renderPage("Administrador");
+    await screen.findByText("DEM1A23");
+    expect(
+      screen.getByText(
+        "Consulta. As alterações são feitas pelo Setor de Transporte.",
+      ),
+    ).toBeVisible();
+    for (const name of ["Novo veículo", "Editar", "Desativar"])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ver desativados" }));
+    expect(await screen.findByText("INA1C23")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /Reativar/ }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Voltar aos ativos" }));
+    expect(screen.getByText("DEM1A23")).toBeVisible();
   });
 });

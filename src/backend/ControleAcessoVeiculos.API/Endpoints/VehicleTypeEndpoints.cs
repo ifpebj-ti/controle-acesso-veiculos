@@ -12,7 +12,7 @@ public static class VehicleTypeEndpoints
             .WithTags("Vehicles")
             .WithName("CorrectVehicleType")
             .WithSummary("Corrige o tipo gravado de um veículo fora da frota")
-            .WithDescription("Somente Transporte/Administrador, com motivo. currentVehicleType deve ser o tipo exibido na tela; se ele mudou, a resposta é 409.");
+            .WithDescription("Somente Transporte, com motivo. currentVehicleType deve ser o tipo exibido na tela; se ele mudou, a resposta é 409.");
 
         return endpoints;
     }

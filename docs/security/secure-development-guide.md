@@ -218,8 +218,11 @@ usuário que ainda está sendo criado. Nome, e-mail, senha e hash não são copi
 Na Issue #78, a trilha passa a ser consultável sem acesso direto ao PostgreSQL.
 A política dedicada `audits:read` começa restrita a Administrador, o período
 padrão é de 30 dias, o máximo é de 90 dias e as páginas possuem até 100 eventos.
-Filtros distinguem ator humano e origem de sistema. A resposta não faz joins com
-pessoa, conta ou veículo e projeta somente os campos já persistidos na auditoria.
+Filtros distinguem ator humano e origem de sistema. A resposta projeta os campos já
+persistidos na auditoria. Desde a Issue #1106 ela lê também o nome e o perfil atuais
+de quem agiu e a placa, a identificação ou o nome do registro, somente quando o
+perfil já consulta esse dado em outra tela. Nada disso é gravado na auditoria.
+E-mail, documento, contato e credencial não entram nesses campos.
 Justificativas de correção fazem parte da trilha e não devem receber dados
 pessoais desnecessários. A leitura não gera outro evento neste recorte para evitar
 recursão e ruído; essa decisão, a retenção e a matriz final ainda dependem de
@@ -235,8 +238,8 @@ horário de fechamento não é codificado como bloqueio fixo, pois existem exce�
 autorizadas e residentes.
 
 Na Issue #271, o encerramento posterior de uma saída não registrada usa política
-dedicada para Porteiro, Vigilante e Administrador; o Setor de Transporte não recebe
-essa permissão operacional. Motivo categorizado, observação e ator são obrigatórios. Um
+dedicada, hoje concedida a Porteiro, Vigilante e Setor de Transporte. O Administrador
+apenas consulta a operação (#1104). Motivo categorizado, observação e ator são obrigatórios. Um
 horário observado só é persistido quando informado a partir de fonte confiável;
 caso contrário, permanece nulo e não é apresentado como estimativa. O momento da
 regularização é registrado separadamente. Registro e auditoria falham ou são

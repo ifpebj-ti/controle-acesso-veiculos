@@ -1,16 +1,18 @@
 import { AccessDeniedState } from "../../../components/ui/AccessDeniedState";
 import { ContentState } from "../../../components/ui/ContentState";
-import {
-  MetricCard,
-  type MetricCardTone,
-} from "../../../components/ui/MetricCard";
 import { SectionHeader } from "../../../components/ui/SectionHeader";
-import type { AuditTrailPage } from "../types";
 import { AuditTrailFilters } from "./AuditTrailFilters";
 import { AuditTrailResults } from "./AuditTrailResults";
 import { useAuditTrail } from "../hooks/useAuditTrail";
 
-export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
+export function AuditTrailPanel({
+  allSubjects,
+  enabled,
+}: {
+  /** Accounts and reports are audited too, but only the full trail shows them. */
+  allSubjects: boolean;
+  enabled: boolean;
+}) {
   const audit = useAuditTrail(enabled);
 
   if (audit.status === "denied") {
@@ -40,10 +42,9 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
         />
       </div>
 
-      <AuditTrailSummary page={audit.page} status={audit.status} />
-
-      <section className="institutional-catalog mt-4">
+      <section className="institutional-catalog">
         <AuditTrailFilters
+          allSubjects={allSubjects}
           disabled={audit.status === "loading"}
           draft={audit.draft}
           errors={audit.filterErrors}
@@ -77,67 +78,6 @@ export function AuditTrailPanel({ enabled }: { enabled: boolean }) {
           />
         </div>
       )}
-    </section>
-  );
-}
-
-function AuditTrailSummary({
-  page,
-  status,
-}: {
-  page: AuditTrailPage | null;
-  status: "idle" | "loading" | "ready" | "error" | "denied";
-}) {
-  if (status !== "ready" || !page) return null;
-
-  const countOnPage = (action: AuditTrailPage["items"][number]["action"]) =>
-    page.items.filter((entry) => entry.action === action).length;
-  const metrics = [
-    {
-      description: "nos filtros aplicados",
-      icon: "clipboard" as const,
-      label: "Total de registros",
-      tone: "forest" as MetricCardTone,
-      value: page.totalCount,
-    },
-    {
-      description: "na página atual",
-      icon: "user" as const,
-      label: "Logins",
-      tone: "leaf" as MetricCardTone,
-      value: countOnPage("Login"),
-    },
-    {
-      description: "na página atual",
-      icon: "wrench" as const,
-      label: "Alterações",
-      tone: "amber" as MetricCardTone,
-      value: countOnPage("Alteracao"),
-    },
-    {
-      description: "na página atual",
-      icon: "x" as const,
-      label: "Exclusões",
-      tone: "red" as MetricCardTone,
-      value: countOnPage("Exclusao"),
-    },
-  ];
-
-  return (
-    <section
-      aria-label="Resumo da trilha de auditoria"
-      className="institutional-metric-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-    >
-      {metrics.map((metric) => (
-        <MetricCard
-          description={metric.description}
-          icon={metric.icon}
-          key={metric.label}
-          label={metric.label}
-          tone={metric.tone}
-          value={metric.value}
-        />
-      ))}
     </section>
   );
 }

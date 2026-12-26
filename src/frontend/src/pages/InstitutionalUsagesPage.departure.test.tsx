@@ -403,7 +403,6 @@ describe("fleet departure form", () => {
   it.each([
     ["Porteiro", 0],
     ["SetorTransporte", 2],
-    ["Administrador", 2],
   ] as const)(
     "tells %s that the return was saved and refreshes the history they can read",
     async (profileName, historyRequests) => {

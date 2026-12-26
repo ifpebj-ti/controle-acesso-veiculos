@@ -251,7 +251,16 @@ if (googleOidcOptions.Enabled)
             options.TokenValidationParameters.NameClaimType = "email";
             options.Events = new OpenIdConnectEvents
             {
-                OnTokenValidated = context =>
+                OnTicketReceived = async context =>
+                {
+                    if (ReportExportGooglePass.TryGetId(context.Properties, out var confirmationId))
+                    {
+                        context.HandleResponse();
+                        await ReportExportGooglePass.CompleteAsync(
+                            context.HttpContext, confirmationId, context.Principal);
+                    }
+                },
+                OnTokenValidated = async context =>
                 {
                     var subject = context.Principal?.FindFirstValue("sub");
                     var email = context.Principal?.FindFirstValue("email");
@@ -264,16 +273,29 @@ if (googleOidcOptions.Enabled)
                         string.IsNullOrWhiteSpace(email) ||
                         !emailVerified)
                     {
+                        if (ReportExportGooglePass.TryGetId(context.Properties, out var confirmationId))
+                        {
+                            context.HandleResponse();
+                            await ReportExportGooglePass.RejectAsync(
+                                context.HttpContext, confirmationId, ReportExportConfirmationState.Failed);
+                            return;
+                        }
+
                         context.Fail("The Google identity is incomplete or unverified.");
                     }
-
-                    return Task.CompletedTask;
                 },
                 OnAccessDenied = async context =>
                 {
                     // The OIDC handler validates protected state and correlation
                     // before raising this event. Invalid callbacks still fail closed.
                     context.HandleResponse();
+                    if (ReportExportGooglePass.TryGetId(context.Properties, out var confirmationId))
+                    {
+                        await ReportExportGooglePass.RejectAsync(
+                            context.HttpContext, confirmationId, ReportExportConfirmationState.Cancelled);
+                        return;
+                    }
+
                     context.Response.Headers.CacheControl = "no-store";
                     await context.HttpContext.SignOutAsync(GoogleOidcOptions.ExternalCookieScheme);
                     context.Response.Redirect(QueryHelpers.AddQueryString(
@@ -284,6 +306,14 @@ if (googleOidcOptions.Enabled)
                 OnRemoteFailure = async context =>
                 {
                     context.HandleResponse();
+                    if (ReportExportGooglePass.TryGetId(context.Properties, out _))
+                    {
+                        // Correlation may have failed here, so the confirmation is not changed.
+                        ReportExportGooglePass.Redirect(
+                            context.HttpContext, ReportExportConfirmationState.Failed);
+                        return;
+                    }
+
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     context.Response.Headers.CacheControl = "no-store";
                     await context.Response.WriteAsJsonAsync(new
@@ -299,15 +329,21 @@ builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build())
-    .AddPolicy(AuthorizationPolicies.OperateAccess, policy => policy.RequireRole(
+    .AddPolicy(AuthorizationPolicies.ReadOperations, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
-    .AddPolicy(AuthorizationPolicies.RegisterGeneralAccessEntry, policy => policy.RequireRole(
+    .AddPolicy(AuthorizationPolicies.ReadTransportationRegistry, policy => policy.RequireRole(
+        ProfileNames.TransportationDepartment,
+        ProfileNames.Administrator))
+    .AddPolicy(AuthorizationPolicies.OperateAccess, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
+    .AddPolicy(AuthorizationPolicies.RegisterGeneralAccessEntry, policy => policy.RequireRole(
+        ProfileNames.Doorman,
+        ProfileNames.SecurityGuard))
     .AddPolicy(AuthorizationPolicies.ReviewAccessRecords, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
@@ -316,17 +352,14 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthorizationPolicies.CorrectAccessRecords, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReviewAccessCorrections, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ExceptionallyCloseAccessRecords,
         policy => policy.RequireRole(
             ProfileNames.Doorman,
             ProfileNames.SecurityGuard,
-            ProfileNames.TransportationDepartment,
-            ProfileNames.Administrator))
+            ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReviewTransportationRecords, policy => policy.RequireRole(
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
@@ -336,31 +369,27 @@ builder.Services.AddAuthorizationBuilder()
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ManageInstitutionalVehicleCatalog, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.CorrectVehicleTypes, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReadInstitutionalDrivers, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ManageInstitutionalDrivers, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ReadEventAuthorizations, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ManageEventAuthorizations, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment,
-        ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ManagePaperReconciliation, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment, ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ManageCampusDrivers, policy => policy.RequireRole(
-        ProfileNames.TransportationDepartment, ProfileNames.Administrator))
+        ProfileNames.TransportationDepartment))
     .AddPolicy(AuthorizationPolicies.ManageUsers, policy => policy.RequireRole(
         ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ReviewAuditTrail, policy => policy.RequireRole(
@@ -439,6 +468,8 @@ builder.Services.AddScoped<EventAuthorizationService>();
 builder.Services.AddScoped<AuditTrailService>();
 builder.Services.AddScoped<OperationalSummaryService>();
 builder.Services.AddScoped<AdministrativeReportService>();
+builder.Services.AddSingleton<ReportExportConfirmationStore>();
+builder.Services.AddScoped<ReportExportConfirmationService>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")

@@ -473,7 +473,7 @@ describe("OpenAccessPage", () => {
     expect(closeAccessRecord).not.toHaveBeenCalled();
   });
 
-  it.each(["Porteiro", "Vigilante", "Administrador"] as const)(
+  it.each(["Porteiro", "Vigilante"] as const)(
     "offers exceptional closure to profile %s while preserving normal exit",
     async (profileName) => {
       vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
@@ -487,6 +487,27 @@ describe("OpenAccessPage", () => {
       expect(exceptionalButton()).toBeInTheDocument();
     },
   );
+
+  it("shows the open accesses to Administrador without any registration", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue(
+      Array.from({ length: 13 }, (_, index) => ({ ...record, id: index + 1 })),
+    );
+    const user = userEvent.setup();
+    const { container } = renderPage("Administrador");
+
+    await screen.findByText("13 em aberto");
+    expect(
+      screen.queryByRole("link", { name: "Registrar entrada" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Registrar|Regularizar/ }),
+    ).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Ações" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Mostrar mais 1" }));
+    expect(document.activeElement).toHaveAttribute("data-exit", "13");
+    await expectNoSeriousAccessibilityViolations(container);
+  });
 
   it("keeps open accesses and exit actions for Transportation without offering a new entry", async () => {
     vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);

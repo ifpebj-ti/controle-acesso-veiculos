@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +26,8 @@ const auditPage: AuditTrailPage = {
   items: [
     {
       action: "Alteracao",
+      actorName: "Conta Fictícia Um",
+      actorProfile: "Administrador",
       actorType: "Human",
       actorUserId: 1,
       details: "Conta fictícia desativada.",
@@ -35,6 +37,8 @@ const auditPage: AuditTrailPage = {
       occurredAtUtc: "2030-06-10T11:00:00Z",
       previousState: { active: true },
       recordId: 8,
+      report: null,
+      subject: { name: "Conta Fictícia Oito", plate: null },
     },
   ],
   page: 1,
@@ -68,26 +72,15 @@ describe("dedicated audit page behavior migrated from administration", () => {
     renderAuditPage();
 
     expect(
-      await screen.findByRole("heading", { name: "Alteração" }),
+      await screen.findByRole("heading", { name: "Conta desativada" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Usuário #1")).toBeInTheDocument();
+    expect(
+      screen.getByText("Conta Fictícia Um", { exact: false }),
+    ).toBeInTheDocument();
     expect(searchAuditTrail).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByRole("button", { name: "Nova conta" }),
     ).not.toBeInTheDocument();
-
-    const auditSummary = screen.getByRole("region", {
-      name: "Resumo da trilha de auditoria",
-    });
-    expect(
-      within(auditSummary).getByText("Total de registros").nextSibling,
-    ).toHaveTextContent("1");
-    expect(
-      within(auditSummary).getByText("Alterações").nextSibling,
-    ).toHaveTextContent("1");
-    expect(
-      within(auditSummary).getByText("Logins").nextSibling,
-    ).toHaveTextContent("0");
   });
   it("preserves accents in account names supplied by the audit snapshot", async () => {
     vi.mocked(searchAuditTrail).mockResolvedValue({
@@ -100,29 +93,16 @@ describe("dedicated audit page behavior migrated from administration", () => {
     });
     const user = userEvent.setup();
     renderAuditPage();
-    await user.click(await screen.findByText("Estado anterior"));
-    await user.click(screen.getByText("Novo estado"));
+    await user.click(await screen.findByText("Detalhes", { exact: false }));
 
-    for (const label of [
-      "Dados originais — estado anterior",
-      "Dados originais — novo estado",
-    ]) {
-      const disclosure = screen.queryByText(label);
-      if (disclosure) await user.click(disclosure);
-    }
-
-    expect(
-      screen.getByText(/Conta fictícia de homologação/, { selector: "pre" }),
-    ).toBeVisible();
-    expect(
-      screen.getByText(/Conta fictícia de revisão/, { selector: "pre" }),
-    ).toBeVisible();
+    expect(screen.getByText("Conta fictícia de homologação")).toBeVisible();
+    expect(screen.getByText("Conta fictícia de revisão")).toBeVisible();
   });
 
   it("keeps valid audit results when a local period is invalid", async () => {
     const user = userEvent.setup();
     renderAuditPage();
-    await screen.findByRole("heading", { name: "Alteração" });
+    await screen.findByRole("heading", { name: "Conta desativada" });
     const from = screen.getByLabelText("Início do período");
     const to = screen.getByLabelText("Fim do período");
     await user.clear(from);
@@ -138,7 +118,7 @@ describe("dedicated audit page behavior migrated from administration", () => {
       expect.stringContaining(error.id),
     );
     expect(
-      screen.getByRole("heading", { name: "Alteração" }),
+      screen.getByRole("heading", { name: "Conta desativada" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Tentar novamente" }),
@@ -159,22 +139,23 @@ describe("dedicated audit page behavior migrated from administration", () => {
     });
     const user = userEvent.setup();
     renderAuditPage();
-    await screen.findByRole("heading", { name: "Alteração" });
-    const entity = screen.getByLabelText("Entidade");
-    await user.type(entity, "Invalida");
+    await screen.findByRole("heading", { name: "Conta desativada" });
+    await user.click(screen.getByText("Mais filtros"));
+    const entity = screen.getByRole("combobox", { name: "Assunto" });
+    await selectFieldOption(user, entity, "Veiculo");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
 
     const error = await screen.findByText("A entidade informada é inválida.");
     expect(entity).toHaveAttribute("aria-invalid", "true");
     expect(entity).toHaveAttribute("aria-describedby", error.id);
     expect(
-      screen.getByRole("heading", { name: "Alteração" }),
+      screen.getByRole("heading", { name: "Conta desativada" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Tentar novamente" }),
     ).not.toBeInTheDocument();
 
-    await user.type(entity, " corrigida");
+    await selectFieldOption(user, entity, "Usuario");
     expect(error).not.toBeInTheDocument();
     expect(entity).toHaveAttribute("aria-invalid", "false");
   });
@@ -185,15 +166,20 @@ describe("dedicated audit page behavior migrated from administration", () => {
       .mockResolvedValueOnce(auditPage);
     const user = userEvent.setup();
     renderAuditPage();
-    await screen.findByRole("heading", { name: "Alteração" });
-    await user.type(screen.getByLabelText("Entidade"), "Usuario");
+    await screen.findByRole("heading", { name: "Conta desativada" });
+    await user.click(screen.getByText("Mais filtros"));
+    await selectFieldOption(
+      user,
+      screen.getByRole("combobox", { name: "Assunto" }),
+      "Usuario",
+    );
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível consultar a auditoria.",
     );
     expect(
-      screen.queryByRole("heading", { name: "Alteração" }),
+      screen.queryByRole("heading", { name: "Conta desativada" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/0 evento/)).not.toBeInTheDocument();
     expect(
@@ -201,7 +187,7 @@ describe("dedicated audit page behavior migrated from administration", () => {
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(
-      await screen.findByRole("heading", { name: "Alteração" }),
+      await screen.findByRole("heading", { name: "Conta desativada" }),
     ).toBeInTheDocument();
     expect(searchAuditTrail).toHaveBeenCalledTimes(3);
   });
@@ -213,7 +199,7 @@ describe("dedicated audit page behavior migrated from administration", () => {
         {
           ...auditPage.items[0],
           details: unsafeValue,
-          newState: { note: unsafeValue },
+          newState: { active: false, note: "Texto fictício" },
         },
       ],
       totalCount: 26,
@@ -221,12 +207,17 @@ describe("dedicated audit page behavior migrated from administration", () => {
     });
     const user = userEvent.setup();
     renderAuditPage();
-    await screen.findByRole("heading", { name: "Alteração" });
+    await screen.findByRole("heading", { name: "Conta desativada" });
     expect(screen.getByText(unsafeValue)).not.toBeVisible();
-    await user.click(screen.getByText("Detalhes técnicos originais"));
+    await user.click(screen.getByText("Detalhes", { exact: false }));
     expect(screen.getByText(unsafeValue)).toBeVisible();
     expect(document.querySelector("img[src='x']")).toBeNull();
-    await user.type(screen.getByLabelText("Entidade"), "Usuario");
+    await user.click(screen.getByText("Mais filtros"));
+    await selectFieldOption(
+      user,
+      screen.getByRole("combobox", { name: "Assunto" }),
+      "Usuario",
+    );
     await selectFieldOption(user, screen.getByLabelText("Ação"), "Alteracao");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await waitFor(() => expect(searchAuditTrail).toHaveBeenCalledTimes(2));
@@ -269,12 +260,12 @@ describe("dedicated audit page behavior migrated from administration", () => {
       await screen.findByRole("heading", { name: "Acesso negado" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { name: "Alteração" }),
+      screen.queryByRole("heading", { name: "Conta desativada" }),
     ).not.toBeInTheDocument();
   });
   it("has no serious automated accessibility violations in the audit area", async () => {
     const { container } = renderAuditPage();
-    await screen.findByRole("heading", { name: "Alteração" });
+    await screen.findByRole("heading", { name: "Conta desativada" });
 
     await expectNoSeriousAccessibilityViolations(container);
   });
