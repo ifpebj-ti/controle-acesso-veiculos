@@ -246,21 +246,22 @@ na rota `/auditoria`, para Administrador e Transporte. Usuários e permissões
 permanece dedicado às contas, sem aba de auditoria ou consulta a seus eventos.
 Esse recorte do candidato não significa implantação na URL pública.
 
-Na trilha, resumos em português usam somente a ação, a entidade e os estados
-estruturados de `GET /audits`. Uma ação de login não comprova sucesso: o resultado
-é apresentado somente quando o estado contém um código reconhecido. Mensagens
-livres, inclusive descrições JSON de relatórios, não são interpretadas como novos
-contratos ou traduzidas por comparação de texto. Quando faltam dados suficientes,
-o resumo permanece genérico.
+Cada linha da trilha diz o que aconteceu, com qual veículo ou pessoa, quem fez e
+quando. A frase vem da tabela de `audit-trail/model/auditEvents.ts`, que compara a
+entidade, a ação e os estados estruturados de `GET /audits`. O texto livre não é
+interpretado. Uma ação de login só aparece como entrada concluída quando o estado
+contém esse resultado, e um bloqueio é apresentado como algo que aconteceu com a
+conta. Evento desconhecido continua visível com texto neutro.
 
-“Estado anterior” e “Novo estado” apresentam campos conhecidos de contas com
-rótulos legíveis, preservando nomes, justificativas e valores livres. Campos,
-formatos e entidades não reconhecidos permanecem conferíveis em “Dados originais”.
-“Detalhes técnicos originais” mantém a entidade e a descrição recebidas, como
-texto, sem HTML executável. Essas expansões não alteram filtros, paginação,
-autoria ou autorização. Um resumo específico de exportação, por exemplo, depende
-de um discriminador estruturado estável do backend; a interface não deduz seu
-resultado da descrição livre. Refs #638.
+`auditInventory.ts` lista o que os stores do backend gravam. O teste falha quando um
+item não tem frase, quando um campo gravado não tem nome em português e quando um
+store passa a usar outro número de ações de auditoria.
+
+O nome e o perfil são os atuais da conta que agiu. Os números, a entidade, a descrição
+original e os valores antes e depois ficam em “Detalhes”. Campo desconhecido
+aparece com o nome e o valor originais, sempre como texto. O período consultado em
+um relatório não é mostrado. As entradas no sistema não são escondidas: o filtro
+“Ação” separa cada tipo de evento. Refs #638 e #1106.
 
 Fluxo sugerido para validação local:
 
