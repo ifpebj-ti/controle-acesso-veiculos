@@ -9,6 +9,7 @@ import { SelectField } from "../../components/ui/SelectField";
 import { PaperTextField, PaperTimeField } from "./PaperFields";
 import {
   emptyPaperLine,
+  nextLineOf,
   periodDays,
   suggestedJustification,
   type PaperLineValues,
@@ -49,8 +50,9 @@ export function PaperSheetFields({
   function chooseSheet(nextId: string) {
     const next = incidents.find((item) => item.incidentId === nextId)!;
     // Days and line numbers belong to the sheet chosen before.
-    for (const field of ["entryDay", "exitDay", "lineNumber"] as const)
+    for (const field of ["entryDay", "exitDay"] as const)
       setValue(field, emptyPaperLine[field]);
+    setValue("lineNumber", nextLineOf(next), { shouldValidate: true });
     setValue("incidentId", nextId, { shouldValidate: true });
     if (!getValues("justification") || suggested)
       setValue("justification", suggestedJustification(next), {
@@ -134,6 +136,12 @@ export function PaperLineFields({
       <PaperTextField
         className={severalDays ? undefined : "col-span-2 md:col-span-1"}
         error={errors.lineNumber?.message}
+        help={
+          incident &&
+          (incident.lastLineNumber
+            ? `Última digitada: ${incident.lastLineNumber}.`
+            : "Nenhuma digitada ainda.")
+        }
         id="paper-line"
         inputMode="numeric"
         label="Linha da folha"

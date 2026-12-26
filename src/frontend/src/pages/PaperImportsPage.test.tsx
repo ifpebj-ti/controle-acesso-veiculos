@@ -88,12 +88,24 @@ const page: PaperImportPage = {
       plate: "ABC1D23",
       justification: "Importação fictícia",
       paperAuthorReference: "Autor da folha de ensaio",
+      paperReference: "Folha fictícia 12",
+      categoryName: "Visitante",
+      objective: "Entrega fictícia",
+      vehicleType: "Automóvel",
+      observation: null,
+      eventAuthorizationName: null,
+      importedByName: "Operador fictício",
+      reviewedByName: null,
+      correctedFields: [],
     },
   ],
   page: 1,
   pageSize: 25,
   totalCount: 26,
 };
+
+const fact = (label: string) =>
+  screen.getByText(label, { selector: "dt" }).nextSibling as HTMLElement;
 
 describe("PaperImportsPage", () => {
   beforeEach(() => {
@@ -114,16 +126,19 @@ describe("PaperImportsPage", () => {
     render(<PaperImportsPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText("Pendente · Linha 5")).toBeVisible();
-    await user.click(screen.getByText("Detalhes da transcrição"));
-    expect(screen.getByText(/Entrada observada:.*10:00/)).toBeVisible();
-    expect(screen.getByText(/Digitada em:.*11:00/)).toBeVisible();
-    expect(screen.getByText("Saída observada: Não anotada")).toBeVisible();
+    expect(fact("Entrada")).toHaveTextContent(/10:00$/);
+    expect(fact("Saída")).toHaveTextContent("Não anotada");
+    expect(
+      screen.getByText(/Digitada em .*11:00 por Operador fictício/),
+    ).toBeVisible();
+    // Nothing to compare here, so what was left empty stays out.
+    expect(screen.queryByText("Evento")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Próxima" }));
     expect(await screen.findByText("Página 2 · 26 registros")).toBeVisible();
     expect(searchPaperImports).toHaveBeenLastCalledWith(
       2,
-      undefined,
+      {},
       expect.any(AbortSignal),
     );
 
@@ -136,7 +151,7 @@ describe("PaperImportsPage", () => {
     ).toBeVisible();
     expect(searchPaperImports).toHaveBeenLastCalledWith(
       1,
-      "Recusada",
+      { status: "Recusada" },
       expect.any(AbortSignal),
     );
   });
@@ -227,17 +242,15 @@ describe("PaperImportsPage for who checks the sheets", () => {
     const { container } = await renderManager([page.items[0], own]);
     expect(searchPaperImports).toHaveBeenCalledWith(
       1,
-      "Pendente",
+      { status: "Pendente" },
       expect.any(AbortSignal),
-    );
-    expect(await screen.findAllByText("Papel: Folha fictícia 12")).toHaveLength(
-      2,
     );
     expect(
       screen.getAllByRole("button", { name: "Confere com a folha" }),
     ).toHaveLength(1);
     expect(screen.getByText(/Outra pessoa precisa conferir/)).toBeVisible();
-    expect(screen.getByText(/por usuário nº 7/)).toBeVisible();
+    expect(screen.getByText(/por Operador fictício/)).toBeVisible();
+    expect(screen.getByText(/por você/)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(container);
   });
 
@@ -245,7 +258,6 @@ describe("PaperImportsPage for who checks the sheets", () => {
     vi.mocked(reviewPaperImport).mockResolvedValueOnce(receipt);
     const user = userEvent.setup();
     await renderManager();
-    await screen.findByText("Papel: Folha fictícia 12");
     await user.click(
       screen.getByRole("button", { name: "Confere com a folha" }),
     );
@@ -323,7 +335,13 @@ describe("PaperImportsPage for who checks the sheets", () => {
   });
 
   it.each([
-    [403, {}, /Quem digitou não confere/, "Confirmar que confere"],
+    [403, {}, /Seu perfil não pode decidir/, "Confirmar que confere"],
+    [
+      403,
+      { code: "paper_self_review" },
+      /Você digitou esta linha/,
+      "Confirmar que confere",
+    ],
     [429, {}, /Espere um minuto/, "Confirmar que confere"],
     [404, {}, /não foi encontrada/, "Atualizar a lista"],
     [
@@ -377,16 +395,108 @@ describe("PaperImportsPage for who checks the sheets", () => {
           reviewStatus: "Recusada",
           reviewedAtUtc: "2026-12-05T15:00:00Z",
           reviewedById: 3,
+          reviewedByName: "Gestora fictícia",
+        },
+        {
+          ...own,
+          accessRecordId: 11,
+          reviewReason: "Conferida com a folha.",
+          reviewStatus: "Conferida",
+          reviewedAtUtc: "2026-12-05T15:00:00Z",
+          reviewedById: 4,
+        },
+        {
+          ...page.items[0],
+          accessRecordId: 12,
+          reviewReason: "Conferida pela mesma pessoa que lê.",
+          reviewStatus: "Conferida",
+          reviewedAtUtc: "2026-12-05T15:00:00Z",
+          reviewedById: 1,
         },
       ],
     });
     render(<PaperImportsPage />, { wrapper: MemoryRouter });
-    expect(await screen.findByText(/Decisão em:.*nº 3/)).toBeVisible();
     expect(
-      screen.getByText("Motivo da decisão: Placa diferente na folha."),
+      await screen.findByText(
+        /Decisão em .* por Gestora fictícia\. Motivo: Placa diferente na folha\./,
+      ),
     ).toBeVisible();
-    expect(screen.getByText(/Saída observada:.*10:30/)).toBeVisible();
-    expect(screen.getByText("Pessoa fictícia, sem placa")).toBeVisible();
+    // The API keeps the name from Porteiro and Vigilante.
+    expect(
+      screen.getByText(/Decisão em [^p]*\. Motivo: Conferida com a folha\./),
+    ).toBeVisible();
+    expect(screen.getByText(/Decisão em .* por você\. Motivo/)).toBeVisible();
+    expect(screen.queryByText(/usuário nº/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Saída")[0].nextSibling).toHaveTextContent(
+      /10:30$/,
+    );
+    expect(screen.getByText("Sem placa")).toBeVisible();
+  });
+
+  it("shows every field of the line and warns where the sheet may differ", async () => {
+    await renderManager([
+      {
+        ...page.items[0],
+        correctedFields: ["objective"],
+        eventAuthorizationName: "Feira fictícia",
+      },
+    ]);
+    for (const [label, value] of [
+      ["Categoria", "Visitante"],
+      ["Evento", "Feira fictícia"],
+      ["Objetivo", "Entrega fictícia"],
+      ["Observação", "Não informada"],
+      ["Quem anotou", "Autor da folha de ensaio"],
+      ["Tipo do veículo", "Automóvel"],
+    ])
+      expect(fact(label)).toHaveTextContent(value);
+    expect(fact("Objetivo").nextSibling).toHaveTextContent(
+      /Corrigido depois da digitação/,
+    );
+    expect(fact("Categoria").nextSibling).toBeNull();
+    expect(fact("Tipo do veículo").nextSibling).toHaveTextContent(
+      /Vem do cadastro do veículo/,
+    );
+  });
+
+  it("shows what was left empty while comparing", async () => {
+    await renderManager([
+      {
+        ...page.items[0],
+        correctedFields: ["observation"],
+        vehicleType: null,
+      },
+    ]);
+    expect(fact("Evento")).toHaveTextContent("Não informado");
+    expect(fact("Tipo do veículo")).toHaveTextContent("Não informado");
+    expect(fact("Tipo do veículo").nextSibling).toBeNull();
+    expect(fact("Observação").nextSibling).toHaveTextContent(/Corrigido/);
+  });
+
+  it("filters one sheet from page one and keeps the status", async () => {
+    const user = userEvent.setup();
+    await renderManager();
+    await user.click(screen.getByRole("button", { name: "Próxima" }));
+    await user.selectOptions(
+      screen.getByLabelText("Folha"),
+      paperIncident.incidentId,
+    );
+    await waitFor(() =>
+      expect(searchPaperImports).toHaveBeenLastCalledWith(
+        1,
+        { incidentId: paperIncident.incidentId, status: "Pendente" },
+        expect.any(AbortSignal),
+      ),
+    );
+    await user.selectOptions(screen.getByLabelText("Folha"), "Todas");
+    await waitFor(() =>
+      expect(searchPaperImports).toHaveBeenLastCalledWith(
+        1,
+        { incidentId: undefined, status: "Pendente" },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByText(/digitada até a linha 2/)).toBeVisible();
   });
 
   it("returns to the last page when the decision emptied this one", async () => {

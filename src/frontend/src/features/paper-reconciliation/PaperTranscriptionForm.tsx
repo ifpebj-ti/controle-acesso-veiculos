@@ -28,6 +28,7 @@ import { PaperIntentFeedback } from "./PaperIntentFeedback";
 import {
   emptyPaperLine,
   missingDay,
+  nextLineOf,
   nextPaperLine,
   paperLineSchema,
   readObservedTimes,
@@ -121,16 +122,19 @@ function startingLine(incidents: PaperIncident[], requested: string | null) {
         ...emptyPaperLine,
         incidentId: incident.incidentId,
         justification: suggestedJustification(incident),
+        lineNumber: nextLineOf(incident),
       }
     : emptyPaperLine;
 }
 
 export function PaperTranscriptionForm({
   incidents,
+  onSaved,
   requestedIncidentId,
   userId,
 }: {
   incidents: PaperIncident[];
+  onSaved: (incidentId: string, line: number) => void;
   requestedIncidentId: string | null;
   userId: number;
 }) {
@@ -360,6 +364,7 @@ export function PaperTranscriptionForm({
       markFailure(result.failure);
       return;
     }
+    onSaved(draft.line.incidentId, Number(draft.line.lineNumber));
     line.reset(nextPaperLine(draft.line));
     entry.reset(emptyEntry);
     setSelected(null);

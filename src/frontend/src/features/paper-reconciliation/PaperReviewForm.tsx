@@ -22,13 +22,11 @@ export function PaperReview({
   item,
   onDecided,
   onOutdated,
-  sheet,
   userId,
 }: {
   item: PaperImport;
   onDecided: (receipt: PaperReceipt) => void;
   onOutdated: () => void;
-  sheet: string | null;
   userId: number;
 }) {
   const [choice, setChoice] = useState<"accept" | "refuse" | null>(() =>
@@ -52,7 +50,6 @@ export function PaperReview({
       onCancel={() => setChoice(null)}
       onDecided={onDecided}
       onOutdated={onOutdated}
-      sheet={sheet}
       userId={userId}
     />
   );
@@ -64,7 +61,6 @@ function PaperReviewForm({
   onCancel,
   onDecided,
   onOutdated,
-  sheet,
   userId,
 }: {
   accept: boolean;
@@ -72,7 +68,6 @@ function PaperReviewForm({
   onCancel: () => void;
   onDecided: (receipt: PaperReceipt) => void;
   onOutdated: () => void;
-  sheet: string | null;
   userId: number;
 }) {
   const intent = usePaperIntent<
@@ -89,7 +84,7 @@ function PaperReviewForm({
   const [reason, setReason] = useState(
     intent.draft?.reason ??
       (accept
-        ? `Conferido com o papel${sheet ? `: ${sheet}` : ""}, linha ${item.lineNumber}.`
+        ? `Conferido com o papel: ${item.paperReference}, linha ${item.lineNumber}.`
         : ""),
   );
   const [reasonError, setReasonError] = useState<string>();

@@ -71,5 +71,27 @@ export function usePaperIncidents() {
     );
   }, []);
 
-  return { add, reload, result };
+  /** Coming back to this sheet continues after the line just saved. */
+  const recordLine = useCallback((incidentId: string, line: number) => {
+    setResult((current) =>
+      current.status === "ready"
+        ? {
+            incidents: current.incidents.map((incident) =>
+              incident.incidentId === incidentId
+                ? {
+                    ...incident,
+                    lastLineNumber: Math.max(
+                      incident.lastLineNumber ?? 0,
+                      line,
+                    ),
+                  }
+                : incident,
+            ),
+            status: "ready",
+          }
+        : current,
+    );
+  }, []);
+
+  return { add, recordLine, reload, result };
 }

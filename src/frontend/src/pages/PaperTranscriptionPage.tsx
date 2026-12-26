@@ -16,7 +16,7 @@ export function PaperTranscriptionPage() {
 function PaperTranscription() {
   const { user } = useAuthenticatedSession();
   const [search] = useSearchParams();
-  const { reload, result } = usePaperIncidents();
+  const { recordLine, reload, result } = usePaperIncidents();
   const manager = profileHasCapability(
     user.profileName,
     "manage-paper-records",
@@ -75,6 +75,7 @@ function PaperTranscription() {
       ) : (
         <PaperTranscriptionForm
           incidents={result.incidents}
+          onSaved={recordLine}
           requestedIncidentId={search.get("folha")}
           userId={user.id}
         />

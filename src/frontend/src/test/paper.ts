@@ -12,6 +12,7 @@ export const paperIncident = {
   endedAtUtc: "2026-12-24T12:00:00Z",
   createdById: 3,
   createdAtUtc: "2026-12-24T12:30:00Z",
+  lastLineNumber: 2,
 };
 export const nightIncident = {
   ...paperIncident,
@@ -19,6 +20,7 @@ export const nightIncident = {
   paperReference: "Folha fictícia da noite",
   startedAtUtc: "2026-12-21T01:00:00Z",
   endedAtUtc: "2026-12-21T08:00:00Z",
+  lastLineNumber: null,
 };
 
 export function apiFailure(status: number, data: unknown = {}) {

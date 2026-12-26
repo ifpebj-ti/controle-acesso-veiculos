@@ -27,6 +27,8 @@ const conflicts: Record<string, string> = {
     "O cadastro escolhido não vale para esse dia. Limpe a seleção e digite a placa e o nome.",
   paper_entry_Conflict:
     "Este veículo está inativo ou já tem um acesso em aberto. Confira em Acessos em aberto.",
+  paper_entry_VehicleInFleetUsage:
+    "Este veículo está em uma viagem da frota. Confira a placa na folha e em Uso da frota.",
   paper_entry_EventInactive: "A autorização do evento foi cancelada.",
   paper_entry_EventNotFound: "A autorização do evento não foi encontrada.",
   paper_entry_EventOutsideWindow:
@@ -35,6 +37,8 @@ const conflicts: Record<string, string> = {
     "O evento já usou todas as vagas para este tipo de veículo.",
   paper_entry_EventVehicleNotAuthorized:
     "Este veículo não está na autorização do evento.",
+  paper_fleet_usage_overlap:
+    "Este veículo estava em uma viagem da frota nesse horário. Confira a placa e os horários na folha e em Uso da frota.",
   paper_incident_changed:
     "Este cadastro já foi usado com outros dados. Confira as folhas cadastradas antes de tentar de novo.",
   paper_line_already_imported:
@@ -53,7 +57,7 @@ const denied: Record<PaperAction, string> = {
   incident: "Só Transporte ou Administrador cadastra a folha.",
   line: "Seu perfil não pode digitar registros em papel.",
   review:
-    "Você não pode decidir esta linha. Quem digitou não confere, e só Transporte ou Administrador decide.",
+    "Seu perfil não pode decidir esta linha. Só Transporte ou Administrador decide.",
 };
 
 const notFound: Record<PaperAction, string> = {
@@ -100,7 +104,9 @@ export function readPaperFailure(
     status === 401
       ? "Sua sessão terminou. Entre de novo: o que você digitou foi mantido."
       : status === 403
-        ? denied[action]
+        ? code === "paper_self_review"
+          ? "Você digitou esta linha. Outra pessoa precisa conferir."
+          : denied[action]
         : status === 404
           ? code === "paper_incident_not_found"
             ? "Esta folha não foi encontrada. Escolha a folha de novo."

@@ -50,6 +50,10 @@ export const emptyPaperLine: PaperLineValues = {
   lineNumber: "",
 };
 
+/** Where the typing of a sheet continues. Only a suggestion, it can be changed. */
+export const nextLineOf = (incident: PaperIncident) =>
+  String((incident.lastLineNumber ?? 0) + 1);
+
 /** The next line of the same sheet: only what the paper repeats is kept. */
 export function nextPaperLine(values: PaperLineValues): PaperLineValues {
   return {

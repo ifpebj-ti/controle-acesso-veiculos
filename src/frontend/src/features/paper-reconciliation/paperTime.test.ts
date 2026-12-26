@@ -19,6 +19,7 @@ const oneDay = {
   createdById: 3,
   endedAtUtc: "2026-12-24T12:00:00Z",
   incidentId: "11111111-1111-4111-8111-111111111111",
+  lastLineNumber: null,
   paperReference: "Folha fictícia",
   startedAtUtc: "2026-12-24T10:00:00Z",
 };

@@ -2,7 +2,12 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
-import type { PaperImport, PaperReviewStatus } from "./paperImportService";
+import { PlateBadge } from "../vehicle-plates/PlateBadge";
+import type {
+  CorrectableField,
+  PaperImport,
+  PaperReviewStatus,
+} from "./paperImportService";
 import { formatPaperDateTime } from "./paperTime";
 
 const tones: Record<
@@ -10,69 +15,120 @@ const tones: Record<
   ComponentProps<typeof StatusBadge>["tone"]
 > = { Conferida: "success", Pendente: "warning", Recusada: "danger" };
 
-function person(id: number, userId: number) {
-  return id === userId ? "você" : `usuário nº ${id}`;
-}
-
-/** One typed line. The times of the sheet never mix with the typing time. */
+/** What the sheet says, in its order. The times never mix with the typing time. */
 export function PaperImportCard({
   children,
   comparing,
   item,
-  sheet,
   userId,
 }: {
   /** What this person can do with the line now. */
   children?: ReactNode;
-  /** Shows every fact at once, to be read next to the sheet. */
+  /** Also shows what was left empty, because the sheet may have it. */
   comparing: boolean;
   item: PaperImport;
-  sheet: string | null;
   userId: number;
 }) {
+  const corrected = (field: CorrectableField) =>
+    item.correctedFields.includes(field) && "Corrigido depois da digitação";
+  const facts: {
+    empty?: string;
+    label: string;
+    note?: string | false;
+    value: string | null;
+    wide?: boolean;
+  }[] = [
+    { label: "Entrada", value: formatPaperDateTime(item.observedEntryAtUtc) },
+    {
+      label: "Saída",
+      value: item.observedExitAtUtc
+        ? formatPaperDateTime(item.observedExitAtUtc)
+        : "Não anotada",
+    },
+    {
+      label: "Tipo do veículo",
+      note:
+        comparing && item.vehicleType !== null && "Vem do cadastro do veículo",
+      value: item.vehicleType,
+    },
+    {
+      label: "Categoria",
+      note: corrected("categoryName"),
+      value: item.categoryName,
+    },
+    {
+      label: "Objetivo",
+      note: corrected("objective"),
+      value: item.objective,
+    },
+    { label: "Evento", value: item.eventAuthorizationName },
+    { label: "Quem anotou", value: item.paperAuthorReference },
+    {
+      empty: "Não informada",
+      label: "Observação",
+      note: corrected("observation"),
+      value: item.observation,
+      wide: item.observation !== null,
+    },
+  ];
+
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <h2 className="min-w-0 break-words text-lg font-bold">
-          {item.driverName}, {item.plate || "sem placa"}
+        <h2 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-lg font-bold [overflow-wrap:anywhere]">
+          {item.plate ? <PlateBadge plate={item.plate} /> : "Sem placa"}
+          <span className="min-w-0">{item.driverName}</span>
         </h2>
         <StatusBadge
           label={`${item.reviewStatus} · Linha ${item.lineNumber}`}
           tone={tones[item.reviewStatus]}
         />
       </div>
-      <div className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
-        <p>Entrada observada: {formatPaperDateTime(item.observedEntryAtUtc)}</p>
+      <p className="mt-2 text-sm text-text-muted [overflow-wrap:anywhere]">
+        {item.paperReference}
+      </p>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 [overflow-wrap:anywhere] lg:grid-cols-4">
+        {facts
+          .filter(({ note, value }) => value !== null || comparing || note)
+          .map(({ empty = "Não informado", label, note, value, wide }) => (
+            <div
+              className={wide ? "col-span-full lg:col-span-1" : undefined}
+              key={label}
+            >
+              <dt className="text-sm text-text-muted">{label}</dt>
+              <dd
+                className={
+                  value === null ? "text-text-muted" : "font-semibold text-text"
+                }
+              >
+                {value ?? empty}
+              </dd>
+              {note && (
+                <dd
+                  className={`text-sm ${label === "Tipo do veículo" ? "text-text-muted" : "font-semibold text-warning-text"}`}
+                >
+                  {note}
+                </dd>
+              )}
+            </div>
+          ))}
+      </dl>
+      <div className="mt-3 border-t border-line pt-3 text-sm text-text-muted [overflow-wrap:anywhere]">
         <p>
-          Saída observada:{" "}
-          {item.observedExitAtUtc
-            ? formatPaperDateTime(item.observedExitAtUtc)
-            : "Não anotada"}
+          Digitada em {formatPaperDateTime(item.importedAtUtc)} por{" "}
+          {item.importedById === userId ? "você" : item.importedByName}. Motivo:{" "}
+          {item.justification}
         </p>
-        {sheet && <p className="sm:col-span-2">Papel: {sheet}</p>}
+        {item.reviewedAtUtc && (
+          <p className="mt-1 text-text">
+            Decisão em {formatPaperDateTime(item.reviewedAtUtc)}
+            {item.reviewedById === userId
+              ? " por você"
+              : item.reviewedByName && ` por ${item.reviewedByName}`}
+            {item.reviewReason && `. Motivo: ${item.reviewReason}`}
+          </p>
+        )}
       </div>
-      <details className="mt-3 break-words" open={comparing}>
-        <summary className="cursor-pointer font-semibold">
-          Detalhes da transcrição
-        </summary>
-        <div className="mt-1 text-sm text-text-muted">
-          <p>Autor na folha: {item.paperAuthorReference}</p>
-          <p>
-            Digitada em: {formatPaperDateTime(item.importedAtUtc)}, por{" "}
-            {person(item.importedById, userId)}
-          </p>
-          <p>Justificativa: {item.justification}</p>
-        </div>
-      </details>
-      {item.reviewedAtUtc && (
-        <div className="mt-3 break-words border-t border-line pt-3 text-sm">
-          <p>
-            Decisão em: {formatPaperDateTime(item.reviewedAtUtc)}
-            {item.reviewedById && `, por ${person(item.reviewedById, userId)}`}
-          </p>
-          {item.reviewReason && <p>Motivo da decisão: {item.reviewReason}</p>}
-        </div>
-      )}
       {children}
     </Card>
   );

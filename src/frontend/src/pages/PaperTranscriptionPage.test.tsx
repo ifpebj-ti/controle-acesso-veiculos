@@ -108,6 +108,7 @@ async function paste(user: UserEvent, target: HTMLElement, text: string) {
 
 async function fillSheet(user: UserEvent, line = "3") {
   await paste(user, await screen.findByLabelText(/Quem anotou/), "Plantão B");
+  await user.clear(field(/Linha da folha/));
   await user.type(field(/Linha da folha/), line);
 }
 async function fillVehicle(user: UserEvent, plate = "xyz1a23") {
@@ -531,7 +532,7 @@ describe("PaperTranscriptionPage", () => {
       screen.getByRole("button", { name: "Mudar folha ou autor" }),
     );
     await selectFieldOption(user, field(/^Folha/), paperIncident.incidentId);
-    expect(field(/Linha da folha/)).toHaveValue("");
+    expect(field(/Linha da folha/)).toHaveValue("3");
     expect(field(/Quem anotou/)).toHaveValue("Plantão B");
     expect(field(/Motivo/)).toHaveValue(
       "Sistema fora do ar. Copiado do papel: Folha fictícia 12.",
@@ -548,6 +549,31 @@ describe("PaperTranscriptionPage", () => {
     await user.type(reason, "Internet cortada na portaria.");
     await selectFieldOption(user, field(/^Folha/), nightIncident.incidentId);
     expect(reason).toHaveValue("Internet cortada na portaria.");
+  });
+
+  it("continues each sheet after its last typed line", async () => {
+    incidents = [nightIncident, paperIncident];
+    vi.mocked(api.post).mockResolvedValue(receipt());
+    const user = userEvent.setup();
+    renderPage(`?folha=${paperIncident.incidentId}`);
+    await paste(user, await screen.findByLabelText(/Quem anotou/), "Plantão B");
+    expect(field(/Linha da folha/)).toHaveValue("3");
+    expect(screen.getByText("Última digitada: 2.")).toBeVisible();
+    await user.type(entryTime(), "0710");
+    await fillVehicle(user);
+    await user.click(save());
+    await screen.findByText(/Linha 3 salva/);
+    expect(bodyOf(0)).toMatchObject({ lineNumber: 3 });
+    expect(screen.getByText("Última digitada: 3.")).toBeVisible();
+
+    await user.click(
+      screen.getByRole("button", { name: "Mudar folha ou autor" }),
+    );
+    await selectFieldOption(user, field(/^Folha/), nightIncident.incidentId);
+    expect(field(/Linha da folha/)).toHaveValue("1");
+    expect(screen.getByText("Nenhuma digitada ainda.")).toBeVisible();
+    await selectFieldOption(user, field(/^Folha/), paperIncident.incidentId);
+    expect(field(/Linha da folha/)).toHaveValue("4");
   });
 
   it("offers the events in force at the time written on paper", async () => {

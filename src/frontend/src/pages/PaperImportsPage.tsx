@@ -16,12 +16,16 @@ import {
 import { PaperImportCard } from "../features/paper-reconciliation/PaperImportCard";
 import { PaperIncidentsSection } from "../features/paper-reconciliation/PaperIncidentsSection";
 import type { PaperReceipt } from "../features/paper-reconciliation/paperReconciliationService";
+import { describePeriod } from "../features/paper-reconciliation/paperTime";
 import { PaperReview } from "../features/paper-reconciliation/PaperReviewForm";
 import {
   describePaperReadError,
   usePaperIncidents,
 } from "../features/paper-reconciliation/usePaperIncidents";
 import { profileHasCapability } from "../routes/routeMetadata";
+
+const filterClass =
+  "mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface px-3 text-text";
 
 type Result = { data: PaperImportPage } | { message: string };
 
@@ -40,6 +44,7 @@ function PaperImports() {
   const [status, setStatus] = useState<PaperReviewStatus | undefined>(
     manager ? "Pendente" : undefined,
   );
+  const [incidentId, setIncidentId] = useState<string>();
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -48,7 +53,11 @@ function PaperImports() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void searchPaperImports(page, status, controller.signal).then(
+    void searchPaperImports(
+      page,
+      { incidentId, status },
+      controller.signal,
+    ).then(
       (data) => {
         if (controller.signal.aborted) return;
         // The last line of a page may have left it with the decision.
@@ -67,12 +76,17 @@ function PaperImports() {
       },
     );
     return () => controller.abort();
-  }, [page, status, attempt]);
+  }, [page, status, incidentId, attempt]);
 
   function changePage(nextPage: number) {
     setResult(null);
     setDecided(null);
     setPage(nextPage);
+  }
+
+  function filter(apply: () => void) {
+    changePage(1);
+    apply();
   }
 
   function refresh() {
@@ -136,28 +150,44 @@ function PaperImports() {
         />
       )}
 
-      <label className="block max-w-xs font-semibold">
-        Situação da conferência
-        <select
-          className="mt-2 block min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-text"
-          onChange={({ currentTarget }) => {
-            const next = paperReviewStatuses.find(
-              (item) => item === currentTarget.value,
-            );
-            if (next === status) return;
-            setResult(null);
-            setDecided(null);
-            setStatus(next);
-            setPage(1);
-          }}
-          value={status ?? ""}
-        >
-          <option value="">Todas</option>
-          {paperReviewStatuses.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </label>
+      <div className="grid gap-4 sm:max-w-2xl sm:grid-cols-2">
+        <label className="block min-w-0 font-semibold">
+          Folha
+          <select
+            className={filterClass}
+            onChange={({ currentTarget }) => {
+              const next = currentTarget.value || undefined;
+              filter(() => setIncidentId(next));
+            }}
+            value={incidentId ?? ""}
+          >
+            <option value="">Todas</option>
+            {sheets.map((sheet) => (
+              <option key={sheet.incidentId} value={sheet.incidentId}>
+                {sheet.paperReference} · {describePeriod(sheet)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-0 font-semibold">
+          Situação da conferência
+          <select
+            className={filterClass}
+            onChange={({ currentTarget }) => {
+              const next = paperReviewStatuses.find(
+                (item) => item === currentTarget.value,
+              );
+              if (next !== status) filter(() => setStatus(next));
+            }}
+            value={status ?? ""}
+          >
+            <option value="">Todas</option>
+            {paperReviewStatuses.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <ActionFeedback focusOnChange message={decided} tone="success" />
 
@@ -193,10 +223,6 @@ function PaperImports() {
           ) : (
             <ul className="space-y-3" aria-label="Registros encontrados">
               {result.data.items.map((item) => {
-                const sheet =
-                  sheets.find(
-                    ({ incidentId }) => incidentId === item.incidentId,
-                  )?.paperReference ?? null;
                 const pending = item.reviewStatus === "Pendente";
                 const own = item.importedById === user.id;
                 return (
@@ -204,7 +230,6 @@ function PaperImports() {
                     <PaperImportCard
                       comparing={manager && pending && !own}
                       item={item}
-                      sheet={sheet}
                       userId={user.id}
                     >
                       {manager &&
@@ -221,7 +246,6 @@ function PaperImports() {
                               finishDecision(item, receipt)
                             }
                             onOutdated={refresh}
-                            sheet={sheet}
                             userId={user.id}
                           />
                         ))}

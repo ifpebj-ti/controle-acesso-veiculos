@@ -15,6 +15,8 @@ const incidentSchema = z.object({
   endedAtUtc: timestamp,
   createdById: z.number().int().positive(),
   createdAtUtc: timestamp,
+  /** Typed by anyone. Null while the sheet has no line. */
+  lastLineNumber: z.number().int().positive().nullable(),
 });
 
 const receiptSchema = z.object({
