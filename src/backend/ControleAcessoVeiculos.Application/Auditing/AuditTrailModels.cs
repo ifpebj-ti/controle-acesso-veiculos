@@ -40,7 +40,24 @@ public sealed record AuditTrailRecord(
     int? ActorUserId,
     string? Details,
     string? PreviousStateJson,
-    string? NewStateJson);
+    string? NewStateJson)
+{
+    /// <summary>Current name of the account that acted, even when it is deactivated.</summary>
+    public string? ActorName { get; init; }
+
+    /// <summary>Current profile of that account, not the one it had when it acted.</summary>
+    public string? ActorProfile { get; init; }
+
+    public AuditTrailSubject? Subject { get; init; }
+
+    public AuditTrailReport? Report { get; init; }
+}
+
+/// <summary>Vehicle, person, event, account or sheet of the record, with its current values.</summary>
+public sealed record AuditTrailSubject(string? Plate, string? Name);
+
+/// <summary>Kind and result of a report action. It never carries the filters.</summary>
+public sealed record AuditTrailReport(string Operation, string ReportType, string Result);
 
 public sealed record PagedAuditTrailResult(
     IReadOnlyList<AuditTrailRecord> Items,

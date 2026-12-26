@@ -1,27 +1,24 @@
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
-import { Icon, type IconName } from "../../../components/ui/Icon";
+import { Icon } from "../../../components/ui/Icon";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import type { AuditEntry, AuditTrailPage } from "../types";
 import {
   auditActionLabels,
+  auditActor,
   auditEntityLabel,
-  auditSummary,
+  auditReportFacts,
+  auditSubject,
+  describeAuditEntry,
+  formatAuditInstant,
+  isOwnAccount,
 } from "../model/auditPresentation";
 import { AuditStateDetails } from "./AuditStateDetails";
 
-const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
+const shortDateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
-  timeStyle: "medium",
+  timeStyle: "short",
 });
-
-const actionIcons: Record<AuditEntry["action"], IconName> = {
-  Alteracao: "wrench",
-  Consulta: "search",
-  Exclusao: "x",
-  Inclusao: "plus",
-  Login: "user",
-  Logout: "log-out",
-};
 
 interface AuditTrailResultsProps {
   onPageChange: (page: number) => void;
@@ -102,12 +99,11 @@ export function AuditTrailResults({
 }
 
 function AuditEntryCard({ entry }: { entry: AuditEntry }) {
-  const actor =
-    entry.actorType === "System"
-      ? "Sistema"
-      : entry.actorUserId === null
-        ? "Pessoa usuária — ID não informado"
-        : `Usuário #${entry.actorUserId}`;
+  const { aboutAccount, detailsAreReason, icon, sentence } =
+    describeAuditEntry(entry);
+  const subject = auditSubject(entry);
+  const actor = auditActor(entry);
+
   return (
     <article
       aria-labelledby={`audit-entry-${entry.id}`}
@@ -115,64 +111,96 @@ function AuditEntryCard({ entry }: { entry: AuditEntry }) {
       data-audit-action={entry.action.toLocaleLowerCase("pt-BR")}
     >
       <span className="audit-entry__icon">
-        <Icon name={actionIcons[entry.action]} size={22} />
+        <Icon name={icon} size={22} />
       </span>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
         <h3
-          className="text-xl font-bold leading-snug text-ink"
+          className="text-lg font-bold leading-snug text-ink"
           id={`audit-entry-${entry.id}`}
         >
-          {auditActionLabels[entry.action]}
+          {sentence}
         </h3>
         <time
-          className="font-semibold tabular-nums text-text"
+          className="tabular-nums text-text-muted"
           dateTime={entry.occurredAtUtc}
         >
-          {dateTimeFormatter.format(new Date(entry.occurredAtUtc))}
+          {shortDateTimeFormatter.format(new Date(entry.occurredAtUtc))}
         </time>
       </div>
-      <p className="mt-1 text-lg">{auditSummary(entry)}</p>
-      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-text-muted">
-        <div className="flex gap-1.5">
-          <dt>{auditEntityLabel(entry.entity)}</dt>
-          <dd className="font-semibold">registro #{entry.recordId}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt>Por</dt>
-          <dd className="font-semibold">{actor}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt>Evento</dt>
-          <dd className="font-semibold">#{entry.id}</dd>
-        </div>
-      </dl>
-      <div className="audit-entry__disclosures">
-        <details className="audit-entry__disclosure">
-          <summary>Detalhes técnicos originais</summary>
-          <dl className="grid gap-2">
-            <div>
-              <dt className="font-semibold">Entidade original</dt>
-              <dd>{entry.entity}</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Descrição original</dt>
-              <dd className="whitespace-pre-wrap">
-                {entry.details ?? "Não informado"}
-              </dd>
-            </div>
-          </dl>
-        </details>
-        <AuditStateDetails
-          entity={entry.entity}
-          label="Estado anterior"
-          value={entry.previousState}
-        />
-        <AuditStateDetails
-          entity={entry.entity}
-          label="Novo estado"
-          value={entry.newState}
-        />
-      </div>
+      {subject && (subject.plate || subject.text) && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-ink">
+          {subject.plate && <PlateBadge plate={subject.plate} />}
+          {subject.text && <span>{subject.text}</span>}
+        </p>
+      )}
+      <p className="audit-entry__actor">
+        {[
+          aboutAccount ? "Conta de" : isOwnAccount(entry) ? null : actor.prefix,
+          actor.name,
+          actor.profile && `(${actor.profile})`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </p>
+      <details className="audit-entry__details">
+        <summary>
+          Detalhes
+          <span className="sr-only">
+            {" de "}
+            {[sentence, subject?.plate, subject?.text]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+        </summary>
+        <dl className="audit-entry__facts">
+          <div>
+            <dt>Horário completo</dt>
+            <dd>{formatAuditInstant(entry.occurredAtUtc)}</dd>
+          </div>
+          <div>
+            <dt>Quem</dt>
+            <dd>
+              {actor.id}
+              {entry.actorName && (
+                <span className="font-normal"> (nome e perfil de hoje)</span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Registro</dt>
+            <dd>
+              {auditEntityLabel(entry.entity)} #{entry.recordId}
+            </dd>
+          </div>
+          <div>
+            <dt>Entidade e ação</dt>
+            <dd>
+              {entry.entity}, {auditActionLabels[entry.action]}
+            </dd>
+          </div>
+          <div>
+            <dt>Evento de auditoria</dt>
+            <dd>#{entry.id}</dd>
+          </div>
+          {/* The stored text of a report repeats the consulted period. */}
+          {entry.report
+            ? auditReportFacts(entry).map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))
+            : entry.details !== null && (
+                <div>
+                  <dt>
+                    {detailsAreReason ? "Justificativa" : "Descrição original"}
+                  </dt>
+                  <dd className="whitespace-pre-wrap">{entry.details}</dd>
+                </div>
+              )}
+        </dl>
+        <AuditStateDetails entry={entry} />
+      </details>
     </article>
   );
 }

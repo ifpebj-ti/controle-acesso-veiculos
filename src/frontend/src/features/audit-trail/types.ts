@@ -23,6 +23,24 @@ export interface AuditEntry {
   details: string | null;
   previousState: JsonValue | null;
   newState: JsonValue | null;
+  /** Current name of the account that acted, even when it is deactivated. */
+  actorName: string | null;
+  /** Current profile of that account, not the one it had when it acted. */
+  actorProfile: string | null;
+  subject: AuditSubject | null;
+  report: AuditReport | null;
+}
+
+/** What the record is about, with its current values. */
+export interface AuditSubject {
+  name: string | null;
+  plate: string | null;
+}
+
+export interface AuditReport {
+  operation: string;
+  reportType: string;
+  result: string;
 }
 
 export interface AuditTrailPage {

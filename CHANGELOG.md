@@ -51,6 +51,8 @@ from its first published release.
 - Download the official sheet from the reports screen with a Google account. The
   page returns from Google with the same report and filters and starts the
   download once (Refs #699).
+- Return the current name and profile of who acted and the plate or name of the
+  record in the audit trail, with the same scope for each profile (Refs #1106).
 
 ### Changed
 
@@ -78,6 +80,9 @@ from its first published release.
   PDF shows the driver document masked on the server, while the JSON query stays
   without it (Refs #496).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
+- Describe each audit event with its own sentence, plate or name and author, and
+  keep numbers, original text and stored values in a single details section
+  (Refs #1106).
 
 ### Fixed
 

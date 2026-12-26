@@ -9,6 +9,8 @@ vi.mock("../../../services/api", () => ({
 
 const auditEntry = {
   action: "Alteracao",
+  actorName: "Conta Fictícia",
+  actorProfile: "Administrador",
   actorType: "Human",
   actorUserId: 4,
   details: "Conta fictícia desativada.",
@@ -18,6 +20,8 @@ const auditEntry = {
   occurredAtUtc: "2030-06-10T11:00:00Z",
   previousState: { active: true },
   recordId: 8,
+  report: null,
+  subject: { name: "Outra Conta Fictícia", plate: null },
 };
 
 describe("auditTrailService", () => {

@@ -314,36 +314,132 @@ const accounts = () =>
       updatedAtUtc: null,
     }),
   );
-const audits = () => [
-  {
-    action: "Alteracao",
-    actorType: "Human",
-    actorUserId: 1,
-    details: "Vehicle type corrected.",
-    entity: "Veiculo",
-    id: 4,
-    newState: {
-      source: "vehicle-type-correction",
-      vehicleType: "Automóvel",
-      reason: "Tipo fictício informado errado na entrada",
-    },
-    occurredAtUtc: minutes(-10),
-    previousState: { vehicleType: "Van" },
-    recordId: 33,
-  },
-  ...["Login", "Alteracao", "Exclusao"].map((action, index) => ({
-    action,
-    actorType: "Human",
-    actorUserId: 1,
-    details: null,
-    entity: ["Usuario", "Veiculo", "AutorizacaoEvento"][index],
-    id: index + 1,
-    newState: index === 1 ? { cor: "Branco" } : null,
-    occurredAtUtc: minutes(-30 * (index + 1)),
-    previousState: index === 1 ? { cor: "Prata" } : null,
-    recordId: index + 10,
-  })),
+// One row for each family of events; Transport receives only the operation.
+const auditActors = [
+  ["Pessoa Fictícia Um", "Administrador"],
+  ["Pessoa Fictícia Dois", "Porteiro"],
+  ["Pessoa Fictícia Três", "SetorTransporte"],
 ];
+const auditRow = (actor, action, entity, data = {}) => ({
+  action,
+  actorName: auditActors[actor - 1]?.[0] ?? null,
+  actorProfile: auditActors[actor - 1]?.[1] ?? null,
+  actorType: actor ? "Human" : "System",
+  actorUserId: actor || null,
+  details: null,
+  entity,
+  newState: null,
+  previousState: null,
+  recordId: 33,
+  report: null,
+  subject: null,
+  ...data,
+});
+const audits = (profileName) =>
+  [
+    auditRow(2, "Inclusao", "RegistroAcesso", {
+      details: "Vehicle access entry registered.",
+      newState: { status: "Aberto", vehicleId: 33, personId: 9 },
+      subject: { name: null, plate: "TST1A23" },
+    }),
+    auditRow(3, "Alteracao", "Veiculo", {
+      details: "Vehicle type corrected.",
+      newState: {
+        source: "vehicle-type-correction",
+        vehicleType: "Automóvel",
+        reason: "Tipo fictício informado errado na entrada",
+      },
+      previousState: { vehicleType: "Van" },
+      subject: { name: null, plate: "TST1A23" },
+    }),
+    auditRow(2, "Alteracao", "UsoVeiculoInstitucional", {
+      details: "Institutional vehicle return registered.",
+      newState: {
+        status: "Concluido",
+        departureMileage: 12_000,
+        returnMileage: 1_250,
+        departureMileageDisputed: true,
+      },
+      previousState: { status: "EmUso" },
+      subject: { name: "Van Fictícia 02", plate: "TST-2002" },
+    }),
+    auditRow(3, "Alteracao", "MotoristaInstitucional", {
+      details: "Institutional driver authorization granted.",
+      newState: { personId: 12, active: true },
+      previousState: { active: false },
+      subject: { name: "Motorista Fictício Um", plate: null },
+    }),
+    auditRow(3, "Alteracao", "EventoAcesso", {
+      newState: {
+        active: true,
+        parkingLocation: "Interno",
+        vehicleRuleCount: 3,
+        vehicleRulesAdded: 1,
+      },
+      previousState: { parkingLocation: "ADefinir", vehicleRuleCount: 2 },
+      subject: {
+        name: "Semana Fictícia de Ciência e Tecnologia do Campus",
+        plate: null,
+      },
+    }),
+    auditRow(2, "Alteracao", "ReconciliacaoContingencia", {
+      details: "paper_imported",
+      newState: { accessRecordId: 33, status: "Pendente" },
+      subject: { name: null, plate: "TST1A23" },
+    }),
+    auditRow(3, "Alteracao", "SolicitacaoCorrecaoAcesso", {
+      newState: { action: "Aprovada", accessRecordId: 33 },
+      subject: { name: null, plate: "TST1A23" },
+    }),
+    auditRow(1, "Consulta", "AdministrativeReport", {
+      recordId: 1,
+      report: {
+        operation: "Export",
+        reportType: "VehicleMovements",
+        result: "Success",
+      },
+    }),
+    auditRow(1, "Alteracao", "Usuario", {
+      details: "User account deactivated.",
+      newState: { active: false },
+      previousState: { active: true },
+      recordId: 2,
+      subject: { name: "Pessoa Fictícia Dois", plate: null },
+    }),
+    auditRow(2, "Login", "Usuario", {
+      newState: { outcome: "AccountLocked", lockedUntilUtc: minutes(10) },
+      recordId: 2,
+      subject: { name: "Pessoa Fictícia Dois", plate: null },
+    }),
+    auditRow(3, "Login", "Usuario", {
+      newState: {
+        outcome: "LoginSucceeded",
+        provider: "Google",
+        identityLinked: false,
+      },
+      recordId: 3,
+      subject: { name: "Pessoa Fictícia Três", plate: null },
+    }),
+    auditRow(0, "Inclusao", "Usuario", {
+      newState: { active: true, origin: "Bootstrap" },
+      recordId: 1,
+      subject: { name: "Pessoa Fictícia Um", plate: null },
+    }),
+    // An event that this version of the screen does not know.
+    auditRow(1, "Exclusao", "RegistroFuturo", { newState: { campo: "Valor" } }),
+  ]
+    .map((row, index, rows) => ({
+      ...row,
+      id: rows.length - index,
+      occurredAtUtc: minutes(-7 * (index + 1)),
+    }))
+    .filter(
+      (row) =>
+        profileName !== "SetorTransporte" ||
+        !["AdministrativeReport", "RegistroFuturo", "Usuario"].includes(
+          row.entity,
+        ),
+    );
 // How the pass through Google ended, taken from ?exportStatus= in the route.
 // "confirmed-429" confirms and then refuses the file with that HTTP status;
 // "confirmed-0" never answers and "unavailable" cannot tell the result.
@@ -658,7 +754,7 @@ export function respond(method, url, profileName, body) {
       totalCount: 2,
     }),
     "GET /users": () => pageOf(accounts()),
-    "GET /audits": () => pageOf(audits()),
+    "GET /audits": () => pageOf(audits(profileName)),
     "GET /reports/vehicle-movements": () => reportOf(movements(), url),
     "GET /reports/institutional-fleet": () => reportOf(fleetReport(), url),
     "GET /reports/pdf-confirmation": () => pdfConfirmation(profileName),
