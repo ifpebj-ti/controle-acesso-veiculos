@@ -154,6 +154,20 @@ Content-Type: application/json
   "vehicleType": "Automóvel"
 }
 
+### 13.1. Administrador tenta registrar entrada — esperado: 403
+
+POST {{BaseUrl}}/access-records/entries
+Authorization: Bearer {{AdminToken}}
+Content-Type: application/json
+
+{
+  "driverName": "Operação Não Autorizada",
+  "plate": "NEG-0A01",
+  "objective": "Teste negativo",
+  "categoryName": "Teste",
+  "vehicleType": "Automóvel"
+}
+
 ### 14. Registrar saída pelo Porteiro — esperado: 200
 
 POST {{BaseUrl}}/access-records/{{GeneralAccessId}}/exit
@@ -259,10 +273,10 @@ GET {{BaseUrl}}/institutional-vehicle-usages/history?vehicleId={{InstitutionalVe
 Authorization: Bearer {{TransportationToken}}
 Accept: application/json
 
-### 22. Criar evento vigente pelo Administrador — copie id
+### 22. Criar evento vigente pelo Transporte — copie id
 
 POST {{BaseUrl}}/event-authorizations
-Authorization: Bearer {{AdministratorToken}}
+Authorization: Bearer {{TransportationToken}}
 Content-Type: application/json
 
 {
@@ -317,14 +331,14 @@ Content-Type: application/json
   ]
 }
 
-### 24.1. Transporte tenta criar evento — esperado: 403
+### 24.1. Administrador tenta criar evento — esperado: 403
 
 POST {{BaseUrl}}/event-authorizations
-Authorization: Bearer {{TransportationToken}}
+Authorization: Bearer {{AdminToken}}
 Content-Type: application/json
 
 {
-  "name": "Evento Não Autorizado pelo Transporte",
+  "name": "Evento Não Autorizado pelo Administrador",
   "responsible": "Teste negativo",
   "responsibleContact": "+55 81 99999-0000",
   "startsAtUtc": "{{EventStartsAtUtc}}",
@@ -379,7 +393,7 @@ GET {{BaseUrl}}/operations/daily-summary?date={{DemoLocalDate}}
 Authorization: Bearer {{AdminToken}}
 Accept: application/json
 
-### 28. Transporte tenta consultar auditoria — esperado: 403
+### 28. Transporte consulta a auditoria operacional — esperado: 200
 
 GET {{BaseUrl}}/audits?page=1&pageSize=25
 Authorization: Bearer {{TransportationToken}}
