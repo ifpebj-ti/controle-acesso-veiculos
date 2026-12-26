@@ -41,6 +41,9 @@ from its first published release.
 
 ### Fixed
 
+- Validate access correction reasons and exceptional closure observations with the
+  same character count as the database, and refuse the NUL character with 400
+  instead of 500 (Refs #1086).
 - Fill an empty vehicle type with the value informed on a new entry or campus
   driver registration. A stored type is never replaced (Refs #1079).
 - Move a plate already known by the gatehouse to the fleet after an explicit
