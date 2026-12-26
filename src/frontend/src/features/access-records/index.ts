@@ -28,7 +28,6 @@ export {
   exceptionallyCloseAccessRecord,
   listOpenAccessRecords,
   registerAccessEntry,
-  searchAccessEntryCandidates,
   searchAccessHistory,
 } from "./services/accessRecordsService";
 export {
@@ -43,7 +42,6 @@ export type {
 } from "./schemas/accessRecordSchemas";
 export type {
   AccessHistoryFilters,
-  AccessEntryCandidate,
   AccessRecord,
   CorrectAccessRecordInput,
   ExceptionallyCloseAccessRecordInput,

@@ -328,7 +328,7 @@ homologação institucional da Issue #162; elas não estabelecem regras entre
 categoria, objetivo ou tipo de veículo.
 
 Uma busca opcional por placa ou nome permite recuperar pares recorrentes de
-veículo e condutor pelo endpoint `GET /access-records/entry-candidates`. A
+veículo e condutor pelo endpoint `GET /access-records/entry-suggestions`. A
 consulta começa com três caracteres, não persiste pesquisas nem resultados e
 mantém o preenchimento manual disponível em falhas ou resultados vazios. Quando
 um candidato é escolhido, `vehicleId` e `personId` são enviados juntos; qualquer
