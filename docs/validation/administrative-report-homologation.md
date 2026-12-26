@@ -67,8 +67,8 @@ Rejeitado ou Pendente, referência da evidência e limitação observada.
 | Cenário                 | Resultado esperado                                                                                                                                  | Resultado observado |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | Acesso do Administrador | A página `/relatorios` apresenta Movimentações gerais e Frota institucional.                                                                        | Pendente            |
-| Setor de Transporte     | A consulta está disponível. O botão de PDF fica desabilitado para Transporte. A API aceita a confirmação de conta Local autorizada.                 | Pendente            |
-| Transporte Google       | A consulta está disponível. A exportação permanece indisponível por depender de confirmação federada.                                               | Pendente            |
+| Setor de Transporte     | A consulta e "Baixar PDF" estão disponíveis. Conta Local confirma com a senha vigente.                                                              | Pendente            |
+| Transporte Google       | "Baixar PDF" passa pelo Google, volta com o mesmo relatório e filtros e baixa um arquivo. Conta errada ou desistência não baixa nada.               | Pendente            |
 | Porteiro e Vigilante    | Menu, rota direta e API negam consulta e exportação.                                                                                                | Pendente            |
 | Dois relatórios         | Os dados conferem com os registros fictícios preparados, com responsáveis de entrada/saída ou saída/retorno vindos do servidor.                     | Pendente            |
 | Placa ausente           | A identificação interna aparece como identificação do veículo, nunca rotulada como placa.                                                           | Pendente            |

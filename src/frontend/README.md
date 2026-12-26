@@ -727,6 +727,30 @@ permanecem preservadas. O limite de 31 dias, a confirmação de exportação e o
 contratos de API não mudam. Os filtros permanecem apenas em memória, sem
 persistência de dados de consulta em localStorage ou sessionStorage.
 
+## Download do PDF pela conta Google — Issue #699
+
+"Baixar PDF" vale para Administrador e Setor de Transporte. Ao clicar, a tela
+consulta `GET /reports/pdf-confirmation`: `method` decide entre a janela de senha e
+a do Google, nunca o nome do perfil. Filtros digitados e ainda não aplicados são
+aplicados antes, para o arquivo corresponder à tela.
+
+A janela do Google mostra relatório, planilha oficial, período, filtros e a conta a
+escolher. A página só navega para `https://accounts.google.com`. Antes de sair,
+deixa `?exportStatus=pending` no endereço, porque quem desiste costuma usar o botão
+Voltar do navegador.
+
+Na volta, `useExportReturn` retira o parâmetro e trata a resposta do servidor como
+verdade: ela traz a situação, o relatório e os filtros. Com `confirmed`,
+`useGoogleExport` pede o arquivo uma única vez. "Baixar de novo" salva o arquivo
+que já está na memória da página, sem outra requisição. Falha ou resposta perdida
+exige nova confirmação. Depois de um `429`, a confirmação não foi usada: um novo
+clique com o mesmo relatório e filtros a aproveita.
+
+Filtros, nomes e placas não vão para a URL nem para o armazenamento do navegador. Se
+a sessão tiver vencido, a pessoa volta ao login e o resultado é descartado.
+
+Pendente: passagem real com conta Google consentida no HTTPS publicado.
+
 ## Testes e acessibilidade
 
 O [roteiro de homologação dos relatórios](../../docs/validation/administrative-report-homologation.md)
@@ -868,9 +892,8 @@ src/
 
 ## Limites atuais
 
-- a exportação de relatórios confirma a senha apenas para a conta administrativa
-  local; a confirmação de contas Google depende do contrato de reautenticação
-  OIDC e não é simulada pelo frontend;
+- a confirmação da exportação pela conta Google foi testada somente com respostas
+  simuladas; falta o ensaio no HTTPS publicado;
 - a troca obrigatória no primeiro acesso depende da integração coordenada com o
   contrato de credencial temporária do backend no PR #259;
 - recuperação autônoma de senha sem sessão;
@@ -913,5 +936,5 @@ npm test
 ## Funções de negócio do Transporte
 
 O alinhamento de navegação/ações ao contrato incorporado está documentado em
-[`docs/transport-business-ui.md`](docs/transport-business-ui.md), incluindo o
-limite temporário da confirmação de exportação e os ensaios pendentes.
+[`docs/transport-business-ui.md`](docs/transport-business-ui.md), incluindo os
+ensaios pendentes.

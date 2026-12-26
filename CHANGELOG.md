@@ -44,7 +44,10 @@ from its first published release.
   audit trail (Refs #1079).
 - Let Google accounts of the Transport department confirm a PDF export with a new
   pass through the same Google account, valid once for the same report and filters.
-  Password accounts are unchanged. The screen is a separate step (Refs #699).
+  Password accounts are unchanged (Refs #699).
+- Download the official sheet from the reports screen with a Google account. The
+  page returns from Google with the same report and filters and starts the
+  download once (Refs #699).
 
 ### Changed
 
