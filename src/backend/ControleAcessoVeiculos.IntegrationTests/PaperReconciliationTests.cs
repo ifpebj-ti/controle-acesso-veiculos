@@ -248,8 +248,35 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
                 refused.ObservacaoEncerramentoExcepcional, refused.EncerradoPorId),
             (typedAgain.DataHoraSaida, typedAgain.DataHoraRegularizacao, typedAgain.TipoEncerramento, typedAgain.MotivoEncerramentoExcepcional,
                 typedAgain.ObservacaoEncerramentoExcepcional, typedAgain.EncerradoPorId));
+        Assert.Contains($"\"closureRepeatedFrom\":{refusedId}", (await db.Auditorias.AsNoTracking().SingleAsync(
+            x => x.RegistroId == typedAgainId && x.Detalhes == "paper_imported", Ct)).DadosNovos!.Replace(" ", "", StringComparison.Ordinal),
+            StringComparison.Ordinal);
         Assert.Null((await db.ReconciliacoesContingencia.AsNoTracking()
             .SingleAsync(x => x.RegistroAcessoId == typedAgainId, Ct)).SaidaObservadaNoPapelUtc);
+    }
+    [Fact]
+    public async Task AnotherPlateDoesNotReceiveTheClosureOfTheRefusedVehicle()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var wrong = Request(incident.IncidentId, false);
+        var first = await ImportAsync(client, wrong);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = false, reason = Reason }, Ct)).StatusCode);
+
+        var second = await ImportAsync(client, wrong with
+        {
+            RequestKey = Guid.NewGuid(),
+            Entry = wrong.Entry with { Plate = TestPlate.From(Guid.NewGuid().ToString("N")) },
+        });
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(StatusRegistroAcesso.Aberto, (await db.RegistrosAcesso.SingleAsync(x => x.Id == second.AccessRecordId, Ct)).Status);
     }
     [Fact]
     public async Task ExitTypedFromTheRefusedPaperIsNotRepeated()

@@ -298,9 +298,15 @@ a vaga do evento ficam livres para digitar a linha certa. Se o veículo ainda es
 campus, registre a saída quando ele sair e só então digite de novo.
 
 Quando a folha não tem saída, a linha digitada de novo repete o encerramento já
-registrado no sistema para a linha recusada: horário, motivo e quem registrou. Uma
+registrado no sistema para a linha recusada da mesma placa: horário, motivo e quem
+registrou. A auditoria da linha nova guarda o acesso de origem em
+`closureRepeatedFrom`. Com outra placa nada é repetido, porque é outro veículo. Uma
 saída que veio do papel recusado não é repetida, porque pode ser o erro. Se o
 encerramento for anterior à entrada digitada, a resposta é paper_exit_before_entry.
+
+Limite conhecido: sem saída na folha nem no sistema, a linha não entra se a mesma
+placa já voltou depois. O horário de saída não pode ser inventado, e a regra depende
+do Transporte (#1123).
 A integração visual segue na #712, separada da hospedagem atual e da release 0.5.0.
 
 ## Entrega técnica e aceite operacional
