@@ -29,6 +29,9 @@ from its first published release.
   until a mileage correction is approved (Refs #1076).
 - List deactivated fleet drivers and reactivate the same registration, with or
   without a document, for Transport and administrators (Refs #1098).
+- Let Transport and administrators correct the stored type of a vehicle outside
+  the fleet, with a reason and an audit of both values. An access occupying an
+  event slot of another type blocks the change (Refs #1079).
 
 ### Changed
 
