@@ -245,6 +245,9 @@ describe("PaperTranscriptionPage", () => {
     expect(
       screen.getByRole("group", { name: /Tipo do veículo/ }),
     ).toHaveAccessibleDescription(/Mude se a folha mostra outro tipo/);
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName(
+      /não indica tipo diferente de Automóvel/,
+    );
 
     await user.click(screen.getByRole("radio", { name: "Reunião" }));
     await user.click(save());
@@ -292,6 +295,35 @@ describe("PaperTranscriptionPage", () => {
     expect(
       screen.queryByText(/Preenchido pelo cadastro/),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps the type marked by hand when a registered vehicle is chosen later", async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(receipt());
+    const user = userEvent.setup();
+    renderPage();
+    await fillSheet(user);
+    await user.type(entryTime(), "0710");
+    await user.click(screen.getByRole("radio", { name: "Van" }));
+    await user.type(
+      screen.getByRole("combobox", { name: /Buscar por placa ou nome/ }),
+      "rec1",
+    );
+    await user.click(await screen.findByRole("option"));
+    expect(screen.getByRole("radio", { name: "Van" })).toBeChecked();
+    expect(
+      screen.queryByText(/Preenchido pelo cadastro/),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName(
+      /este condutor e esta placa\./,
+    );
+    await user.click(screen.getByRole("radio", { name: "Reunião" }));
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(save());
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(bodyOf(0).entry).toMatchObject({
+      vehicleId: 33,
+      vehicleType: "Van",
+    });
   });
 
   it("drops the register when the driver or the plate changes", async () => {

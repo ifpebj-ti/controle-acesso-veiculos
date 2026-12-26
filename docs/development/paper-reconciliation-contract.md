@@ -215,6 +215,8 @@ simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
   passa de um dia. Sem hora de saída, `observedExitAt` vai `null`.
 - A busca da entrada preenche campos. A pessoa ainda confirma que a folha mostra
   aquele condutor e aquela placa.
+  Um tipo marcado à mão antes da busca é mantido. Quando o tipo vem do cadastro, a
+  confirmação cita o tipo.
 - O motivo da linha e a observação de quem confere chegam sugeridos e editáveis.
   A recusa exige texto próprio.
 - Cada linha ou folha tem uma chave. Sem resposta, com 5xx ou recibo ilegível, os
