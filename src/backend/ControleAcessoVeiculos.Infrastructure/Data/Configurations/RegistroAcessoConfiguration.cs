@@ -143,6 +143,9 @@ public class RegistroAcessoConfiguration : IEntityTypeConfiguration<RegistroAces
         builder.HasIndex(registro => registro.DataHoraEntrada)
             .HasDatabaseName("ix_registros_acesso_data_entrada");
 
+        builder.HasIndex(registro => registro.DataHoraSaida)
+            .HasDatabaseName("ix_registros_acesso_data_saida");
+
         builder.HasIndex(registro => registro.CategoriaAcessoId)
             .HasDatabaseName("ix_registros_acesso_categoria_id");
 

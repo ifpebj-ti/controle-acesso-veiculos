@@ -11,8 +11,14 @@ public sealed class OperationalSummaryStore(
         OperationalSummaryCriteria criteria,
         CancellationToken cancellationToken)
     {
+        // Records closed before the day cannot count in any total. Leaving them out
+        // keeps the query on the indexes instead of reading the whole history.
         var generalAccess = await dbContext.RegistrosAcesso
             .AsNoTracking()
+            .Where(record =>
+                record.DataHoraSaida == null ||
+                record.DataHoraSaida >= criteria.PeriodStartUtc ||
+                record.DataHoraRegularizacao >= criteria.PeriodStartUtc)
             .GroupBy(_ => 1)
             .Select(records => new GeneralAccessDailyTotals(
                 records.Count(record =>
@@ -38,6 +44,9 @@ public sealed class OperationalSummaryStore(
 
         var institutionalUsages = await dbContext.UsosVeiculosInstitucionais
             .AsNoTracking()
+            .Where(usage =>
+                usage.DataHoraEntrada == null ||
+                usage.DataHoraEntrada >= criteria.PeriodStartUtc)
             .GroupBy(_ => 1)
             .Select(usages => new InstitutionalUsageDailyTotals(
                 usages.Count(usage =>
