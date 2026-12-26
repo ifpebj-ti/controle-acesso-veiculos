@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import type { ReportSelection } from "../model/exportConfirmation";
 import {
   createInitialReportFilters,
   validateReportPeriod,
@@ -30,8 +31,20 @@ type ReportFilterState = {
   reports: Record<AdministrativeReportKind, ReportFilterPair>;
 };
 
-function createFilterState(): ReportFilterState {
+function createFilterState(initial?: ReportSelection): ReportFilterState {
   const { from, to, ...specific } = createInitialReportFilters();
+  if (initial) {
+    const { from, to, ...restored } = initial.filters;
+    const state = createFilterState();
+    return {
+      draftPeriod: { from, to },
+      appliedPeriod: { from, to },
+      reports: {
+        ...state.reports,
+        [initial.kind]: { draft: { ...restored }, applied: { ...restored } },
+      },
+    };
+  }
   return {
     draftPeriod: { from, to },
     appliedPeriod: { from, to },
@@ -49,9 +62,11 @@ function resetPagination(filters: ReportFilterPair): ReportFilterPair {
   };
 }
 
-export function useAdministrativeReport() {
-  const [kind, setKind] = useState<AdministrativeReportKind>("movements");
-  const [filters, setFilters] = useState(createFilterState);
+export function useAdministrativeReport(initial?: ReportSelection) {
+  const [kind, setKind] = useState<AdministrativeReportKind>(
+    initial?.kind ?? "movements",
+  );
+  const [filters, setFilters] = useState(() => createFilterState(initial));
   const specific = filters.reports[kind];
   const draft = { ...specific.draft, ...filters.draftPeriod };
   const applied = useMemo(
@@ -131,6 +146,15 @@ export function useAdministrativeReport() {
     return true;
   }
 
+  /** Applies what is typed in the filters, so the file matches the screen. */
+  function applyPendingFilters() {
+    const changed = (Object.keys(draft) as Array<keyof typeof draft>).some(
+      (field) => field !== "page" && draft[field] !== applied[field],
+    );
+    if (!changed) return applied;
+    return applyFilters() ? draft : null;
+  }
+
   function clearFilters() {
     const initial = createFilterState();
     prepareRequest();
@@ -179,6 +203,7 @@ export function useAdministrativeReport() {
   return {
     applied,
     applyFilters,
+    applyPendingFilters,
     clearFilters,
     changeKind,
     draft,
