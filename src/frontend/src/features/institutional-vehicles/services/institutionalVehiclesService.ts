@@ -3,7 +3,11 @@ import {
   institutionalVehicleListSchema,
   institutionalVehicleSchema,
 } from "../schemas/institutionalVehicleSchemas";
-import type { InstitutionalVehicle, InstitutionalVehicleInput } from "../types";
+import type {
+  CreateInstitutionalVehicleInput,
+  InstitutionalVehicle,
+  InstitutionalVehicleInput,
+} from "../types";
 
 export class InstitutionalVehiclesContractError extends Error {
   constructor() {
@@ -28,8 +32,16 @@ export async function listInstitutionalVehicles(): Promise<
   return parseContract(institutionalVehicleListSchema.safeParse(response.data));
 }
 
+/** Only Transporte and Administrador may read it. */
+export async function listInactiveInstitutionalVehicles(): Promise<
+  InstitutionalVehicle[]
+> {
+  const response = await api.get<unknown>("/institutional-vehicles/inactive");
+  return parseContract(institutionalVehicleListSchema.safeParse(response.data));
+}
+
 export async function createInstitutionalVehicle(
-  input: InstitutionalVehicleInput,
+  input: CreateInstitutionalVehicleInput,
 ): Promise<InstitutionalVehicle> {
   const response = await api.post<unknown>("/institutional-vehicles", input);
   return parseContract(institutionalVehicleSchema.safeParse(response.data));
@@ -50,4 +62,10 @@ export async function deactivateInstitutionalVehicle(
   id: number,
 ): Promise<void> {
   await api.delete(`/institutional-vehicles/${id}`);
+}
+
+export async function reactivateInstitutionalVehicle(
+  id: number,
+): Promise<void> {
+  await api.post(`/institutional-vehicles/${id}/reactivation`);
 }

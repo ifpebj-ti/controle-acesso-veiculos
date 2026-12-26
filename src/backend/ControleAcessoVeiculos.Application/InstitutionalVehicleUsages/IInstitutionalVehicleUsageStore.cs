@@ -21,6 +21,7 @@ public interface IInstitutionalVehicleUsageStore
     Task<InstitutionalVehicleReturnStoreResult> TryRegisterReturnAsync(
         int usageId,
         int returnMileage,
+        bool departureMileageDisputed,
         int actorUserId,
         DateTime returnAtUtc,
         CancellationToken cancellationToken);

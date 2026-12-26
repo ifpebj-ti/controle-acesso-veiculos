@@ -13,9 +13,28 @@ from its first published release.
 - Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
 - Add a read-only queue of paper transcriptions and show the paper review status
   on open accesses (Refs #712).
+- Review fleet mileage corrections before applying them. The gatehouse requests
+  with a justification and Transport or an administrator decides. The vehicle
+  catalogue also reports the last return mileage (Refs #1076).
+- Request, follow and decide mileage corrections on the fleet screen, and warn
+  when a departure is below the last return of the vehicle (Refs #1076).
+- Start the fleet return from the departure mileage, and register a return below
+  the departure at once, leaving the trip marked for Transport to review
+  (Refs #1076).
+- List deactivated fleet vehicles and reactivate them on the fleet screen, ask
+  before moving a plate known by the gatehouse to the fleet, and warn about an
+  open trip before deactivating a vehicle or a driver (Refs #1078).
+- Accept a return below a departure reported as mistyped, so the vehicle and the
+  driver are released at once. The trip stays under review, without a distance,
+  until a mileage correction is approved (Refs #1076).
 
 ### Changed
 
+- Limit event quotas to vehicles present at the same time, so an authorized
+  vehicle can leave and return until the event ends (Refs #1080).
+- Store the event organizer e-mail and phone separately and allow vehicle rules to
+  be edited after the first entry without changing registered entries. Refuse an
+  edit based on an outdated version when the client sends it (Refs #1081).
 - Replace the direct access correction form, which the API already rejects by
   default, with an audited request and review flow (Refs #610).
 - Present Portuguese audit summaries from structured events and contain long descriptions and original details in responsive cards (Refs #638).
@@ -25,6 +44,16 @@ from its first published release.
 - Validate access correction reasons and exceptional closure observations with the
   same character count as the database, and refuse the NUL character with 400
   instead of 500 (Refs #1086).
+- Fill an empty vehicle type with the value informed on a new entry or campus
+  driver registration. A stored type is never replaced (Refs #1079).
+- Move a plate already known by the gatehouse to the fleet after an explicit
+  confirmation, unless it has an open access, and list inactive fleet vehicles
+  for their managers (Refs #1078).
+- Ask for confirmation before authorizing a fleet driver whose name matches an
+  active or inactive driver (Refs #1077).
+- Show the stored vehicle type at the refused field of a campus driver
+  registration and in the success message of an entry when it differs from the
+  informed one (Refs #1079).
 - Refuse a general entry while the vehicle is on a fleet trip and a fleet
   departure while it has an open access, including concurrent requests. Paper
   imports report `paper_fleet_usage_overlap` when the observed stay contradicts

@@ -4,7 +4,9 @@ import { api } from "../../../services/api";
 import {
   createInstitutionalVehicle,
   deactivateInstitutionalVehicle,
+  listInactiveInstitutionalVehicles,
   listInstitutionalVehicles,
+  reactivateInstitutionalVehicle,
   updateInstitutionalVehicle,
 } from "./institutionalVehiclesService";
 
@@ -64,5 +66,18 @@ describe("institutionalVehiclesService", () => {
     await expect(createInstitutionalVehicle(input)).rejects.toMatchObject({
       name: "InstitutionalVehiclesContractError",
     });
+  });
+
+  it("lists and reactivates deactivated vehicles through their endpoints", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [vehicle] });
+    vi.mocked(api.post).mockResolvedValue({ data: undefined });
+
+    expect(await listInactiveInstitutionalVehicles()).toHaveLength(1);
+    await reactivateInstitutionalVehicle(4);
+
+    expect(api.get).toHaveBeenCalledWith("/institutional-vehicles/inactive");
+    expect(api.post).toHaveBeenCalledWith(
+      "/institutional-vehicles/4/reactivation",
+    );
   });
 });

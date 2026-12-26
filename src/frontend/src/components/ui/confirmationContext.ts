@@ -3,6 +3,8 @@ import { createContext, useContext } from "react";
 export type ConfirmationTone = "danger" | "positive";
 
 export interface ConfirmationOptions {
+  /** Names the way back when it is an action of its own. */
+  cancelLabel?: string;
   confirmLabel: string;
   description: string;
   title: string;

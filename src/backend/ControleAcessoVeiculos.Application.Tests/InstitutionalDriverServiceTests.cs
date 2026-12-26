@@ -45,6 +45,26 @@ public sealed class InstitutionalDriverServiceTests
         Assert.Equal(FixedNow.UtcDateTime, store.LastOccurredAtUtc);
     }
 
+    [Theory]
+    [InlineData(InstitutionalDriverStoreAuthorizationStatus.NameMatchesActiveDriver, "possibleDuplicate", "ativo")]
+    [InlineData(InstitutionalDriverStoreAuthorizationStatus.NameMatchesInactiveDriver, "possibleDuplicate", "desativado")]
+    [InlineData(InstitutionalDriverStoreAuthorizationStatus.Conflict, "driver", "autorização")]
+    public async Task AuthorizeAsync_ShouldExplainEachConflict(
+        InstitutionalDriverStoreAuthorizationStatus status, string expectedKey, string expectedText)
+    {
+        var store = new FakeStore { Refusal = status };
+        var service = new InstitutionalDriverService(store, new FixedTimeProvider(FixedNow));
+
+        var result = await service.AuthorizeAsync(
+            new AuthorizeInstitutionalDriverCommand("Motorista", ConfirmPossibleDuplicate: true),
+            actorUserId: 7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(AuthorizeInstitutionalDriverStatus.Conflict, result.Status);
+        Assert.Contains(expectedText, Assert.Single(result.Errors[expectedKey]));
+        Assert.True(store.LastDriver!.ConfirmPossibleDuplicate);
+    }
+
     [Fact]
     public async Task DeactivateAsync_ShouldUseServerTimeAndActor()
     {
@@ -68,6 +88,7 @@ public sealed class InstitutionalDriverServiceTests
 
     private sealed class FakeStore : IInstitutionalDriverStore
     {
+        public InstitutionalDriverStoreAuthorizationStatus? Refusal { get; init; }
         public int AuthorizeCalls { get; private set; }
         public InstitutionalDriverData? LastDriver { get; private set; }
         public int LastDeactivatedDriverId { get; private set; }
@@ -84,6 +105,11 @@ public sealed class InstitutionalDriverServiceTests
             LastDriver = driver;
             LastActorUserId = actorUserId;
             LastOccurredAtUtc = occurredAtUtc;
+
+            if (Refusal is { } refusal)
+            {
+                return Task.FromResult(new InstitutionalDriverStoreAuthorization(refusal, null));
+            }
 
             return Task.FromResult(new InstitutionalDriverStoreAuthorization(
                 InstitutionalDriverStoreAuthorizationStatus.Success,

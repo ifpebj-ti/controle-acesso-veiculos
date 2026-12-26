@@ -50,9 +50,12 @@ public sealed class AdministrativeReportPdfRendererTests
             "Concluido",
             actor,
             actor);
+        var underReview = item with { DepartureMileage = 125000, Distance = null };
+        Assert.Equal("30 km", AdministrativeReportPdfRenderer.FormatDistance(item));
+        Assert.StartsWith("Em revisão", AdministrativeReportPdfRenderer.FormatDistance(underReview));
         var report = new AdministrativeReportExport<InstitutionalFleetReportItem>(
-            [item],
-            1,
+            [item, underReview],
+            2,
             new DateOnly(2026, 10, 15),
             new DateOnly(2026, 10, 15),
             "America/Recife",

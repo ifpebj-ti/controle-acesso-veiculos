@@ -205,8 +205,8 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
             row.DepartureMileage,
             row.ReturnAtUtc,
             row.ReturnMileage,
-            row.ReturnMileage.HasValue
-                ? row.ReturnMileage.Value - row.DepartureMileage
+            row.ReturnMileage >= row.DepartureMileage
+                ? row.ReturnMileage - row.DepartureMileage
                 : null,
             row.Itinerary,
             row.Status,

@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { StrictMode } from "react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -139,16 +139,19 @@ const plateEvent: EventAuthorization = {
   parkingLocation: "Interno",
   responsible: "Setor Fictício",
   responsibleContact: "eventos@example.test",
+  responsibleEmail: "eventos@example.test",
+  responsiblePhone: "+5581999990000",
   startsAtUtc: "2020-01-01T00:00:00Z",
   updatedAtUtc: null,
   updatedById: null,
   vehicleRules: [
     {
-      consumedQuantity: 0,
+      presentQuantity: 0,
       id: 9,
       plate: "EVT1A23",
       quantity: 1,
       remainingQuantity: 1,
+      totalEntries: 0,
       vehicleType: "AUTOMÓVEL",
     },
   ],
@@ -160,11 +163,12 @@ const quotaEvent: EventAuthorization = {
   name: "Evento por Cota Fictício",
   vehicleRules: [
     {
-      consumedQuantity: 2,
+      presentQuantity: 2,
       id: 10,
       plate: null,
       quantity: 5,
       remainingQuantity: 3,
+      totalEntries: 9,
       vehicleType: "VAN",
     },
   ],
@@ -184,12 +188,22 @@ function apiError(status: number, data: unknown) {
   return { isAxiosError: true, response: { data, status } };
 }
 
+function OpenAccessStub() {
+  const { state } = useLocation();
+  return (
+    <>
+      <h1>Acessos carregados</h1>
+      <p>{state?.notice}</p>
+    </>
+  );
+}
+
 function renderPage({ strictMode = false } = {}) {
   const page = (
     <MemoryRouter initialEntries={["/acessos/novo"]}>
       <Routes>
         <Route path="/acessos/novo" element={<NewAccessPage />} />
-        <Route path="/acessos/abertos" element={<h1>Acessos carregados</h1>} />
+        <Route path="/acessos/abertos" element={<OpenAccessStub />} />
       </Routes>
     </MemoryRouter>
   );
@@ -1021,6 +1035,98 @@ describe("NewAccessPage", () => {
     expect(
       screen.getAllByText(/não libera a entrada automaticamente/i),
     ).toHaveLength(2);
+  });
+
+  it("shows the slots free now, the reason of a full rule and how to call the organizer", async () => {
+    vi.mocked(searchEventAuthorizations).mockResolvedValue(
+      eventPage([
+        {
+          ...quotaEvent,
+          vehicleRules: [
+            ...quotaEvent.vehicleRules,
+            {
+              id: 11,
+              plate: "EVT1A23",
+              presentQuantity: 1,
+              quantity: 1,
+              remainingQuantity: 0,
+              totalEntries: 4,
+              vehicleType: "AUTOMÓVEL",
+            },
+            {
+              id: 12,
+              plate: null,
+              presentQuantity: 2,
+              quantity: 2,
+              remainingQuantity: 0,
+              totalEntries: 2,
+              vehicleType: "ÔNIBUS",
+            },
+          ],
+        },
+      ]),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      screen.getByRole("button", {
+        name: "Vincular uma autorização de evento",
+      }),
+    );
+
+    expect(
+      await screen.findByRole("radio", { name: /3 de 8 vagas livres agora/ }),
+    ).toBeEnabled();
+    expect(
+      screen.getByText("Van", { selector: "li > span" }).closest("li"),
+    ).toHaveTextContent("3 de 5 vagas livres agora");
+    const plateRule = screen.getByText(/Placa EVT1A23/).closest("li");
+    expect(plateRule).toHaveAttribute("data-full");
+    expect(plateRule).toHaveTextContent(
+      "Sem vaga: este veículo já está no campus.",
+    );
+    expect(
+      screen.getByText("Ônibus", { selector: "li > span" }).closest("li"),
+    ).toHaveTextContent(
+      "Sem vaga: os 2 veículos permitidos estão no campus agora.",
+    );
+    expect(
+      screen.getByRole("link", { name: "Ligar para (81) 99999-0000" }),
+    ).toHaveAttribute("href", "tel:+5581999990000");
+  });
+
+  it("explains a refused event slot as the vehicles on campus now", async () => {
+    vi.mocked(registerAccessEntry).mockRejectedValue(
+      apiError(409, { message: "A cota de veículos do evento foi atingida." }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      screen.getByRole("button", {
+        name: "Vincular uma autorização de evento",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("radio", { name: /Evento por Placa Fictício/ }),
+    );
+    await user.type(screen.getByLabelText(/Placa do veículo/), "EVT-1A23");
+    await user.type(
+      screen.getByLabelText(/Nome do condutor/),
+      "Pessoa fictícia",
+    );
+    await user.click(
+      screen.getByRole("radio", { name: "Participação em atividade" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+
+    expect(
+      await screen.findByText(
+        /O limite de veículos deste evento está no campus agora/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("EVT1A23");
   });
 
   it.each([
@@ -2101,5 +2207,54 @@ describe("NewAccessPage", () => {
     await screen.findByRole("radio", { name: /Evento por Placa Fictício/ });
 
     await expectNoSeriousAccessibilityViolations(container);
+  });
+
+  it.each([
+    ["Van", "Registrar e continuar", true],
+    ["Van", "Registrar e ver acessos", true],
+    ["AUTOMÓVEL", "Registrar e continuar", false],
+    [null, "Registrar e continuar", false],
+  ])(
+    "tells when the stored type %s was kept after %s",
+    async (vehicleType, action, warns) => {
+      vi.mocked(registerAccessEntry).mockResolvedValue({
+        ...createdRecord,
+        vehicleType,
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await chooseVehicleType(user, "Automóvel");
+      await user.click(screen.getByRole("button", { name: action }));
+
+      const success = await screen.findByText(/registrada/);
+      const warning =
+        "O cadastro desta placa diz Van, não Automóvel, e continua assim.";
+      if (warns) expect(success).toHaveTextContent(warning);
+      else expect(success).not.toHaveTextContent("O cadastro desta placa");
+      expect(registerAccessEntry).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ vehicleType: "Automóvel" }),
+      );
+      if (action === "Registrar e continuar")
+        await waitFor(() => expect(candidateSearch()).toHaveFocus());
+    },
+  );
+
+  it("does not mention the stored type when none was typed", async () => {
+    vi.mocked(registerAccessEntry).mockResolvedValue({
+      ...createdRecord,
+      vehicleType: "Van",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    expect(
+      await screen.findByText(
+        "Entrada de DEM1A23 registrada. Pronto para o próximo veículo.",
+      ),
+    ).toBeVisible();
   });
 });

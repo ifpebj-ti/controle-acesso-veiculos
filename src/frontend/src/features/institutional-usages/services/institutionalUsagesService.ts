@@ -71,6 +71,7 @@ export async function searchInstitutionalUsageHistory(
       params: {
         driverId: filters.driverId,
         from: filters.fromUtc || undefined,
+        mileageUnderReview: filters.mileageUnderReview,
         page: filters.page,
         pageSize: filters.pageSize,
         plate: filters.plate.trim() || undefined,

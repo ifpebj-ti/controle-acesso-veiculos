@@ -141,17 +141,24 @@ export function useCampusDriverRegistry(scope: string) {
         description.status === 409 &&
         typeof errors.possibleDuplicate === "string";
       setPossibleDuplicate(duplicate);
-      setFieldErrors(
-        Object.fromEntries(
+      const vehicleConflict =
+        description.status === 409 ? errors.vehicle : undefined;
+      setFieldErrors({
+        ...Object.fromEntries(
           Object.entries(errors).filter(([field]) =>
             formFields.includes(field),
           ),
         ),
-      );
+        // The text names the stored type or says why the plate is refused.
+        ...(vehicleConflict && {
+          [/\btipo\b/i.test(vehicleConflict) ? "vehicleType" : "plate"]:
+            vehicleConflict,
+        }),
+      });
       const certainRejection =
         [400, 401, 403, 404, 422, 429].includes(description.status ?? 0) ||
         duplicate ||
-        (description.status === 409 && Boolean(errors.vehicle));
+        Boolean(vehicleConflict);
       if (!certainRejection) {
         setUncertain(true);
         setMutationError(
@@ -163,6 +170,8 @@ export function useCampusDriverRegistry(scope: string) {
         setMutationError(
           "Há um possível homônimo. Confira o cadastro existente antes de confirmar que esta é outra pessoa.",
         );
+      } else if (vehicleConflict) {
+        setMutationError("Confira o campo destacado e tente novamente.");
       } else {
         setMutationError(description.message);
         if (description.kind === "access-denied") setStatus("denied");

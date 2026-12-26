@@ -72,8 +72,11 @@ describe("fleet itinerary", () => {
     expect(validate("Rota de alunos", "", typed)).toEqual(errors);
   });
 
-  it("requires the return mileage even when the vehicle left with 0 km", () => {
-    const schema = institutionalReturnFormSchema(0);
+  it("requires a whole return mileage, typed without separators", () => {
+    const schema = institutionalReturnFormSchema;
+    // "12.350" would be read as 12 km and "12350,5" as another number.
+    for (const typed of ["12.350", "12350,5", "-1", "1e3", "99999999999"])
+      expect(schema.safeParse({ returnMileage: typed }).success).toBe(false);
     expect(schema.safeParse({ returnMileage: "" }).success).toBe(false);
     expect(schema.parse({ returnMileage: "0" })).toEqual({ returnMileage: 0 });
   });

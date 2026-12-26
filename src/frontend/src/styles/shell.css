@@ -146,7 +146,6 @@
   color: var(--ui-nav-active-text);
   background: var(--ui-nav-active);
   font-weight: 600;
-  view-transition-name: active-route;
 }
 
 .sidebar-icon-button,
@@ -455,15 +454,13 @@
     animation: drawer-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  /* Only the page changes, and the menu marker slides to the new place. */
+  /*
+   * Only the theme change cross-fades. A view transition covers the page and
+   * swallows clicks while it runs, so links between screens do not use it.
+   */
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 160ms;
-  }
-
-  ::view-transition-group(active-route) {
-    animation-duration: 220ms;
-    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 

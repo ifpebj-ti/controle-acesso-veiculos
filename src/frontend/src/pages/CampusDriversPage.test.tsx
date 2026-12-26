@@ -182,4 +182,39 @@ describe("CampusDriversPage route scope", () => {
       }
     },
   );
+
+  it("names the stored type at the field that has to be reviewed", async () => {
+    const operator = userEvent.setup();
+    const text =
+      "A placa já está cadastrada com o tipo Van. Confira o tipo antes de tentar novamente.";
+    vi.mocked(addCampusDriverVehicle).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { errors: { vehicle: [text] } } },
+    });
+    renderRegistry();
+    await operator.click(
+      await screen.findByRole("button", { name: /vincular outro veículo a/i }),
+    );
+    const panel = screen.getByRole("region", {
+      name: "Vincular outro veículo",
+    });
+    await operator.type(
+      within(panel).getByRole("textbox", { name: "Placa do veículo" }),
+      "QAZ8R13",
+    );
+    const type = within(panel).getByRole("combobox", {
+      name: "Tipo do veículo",
+    });
+    await operator.click(type);
+    await operator.click(
+      await screen.findByRole("option", { name: "Motocicleta" }),
+    );
+    await operator.click(
+      within(panel).getByRole("button", { name: "Vincular veículo" }),
+    );
+    expect(await within(panel).findByText(text)).toBeVisible();
+    await waitFor(() => expect(type).toHaveFocus());
+    expect(type).toHaveAccessibleDescription(text);
+    expect(addCampusDriverVehicle).toHaveBeenCalledOnce();
+  });
 });

@@ -172,6 +172,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Three columns would break "Motocicleta" inside the word. */
+@media (max-width: 339px) {
+  .choice-group[data-icons] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .choice > svg {
   flex: none;
   color: var(--ui-text-muted);

@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
@@ -56,13 +57,22 @@ function ReturnForm({
     unknown,
     InstitutionalReturnFormValues
   >({
-    defaultValues: { returnMileage: "" },
-    resolver: zodResolver(
-      institutionalReturnFormSchema(usage.departureMileage),
-    ),
+    defaultValues: { returnMileage: String(usage.departureMileage) },
+    resolver: zodResolver(institutionalReturnFormSchema),
   });
   const disabled = busy || isSubmitting;
   const message = errors.returnMileage?.message ?? serverErrors.returnMileage;
+  const fieldId = `usage-return-${usage.id}`;
+  const wasDisabled = useRef(false);
+
+  useEffect(() => {
+    // Back from the question or from a refusal, the number is what to fix.
+    if (wasDisabled.current && !disabled)
+      window.requestAnimationFrame(() =>
+        document.getElementById(fieldId)?.focus(),
+      );
+    wasDisabled.current = disabled;
+  }, [disabled, fieldId]);
 
   return (
     <form
@@ -85,16 +95,21 @@ function ReturnForm({
         disabled={disabled}
         id={`usage-return-${usage.id}`}
         inputMode="numeric"
-        min={usage.departureMileage}
-        type="number"
+        // A number field cannot place the caret.
+        onFocus={({ currentTarget: field }) =>
+          window.requestAnimationFrame(() =>
+            field.setSelectionRange(field.value.length, field.value.length),
+          )
+        }
+        type="text"
         {...register("returnMileage")}
       />
       <p
         className="mt-1.5 text-sm text-text-muted"
         id={`usage-return-${usage.id}-hint`}
       >
-        Na saída: {usage.departureMileage.toLocaleString("pt-BR")} km. Digite o
-        que o painel mostra agora.
+        Na saída: {usage.departureMileage.toLocaleString("pt-BR")} km, já
+        preenchida. Troque os últimos dígitos pelos do painel.
       </p>
       {message && (
         <p
@@ -132,6 +147,7 @@ interface OpenInstitutionalUsagesProps {
   onOpenReturn: (usage: InstitutionalVehicleUsage) => void;
   onReturn: (input: InstitutionalReturnInput) => Promise<void>;
   pendingAction: string | null;
+  renderMileageAction: (usage: InstitutionalVehicleUsage) => ReactNode;
   returningUsage: InstitutionalVehicleUsage | null;
   serverErrors: InstitutionalUsageServerErrors;
   status: "idle" | "loading" | "ready" | "error" | "denied";
@@ -145,6 +161,7 @@ export function OpenInstitutionalUsages({
   onOpenReturn,
   onReturn,
   pendingAction,
+  renderMileageAction,
   returningUsage,
   serverErrors,
   status,
@@ -237,7 +254,8 @@ export function OpenInstitutionalUsages({
                         <dd className="font-semibold tabular-nums text-text">
                           {dateTimeFormatter.format(
                             new Date(usage.departureAtUtc),
-                          )}
+                          )}{" "}
+                          · {usage.departureMileage.toLocaleString("pt-BR")} km
                         </dd>
                       </div>
                       <div className="flex items-start gap-2">
@@ -267,14 +285,17 @@ export function OpenInstitutionalUsages({
                     usage={usage}
                   />
                 ) : (
-                  <Button
-                    className="mt-5 w-full"
-                    disabled={pendingAction !== null}
-                    onClick={() => onOpenReturn(usage)}
-                    type="button"
-                  >
-                    <Icon name="gate-open" size={20} /> Registrar retorno
-                  </Button>
+                  <>
+                    <Button
+                      className="mt-5 w-full"
+                      disabled={pendingAction !== null}
+                      onClick={() => onOpenReturn(usage)}
+                      type="button"
+                    >
+                      <Icon name="gate-open" size={20} /> Registrar retorno
+                    </Button>
+                    <div className="mt-2">{renderMileageAction(usage)}</div>
+                  </>
                 )}
               </article>
             );
