@@ -15,7 +15,7 @@ Worktrees, caches e imagens de teste se acumulam a cada entrega. Limpe ao fim de
    ```
 
    - `remover`: sem alteração local e com todos os commits em algum branch remoto.
-   - `manter`: tem alteração, commit sem push, arquivo ignorado que não é gerado ou está bloqueada.
+   - `manter`: tem alteração, commit sem push, arquivo ignorado que não é gerado, está bloqueada ou foi criada há menos de 24 horas.
 
 2. **Aplique** com `--apply`. O script remove só o grupo `remover`. Os branches continuam no Git.
 3. **Grupo `manter`:** leia o motivo e o conteúdo de cada uma. Faça push ou guarde o trabalho antes de remover. Pergunte se não souber para que serve.
