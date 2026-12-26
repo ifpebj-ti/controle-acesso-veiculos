@@ -131,7 +131,10 @@ public sealed class PaperReconciliationStore(
             if (previous is not null)
                 return previous.CriadoPorId == actorUserId && previous.ReferenciaPapel == command.PaperReference.Trim() &&
                     previous.InicioUtc == Microseconds(command.StartedAt.UtcDateTime) && previous.FimUtc == Microseconds(command.EndedAt.UtcDateTime)
-                    ? MapIncident(previous) : null;
+                    ? MapIncident(previous, await db.ReconciliacoesContingencia
+                        .Where(x => x.IncidenteId == previous.ChaveIncidente)
+                        .MaxAsync(x => (int?)x.NumeroLinha, ct))
+                    : null;
             var incident = new IncidenteContingencia(command.IncidentId, command.PaperReference,
                 Microseconds(command.StartedAt.UtcDateTime), Microseconds(command.EndedAt.UtcDateTime),
                 actorUserId, Microseconds(createdAtUtc));
@@ -156,32 +159,93 @@ public sealed class PaperReconciliationStore(
         await db.IncidentesContingencia.AsNoTracking().OrderByDescending(x => x.InicioUtc).ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new PaperIncidentRecord(x.ChaveIncidente, x.ReferenciaPapel, x.InicioUtc,
-                x.FimUtc, x.CriadoPorId, x.CriadoEmUtc)).ToListAsync(ct);
+                x.FimUtc, x.CriadoPorId, x.CriadoEmUtc,
+                db.ReconciliacoesContingencia.Where(line => line.IncidenteId == x.ChaveIncidente)
+                    .Max(line => (int?)line.NumeroLinha))).ToListAsync(ct);
 
-    public async Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById,
+    public async Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById, Guid? incidentId,
         int page, int pageSize, CancellationToken ct)
     {
         var query = db.ReconciliacoesContingencia.AsNoTracking();
         if (importedById.HasValue) query = query.Where(x => x.DigitadoPorId == importedById);
+        if (incidentId.HasValue) query = query.Where(x => x.IncidenteId == incidentId);
         if (!string.IsNullOrEmpty(status))
         {
             var selected = Enum.Parse<StatusConferenciaContingencia>(status);
             query = query.Where(x => x.Status == selected);
         }
         var count = await query.CountAsync(ct);
-        var items = await (from row in query
+        // A sheet is compared line by line. The whole queue starts with the oldest typing.
+        query = incidentId.HasValue
+            ? query.OrderBy(x => x.NumeroLinha)
+            : query.OrderBy(x => x.DigitadoEmUtc).ThenBy(x => x.RegistroAcessoId);
+        // Operators read only their own lines and do not receive the name of who reviewed them.
+        var showReviewer = !importedById.HasValue;
+        var items = await (from row in query.Skip((page - 1) * pageSize).Take(pageSize)
+                           join incident in db.IncidentesContingencia on row.IncidenteId equals incident.ChaveIncidente
                            join access in db.RegistrosAcesso on row.RegistroAcessoId equals access.Id
                            join vehicle in db.Veiculos on access.VeiculoId equals vehicle.Id
                            join person in db.Pessoas on access.PessoaId equals person.Id
-                           orderby row.DigitadoEmUtc, row.RegistroAcessoId
+                           join category in db.CategoriasAcesso on access.CategoriaAcessoId equals category.Id
+                           join typist in db.Usuarios on row.DigitadoPorId equals typist.Id
+                           join typistPerson in db.Pessoas on typist.PessoaId equals typistPerson.Id
                            select new PaperReconciliationItem(row.RegistroAcessoId, row.IncidenteId,
                                row.NumeroLinha, row.ReferenciaAutorPapel, row.DigitadoPorId,
                                row.EntradaObservadaUtc, row.SaidaObservadaNoPapelUtc, row.DigitadoEmUtc,
                                row.Justificativa, row.Status.ToString(), row.ConferidoPorId,
-                               row.ConferidoEmUtc, row.MotivoConferencia, vehicle.Placa!, person.Nome))
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-        return new(items, count, page, pageSize);
+                               row.ConferidoEmUtc, row.MotivoConferencia, vehicle.Placa!, person.Nome,
+                               incident.ReferenciaPapel, category.Nome, access.Objetivo, vehicle.Tipo,
+                               access.Observacao,
+                               (from rule in db.AutorizacoesVeiculosEventos
+                                join authorization in db.EventosAcesso on rule.EventoAcessoId equals authorization.Id
+                                where rule.Id == access.AutorizacaoVeiculoEventoId
+                                select authorization.Nome).FirstOrDefault(),
+                               typistPerson.Nome,
+                               showReviewer
+                                   ? (from reviewer in db.Usuarios
+                                      join reviewerPerson in db.Pessoas on reviewer.PessoaId equals reviewerPerson.Id
+                                      where reviewer.Id == row.ConferidoPorId
+                                      select reviewerPerson.Nome).FirstOrDefault()
+                                   : null,
+                               Array.Empty<string>())).ToListAsync(ct);
+        var corrected = await FindCorrectedFieldsAsync([.. items.Select(x => x.AccessRecordId)], ct);
+        return new([.. items.Select(x => x with { CorrectedFields = [.. corrected[x.AccessRecordId]] })],
+            count, page, pageSize);
     }
+
+    /// <summary>
+    /// A correction replaces the typed value in the access. A direct correction leaves the names of the
+    /// fields in the audit; an approved request keeps both values. Two queries for the whole page.
+    /// </summary>
+    private async Task<ILookup<int, string>> FindCorrectedFieldsAsync(int[] accessRecordIds, CancellationToken ct)
+    {
+        var direct = await db.Auditorias.AsNoTracking()
+            .Where(x => x.Entidade == nameof(RegistroAcesso) && accessRecordIds.Contains(x.RegistroId) &&
+                x.DadosNovos != null && EF.Functions.JsonExists(x.DadosNovos, "changedFields"))
+            .Select(x => new { x.RegistroId, x.DadosNovos }).ToListAsync(ct);
+        var approved = await db.SolicitacoesCorrecaoAcesso.AsNoTracking()
+            .Where(x => accessRecordIds.Contains(x.RegistroAcessoId) && x.Status == StatusSolicitacaoCorrecao.Aprovada)
+            .Select(x => new
+            {
+                x.RegistroAcessoId,
+                Category = x.Original.CategoriaAcessoId != x.Proposto.CategoriaAcessoId,
+                Objective = x.Original.Objetivo != x.Proposto.Objetivo,
+                Observation = x.Original.Observacao != x.Proposto.Observacao
+            }).ToListAsync(ct);
+        return direct
+            .SelectMany(x => JsonSerializer.Deserialize<CorrectionAudit>(x.DadosNovos!, JsonSerializerOptions.Web)!
+                .ChangedFields.Select(field => (Id: x.RegistroId, Field: field)))
+            .Concat(approved.SelectMany(x => new[]
+            {
+                (Changed: x.Category, Field: "categoryName"),
+                (Changed: x.Objective, Field: "objective"),
+                (Changed: x.Observation, Field: "observation")
+            }.Where(field => field.Changed).Select(field => (Id: x.RegistroAcessoId, field.Field))))
+            .Distinct().OrderBy(x => x.Field, StringComparer.Ordinal)
+            .ToLookup(x => x.Id, x => x.Field);
+    }
+
+    private sealed record CorrectionAudit(IReadOnlyList<string> ChangedFields);
 
     private Task<int> LockAsync(string key, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
@@ -191,8 +255,8 @@ public sealed class PaperReconciliationStore(
     private static PaperReconciliationResult Conflict(string code) => new(PaperReconciliationStatus.Conflict, Code: code);
     private static PaperReconciliationResult Success(ReconciliacaoContingencia row) => new(
         PaperReconciliationStatus.Success, new(row.RegistroAcessoId, row.Status.ToString(), row.DigitadoEmUtc));
-    private static PaperIncidentRecord MapIncident(IncidenteContingencia row) => new(
-        row.ChaveIncidente, row.ReferenciaPapel, row.InicioUtc, row.FimUtc, row.CriadoPorId, row.CriadoEmUtc);
+    private static PaperIncidentRecord MapIncident(IncidenteContingencia row, int? lastLineNumber = null) => new(
+        row.ChaveIncidente, row.ReferenciaPapel, row.InicioUtc, row.FimUtc, row.CriadoPorId, row.CriadoEmUtc, lastLineNumber);
     private static Auditoria Audit(ReconciliacaoContingencia row, int actor, DateTime at, string operation) => new(
         at, TipoAcaoAuditoria.Alteracao, nameof(ReconciliacaoContingencia), row.RegistroAcessoId, actor,
         dadosNovos: JsonSerializer.Serialize(new { accessRecordId = row.RegistroAcessoId, status = row.Status.ToString() }),

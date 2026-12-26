@@ -50,16 +50,29 @@ public sealed record PaperReconciliationResult(
 public sealed record RegisterPaperIncidentCommand(
     Guid IncidentId, string PaperReference, DateTimeOffset StartedAt, DateTimeOffset EndedAt);
 
+/// <param name="LastLineNumber">Highest line typed by anyone. Null while the sheet has no line.</param>
 public sealed record PaperIncidentRecord(
     Guid IncidentId, string PaperReference, DateTime StartedAtUtc, DateTime EndedAtUtc,
-    int CreatedById, DateTime CreatedAtUtc);
+    int CreatedById, DateTime CreatedAtUtc, int? LastLineNumber = null);
 
+/// <summary>
+/// One line of the queue. Times, paper author and justification are the typed values. The other
+/// facts are read from the access and its registers, which may differ from what was typed:
+/// CorrectedFields names the access fields changed later, VehicleType is the type stored for the
+/// vehicle and EventAuthorizationName is the current name of the event.
+/// The driver document is never part of the queue.
+/// </summary>
+/// <param name="ReviewedByName">Only for the profiles that read the whole queue.</param>
+/// <param name="CorrectedFields">Any of categoryName, objective and observation.</param>
 public sealed record PaperReconciliationItem(
     int AccessRecordId, Guid IncidentId, int LineNumber, string PaperAuthorReference,
     int ImportedById, DateTime ObservedEntryAtUtc, DateTime? ObservedExitAtUtc,
     DateTime ImportedAtUtc, string Justification, string ReviewStatus,
     int? ReviewedById, DateTime? ReviewedAtUtc, string? ReviewReason,
-    string Plate, string DriverName);
+    string Plate, string DriverName,
+    string PaperReference, string CategoryName, string Objective, string? VehicleType,
+    string? Observation, string? EventAuthorizationName,
+    string ImportedByName, string? ReviewedByName, IReadOnlyList<string> CorrectedFields);
 
 public sealed record PaperReconciliationPage(
     IReadOnlyList<PaperReconciliationItem> Items, int TotalCount, int Page, int PageSize);
@@ -69,6 +82,8 @@ public interface IPaperReconciliationCatalog
     Task<PaperIncidentRecord?> RegisterIncidentAsync(RegisterPaperIncidentCommand command,
         int actorUserId, DateTime createdAtUtc, CancellationToken ct);
     Task<IReadOnlyList<PaperIncidentRecord>> ListIncidentsAsync(int page, int pageSize, CancellationToken ct);
-    Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById,
+    /// <param name="importedById">Restricts the queue to the lines typed by one operator.</param>
+    /// <param name="incidentId">Restricts the queue to one sheet, in the order of its lines.</param>
+    Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById, Guid? incidentId,
         int page, int pageSize, CancellationToken ct);
 }
