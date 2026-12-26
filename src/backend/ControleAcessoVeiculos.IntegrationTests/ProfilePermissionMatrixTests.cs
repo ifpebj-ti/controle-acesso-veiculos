@@ -6,6 +6,7 @@ using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Infrastructure.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,6 +99,9 @@ public sealed class ProfilePermissionMatrixTests(ApiFactory factory)
         new("GET /reports/institutional-fleet", TransportationAndAdministrator),
         new("POST /reports/vehicle-movements/pdf", TransportationAndAdministrator, Body: InvalidReport),
         new("POST /reports/institutional-fleet/pdf", TransportationAndAdministrator, Body: InvalidReport),
+        new("GET /reports/pdf-confirmation", TransportationAndAdministrator),
+        new("POST /reports/vehicle-movements/pdf/confirmation", TransportationAndAdministrator, Body: InvalidReport),
+        new("POST /reports/institutional-fleet/pdf/confirmation", TransportationAndAdministrator, Body: InvalidReport),
         new("GET /users", Administrator),
         new("POST /users", Administrator),
         new("DELETE /users/{id:int}", Administrator),
@@ -124,7 +128,10 @@ public sealed class ProfilePermissionMatrixTests(ApiFactory factory)
     [InlineData(null)]
     public async Task EachProfileReachesOnlyItsEndpoints(string? profile)
     {
-        using var client = factory.CreateClient();
+        // Six endpoints share the password limit, which is not what this test measures.
+        await using var relaxed = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("RateLimiting:PasswordChangePermitLimit", "100"));
+        using var client = relaxed.CreateClient();
         if (profile is not null) await LoginAsync(client, profile);
 
         var problems = new List<string>();
