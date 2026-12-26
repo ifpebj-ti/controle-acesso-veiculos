@@ -207,7 +207,9 @@ export function AccessHistoryResults({
                   </div>
                 </dl>
                 <ExceptionalClosureDetails record={record} />
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <div
+                  className={`mt-3 grid gap-2 ${onCorrect ? "sm:grid-cols-2" : ""}`}
+                >
                   <Button
                     aria-label={`Ver detalhes do registro ${record.plate} de ${record.driverName}`}
                     className="history-record-card-action w-full"

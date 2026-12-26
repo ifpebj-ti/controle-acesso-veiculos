@@ -31,7 +31,7 @@ const guideSteps: Record<ProfileName, readonly GuideStep[]> = {
     ],
   ],
   Administrador: [
-    ["/administracao", "Gerencie contas individuais, perfis e credenciais."],
+    ["/administracao", "Crie contas, defina perfis e redefina senhas."],
     ["/auditoria", "Consulte ações registradas e confira sua autoria."],
     [
       "/relatorios",

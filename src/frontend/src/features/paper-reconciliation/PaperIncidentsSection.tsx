@@ -13,18 +13,20 @@ const recentSheets = 2;
 
 /** The sheets kept in the drawer. The gatehouse types only registered ones. */
 export function PaperIncidentsSection({
+  canManage,
   onRegistered,
   onRetry,
   result,
   userId,
 }: {
+  canManage: boolean;
   onRegistered: (incident: PaperIncident) => void;
   onRetry: () => void;
   result: ReturnType<typeof usePaperIncidents>["result"];
   userId: number;
 }) {
-  const [open, setOpen] = useState(() =>
-    hasPaperIntent("incident", String(userId)),
+  const [open, setOpen] = useState(
+    () => canManage && hasPaperIntent("incident", String(userId)),
   );
   const [registered, setRegistered] = useState<PaperIncident | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -48,11 +50,13 @@ export function PaperIncidentsSection({
           <h2 className="text-lg font-bold text-text" id="paper-sheets-title">
             Folhas cadastradas
           </h2>
-          <p className="text-sm text-text-muted">
-            Cadastre a folha para a portaria poder digitar.
-          </p>
+          {canManage && (
+            <p className="text-sm text-text-muted">
+              Cadastre a folha para a portaria poder digitar.
+            </p>
+          )}
         </div>
-        {!open && (
+        {canManage && !open && (
           <Button
             onClick={() => {
               setRegistered(null);
@@ -120,15 +124,17 @@ export function PaperIncidentsSection({
                     : "nenhuma linha digitada"}
                 </span>
               </span>
-              <Link
-                className="inline-flex min-h-11 items-center font-semibold text-text underline underline-offset-4"
-                to={`/contingencia/transcricoes/nova?folha=${incident.incidentId}`}
-              >
-                Digitar linhas{" "}
-                <span className="sr-only">
-                  da folha {incident.paperReference}
-                </span>
-              </Link>
+              {canManage && (
+                <Link
+                  className="inline-flex min-h-11 items-center font-semibold text-text underline underline-offset-4"
+                  to={`/contingencia/transcricoes/nova?folha=${incident.incidentId}`}
+                >
+                  Digitar linhas{" "}
+                  <span className="sr-only">
+                    da folha {incident.paperReference}
+                  </span>
+                </Link>
+              )}
             </li>
           ))}
         </ul>

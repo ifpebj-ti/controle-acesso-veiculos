@@ -67,7 +67,7 @@ function PaperTranscription() {
           description={
             manager
               ? "Informe o período em que o sistema ficou fora do ar."
-              : "O Transporte ou o Administrador precisa cadastrar a folha antes. Guarde o papel."
+              : "O Setor de Transporte precisa cadastrar a folha antes. Guarde o papel."
           }
           title="Nenhuma folha cadastrada"
           variant="empty"

@@ -477,6 +477,12 @@ export const sessionHeaders = () => ({
   "X-Session-Server-Time": minutes(0),
 });
 
+/** What the server refuses to Administrador, who only consults the operation. */
+const isOperational = (method, path) =>
+  method === "GET"
+    ? /^\/access-records\/entry-(candidates|suggestions)$/.test(path)
+    : !/^\/(auth|users|reports)(\/|$)/.test(path);
+
 export function respond(method, url, profileName, body) {
   const session = () => ({
     accessToken: "fictitious",
@@ -680,5 +686,8 @@ export function respond(method, url, profileName, body) {
       ],
     }),
   };
-  return routes[`${method} ${url.pathname.replace(/^\/api/, "")}`]?.();
+  const path = url.pathname.replace(/^\/api/, "");
+  if (profileName === "Administrador" && isOperational(method, path))
+    return { httpStatus: 403, body: {} };
+  return routes[`${method} ${path}`]?.();
 }

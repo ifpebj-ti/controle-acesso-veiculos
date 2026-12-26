@@ -781,12 +781,7 @@ describe("HistoryPage", () => {
     );
   });
 
-  it.each<ProfileName>([
-    "Porteiro",
-    "Vigilante",
-    "SetorTransporte",
-    "Administrador",
-  ])(
+  it.each<ProfileName>(["Porteiro", "Vigilante", "SetorTransporte"])(
     "allows %s to request correction without changing the effective row",
     async (profileName) => {
       vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
@@ -840,7 +835,33 @@ describe("HistoryPage", () => {
     await user.click(screen.getByRole("button", { name: "Corrigir tipo" }));
   }
 
-  it.each<ProfileName>(["Porteiro", "Vigilante"])(
+  it("lets Administrador consult records and requests without asking or deciding", async () => {
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
+    prepareReview();
+    const user = userEvent.setup();
+    renderPage("Administrador");
+    await user.click(
+      (await screen.findAllByRole("button", { name: /Ver detalhes/ }))[0],
+    );
+    expect(screen.getByRole("dialog")).toBeVisible();
+    const actions = /Solicitar correção|Aprovar|Rejeitar|Cancelar pedido/;
+    expect(
+      screen.queryByRole("button", { name: actions }),
+    ).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Consultar pedidos" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Ver solicitação #31" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Solicitação #31" }),
+    ).toHaveTextContent(pendingCorrection.justification);
+    expect(
+      screen.queryByRole("button", { name: actions }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each<ProfileName>(["Porteiro", "Vigilante", "Administrador"])(
     "does not offer the type correction to %s",
     async (profileName) => {
       vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
@@ -856,7 +877,7 @@ describe("HistoryPage", () => {
     },
   );
 
-  it.each<ProfileName>(["SetorTransporte", "Administrador"])(
+  it.each<ProfileName>(["SetorTransporte"])(
     "lets %s correct the type and updates every record of the vehicle",
     async (profileName) => {
       vi.mocked(searchAccessHistory).mockResolvedValue(
@@ -940,7 +961,7 @@ describe("HistoryPage", () => {
       kind: "network",
       message: "Sem rede.",
     });
-    const { user } = await openTypeCorrection("Administrador");
+    const { user } = await openTypeCorrection("SetorTransporte");
     await sendType(user);
     vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
     await user.click(
@@ -985,7 +1006,7 @@ describe("HistoryPage", () => {
       .mockReturnValueOnce(pending);
     prepareReview();
     const user = userEvent.setup();
-    renderPage("Administrador");
+    renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
     await approveRequest(user);
     await waitFor(() => expect(searchAccessHistory).toHaveBeenCalledTimes(2));
@@ -1008,7 +1029,7 @@ describe("HistoryPage", () => {
       .mockResolvedValueOnce(pageResult([]));
     prepareReview();
     const user = userEvent.setup();
-    renderPage("Administrador");
+    renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
     await user.click(screen.getByRole("button", { name: "Visitante" }));
     await waitFor(() => expect(searchAccessHistory).toHaveBeenCalledTimes(2));
@@ -1031,7 +1052,7 @@ describe("HistoryPage", () => {
     vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
     prepareReview();
     const user = userEvent.setup();
-    renderPage("Administrador");
+    renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
     await user.type(
       screen.getByLabelText("Condutor"),
@@ -1077,7 +1098,7 @@ describe("HistoryPage", () => {
       );
     prepareReview();
     const user = userEvent.setup();
-    renderPage("Administrador");
+    renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
     await user.click(screen.getByRole("button", { name: "2" }));
     await screen.findByText("Página 2 de 2");
@@ -1098,7 +1119,7 @@ describe("HistoryPage", () => {
       );
     prepareReview();
     const user = userEvent.setup();
-    renderPage("Administrador");
+    renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
     await user.click(screen.getByRole("button", { name: "2" }));
     await screen.findByText("Página 2 de 2");
@@ -1119,7 +1140,7 @@ describe("HistoryPage", () => {
       .mockRejectedValueOnce(new Error("read fixture"));
     prepareReview();
     const user = userEvent.setup();
-    renderPage("Administrador");
+    renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
     await approveRequest(user);
     expect(

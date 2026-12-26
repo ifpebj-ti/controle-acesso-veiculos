@@ -32,6 +32,8 @@ function change(request: MileageCorrection) {
 
 interface MileageRequestQueueProps {
   canReview: boolean;
+  /** Sees the requests of everyone, which includes who only consults. */
+  canViewAll: boolean;
   intents: Readonly<Record<number, MileageIntent>>;
   onOpen: (request: MileageCorrection, trigger: HTMLElement) => void;
   onResume: (usage: InstitutionalVehicleUsage, trigger: HTMLElement) => void;
@@ -47,6 +49,7 @@ interface MileageRequestQueueProps {
 
 export function MileageRequestQueue({
   canReview,
+  canViewAll,
   intents,
   onOpen,
   onResume,
@@ -58,9 +61,9 @@ export function MileageRequestQueue({
   userId,
 }: MileageRequestQueueProps) {
   const [open, setOpen] = useState(false);
-  // A reviewer looks for what to decide; a requester, for the answer.
+  // A supervisor looks for what awaits a decision; a requester, for the answer.
   const [status, setStatus] = useState<CorrectionStatus | "">(
-    canReview ? "Pendente" : "",
+    canViewAll ? "Pendente" : "",
   );
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
@@ -106,10 +109,14 @@ export function MileageRequestQueue({
         : waiting === 0
           ? canReview
             ? "Nenhum pedido aguarda sua decisão."
-            : "Você não tem pedidos em análise."
+            : canViewAll
+              ? "Nenhum pedido aguarda o Setor de Transporte."
+              : "Você não tem pedidos em análise."
           : canReview
             ? `${waiting} ${waiting === 1 ? "pedido aguarda" : "pedidos aguardam"} sua decisão.`
-            : `${waiting} ${waiting === 1 ? "pedido seu está" : "pedidos seus estão"} em análise.`;
+            : canViewAll
+              ? `${waiting} ${waiting === 1 ? "pedido aguarda" : "pedidos aguardam"} o Setor de Transporte.`
+              : `${waiting} ${waiting === 1 ? "pedido seu está" : "pedidos seus estão"} em análise.`;
 
   return (
     <section

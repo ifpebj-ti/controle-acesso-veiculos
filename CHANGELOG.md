@@ -50,6 +50,9 @@ from its first published release.
   change to accesses, trips, fleet, drivers, events, corrections and paper sheets.
   Entry suggestions are no longer available to it. The other profiles keep their
   permissions (Refs #1104).
+- Hide every operational action from the Administrator screens, put accounts first
+  in its menu and home, and keep the deactivated lists and the correction and paper
+  queues for consultation (Refs #1104).
 - Pause password change and PDF export for five minutes after five wrong current
   passwords in 15 minutes, counted together, without affecting login. The screens
   show how long to wait (Refs #727).

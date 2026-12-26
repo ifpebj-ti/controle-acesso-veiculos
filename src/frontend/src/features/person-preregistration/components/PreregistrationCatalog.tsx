@@ -21,6 +21,7 @@ interface Props {
   ) => void;
   onDeactivate?: (person: PreregistrationListItem) => void;
   locked?: boolean;
+  readOnly?: boolean;
 }
 export function PreregistrationCatalog({
   items,
@@ -31,6 +32,7 @@ export function PreregistrationCatalog({
   onCorrectType,
   onDeactivate,
   locked,
+  readOnly,
 }: Props) {
   if (status === "loading")
     return <ContentState title="Consultando pré-cadastros" variant="loading" />;
@@ -61,7 +63,11 @@ export function PreregistrationCatalog({
   if (!items.length)
     return (
       <ContentState
-        description="Revise os filtros ou faça um novo pré-cadastro."
+        description={
+          readOnly
+            ? "Revise os filtros."
+            : "Revise os filtros ou faça um novo pré-cadastro."
+        }
         icon="users"
         title="Nenhuma pessoa encontrada"
         variant="empty"

@@ -43,10 +43,14 @@ export function InstitutionalUsagesPage() {
   );
   const canReview = profileHasCapability(
     user.profileName,
-    "review-institutional-fleet",
+    "decide-corrections",
+  );
+  const canViewAll = profileHasCapability(
+    user.profileName,
+    "view-supervision-records",
   );
   const catalogs = useInstitutionalUsageCatalogs();
-  const history = useInstitutionalUsageHistory(canReview);
+  const history = useInstitutionalUsageHistory(canViewAll);
   const goToTrips = useRef(false);
   useEffect(() => {
     // The filters are taller than a phone, so go past them to the answer.
@@ -56,11 +60,11 @@ export function InstitutionalUsagesPage() {
     results?.focus({ preventScroll: true });
     results?.scrollIntoView?.({ block: "start" });
   }, [history.status]);
-  const mileage = useMileageCorrections(canOperate || canReview, canReview);
+  const mileage = useMileageCorrections(true, canViewAll);
   const [mileageDialog, setMileageDialog] = useState<MileageDialog | null>(
     null,
   );
-  const operations = useInstitutionalUsageOperations(canOperate, () => {
+  const operations = useInstitutionalUsageOperations(true, () => {
     history.refresh();
     mileage.refresh();
     void catalogs.refreshVehicles();
@@ -146,7 +150,9 @@ export function InstitutionalUsagesPage() {
   function renderMileageAction(usage: InstitutionalVehicleUsage) {
     return (
       <MileageTripAction
-        onCorrect={(trigger) => correctMileage(usage, trigger)}
+        onCorrect={
+          canOperate ? (trigger) => correctMileage(usage, trigger) : undefined
+        }
         onOpen={reviewMileage}
         pending={pendingByTrip.get(usage.id)}
         usage={usage}
@@ -173,11 +179,11 @@ export function InstitutionalUsagesPage() {
           ) : undefined
         }
         description={
-          canOperate && canReview
+          canOperate && canViewAll
             ? "Registre saídas e retornos da frota e consulte o histórico institucional."
             : canOperate
               ? "Registre saídas e retornos usando veículos e motoristas previamente autorizados."
-              : "Consulte o histórico da frota sem executar movimentações operacionais."
+              : "Consulte as viagens em andamento e o histórico da frota."
         }
         title="Utilizações da frota"
       />
@@ -247,48 +253,44 @@ export function InstitutionalUsagesPage() {
         />
       )}
 
-      {(canOperate || canReview) && (
-        <FleetDailyIndicators
-          key={`${user.id}:${user.profileName}`}
-          movementRevision={operations.movementRevision}
-        />
-      )}
+      <FleetDailyIndicators
+        key={`${user.id}:${user.profileName}`}
+        movementRevision={operations.movementRevision}
+      />
 
-      {canOperate && (
-        <OpenInstitutionalUsages
-          formError={operations.formError}
-          onCloseReturn={operations.closeReturn}
-          onOpenReturn={operations.openReturn}
-          onReturn={operations.saveReturn}
-          pendingAction={operations.pendingAction}
-          renderMileageAction={renderMileageAction}
-          returningUsage={operations.returningUsage}
-          serverErrors={operations.serverErrors}
-          status={operations.status}
-          usages={operations.usages}
-          vehicles={catalogs.vehicles}
-        />
-      )}
+      <OpenInstitutionalUsages
+        formError={operations.formError}
+        onCloseReturn={operations.closeReturn}
+        onOpenReturn={operations.openReturn}
+        onReturn={operations.saveReturn}
+        pendingAction={operations.pendingAction}
+        readOnly={!canOperate}
+        renderMileageAction={renderMileageAction}
+        returningUsage={operations.returningUsage}
+        serverErrors={operations.serverErrors}
+        status={operations.status}
+        usages={operations.usages}
+        vehicles={catalogs.vehicles}
+      />
 
-      {(canOperate || canReview) && (
-        <MileageRequestQueue
-          canReview={canReview}
-          intents={mileage.intents}
-          onOpen={reviewMileage}
-          onResume={correctMileage}
-          onShowUnderReview={() => {
-            goToTrips.current = true;
-            history.showUnderReview();
-          }}
-          pending={mileage.pending}
-          pendingStatus={mileage.pendingStatus}
-          revision={mileage.revision}
-          underReview={mileage.underReview}
-          userId={user.id}
-        />
-      )}
+      <MileageRequestQueue
+        canReview={canReview}
+        canViewAll={canViewAll}
+        intents={mileage.intents}
+        onOpen={reviewMileage}
+        onResume={correctMileage}
+        onShowUnderReview={() => {
+          goToTrips.current = true;
+          history.showUnderReview();
+        }}
+        pending={mileage.pending}
+        pendingStatus={mileage.pendingStatus}
+        revision={mileage.revision}
+        underReview={mileage.underReview}
+        userId={user.id}
+      />
 
-      {canReview && (
+      {canViewAll && (
         <InstitutionalUsageHistory
           catalogsReady={catalogs.status === "ready"}
           draft={history.draft}
@@ -321,6 +323,7 @@ export function InstitutionalUsagesPage() {
       )}
       {mileageDialog && "request" in mileageDialog && (
         <MileageRequestReview
+          canRequest={canOperate}
           canReview={canReview}
           onClose={() => {
             setMileageDialog(null);
