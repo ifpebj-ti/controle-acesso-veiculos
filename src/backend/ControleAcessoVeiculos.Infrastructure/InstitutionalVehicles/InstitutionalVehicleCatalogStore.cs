@@ -14,6 +14,7 @@ public sealed class InstitutionalVehicleCatalogStore(
 {
     public async Task<InstitutionalVehicleStoreRegistration> TryCreateAsync(
         InstitutionalVehicleData vehicle,
+        bool confirmFleetTransfer,
         int actorUserId,
         DateTime createdAtUtc,
         CancellationToken cancellationToken)
@@ -23,6 +24,28 @@ public sealed class InstitutionalVehicleCatalogStore(
 
         try
         {
+            // Same lock as general entries, so an access cannot open during the transfer.
+            var knownVehicle = vehicle.Plate is null
+                ? null
+                : await dbContext.Veiculos
+                    .FromSqlInterpolated(
+                        $"SELECT * FROM dbo.veiculos WHERE placa = {vehicle.Plate} FOR NO KEY UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+            if (knownVehicle is not null)
+            {
+                var status = await GetTransferStatusAsync(
+                    knownVehicle, confirmFleetTransfer, cancellationToken);
+                if (status != InstitutionalVehicleStoreRegistrationStatus.Success)
+                {
+                    return new(status, null);
+                }
+
+                Transfer(knownVehicle, vehicle, actorUserId, createdAtUtc);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return new(status, Map(knownVehicle));
+            }
+
             var entity = new Veiculo(
                 vehicle.Plate,
                 vehicle.VehicleType,
@@ -70,23 +93,13 @@ public sealed class InstitutionalVehicleCatalogStore(
         }
     }
 
-    public async Task<IReadOnlyList<InstitutionalVehicleRecord>> ListActiveAsync(
+    public async Task<IReadOnlyList<InstitutionalVehicleRecord>> ListAsync(
+        bool active,
         CancellationToken cancellationToken) =>
-        await dbContext.Veiculos
-            .AsNoTracking()
-            .Where(vehicle => vehicle.EhInstitucional && vehicle.Ativo)
-            .OrderBy(vehicle => vehicle.IdentificacaoVeiculo ?? vehicle.Placa)
-            .ThenBy(vehicle => vehicle.Id)
-            .Select(vehicle => new InstitutionalVehicleRecord(
-                vehicle.Id,
-                vehicle.Placa,
-                vehicle.IdentificacaoVeiculo,
-                vehicle.Tipo,
-                vehicle.Marca,
-                vehicle.Modelo,
-                vehicle.Cor,
-                vehicle.Ano,
-                vehicle.DataCriacao))
+        await Project(dbContext.Veiculos
+                .Where(vehicle => vehicle.EhInstitucional && vehicle.Ativo == active)
+                .OrderBy(vehicle => vehicle.IdentificacaoVeiculo ?? vehicle.Placa)
+                .ThenBy(vehicle => vehicle.Id))
             .ToListAsync(cancellationToken);
 
     public async Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(
@@ -132,7 +145,9 @@ public sealed class InstitutionalVehicleCatalogStore(
 
             if (!changed)
             {
-                return new(InstitutionalVehicleStoreUpdateStatus.Success, Map(entity));
+                return new(
+                    InstitutionalVehicleStoreUpdateStatus.Success,
+                    await ReadAsync(vehicleId, cancellationToken));
             }
 
             dbContext.Auditorias.Add(new Auditoria(
@@ -144,9 +159,10 @@ public sealed class InstitutionalVehicleCatalogStore(
                 dadosNovos: JsonSerializer.Serialize(new { changedFields }),
                 detalhes: "Institutional vehicle updated."));
             await dbContext.SaveChangesAsync(cancellationToken);
+            var updated = await ReadAsync(vehicleId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return new(InstitutionalVehicleStoreUpdateStatus.Success, Map(entity));
+            return new(InstitutionalVehicleStoreUpdateStatus.Success, updated);
         }
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException
@@ -205,6 +221,106 @@ public sealed class InstitutionalVehicleCatalogStore(
         await transaction.CommitAsync(cancellationToken);
 
         return InstitutionalVehicleStoreStateStatus.Success;
+    }
+
+    private Task<InstitutionalVehicleRecord> ReadAsync(
+        int vehicleId,
+        CancellationToken cancellationToken) =>
+        Project(dbContext.Veiculos.Where(vehicle => vehicle.Id == vehicleId))
+            .SingleAsync(cancellationToken);
+
+    private IQueryable<InstitutionalVehicleRecord> Project(IQueryable<Veiculo> vehicles) =>
+        vehicles
+            .AsNoTracking()
+            .Select(vehicle => new InstitutionalVehicleRecord(
+                vehicle.Id,
+                vehicle.Placa,
+                vehicle.IdentificacaoVeiculo,
+                vehicle.Tipo,
+                vehicle.Marca,
+                vehicle.Modelo,
+                vehicle.Cor,
+                vehicle.Ano,
+                vehicle.DataCriacao,
+                dbContext.UsosVeiculosInstitucionais
+                    .Where(usage => usage.VeiculoId == vehicle.Id &&
+                        usage.Status == StatusUsoVeiculoInstitucional.Concluido)
+                    .OrderByDescending(usage => usage.DataHoraEntrada)
+                    .ThenByDescending(usage => usage.Id)
+                    .Select(usage => usage.QuilometragemEntrada)
+                    .FirstOrDefault()));
+
+    private async Task<InstitutionalVehicleStoreRegistrationStatus> GetTransferStatusAsync(
+        Veiculo vehicle, bool confirmed, CancellationToken cancellationToken)
+    {
+        if (vehicle.EhInstitucional && !vehicle.Ativo)
+        {
+            return InstitutionalVehicleStoreRegistrationStatus.InactiveFleetVehicle;
+        }
+
+        if (vehicle.EhInstitucional || !vehicle.Ativo)
+        {
+            return InstitutionalVehicleStoreRegistrationStatus.Conflict;
+        }
+
+        if (await dbContext.RegistrosAcesso.AnyAsync(
+                access => access.VeiculoId == vehicle.Id &&
+                    access.Status == StatusRegistroAcesso.Aberto,
+                cancellationToken))
+        {
+            return InstitutionalVehicleStoreRegistrationStatus.OpenAccess;
+        }
+
+        // The registry hides fleet vehicles, so the driver could no longer be managed there.
+        if (await (
+                from relationship in dbContext.PessoasVeiculos
+                join person in dbContext.Pessoas on relationship.PessoaId equals person.Id
+                where relationship.VeiculoId == vehicle.Id &&
+                    relationship.Ativo &&
+                    person.CadastroCampusAtivo
+                select person.Id).AnyAsync(cancellationToken))
+        {
+            return InstitutionalVehicleStoreRegistrationStatus.LinkedToCampusDriver;
+        }
+
+        return confirmed
+            ? InstitutionalVehicleStoreRegistrationStatus.Success
+            : InstitutionalVehicleStoreRegistrationStatus.TransferNotConfirmed;
+    }
+
+    private void Transfer(
+        Veiculo entity, InstitutionalVehicleData informed, int actorUserId, DateTime transferredAtUtc)
+    {
+        // Blank fields keep what the gatehouse already recorded.
+        var vehicle = informed with
+        {
+            Identification = informed.Identification ?? entity.IdentificacaoVeiculo,
+            VehicleType = informed.VehicleType ?? entity.Tipo,
+            Brand = informed.Brand ?? entity.Marca,
+            Model = informed.Model ?? entity.Modelo,
+            Color = informed.Color ?? entity.Cor,
+            Year = informed.Year ?? entity.Ano
+        };
+        var changedFields = GetChangedFields(entity, vehicle);
+        entity.AtualizarDados(
+            vehicle.Plate,
+            vehicle.VehicleType,
+            vehicle.Identification,
+            vehicle.Brand,
+            vehicle.Model,
+            vehicle.Color,
+            vehicle.Year,
+            transferredAtUtc);
+        entity.TransferirParaFrota(transferredAtUtc);
+        dbContext.Auditorias.Add(new Auditoria(
+            transferredAtUtc,
+            TipoAcaoAuditoria.Alteracao,
+            nameof(Veiculo),
+            entity.Id,
+            actorUserId,
+            dadosAnteriores: JsonSerializer.Serialize(new { institutional = false }),
+            dadosNovos: JsonSerializer.Serialize(new { institutional = true, changedFields }),
+            detalhes: "Vehicle transferred to the institutional fleet."));
     }
 
     private static InstitutionalVehicleRecord Map(Veiculo vehicle) =>

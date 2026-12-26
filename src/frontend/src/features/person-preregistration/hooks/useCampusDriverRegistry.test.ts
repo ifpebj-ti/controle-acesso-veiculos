@@ -230,4 +230,25 @@ describe("useCampusDriverRegistry", () => {
     expect(result.current.pending).toBe(false);
     expect(registerCampusDriver).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["A placa já está cadastrada com o tipo Van.", "vehicleType"],
+    ["Veículo indisponível ou institucional.", "plate"],
+  ])("shows the vehicle refusal %s at the %s field", async (text, field) => {
+    vi.mocked(addCampusDriverVehicle).mockRejectedValueOnce(
+      rejection(409, { vehicle: [text] }),
+    );
+    const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+    await act(async () => {
+      await result.current.addVehicle(1, {
+        plate: "DEF4G56",
+        vehicleType: "Motocicleta",
+      });
+    });
+    expect(result.current.fieldErrors).toEqual({ [field]: text });
+    expect(result.current.mutationError).toBe(
+      "Confira o campo destacado e tente novamente.",
+    );
+    expect(result.current.uncertain).toBe(false);
+  });
 });

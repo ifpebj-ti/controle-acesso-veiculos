@@ -81,6 +81,8 @@ export function useEventAuthorizations() {
     null,
   );
   const [formOpen, setFormOpen] = useState(false);
+  /** Changes when the form must start again from a newly loaded version. */
+  const [formRevision, setFormRevision] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [serverErrors, setServerErrors] =
     useState<EventAuthorizationServerErrors>({});
@@ -212,11 +214,57 @@ export function useEventAuthorizations() {
       } else {
         setServerErrors(validationErrors);
         setFormError(
-          Object.keys(validationErrors).length > 0
-            ? "Revise os campos destacados e tente novamente."
-            : description.message,
+          validationErrors.version ??
+            validationErrors.event ??
+            (Object.keys(validationErrors).length > 0
+              ? "Revise os campos destacados e tente novamente."
+              : description.message),
         );
       }
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  /** Replaces what was typed, so it only runs when the person asks for it. */
+  async function reloadSelectedEvent() {
+    if (!selectedEvent || pendingAction) return;
+    const reference = Date.parse(selectedEvent.startsAtUtc);
+    const halfPeriod = 183 * 24 * 60 * 60 * 1000;
+    setPendingAction(`reload-${selectedEvent.id}`);
+    setFormError(null);
+    try {
+      // The other edit may have changed the name, the dates or the status.
+      let current: EventAuthorization | undefined;
+      let lastPage = 1;
+      for (let page = 1; !current && page <= lastPage; page += 1) {
+        const result = await searchEventAuthorizations({
+          active: "all",
+          fromUtc: new Date(reference - halfPeriod).toISOString(),
+          name: "",
+          page,
+          pageSize: 100,
+          toUtc: new Date(reference + halfPeriod).toISOString(),
+        });
+        lastPage = result.totalPages;
+        current = result.items.find((item) => item.id === selectedEvent.id);
+      }
+      if (!current) {
+        setFormError(
+          "Não foi possível localizar a versão atual. Feche o formulário e consulte o evento novamente.",
+        );
+        return;
+      }
+      setServerErrors({});
+      setSelectedEvent(current);
+      setFormRevision((revision) => revision + 1);
+      if (!current.active)
+        setFormError(
+          "Esta autorização foi cancelada e não pode mais ser alterada.",
+        );
+      void loadEvents(applied);
+    } catch (error) {
+      setFormError(describeApiError(error).message);
     } finally {
       setPendingAction(null);
     }
@@ -278,11 +326,13 @@ export function useEventAuthorizations() {
     filterError,
     formError,
     formOpen,
+    formRevision,
     goToPage,
     notice,
     openForm,
     page,
     pendingAction,
+    reloadSelectedEvent,
     retry,
     saveEvent,
     selectedEvent,

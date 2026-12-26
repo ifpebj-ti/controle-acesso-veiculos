@@ -231,7 +231,7 @@ Isso não persiste uma última página por pessoa nem substitui a autorização
 do servidor.
 O fluxo geral de veículos também consome a API para registrar
 entrada, listar acessos em aberto, registrar saída e consultar o histórico. O
-catálogo de frota também lista, cria, edita e desativa veículos institucionais;
+catálogo de frota também lista, cria, edita, desativa e reativa veículos institucionais;
 o catálogo de motoristas lista, autoriza e desativa autorizações pela API. A
 área de eventos também consulta, cria, edita e cancela autorizações antecipadas.
 A área de utilizações institucionais registra saídas e retornos e consulta usos
@@ -363,9 +363,9 @@ consulta, e a visibilidade da interface não substitui a autorização da API.
 
 Quando necessário, o operador pode abrir a seção opcional de eventos, consultar
 as autorizações ativas e vigentes e escolher explicitamente uma delas. A interface
-mostra período, área, responsável e saldo das regras, mas não pré-seleciona um
-evento nem decide se a placa, o tipo, a janela ou a cota permitem a entrada. Essa
-validação permanece transacional no backend. Falha ao consultar eventos não
+mostra período, área, contato do organizador e vagas livres agora, com o motivo
+de cada regra sem vaga, mas não pré-seleciona um evento nem decide se a placa, o
+tipo, a janela ou a cota permitem a entrada. Essa validação permanece transacional no backend. Falha ao consultar eventos não
 bloqueia o fluxo geral; conflitos retornados ao registrar preservam o formulário
 para conferência. O histórico identifica pelo nome somente os acessos que foram
 associados a uma autorização.
@@ -396,10 +396,22 @@ institucionais permanecerem pendentes.
 
 O catálogo integrado usa `GET`, `POST`, `PUT` e `DELETE` em
 `/institutional-vehicles`. Porteiro e Vigilante apenas consultam; Setor de
-Transporte e Administrador podem criar, editar e desativar. A lista da API contém
-somente veículos ativos. Embora o backend possua uma operação de reativação, o
-frontend não oferece essa ação enquanto não existir contrato para consultar os
-veículos inativos. A desativação preserva viagens e histórico no servidor.
+Transporte e Administrador podem criar, editar, desativar e reativar. A lista
+principal contém somente veículos ativos. **Ver desativados** consulta
+`GET /institutional-vehicles/inactive` e reativa por
+`POST /institutional-vehicles/{id}/reactivation`; os perfis de consulta não veem
+essa opção. A desativação preserva viagens e histórico no servidor.
+
+Ao cadastrar uma placa já conhecida pela portaria, a tela explica que o veículo
+passa a ser da frota, mantém o histórico e não volta atrás pelo sistema. Só depois
+da confirmação o cadastro é reenviado com `confirmFleetTransfer: true`. Uma recusa
+em `errors.vehicle` aparece no formulário e oferece o próximo passo: a lista de
+desativados já filtrada, o acesso aberto ou os pré-cadastros. O próximo passo é
+escolhido pelo texto do servidor; um texto desconhecido aparece sem atalho.
+
+Antes de desativar um veículo ou motorista, a tela consulta as viagens abertas e
+avisa se houver uma. O retorno continua possível. Se a consulta falhar, o aviso diz
+que não foi possível conferir, e a desativação segue permitida. Refs #1078.
 
 Na edição, um HTTP 409 com orientação pública em `errors.vehicle` mostra esse
 texto no feedback acessível do formulário. Os campos permanecem preenchidos e
@@ -416,18 +428,27 @@ juntos; esses dados não retornam no catálogo nem são mantidos pela interface.
 backend não oferece edição ou consulta de autorizações inativas, portanto o
 frontend não inventa essas operações.
 
+Um nome igual ao de outro motorista devolve 409 em `errors.possibleDuplicate`. A
+tela mostra o texto do servidor, sugere informar o documento ou um nome que
+diferencie as pessoas e só reenvia com `confirmPossibleDuplicate: true` depois da
+confirmação. O documento digitado não aparece no aviso. Refs #1077.
+
 Autorizações de eventos usam `GET`, `POST`, `PUT` e `DELETE` em
 `/event-authorizations`. Os quatro perfis autenticados consultam; somente o
 Administrador cria, edita e cancela. A visibilidade das ações na interface reduz
 ações enganosas, mas não substitui a política de autorização aplicada pela API.
-A criação e a edição registram o contato operacional do responsável e uma
-opção fechada de estacionamento: A definir, Interno ou Externo. Porteiro e
-Vigilante consultam essas informações para orientar o atendimento; o local de
+A criação e a edição registram e-mail e telefone do organizador, com pelo menos
+um obrigatório, e uma opção fechada de estacionamento: A definir, Interno ou
+Externo. Porteiro e Vigilante consultam essas informações para orientar o atendimento; o local de
 estacionamento não libera a entrada automaticamente, que continua exigindo
 conferência e registro individual.
-A interface separa a vigência da autorização, a quantidade prevista nas regras,
-as entradas já consumidas e a quantidade restante. Placa específica representa
-exatamente um veículo; cota por tipo pode representar de 1 a 1000 veículos.
+A interface mostra os veículos no campus agora, as vagas livres e o total de
+entradas, com os retornos (#1080). A saída libera a vaga. Uma placa representa
+exatamente um veículo; tipo e quantidade representam de 1 a 1000 veículos.
+Veículo com entrada fica bloqueado na edição, exceto a quantidade por tipo
+(#1081). Toda edição envia `expectedVersionUtc` com o texto exato de
+`updatedAtUtc ?? createdAtUtc`. Se outra pessoa salvou antes, o que foi digitado
+permanece até o operador pedir a versão atual.
 Cancelamento é lógico, exige confirmação e não é descrito como exclusão do
 histórico.
 
@@ -859,6 +880,9 @@ somente aprovação por revisor distinto altera o registro efetivo. A integraç�
 depende da promoção coordenada do backend #607. O fluxo, a reconciliação somente
 por leitura e os ensaios ainda pendentes estão em
 [docs/access-correction-review.md](docs/access-correction-review.md).
+
+A correção de quilometragem da frota (#1076) usa as mesmas janelas e segue
+[docs/operations/mileage-correction-review.md](../../docs/operations/mileage-correction-review.md).
 
 Na pasta `src/frontend`:
 

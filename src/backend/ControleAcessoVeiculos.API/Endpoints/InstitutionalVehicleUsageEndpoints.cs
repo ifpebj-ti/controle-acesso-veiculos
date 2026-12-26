@@ -92,7 +92,8 @@ public static class InstitutionalVehicleUsageEndpoints
                 request.From,
                 request.To,
                 request.Page,
-                request.PageSize),
+                request.PageSize,
+                request.MileageUnderReview),
             cancellationToken);
 
         return result.Status == SearchInstitutionalVehicleUsagesStatus.Success
@@ -114,7 +115,9 @@ public static class InstitutionalVehicleUsageEndpoints
 
         var result = await service.RegisterReturnAsync(
             usageId,
-            new RegisterInstitutionalVehicleReturnCommand(request.ReturnMileage),
+            new RegisterInstitutionalVehicleReturnCommand(
+                request.ReturnMileage,
+                request.DepartureMileageDisputed),
             actorUserId,
             cancellationToken);
 
@@ -140,7 +143,9 @@ public sealed record RegisterInstitutionalVehicleDepartureRequest(
     int DepartureMileage,
     string? Itinerary);
 
-public sealed record RegisterInstitutionalVehicleReturnRequest(int ReturnMileage);
+public sealed record RegisterInstitutionalVehicleReturnRequest(
+    int ReturnMileage,
+    bool DepartureMileageDisputed = false);
 
 public sealed record SearchInstitutionalVehicleUsagesRequest(
     int? VehicleId = null,
@@ -150,4 +155,5 @@ public sealed record SearchInstitutionalVehicleUsagesRequest(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     int Page = 1,
-    int PageSize = 25);
+    int PageSize = 25,
+    bool? MileageUnderReview = null);

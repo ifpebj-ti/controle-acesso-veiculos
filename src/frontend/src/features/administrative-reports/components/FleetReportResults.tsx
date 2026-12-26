@@ -21,6 +21,21 @@ function statusPresentation(status: InstitutionalFleetReportItem["status"]) {
   return { label: "Corrigido", tone: "neutral" as const };
 }
 
+/** A return below the departure has no distance until it is corrected. */
+function distanceLabel({
+  departureMileage,
+  distance,
+  mileageUnderReview,
+  returnMileage,
+}: InstitutionalFleetReportItem) {
+  if (
+    mileageUnderReview ||
+    (returnMileage !== null && returnMileage < departureMileage)
+  )
+    return "quilometragem em revisão";
+  return distance === null ? "não calculada" : `${distance} km`;
+}
+
 export function FleetReportResults({
   items,
   timeZone,
@@ -72,10 +87,7 @@ export function FleetReportResults({
                 }}
               >
                 <p className="font-semibold text-text">
-                  Distância:{" "}
-                  {item.distance === null
-                    ? "não calculada"
-                    : `${item.distance} km`}
+                  Distância: {distanceLabel(item)}
                 </p>
                 <p className="mt-1! text-sm">
                   {item.departureMileage} km →{" "}
@@ -143,10 +155,7 @@ export function FleetReportResults({
                       ? "Não registrada"
                       : `${item.returnMileage} km`}
                     <span className="mt-1 block text-text-muted">
-                      Distância:{" "}
-                      {item.distance === null
-                        ? "não calculada"
-                        : `${item.distance} km`}
+                      Distância: {distanceLabel(item)}
                     </span>
                   </ReportCell>
                   <ReportCell>

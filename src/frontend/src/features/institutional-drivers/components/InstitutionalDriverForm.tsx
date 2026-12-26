@@ -39,6 +39,7 @@ export function InstitutionalDriverForm({
   serverErrors,
 }: InstitutionalDriverFormProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -51,6 +52,14 @@ export function InstitutionalDriverForm({
 
   useEffect(() => titleRef.current?.focus(), []);
 
+  // Take the person to the first field the server refused.
+  useEffect(() => {
+    if (Object.keys(serverErrors).length === 0) return;
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [serverErrors]);
+
   function errorFor(field: InstitutionalDriverField) {
     return errors[field]?.message ?? serverErrors[field];
   }
@@ -58,7 +67,7 @@ export function InstitutionalDriverForm({
   function fieldError(field: InstitutionalDriverField) {
     const message = errorFor(field);
     return message ? (
-      <p className="mt-1.5 text-sm text-red-800" id={errorId(field)}>
+      <p className="mt-1.5 text-sm text-danger-text" id={errorId(field)}>
         {message}
       </p>
     ) : null;
@@ -99,6 +108,7 @@ export function InstitutionalDriverForm({
         className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
         noValidate
         onSubmit={handleSubmit(submit)}
+        ref={formRef}
       >
         <div className="sm:col-span-2 lg:col-span-1">
           <label
@@ -166,6 +176,7 @@ export function InstitutionalDriverForm({
 
         <ActionFeedback
           className="sm:col-span-2 lg:col-span-3"
+          focusOnChange
           message={formError}
           tone="error"
         />

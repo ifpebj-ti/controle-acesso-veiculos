@@ -37,6 +37,29 @@ public class VeiculoTests
     }
 
     [Fact]
+    public void Constructor_ShouldTrimTheOptionalDescription()
+    {
+        var veiculo = new Veiculo("ABC1D23", " Van ", null, false, " Marca ", " Modelo ", " Branca ", 2020);
+
+        Assert.Equal(
+            ("Van", "Marca", "Modelo", "Branca", 2020),
+            (veiculo.Tipo, veiculo.Marca, veiculo.Modelo, veiculo.Cor, veiculo.Ano));
+    }
+
+    [Fact]
+    public void YearAndIdentificationRules_ShouldApplyOnCreationAndUpdate()
+    {
+        var veiculo = new Veiculo("ABC1D23", null, null, false);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Veiculo("ABC1D23", null, null, false, ano: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            veiculo.AtualizarDados("ABC1D23", null, null, null, null, null, 0, DateTime.UtcNow));
+        Assert.Throws<ArgumentException>(() =>
+            veiculo.AtualizarDados(" ", null, null, null, null, null, null, DateTime.UtcNow));
+        Assert.Equal("ABC1D23", veiculo.Placa);
+    }
+
+    [Fact]
     public void Constructor_ShouldRejectPlateWithoutLettersOrNumbers()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -143,6 +166,41 @@ public class VeiculoTests
         Assert.True(veiculo.Ativo);
         Assert.Equal(reactivatedAt, veiculo.DataAlteracao);
         Assert.Throws<InvalidOperationException>(() => veiculo.Reativar(reactivatedAt));
+    }
+
+    [Theory]
+    [InlineData(null, " Van ", true, "Van")]
+    [InlineData(" ", "Van", true, "Van")]
+    [InlineData(null, null, false, null)]
+    [InlineData(null, " ", false, null)]
+    [InlineData("Automóvel", "Van", false, "Automóvel")]
+    public void PreencherTipo_ShouldOnlyFillAnEmptyType(
+        string? stored, string? informed, bool expected, string? expectedType)
+    {
+        var veiculo = new Veiculo("ABC1234", stored, null, false);
+        var changedAt = veiculo.DataCriacao.AddMinutes(1);
+
+        Assert.Equal(expected, veiculo.PreencherTipo(informed, changedAt));
+        Assert.Equal(expectedType, veiculo.Tipo);
+        Assert.Equal(expected ? changedAt : null, veiculo.DataAlteracao);
+    }
+
+    [Fact]
+    public void TransferirParaFrota_ShouldMoveOnlyAnActiveVisitorVehicle()
+    {
+        var veiculo = new Veiculo("ABC1234", "Van", null, false);
+        var inactive = new Veiculo("DEF1234", "Van", null, false);
+        var transferredAt = veiculo.DataCriacao.AddMinutes(1);
+        inactive.Desativar(inactive.DataCriacao);
+
+        veiculo.TransferirParaFrota(transferredAt);
+
+        Assert.True(veiculo.EhInstitucional);
+        Assert.Equal("ABC1234", veiculo.Placa);
+        Assert.Equal(transferredAt, veiculo.DataAlteracao);
+        Assert.Throws<InvalidOperationException>(() => veiculo.TransferirParaFrota(transferredAt));
+        Assert.Throws<InvalidOperationException>(() =>
+            inactive.TransferirParaFrota(inactive.DataCriacao.AddMinutes(1)));
     }
 
     [Fact]

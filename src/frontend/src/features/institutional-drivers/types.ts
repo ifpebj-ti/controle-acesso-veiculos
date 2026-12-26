@@ -12,4 +12,6 @@ export interface InstitutionalDriverInput {
   name: string;
   documentType: string | null;
   documentNumber: string | null;
+  /** Sent only after the person confirms that it is somebody else. */
+  confirmPossibleDuplicate?: true;
 }

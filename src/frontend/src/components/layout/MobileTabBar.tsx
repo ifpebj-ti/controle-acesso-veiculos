@@ -29,7 +29,6 @@ export function MobileTabBar() {
           }
           key={item.to}
           to={item.to}
-          viewTransition
         >
           <Icon name={item.icon} size={22} />
           <span>{item.label}</span>

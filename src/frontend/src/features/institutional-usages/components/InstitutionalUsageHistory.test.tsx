@@ -61,6 +61,7 @@ function renderHistory(overrides: Partial<HistoryProps> = {}) {
     onRetry: vi.fn(),
     page: null,
     periodError: null,
+    renderMileageAction: () => null,
     serverErrors: {},
     status: "idle",
     vehicles: [vehicle],

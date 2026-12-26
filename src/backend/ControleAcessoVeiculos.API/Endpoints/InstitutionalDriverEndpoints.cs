@@ -18,7 +18,8 @@ public static class InstitutionalDriverEndpoints
         group.MapPost(string.Empty, AuthorizeAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("AuthorizeInstitutionalDriver")
-            .WithSummary("Autoriza um motorista institucional");
+            .WithSummary("Autoriza um motorista institucional")
+            .WithDescription("Nome semelhante ao de outro motorista, ativo ou desativado, devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate.");
         group.MapDelete("/{id:int}", DeactivateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("DeactivateInstitutionalDriver")
@@ -47,7 +48,8 @@ public static class InstitutionalDriverEndpoints
             new AuthorizeInstitutionalDriverCommand(
                 request.Name,
                 request.DocumentType,
-                request.DocumentNumber),
+                request.DocumentNumber,
+                request.ConfirmPossibleDuplicate),
             actorUserId,
             cancellationToken);
 
@@ -107,4 +109,5 @@ public static class InstitutionalDriverEndpoints
 public sealed record AuthorizeInstitutionalDriverRequest(
     string? Name,
     string? DocumentType = null,
-    string? DocumentNumber = null);
+    string? DocumentNumber = null,
+    bool ConfirmPossibleDuplicate = false);

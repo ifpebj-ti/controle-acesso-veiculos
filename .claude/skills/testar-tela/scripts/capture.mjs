@@ -154,13 +154,20 @@ async function main() {
   let saved = 0;
   on("Fetch.requestPaused", ({ request, requestId }) => {
     const url = new URL(request.url);
-    const body = respond(request.method, url, profile);
+    const reply = respond(
+      request.method,
+      url,
+      profile,
+      request.postData && JSON.parse(request.postData),
+    );
+    // A fixture can refuse a request with { httpStatus, body }.
+    const body = reply?.httpStatus ? reply.body : reply;
     if (request.method !== "GET" && !url.pathname.startsWith("/api/auth/"))
       saved++;
     if (body === undefined) missing.add(`${request.method} ${url.pathname}`);
     void send("Fetch.fulfillRequest", {
       requestId,
-      responseCode: body === undefined ? 404 : 200,
+      responseCode: reply?.httpStatus ?? (body === undefined ? 404 : 200),
       responseHeaders: Object.entries({
         "Content-Type": "application/json; charset=utf-8",
         ...sessionHeaders(),
@@ -209,6 +216,7 @@ async function main() {
     ArrowUp: 38,
     Enter: 13,
     Escape: 27,
+    Backspace: 8,
     Tab: 9,
     Space: 32,
   };
@@ -274,6 +282,7 @@ async function main() {
     [412, 915, "light"],
     [720, 450, "light"],
     [768, 1024, "light"],
+    [768, 1024, "dark"],
     [844, 390, "light"],
     [1024, 768, "light"],
     [1440, 900, "light"],

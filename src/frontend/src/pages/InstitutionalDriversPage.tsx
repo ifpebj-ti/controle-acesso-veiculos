@@ -17,6 +17,7 @@ import {
   type InstitutionalDriverField,
   type InstitutionalDriverInput,
 } from "../features/institutional-drivers";
+import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -28,6 +29,13 @@ const driverFieldNames: Record<string, InstitutionalDriverField> = {
   documentType: "documentType",
   name: "name",
 };
+
+/** The button was disabled during the check, so the dialog lost track of it. */
+function restoreFocus(element: Element | null) {
+  window.requestAnimationFrame(() => {
+    if (element instanceof HTMLElement) element.focus();
+  });
+}
 
 export function InstitutionalDriversPage() {
   const confirmAction = useConfirmation();
@@ -105,6 +113,30 @@ export function InstitutionalDriversPage() {
     setFormOpen(true);
   }
 
+  /** Returns null when the person goes back to the form. */
+  async function authorizeOnceConfirmed(input: InstitutionalDriverInput) {
+    try {
+      return await authorizeInstitutionalDriver(input);
+    } catch (error) {
+      const duplicate = getApiValidationErrors(error).possibleDuplicate;
+      if (!duplicate) throw error;
+      const confirmed = await confirmAction({
+        cancelLabel: "Voltar ao formulário",
+        confirmLabel: "É outra pessoa, autorizar",
+        description: `${duplicate} Antes, prefira voltar e ${
+          input.documentNumber ? "usar" : "informar o documento ou"
+        } um nome que diferencie as duas pessoas.`,
+        title: "Este motorista já foi cadastrado?",
+        tone: "positive",
+      });
+      if (!confirmed) return null;
+      return authorizeInstitutionalDriver({
+        ...input,
+        confirmPossibleDuplicate: true,
+      });
+    }
+  }
+
   async function authorizeDriver(input: InstitutionalDriverInput) {
     if (!formOpen || pendingAction) return;
     setPendingAction("authorize");
@@ -113,7 +145,13 @@ export function InstitutionalDriversPage() {
     setFormError(null);
     setServerErrors({});
     try {
-      const created = await authorizeInstitutionalDriver(input);
+      const created = await authorizeOnceConfirmed(input);
+      if (!created) {
+        window.requestAnimationFrame(() =>
+          document.getElementById("driver-name")?.focus(),
+        );
+        return;
+      }
       setDrivers((current) => [created, ...current]);
       setNotice("Motorista institucional autorizado com sucesso.");
       setFormOpen(false);
@@ -140,7 +178,7 @@ export function InstitutionalDriversPage() {
         setFormError(
           Object.keys(nextServerErrors).length > 0
             ? "Revise os campos destacados e tente novamente."
-            : description.message,
+            : (validationErrors.driver ?? description.message),
         );
       }
     } finally {
@@ -150,13 +188,24 @@ export function InstitutionalDriversPage() {
 
   async function deactivateDriver(driver: InstitutionalDriver) {
     if (pendingAction) return;
+    const trigger = document.activeElement;
+    setPendingAction(`check-${driver.id}`);
+    const tripNotice = await getOpenTripNotice(
+      (usage) => usage.driverId === driver.personId,
+      (usage) =>
+        `Este motorista está em viagem com o veículo ${usage.plate ?? usage.vehicleIdentification ?? "da frota"}.`,
+    );
+    setPendingAction(null);
     const confirmed = await confirmAction({
       confirmLabel: "Desativar autorização",
-      description: `${driver.name} deixará de aparecer na lista de motoristas autorizados. Os registros anteriores serão preservados.`,
+      description: `${tripNotice}${driver.name} deixará de aparecer na lista de motoristas autorizados. Os registros anteriores serão preservados.`,
       title: "Desativar autorização?",
       tone: "danger",
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      restoreFocus(trigger);
+      return;
+    }
     setPendingAction(`deactivate-${driver.id}`);
     setNotice(null);
     setErrorMessage(null);

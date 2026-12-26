@@ -17,7 +17,7 @@ public class UsoVeiculoInstitucionalConfiguration :
             table.HasCheckConstraint(
                 "ck_usos_veiculos_institucionais_quilometragem",
                 "quilometragem_saida >= 0 AND " +
-                "(quilometragem_entrada IS NULL OR quilometragem_entrada >= quilometragem_saida)");
+                "(quilometragem_entrada IS NULL OR quilometragem_entrada >= 0)");
         });
 
         builder.HasKey(uso => uso.Id)
