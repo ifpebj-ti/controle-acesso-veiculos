@@ -66,6 +66,7 @@ locais do perfil Administrador depois da transição.
 - `POST /auth/refresh` rotaciona o token em uma transação, preserva a expiração absoluta e rejeita reutilização. A reutilização revoga toda a família conhecida.
 - `POST /auth/logout` revoga a família no servidor e expira o cookie. A desativação da conta também revoga suas sessões na mesma transação.
 - `POST /auth/password` exige JWT válido, senha atual e uma nova senha de 12 a 128 caracteres. A nova senha não pode reutilizar a credencial atual.
+- Cinco senhas atuais incorretas em 15 minutos, somando `POST /auth/password` e exportações PDF, pausam essas duas operações por cinco minutos com HTTP 429 e `Retry-After`. O login não é afetado. Consulte [limites e recuperação](local-auth-throttling.md).
 - Cada conta possui uma versão de credencial incluída no JWT. A troca incrementa essa versão, portanto access tokens anteriores falham já na próxima requisição, sem aguardar os 15 minutos de validade.
 - Troca do hash, incremento da versão, revogação de todas as sessões renováveis e auditoria ocorrem na mesma transação com bloqueio da conta no PostgreSQL. Duas requisições concorrentes não podem aceitar a mesma senha atual.
 - A auditoria da troca registra somente as versões anterior e nova da credencial. Senha atual, senha nova, hashes, e-mail, JWT e refresh token não são copiados.
