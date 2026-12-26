@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { AuditEntry } from "../types";
 import {
+  auditActor,
   auditEntityLabel,
-  auditStateFields,
-  auditSummary,
+  auditStateRows,
+  auditSubject,
+  describeAuditEntry,
 } from "./auditPresentation";
 
 const entry: AuditEntry = {
   action: "Alteracao",
+  actorName: "Conta Fictícia",
+  actorProfile: "Administrador",
   actorType: "Human",
   actorUserId: 1,
   details:
@@ -15,18 +19,22 @@ const entry: AuditEntry = {
   entity: "Usuario",
   id: 1,
   recordId: 2,
+  report: null,
+  subject: null,
   occurredAtUtc: "2030-06-10T11:00:00Z",
   previousState: { profileName: "Porteiro" },
   newState: { profileName: "Vigilante", reason: "Justificativa fictícia" },
 };
 
+const auditSummary = (item: AuditEntry) => describeAuditEntry(item).sentence;
+
 describe("audit presentation", () => {
   it.each([
     ["EventoAcesso", "Autorização de evento"],
-    ["IncidenteContingencia", "Incidente de contingência"],
+    ["IncidenteContingencia", "Folha de papel"],
     ["MotoristaInstitucional", "Motorista institucional"],
     ["Pessoa", "Pessoa"],
-    ["ReconciliacaoContingencia", "Transcrição de contingência"],
+    ["ReconciliacaoContingencia", "Linha de papel do acesso"],
     ["RegistroAcesso", "Registro de acesso"],
     ["SolicitacaoCorrecaoAcesso", "Pedido de correção"],
     ["SolicitacaoCorrecaoQuilometragem", "Pedido de correção de quilometragem"],
@@ -37,12 +45,12 @@ describe("audit presentation", () => {
   });
 
   it("uses canonical state transitions, not the free description", () => {
-    expect(auditSummary(entry)).toBe("Alteração de perfil registrada.");
+    expect(auditSummary(entry)).toBe("Perfil da conta alterado");
     expect(
       auditSummary({ ...entry, previousState: null, newState: null }),
-    ).toBe("Alteração registrada.");
+    ).toBe("Alteração registrada");
     expect(auditSummary({ ...entry, entity: "Unknown" })).toBe(
-      "Alteração registrada.",
+      "Alteração registrada",
     );
     expect(
       auditSummary({
@@ -50,7 +58,7 @@ describe("audit presentation", () => {
         previousState: { profileName: "Porteiro" },
         newState: { profileName: "Porteiro" },
       }),
-    ).toBe("Alteração registrada.");
+    ).toBe("Alteração registrada");
   });
 
   it.each([true, false])(
@@ -62,20 +70,17 @@ describe("audit presentation", () => {
           previousState: { active: !active },
           newState: { active },
         }),
-      ).toBe(active ? "Conta reativada." : "Conta desativada.");
+      ).toBe(active ? "Conta reativada" : "Conta desativada");
     },
   );
 
   it.each([
-    ["LoginSucceeded", "Autenticação concluída."],
-    ["AccountLocked", "Conta temporariamente bloqueada."],
-    [
-      "TokenReuseDetected",
-      "Sessão revogada por reutilização de token de renovação.",
-    ],
-    ["SessionRevoked", "Sessão revogada."],
-    ["UnexpectedOutcome", "Evento de autenticação registrado."],
-    ["LogoutSucceeded", "Evento de autenticação registrado."],
+    ["LoginSucceeded", "Entrou no sistema"],
+    ["AccountLocked", "Conta bloqueada por senhas erradas"],
+    ["TokenReuseDetected", "Sessão encerrada por segurança"],
+    ["SessionRevoked", "Sessão encerrada: conta ou perfil desativado"],
+    ["UnexpectedOutcome", "Evento de autenticação registrado"],
+    ["LogoutSucceeded", "Evento de autenticação registrado"],
   ])(
     "presents login outcome %s without assuming success",
     (outcome, expected) => {
@@ -101,35 +106,35 @@ describe("audit presentation", () => {
         reason: "Motivo fictício da correção",
       },
     };
-    expect(auditSummary(correction)).toBe("Tipo do veículo corrigido.");
-    expect(auditStateFields("Veiculo", correction.previousState)).toEqual([
+    expect(auditSummary(correction)).toBe("Tipo do veículo corrigido");
+    expect(
+      auditStateRows(correction.previousState, correction.newState),
+    ).toEqual([
       {
         key: "vehicleType",
         label: "Tipo do veículo",
-        value: type ?? "Não informado",
+        before: type ?? "Não informado",
+        after: "Automóvel",
       },
-    ]);
-    expect(auditStateFields("Veiculo", correction.newState)).toEqual([
-      { key: "vehicleType", label: "Tipo do veículo", value: "Automóvel" },
+      { key: "source", label: "Origem", after: "Correção de tipo" },
       {
         key: "reason",
         label: "Justificativa",
-        value: "Motivo fictício da correção",
+        after: "Motivo fictício da correção",
       },
     ]);
   });
 
   it("keeps the generic text for the other changes of a vehicle", () => {
     const change = { ...entry, entity: "Veiculo" };
-    expect(auditSummary(change)).toBe("Alteração registrada.");
+    expect(auditSummary(change)).toBe("Alteração registrada");
     expect(
       auditSummary({
         ...change,
         previousState: { vehicleType: "Van" },
         newState: { vehicleType: "Van" },
       }),
-    ).toBe("Alteração registrada.");
-    expect(auditStateFields("Veiculo", { active: true })).toEqual([]);
+    ).toBe("Alteração registrada");
   });
 
   it("does not parse free JSON details as a new structured contract", () => {
@@ -140,9 +145,9 @@ describe("audit presentation", () => {
         action: "Consulta",
         details: '{"Operation":"Export","Result":"Success"}',
       }),
-    ).toBe("Consulta registrada.");
+    ).toBe("Consulta registrada");
     expect(auditSummary({ ...entry, action: "Logout", newState: null })).toBe(
-      "Evento de saída da conta registrado.",
+      "Evento de saída da conta registrado",
     );
     expect(
       auditSummary({
@@ -150,7 +155,7 @@ describe("audit presentation", () => {
         action: "Logout",
         newState: { outcome: "LogoutSucceeded" },
       }),
-    ).toBe("Saída da conta concluída.");
+    ).toBe("Saiu do sistema");
   });
 
   it("labels known fields without translating free values or mutating the source", () => {
@@ -160,49 +165,92 @@ describe("audit presentation", () => {
       active: false,
       reason: "Keep this reason as entered",
       provider: "Google",
-      requiresPasswordChange: true,
-      extraField: { future: true },
+      temporaryCredentialExpiresAtUtc: "not a date",
     };
     const snapshot = JSON.stringify(source);
-    const fields = auditStateFields("Usuario", source);
-    expect(fields).toEqual(
-      expect.arrayContaining([
-        { key: "profileName", label: "Perfil", value: "Setor de Transporte" },
-        {
-          key: "authenticationMethod",
-          label: "Método de autenticação",
-          value: "Local (e-mail e senha)",
-        },
-        { key: "active", label: "Conta ativa", value: "Não" },
-        { key: "reason", label: "Justificativa", value: source.reason },
-        {
-          key: "requiresPasswordChange",
-          label: "Troca de senha obrigatória",
-          value: "Sim",
-        },
-      ]),
-    );
-    expect(fields.some((field) => field.key === "extraField")).toBe(false);
+    expect(auditStateRows(null, source)).toEqual([
+      { key: "profileName", label: "Perfil", after: "Setor de Transporte" },
+      {
+        key: "authenticationMethod",
+        label: "Forma de entrar",
+        after: "E-mail e senha",
+      },
+      { key: "active", label: "Ativo", after: "Não" },
+      { key: "reason", label: "Justificativa", after: source.reason },
+      { key: "provider", label: "Entrou com", after: "Google" },
+      {
+        key: "temporaryCredentialExpiresAtUtc",
+        label: "Validade da senha temporária",
+        after: "not a date",
+      },
+    ]);
     expect(JSON.stringify(source)).toBe(snapshot);
   });
 
-  it("preserves unknown primitive values and declines unknown/nested state formats", () => {
-    expect(
-      auditStateFields("Usuario", { authenticationMethod: "FutureProvider" })[0]
-        .value,
-    ).toBe("FutureProvider");
-    expect(auditStateFields("Unknown", { active: true })).toEqual([]);
-    expect(auditStateFields("Usuario", ["future"])).toEqual([]);
-    expect(auditStateFields("Usuario", { reason: { future: true } })).toEqual(
-      [],
+  it("keeps the original name and value of everything it does not know", () => {
+    const state = JSON.parse(
+      '{"authenticationMethod":"Future","extra":{"keep":[1]},"changedFields":["plate","future",3],"__proto__":"kept"}',
     );
-    expect(
-      auditStateFields("Usuario", JSON.parse('{"__proto__":"future"}')),
-    ).toEqual([]);
+    expect(auditStateRows(null, state)).toEqual([
+      {
+        key: "authenticationMethod",
+        label: "Forma de entrar",
+        after: "Future",
+      },
+      { key: "extra", label: "extra", after: '{"keep":[1]}' },
+      {
+        key: "changedFields",
+        label: "Campos alterados",
+        after: "placa, future, 3",
+      },
+      { key: "__proto__", label: "__proto__", after: "kept" },
+    ]);
+    expect(auditStateRows(["future", 0], "text")).toEqual([
+      { key: "", label: "Conteúdo", before: '["future",0]', after: "text" },
+    ]);
+    expect(auditStateRows(null, null)).toEqual([]);
     expect(auditEntityLabel("Usuario")).toBe("Conta de acesso");
-    expect(auditEntityLabel("AdministrativeReport")).toBe(
-      "Relatório administrativo",
-    );
     expect(auditEntityLabel("__proto__")).toBe("Registro de auditoria");
+  });
+
+  it("names who acted and falls back to the number", () => {
+    expect(auditActor({ ...entry, actorProfile: "SetorTransporte" })).toEqual({
+      id: "Usuário #1",
+      name: "Conta Fictícia",
+      prefix: "por",
+      profile: "Setor de Transporte",
+    });
+    expect(
+      auditActor({ ...entry, actorName: null, actorProfile: null }).name,
+    ).toBe("Usuário #1");
+    expect(auditActor({ ...entry, actorProfile: "Futuro" }).profile).toBe(
+      "Futuro",
+    );
+    expect(
+      auditActor({ ...entry, actorType: "System", actorUserId: null }).name,
+    ).toBe("sistema");
+    expect(
+      auditActor({
+        ...entry,
+        actorName: null,
+        actorProfile: null,
+        actorUserId: null,
+      }).name,
+    ).toBe("Pessoa usuária não identificada");
+  });
+
+  it("names the record, except when it is the account that acted", () => {
+    const vehicle = { ...entry, entity: "Veiculo" };
+    expect(
+      auditSubject({ ...vehicle, subject: { plate: "ABC1D23", name: "Van" } }),
+    ).toEqual({ plate: "ABC1D23", text: "Van" });
+    expect(auditSubject(vehicle)).toEqual({ plate: null, text: "Veículo #2" });
+    const account = { ...entry, subject: { plate: null, name: "Outra Conta" } };
+    expect(auditSubject(account)?.text).toBe("Outra Conta");
+    expect(auditSubject({ ...account, recordId: 1 })).toBeNull();
+    expect(auditSubject({ ...entry, recordId: 1 })).toBeNull();
+    expect(
+      auditSubject({ ...entry, entity: "AdministrativeReport" }),
+    ).toBeNull();
   });
 });

@@ -17,6 +17,8 @@ const adminPage: AuditTrailPage = {
   items: [
     {
       action: "Alteracao",
+      actorName: null,
+      actorProfile: null,
       actorType: "Human",
       actorUserId: 1,
       details: "Evento administrativo fictício",
@@ -26,6 +28,8 @@ const adminPage: AuditTrailPage = {
       occurredAtUtc: "2026-12-05T11:00:00Z",
       previousState: null,
       recordId: 8,
+      report: null,
+      subject: null,
     },
   ],
   page: 1,
