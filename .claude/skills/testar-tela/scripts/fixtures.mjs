@@ -344,10 +344,62 @@ const audits = () => [
     recordId: index + 10,
   })),
 ];
-const reportOf = (items) => ({
+// How the pass through Google ended, taken from ?exportStatus= in the route.
+// "confirmed-429" confirms and then refuses the file with that HTTP status;
+// "confirmed-0" never answers and "unavailable" cannot tell the result.
+let exportScenario = "none";
+export function setExportScenario(value) {
+  exportScenario = value || "none";
+}
+const pdfConfirmation = (profileName) => {
+  if (exportScenario === "unavailable") return { httpStatus: 503, body: {} };
+  const status = exportScenario.replace(/-\d+$/, "");
+  const google = profileName === "SetorTransporte";
+  return {
+    method: google ? "google" : "password",
+    status: google ? status : "none",
+    expiresAtUtc: status === "none" ? null : minutes(2),
+    request:
+      !google || status === "none"
+        ? null
+        : {
+            report: "institutional-fleet",
+            from: day(-14),
+            to: day(-1),
+            plate: "OFI",
+            driverName: "Motorista Fictício",
+            categoryName: null,
+            vehicleIdentification: null,
+            status: "Concluido",
+          },
+  };
+};
+const pdfFile = () => {
+  const httpStatus = Number(/-(\d+)$/.exec(exportScenario)?.[1] ?? 200);
+  if (httpStatus === 200)
+    return {
+      pdf: "%PDF-1.4 fictitious",
+      fileName: `utilizacoes-frota-${day(-14)}-a-${day(-1)}.pdf`,
+    };
+  if (httpStatus === 0) return { hold: true };
+  return {
+    httpStatus,
+    body:
+      httpStatus === 400
+        ? {
+            errors: {
+              report: [
+                "A exportação deve conter no máximo 1000 registros. Reduza o período ou aplique filtros.",
+              ],
+            },
+          }
+        : {},
+  };
+};
+const reportOf = (items, { searchParams }) => ({
   ...pageOf(items),
-  from: day(-6),
-  to: day(),
+  from: searchParams.get("from"),
+  to: searchParams.get("to"),
   timeZoneId: "America/Recife",
 });
 const movements = () =>
@@ -597,8 +649,16 @@ export function respond(method, url, profileName, body) {
     }),
     "GET /users": () => pageOf(accounts()),
     "GET /audits": () => pageOf(audits()),
-    "GET /reports/vehicle-movements": () => reportOf(movements()),
-    "GET /reports/institutional-fleet": () => reportOf(fleetReport()),
+    "GET /reports/vehicle-movements": () => reportOf(movements(), url),
+    "GET /reports/institutional-fleet": () => reportOf(fleetReport(), url),
+    "GET /reports/pdf-confirmation": () => pdfConfirmation(profileName),
+    "POST /reports/vehicle-movements/pdf": pdfFile,
+    "POST /reports/institutional-fleet/pdf": pdfFile,
+    // Not a Google address, so the screen refuses it and never leaves the machine.
+    "POST /reports/vehicle-movements/pdf/confirmation": () => ({
+      authorizationUrl: "https://example.test/",
+      expiresAtUtc: minutes(5),
+    }),
     "GET /paper-reconciliation/incidents": incidents,
     "POST /paper-reconciliation/incidents": () => {
       const { incidentId, paperReference, startedAt, endedAt } = body;
