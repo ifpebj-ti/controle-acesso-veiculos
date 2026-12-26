@@ -638,8 +638,57 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Empty(items[1].CorrectedFields);
     }
 
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    [InlineData(ProfileNames.TransportationDepartment)]
+    [InlineData(ProfileNames.Administrator)]
+    public async Task QueueShowsTheTypedVehicleTypeBesideTheStoredOne(string profile)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, TypistOf(profile));
+        var request = Request(incident.IncidentId, true);
+        await AddVehicleAsync(request.Entry.Plate, "Caminhonete", institutional: false);
+
+        await ImportAsync(client, WithType(request, "  Automóvel "));
+
+        if (profile == ProfileNames.Administrator) await LoginAsync(client, profile);
+        var item = Assert.Single((await QueueAsync(client, $"?incidentId={incident.IncidentId}")).Items);
+        Assert.Equal("Automóvel", item.PaperVehicleType);
+        Assert.Equal("Caminhonete", item.VehicleType);
+        // Only the correction with a reason changes the register.
+        Assert.Equal("Caminhonete", await StoredTypeAsync(request.Entry.Plate));
+    }
+
+    [Theory]
+    [InlineData(null, false, null, null)]
+    [InlineData("   ", false, null, null)]
+    [InlineData("Van", false, "Van", "Van")]
+    // The gatehouse never fills the fleet catalog.
+    [InlineData("Van", true, "Van", null)]
+    public async Task TypedVehicleTypeIsKeptEvenWhenTheRegisterHasNone(
+        string? typed, bool institutional, string? kept, string? registered)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var request = WithType(Request(incident.IncidentId, true), typed);
+        await AddVehicleAsync(request.Entry.Plate, null, institutional);
+
+        await ImportAsync(client, request);
+
+        var item = Assert.Single((await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items);
+        Assert.Equal(kept, item.PaperVehicleType);
+        Assert.Equal(registered, item.VehicleType);
+    }
+
     [Fact]
-    public async Task QueueShowsTheStoredVehicleTypeWhenTheTypedOneIsDifferent()
+    public async Task TypedVehicleTypeBelongsToTheIntentionAndIsLimited()
     {
         using var manager = factory.CreateClient();
         await LoginAsync(manager, ProfileNames.TransportationDepartment);
@@ -647,17 +696,95 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
         var request = Request(incident.IncidentId, true);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/paper-reconciliation/imports",
+            WithType(request, new string('x', 51)), Ct)).StatusCode);
+        var first = await ImportAsync(client, request);
+        Assert.Equal(first, await ImportAsync(client, WithType(request, " Automóvel  ")));
+
+        foreach (var other in new[] { "Van", null })
+        {
+            var changed = await client.PostAsJsonAsync("/paper-reconciliation/imports", WithType(request, other), Ct);
+            Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+            Assert.Contains("paper_request_changed", await changed.Content.ReadAsStringAsync(Ct));
+        }
+        Assert.Equal("Automóvel",
+            Assert.Single((await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items).PaperVehicleType);
+    }
+
+    [Fact]
+    public async Task LineTypedBeforeTheColumnAnswersTheSameRetryAndStaysWithoutTypedType()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var request = Request(incident.IncidentId, true);
+        var first = await ImportAsync(client, request);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
-            db.Veiculos.Add(new Veiculo(request.Entry.Plate, "Caminhonete", null, false));
-            await db.SaveChangesAsync(Ct);
+            var line = await db.ReconciliacoesContingencia.AsNoTracking()
+                .SingleAsync(x => x.RegistroAcessoId == first.AccessRecordId, Ct);
+            // Written out on purpose: stored lines keep the signature of exactly these fields, in this order.
+            var signed = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                request.RequestKey,
+                request.IncidentId,
+                request.LineNumber,
+                request.PaperAuthorReference,
+                ObservedEntryAtUtc = line.EntradaObservadaUtc,
+                ObservedExitAtUtc = line.SaidaObservadaNoPapelUtc,
+                request.Justification,
+                Entry = new
+                {
+                    request.Entry.DriverName,
+                    request.Entry.Plate,
+                    request.Entry.Objective,
+                    request.Entry.CategoryName,
+                    DocumentType = (string?)null,
+                    DocumentNumber = (string?)null,
+                    request.Entry.VehicleType,
+                    Brand = (string?)null,
+                    Model = (string?)null,
+                    Color = (string?)null,
+                    Year = (int?)null,
+                    Observation = (string?)null,
+                    EventAuthorizationId = (int?)null,
+                    VehicleId = (int?)null,
+                    PersonId = (int?)null
+                }
+            });
+            Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(signed)), line.AssinaturaIntencao);
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE dbo.reconciliacoes_contingencia SET tipo_veiculo_papel = NULL WHERE registro_acesso_id = {first.AccessRecordId}", Ct);
         }
 
-        await ImportAsync(client, request);
+        Assert.Equal(first, await ImportAsync(client, request));
 
-        Assert.Equal("Caminhonete",
-            Assert.Single((await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items).VehicleType);
+        var item = Assert.Single((await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items);
+        Assert.Null(item.PaperVehicleType);
+        Assert.Equal("Automóvel", item.VehicleType);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = true, reason = Reason }, Ct)).StatusCode);
+    }
+
+    private static PaperImportRequest WithType(PaperImportRequest request, string? vehicleType) =>
+        request with { Entry = request.Entry with { VehicleType = vehicleType } };
+
+    private async Task AddVehicleAsync(string plate, string? type, bool institutional)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        db.Veiculos.Add(new Veiculo(plate, type, null, institutional));
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private async Task<string?> StoredTypeAsync(string plate)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        return await db.Veiculos.Where(x => x.Placa == plate).Select(x => x.Tipo).SingleAsync(Ct);
     }
 
     // Administrador only reads the queue, so the gatehouse types the line for that case.
