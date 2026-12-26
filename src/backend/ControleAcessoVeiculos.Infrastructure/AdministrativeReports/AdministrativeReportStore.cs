@@ -267,6 +267,36 @@ public sealed class AdministrativeReportStore(ControleAcessoVeiculosDbContext db
             succeeded,
             cancellationToken);
 
+    public async Task<bool> TryRecordExportConfirmationAsync(
+        int actorUserId,
+        string reportType,
+        ReportExportConfirmationState outcome,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            dbContext.Auditorias.Add(new Auditoria(
+                DateTime.UtcNow,
+                TipoAcaoAuditoria.Consulta,
+                "AdministrativeReport",
+                actorUserId,
+                actorUserId,
+                detalhes: JsonSerializer.Serialize(new
+                {
+                    Operation = "ExportConfirmation",
+                    ReportType = reportType,
+                    Provider = "Google",
+                    Result = outcome.ToString()
+                })));
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException)
+        {
+            return false;
+        }
+    }
+
     public async Task<bool> TryRecordExportAsync(
         int actorUserId,
         string reportType,

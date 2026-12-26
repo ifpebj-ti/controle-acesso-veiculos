@@ -25,6 +25,12 @@ public interface IAdministrativeReportStore
         bool succeeded,
         CancellationToken cancellationToken);
 
+    Task<bool> TryRecordExportConfirmationAsync(
+        int actorUserId,
+        string reportType,
+        ReportExportConfirmationState outcome,
+        CancellationToken cancellationToken);
+
     Task<bool> TryRecordExportAsync(
         int actorUserId,
         string reportType,
