@@ -261,7 +261,8 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 - exceções inesperadas retornam `ProblemDetails` sem mensagem interna ou stack trace;
   o campo legado `traceId` referencia a correlação pública, sem expor o identificador do trace interno;
 - limite global de 1 MiB para corpos de requisição;
-- rate limiting em memória, sem fila, particionado por usuário autenticado ou endereço da conexão, com política específica para login e health checks isentos;
+- rate limiting em memória, sem fila, particionado por usuário autenticado ou endereço da conexão, com políticas específicas para login e para renovação de sessão e health checks isentos;
+- renovação de sessão com cotas próprias por endereço, uma para pedidos com cookie e outra sem, fora das cotas do login e global; permanece o risco de cookies inventados esgotarem a cota de renovação de quem divide o endereço (#1113, #727);
 - consultas históricas com período máximo de 366 dias, paginação limitada e índices orientados aos filtros temporais;
 - auditoria dos fluxos geral, institucional e catálogos de frota, motoristas e eventos atômica, associada ao operador e sem duplicação de dados pessoais, placa, identificação patrimonial ou itinerário;
 - correção descritiva exige justificativa e audita apenas os nomes dos campos alterados, sem copiar objetivo ou observação;

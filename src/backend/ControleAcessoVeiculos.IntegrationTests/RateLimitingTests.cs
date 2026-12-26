@@ -53,6 +53,81 @@ public sealed class RateLimitingTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task AnonymousRefreshDoesNotSpendTheQuotaOfLoginOrOfWhoHasASession()
+    {
+        using var limitedFactory = CreateLimitedFactory(
+            globalPermitLimit: 4,
+            loginPermitLimit: 2,
+            sessionRefreshPermitLimit: 3,
+            anonymousRefreshPermitLimit: 2);
+        using var client = limitedFactory.CreateClient();
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await RefreshAsync(client)).StatusCode);
+        }
+
+        // An empty cookie is no session either. The refusals also stay out of the global quota.
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            await AssertRejectedAsync(await RefreshAsync(client, attempt % 2 == 0 ? null : string.Empty));
+        }
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await RefreshAsync(client, "fictitious-session")).StatusCode);
+        }
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await SendInvalidLoginAsync(client)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SendInvalidLoginAsync(client)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangingTheSessionCookieDoesNotOpenAnotherQuota()
+    {
+        using var limitedFactory = CreateLimitedFactory(
+            globalPermitLimit: 100,
+            loginPermitLimit: 1,
+            sessionRefreshPermitLimit: 3,
+            anonymousRefreshPermitLimit: 1);
+        using var client = limitedFactory.CreateClient();
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await RefreshAsync(client, $"fictitious-session-{attempt}")).StatusCode);
+        }
+
+        await AssertRejectedAsync(await RefreshAsync(client, "fictitious-session-3"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendInvalidLoginAsync(client)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SendInvalidLoginAsync(client)).StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> RefreshAsync(HttpClient client, string? session = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/auth/refresh");
+        if (session is not null)
+        {
+            request.Headers.Add("Cookie", $"cav_refresh={session}");
+        }
+
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task AssertRejectedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
+        using var body = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(GetCorrelationId(response), body.RootElement.GetProperty("correlationId").GetString());
+    }
+
+    [Fact]
     public async Task HealthChecksShouldRemainAvailableAfterGlobalLimit()
     {
         using var limitedFactory = CreateLimitedFactory(
@@ -151,7 +226,9 @@ public sealed class RateLimitingTests(ApiFactory factory)
     private WebApplicationFactory<Program> CreateLimitedFactory(
         int globalPermitLimit,
         int loginPermitLimit,
-        int passwordChangePermitLimit = 100) =>
+        int passwordChangePermitLimit = 100,
+        int sessionRefreshPermitLimit = 100,
+        int anonymousRefreshPermitLimit = 100) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting(
@@ -166,6 +243,12 @@ public sealed class RateLimitingTests(ApiFactory factory)
                 "RateLimiting:PasswordChangePermitLimit",
                 passwordChangePermitLimit.ToString());
             builder.UseSetting("RateLimiting:PasswordChangeWindowSeconds", "60");
+            builder.UseSetting(
+                "RateLimiting:SessionRefreshPermitLimit",
+                sessionRefreshPermitLimit.ToString());
+            builder.UseSetting(
+                "RateLimiting:AnonymousRefreshPermitLimit",
+                anonymousRefreshPermitLimit.ToString());
         });
 
     private static async Task<HttpResponseMessage> SendInvalidLoginAsync(

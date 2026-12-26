@@ -831,12 +831,13 @@ app.MapPost("/auth/refresh", async (
             result.User.RequiresPasswordChange)));
 })
 .AllowAnonymous()
-.RequireRateLimiting(ApiRateLimiting.LoginPolicy)
+.RequireRateLimiting(ApiRateLimiting.SessionRefreshPolicy)
 .WithTags("Authentication")
 .WithName("RefreshAuthenticationSession")
 .WithSummary("Renova e rotaciona uma sessão autenticada")
 .Produces<LoginResponse>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status401Unauthorized);
+.Produces(StatusCodes.Status401Unauthorized)
+.Produces(StatusCodes.Status429TooManyRequests);
 
 app.MapPost("/auth/logout", async (
     AuthenticationSessionService sessionService,

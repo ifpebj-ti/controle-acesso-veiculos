@@ -10,6 +10,8 @@ from its first published release.
 
 ### Changed
 
+- Give session renewal its own request limits, one with and another without the
+  session cookie, so it no longer spends the login limit (Refs #1113).
 - Read only the records that can count in the daily summary, with an index on the
   exit time, instead of the whole history (Refs #1110).
 - Stop writing the text of every SQL query to the application log. Failed queries

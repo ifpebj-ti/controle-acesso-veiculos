@@ -307,8 +307,9 @@ roteiro de verificação estão no
 - considerar rate limiting distribuído quando houver mais de uma instância da API.
 
 O estado da Issue #69 usa janela fixa em memória por instância: 300 requisições
-por minuto por usuário/IP na API e 30 por minuto por IP no login. Os valores são
-configuráveis e inválidos impedem o startup.
+por minuto por usuário/IP na API e 30 por minuto por IP no login. A renovação de
+sessão tem cotas próprias (#1113): 120 por minuto por IP com cookie de sessão e 30
+sem ele. Os valores são configuráveis e inválidos impedem o startup.
 
 Na borda OCI, a cota interativa da Issue #588 cobre tentativas de login e
 retornos Google. Descoberta de provedores, CSRF, refresh e logout não devem
