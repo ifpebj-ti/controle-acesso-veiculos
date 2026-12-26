@@ -57,6 +57,10 @@ estar no futuro. Referência tem de 3 a 120 caracteres. A repetição da mesma c
 ator e conteúdo retorna o cadastro original. Repetição divergente recebe 409.
 A listagem aceita page de 1 a 100000 e pageSize de 1 a 100, com padrão 1/25.
 
+O incidente traz `lastLineNumber`, a maior linha já digitada na folha por qualquer
+pessoa, ou null (#1096). Os quatro perfis recebem só esse número, que não mostra
+quem digitou nem o conteúdo das linhas dos outros.
+
 ### Importação
 
 ```json
@@ -130,12 +134,42 @@ e o histórico da frota; o sistema não ajusta horários por conta própria.
 
 Motivo tem de 10 a 500 caracteres. Recusa também exige motivo. A mesma decisão,
 ator e motivo repetidos preservam o primeiro instante e geram somente uma auditoria.
-Decisão divergente ou outra pessoa tentando sobrescrever decisão terminal recebe 409. Autoaprovação recebe 403.
+Decisão divergente ou outra pessoa tentando sobrescrever decisão terminal recebe 409. Autoaprovação recebe
+403 com `{ "code": "paper_self_review" }`. Falta de permissão continua sendo 403
+sem código. A recusa também existe no domínio e em constraint do PostgreSQL.
 
-GET imports aceita status Pendente, Conferida ou Recusada, além de page/pageSize.
+GET imports aceita status Pendente, Conferida ou Recusada, `incidentId` e
+page/pageSize. Com `incidentId`, as linhas vêm na ordem da folha. O filtro nunca
+amplia o que o perfil já podia ler.
 Retorna items, totalCount, page e pageSize. Cada item inclui proveniência, estado
 atual, decisão atribuída, placa e condutor para conferência. Operadores têm filtro
 obrigatório pelo próprio ator no servidor. Não existe exclusão de proveniência.
+
+Campos acrescentados na #1096, para comparar a linha com o papel:
+
+| Campo                                      | Conteúdo                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `paperReference`                           | Referência da folha                                                           |
+| `categoryName`, `objective`, `observation` | Valores atuais do acesso                                                      |
+| `vehicleType`                              | Tipo guardado no cadastro do veículo, ou null                                 |
+| `eventAuthorizationName`                   | Nome atual do evento vinculado, ou null                                       |
+| `importedByName`                           | Nome de quem digitou. Operadores só leem as próprias linhas                   |
+| `reviewedByName`                           | Nome de quem decidiu, só para Transporte/Admin. Porteiro e Vigilante: null    |
+| `correctedFields`                          | Quais de `categoryName`, `objective` e `observation` mudaram após a digitação |
+
+O documento do condutor não entra na resposta.
+
+A proveniência guarda como digitados os horários, o autor do papel e a
+justificativa. Os demais fatos são lidos do acesso e dos cadastros:
+
+- Uma correção substitui categoria, objetivo ou observação. `correctedFields`
+  avisa quem confere.
+- Se o veículo já tinha tipo, o tipo digitado é descartado e vale o do cadastro.
+  A API não sabe dizer se eram diferentes. A tela informa a origem.
+- Se a pessoa foi escolhida no cadastro ou achada pelo documento, o nome é o do
+  cadastro. A tela não envia documento.
+
+Cada página usa quatro consultas, sem consulta por linha. Não há migration.
 
 As respostas de acessos em aberto, histórico e saída acrescentam o campo opcional
 paperReviewStatus, com Pendente, Conferida ou Recusada; acessos comuns recebem
@@ -146,14 +180,21 @@ integrar o campo no seu schema/componente antes de apresentar o selo.
 
 ## Interface (#712)
 
-Candidata em branch, conferida com API simulada em 25/12/2026. Falta o ensaio
-com API e PostgreSQL reais e com as pessoas da portaria e do Transporte.
+Candidata em branch. O fluxo da #712 foi ensaiado em dezembro de 2026 com API e
+PostgreSQL reais e dados fictícios: folha, chave repetida, linha repetida, saída
+ausente, conferência por outra pessoa e recusa da própria linha. Os campos da
+#1096 têm testes de integração com PostgreSQL e telas conferidas com API
+simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
 
 | Rota                            | Quem          | O que faz                                                   |
 | ------------------------------- | ------------- | ----------------------------------------------------------- |
 | /contingencia/transcricoes      | Quatro perfis | Lista as linhas. Transporte/Admin cadastra folhas e decide. |
 | /contingencia/transcricoes/nova | Quatro perfis | Digita uma linha da folha por vez.                          |
 
+- A digitação de uma folha começa na linha seguinte à última digitada. A tela
+  mostra qual foi, e o número pode ser trocado.
+- Quem confere vê todos os campos da linha, inclusive os vazios, e pode filtrar
+  uma folha. A tela avisa o que foi corrigido e que o tipo vem do cadastro.
 - A folha, o autor do papel e o motivo ficam de uma linha para a outra. O número
   avança. Horários, placa, condutor e objetivo começam vazios.
 - Os horários saem com `-03:00`. O dia só é pedido quando o período da folha
@@ -170,15 +211,11 @@ com API e PostgreSQL reais e com as pessoas da portaria e do Transporte.
   ela entrar de novo. Recarregar a página apaga. Nada é gravado no
   armazenamento do navegador.
 
-Lacunas do contrato, sem alteração do backend:
+Lacunas do contrato:
 
 - Não há consulta por `requestKey`. A confirmação é a repetição idempotente.
-- A fila não traz categoria, objetivo, tipo do veículo nem o nome de quem digitou
-  ou decidiu. A tela mostra o número do usuário.
-- Não há filtro por folha nem a última linha digitada. Ao retomar uma folha, a
-  pessoa informa o número da linha.
+- O tipo do veículo digitado não é guardado quando difere do cadastro.
 - A lista de folhas não traz o total. A tela pede as 100 mais recentes.
-- A autoaprovação recebe 403 sem código, igual à falta de permissão.
 
 ## Transação e integridade
 

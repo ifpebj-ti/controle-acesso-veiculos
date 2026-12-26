@@ -547,7 +547,10 @@ Acesso, proveniência e auditoria são gravados na mesma transação. Eventos e 
 são revalidados no horário observado, com o lock existente do evento. A quota
 considera a ocupação simultânea máxima no intervalo observado.
 
-As consultas são paginadas e operadores veem somente suas transcrições. Dados de
+As consultas são paginadas e operadores veem somente suas transcrições. A fila
+não devolve o documento do condutor, e o nome de quem conferiu só aparece para
+Transporte/Administrador (#1096). Operadores recebem de cada folha apenas o maior
+número de linha já digitado. Dados de
 identidade/justificativa não são copiados integralmente para logs ou auditoria.
 FKs Restrict preservam referências. Datas HTTP exigem offset e recebem validação;
 instantes de digitação/conferência vêm do servidor. Migração e downgrade foram
