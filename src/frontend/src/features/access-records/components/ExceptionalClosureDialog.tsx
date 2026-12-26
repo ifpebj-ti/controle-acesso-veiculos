@@ -148,7 +148,7 @@ export function ExceptionalClosureDialog({
 
       if (error instanceof AccessRecordsContractError) {
         setRequestError(
-          "A resposta da regularização não pôde ser validada. O acesso exibido não foi alterado.",
+          "Não foi possível confirmar se a saída foi registrada. Atualize a lista antes de tentar de novo.",
         );
         return;
       }
@@ -156,7 +156,7 @@ export function ExceptionalClosureDialog({
       const description = describeApiError(error);
       if (description.status === 404) {
         setRequestError(
-          "O acesso não existe mais ou não está disponível para regularização.",
+          "O acesso não existe mais ou não pode mais ser alterado.",
         );
       } else if (hasFieldError) {
         setRequestError("Revise os campos destacados e tente novamente.");
@@ -178,18 +178,15 @@ export function ExceptionalClosureDialog({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold text-brand-dark">
-              Encerramento excepcional
-            </p>
             <h2
-              className="mt-2 text-3xl font-bold text-text"
+              className="text-3xl font-bold text-text"
               id="exceptional-closure-title"
             >
-              Regularizar saída não registrada
+              Já saiu e ninguém registrou
             </h2>
           </div>
           <Button
-            aria-label="Fechar regularização"
+            aria-label="Fechar"
             className="size-12 shrink-0 rounded-full p-0 text-xl"
             disabled={isSubmitting}
             onClick={onCancel}
@@ -215,9 +212,8 @@ export function ExceptionalClosureDialog({
           className="mt-4 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-6 text-text"
           id="exceptional-closure-guidance"
         >
-          Use esta regularização somente quando a saída não foi registrada no
-          momento real. Informe o horário observado apenas quando existir uma
-          fonte confiável; o sistema não estima esse horário.
+          Use só quando o veículo já saiu e ninguém registrou na hora. O
+          histórico guarda quem fez este registro e quando.
         </p>
 
         <form
@@ -286,7 +282,7 @@ export function ExceptionalClosureDialog({
               className="mt-1 text-xs text-ink-soft"
               id="exceptional-observation-hint"
             >
-              Registre como a saída foi confirmada posteriormente.
+              Conte como você soube que o veículo saiu.
             </p>
             <FieldError
               id="exceptional-observation-error"
@@ -299,7 +295,7 @@ export function ExceptionalClosureDialog({
               className="text-sm font-semibold text-ink"
               htmlFor="exceptional-closure-observed-at"
             >
-              Horário observado da saída (opcional)
+              Hora da saída (opcional)
             </label>
             <TextField
               aria-describedby={
@@ -318,8 +314,7 @@ export function ExceptionalClosureDialog({
               className="mt-1 text-xs leading-5 text-ink-soft"
               id="exceptional-observed-at-hint"
             >
-              Deixe vazio quando não houver uma fonte confiável. O momento da
-              regularização será registrado separadamente pelo servidor.
+              Só preencha se alguém viu a hora. Use a data e a hora do campus.
             </p>
             <FieldError
               id="exceptional-observed-at-error"
@@ -339,9 +334,7 @@ export function ExceptionalClosureDialog({
               Cancelar
             </Button>
             <Button disabled={isSubmitting} type="submit">
-              {isSubmitting
-                ? "Regularizando saída…"
-                : "Confirmar regularização excepcional"}
+              {isSubmitting ? "Registrando saída…" : "Confirmar saída"}
             </Button>
           </div>
         </form>

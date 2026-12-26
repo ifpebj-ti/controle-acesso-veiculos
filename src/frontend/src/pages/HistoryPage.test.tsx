@@ -385,7 +385,7 @@ describe("HistoryPage", () => {
       within(observedCard).getByText(/Saída observada:/),
     ).toBeInTheDocument();
     expect(
-      within(observedCard).getByText(/Regularizado em:/),
+      within(observedCard).getByText(/Registrada em:/),
     ).toBeInTheDocument();
     expect(
       within(observedCard).getByText("Motivo: Indisponibilidade do sistema"),
@@ -396,9 +396,7 @@ describe("HistoryPage", () => {
     expect(
       within(unknownCard).getByText("Horário de saída desconhecido"),
     ).toBeInTheDocument();
-    expect(
-      within(unknownCard).getByText(/Regularizado em:/),
-    ).toBeInTheDocument();
+    expect(within(unknownCard).getByText(/Registrada em:/)).toBeInTheDocument();
     expect(
       within(unknownCard).getByText(
         "Observação: Saída confirmada sem horário confiável.",

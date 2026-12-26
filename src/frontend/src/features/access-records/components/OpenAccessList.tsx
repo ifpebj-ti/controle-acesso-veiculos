@@ -134,7 +134,7 @@ export function OpenAccessList({
                   </Button>
                   {canExceptionallyClose && (
                     <Button
-                      aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
+                      aria-label={`Já saiu e ninguém registrou: ${record.plate}, condutor ${record.driverName}`}
                       className="w-full border-transparent! bg-transparent! text-sm underline underline-offset-4"
                       disabled={closingId !== null}
                       onClick={(event) =>
@@ -145,8 +145,8 @@ export function OpenAccessList({
                     >
                       {closingId === record.id &&
                       closingOperation === "exceptional"
-                        ? "Regularizando…"
-                        : "Regularizar saída não registrada"}
+                        ? "Registrando…"
+                        : "Já saiu e ninguém registrou"}
                     </Button>
                   )}
                 </div>
@@ -243,7 +243,7 @@ export function OpenAccessList({
                         </Button>
                         {canExceptionallyClose && (
                           <Button
-                            aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
+                            aria-label={`Já saiu e ninguém registrou: ${record.plate}, condutor ${record.driverName}`}
                             className="w-full justify-center whitespace-normal border-transparent! bg-transparent! text-center text-xs leading-snug underline underline-offset-4"
                             disabled={closingId !== null}
                             onClick={(event) =>
@@ -254,8 +254,8 @@ export function OpenAccessList({
                           >
                             {closingId === record.id &&
                             closingOperation === "exceptional"
-                              ? "Regularizando…"
-                              : "Regularizar saída não registrada"}
+                              ? "Registrando…"
+                              : "Já saiu e ninguém registrou"}
                           </Button>
                         )}
                       </div>

@@ -76,14 +76,14 @@ function ExceptionalClosureDetails({ record }: { record: AccessRecord }) {
 
   return (
     <div className="mt-3 rounded-xl border border-warning-border bg-warning-surface p-3 text-xs leading-5 text-warning-text">
-      <p className="font-bold">Regularização excepcional</p>
+      <p className="font-bold">Saída registrada depois</p>
       <p className="mt-1">
         {record.exitAtUtc
           ? `Saída observada: ${formatCampusDateTime(record.exitAtUtc)}`
           : "Saída observada: horário desconhecido"}
       </p>
       {record.regularizedAtUtc && (
-        <p>Regularizado em: {formatCampusDateTime(record.regularizedAtUtc)}</p>
+        <p>Registrada em: {formatCampusDateTime(record.regularizedAtUtc)}</p>
       )}
       {reason && <p>Motivo: {reason}</p>}
       {record.exceptionalClosureObservation?.trim() && (

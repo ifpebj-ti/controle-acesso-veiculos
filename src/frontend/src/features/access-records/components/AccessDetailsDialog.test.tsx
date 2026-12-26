@@ -104,7 +104,7 @@ describe("AccessDetailsDialog", () => {
     expect(dialog.getByText("Saída registrada")).toBeVisible();
     expect(dialog.getAllByText("1 h 07 min")).toHaveLength(2);
     expect(
-      dialog.queryByRole("heading", { name: "Regularização excepcional" }),
+      dialog.queryByRole("heading", { name: "Saída registrada depois" }),
     ).not.toBeInTheDocument();
   });
 
@@ -121,7 +121,7 @@ describe("AccessDetailsDialog", () => {
     expect(dialog.getAllByText("Encerramento excepcional")).toHaveLength(2);
     expect(dialog.getByText("Saída sem horário conhecido")).toBeVisible();
     expect(dialog.getAllByText("Tempo total desconhecido")).toHaveLength(2);
-    expect(dialog.getByText(/^Regularizado em:/)).toBeVisible();
+    expect(dialog.getByText(/^Registrada em:/)).toBeVisible();
     expect(dialog.getByText("Motivo: Registro de saída omitido")).toBeVisible();
     expect(
       dialog.getByText("Observação: Conferido no livro da portaria."),
@@ -138,11 +138,12 @@ describe("AccessDetailsDialog", () => {
       exceptionalClosureObservation: "  ",
     });
 
-    expect(dialog.getByText("Saída regularizada")).toBeVisible();
+    // The step of the timeline and the title of its explanation.
+    expect(dialog.getAllByText("Saída registrada depois")).toHaveLength(2);
     expect(dialog.getAllByText("19 min")).toHaveLength(2);
     expect(dialog.getByText("Motivo: Motivo histórico")).toBeVisible();
     expect(dialog.queryByText(/^Observação:/)).not.toBeInTheDocument();
-    expect(dialog.queryByText(/^Regularizado em:/)).not.toBeInTheDocument();
+    expect(dialog.queryByText(/^Registrada em:/)).not.toBeInTheDocument();
   });
 
   it("keeps the exceptional status when a historical record has no reason", () => {
@@ -153,7 +154,7 @@ describe("AccessDetailsDialog", () => {
     });
 
     expect(
-      dialog.getByRole("heading", { name: "Regularização excepcional" }),
+      dialog.getByRole("heading", { name: "Saída registrada depois" }),
     ).toBeVisible();
     expect(dialog.getByText("Saída sem horário conhecido")).toBeVisible();
     expect(dialog.queryByText(/^Motivo:/)).not.toBeInTheDocument();

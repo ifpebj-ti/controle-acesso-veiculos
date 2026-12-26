@@ -245,7 +245,7 @@ export function AccessDetailsDialog({
               <p className="text-sm font-bold text-ink">
                 {record.exitAtUtc
                   ? isExceptionalClosure(record)
-                    ? "Saída regularizada"
+                    ? "Saída registrada depois"
                     : "Saída registrada"
                   : isExceptionalClosure(record)
                     ? "Saída sem horário conhecido"
@@ -265,10 +265,10 @@ export function AccessDetailsDialog({
 
         {isExceptionalClosure(record) && (
           <section className="mt-4 rounded-xl border border-warning-border bg-warning-surface p-4 text-sm text-warning-text">
-            <h3 className="font-bold">Regularização excepcional</h3>
+            <h3 className="font-bold">Saída registrada depois</h3>
             {record.regularizedAtUtc && (
               <p className="mt-2">
-                Regularizado em: {formatCampusDateTime(record.regularizedAtUtc)}
+                Registrada em: {formatCampusDateTime(record.regularizedAtUtc)}
               </p>
             )}
             {reason && <p className="mt-1">Motivo: {reason}</p>}

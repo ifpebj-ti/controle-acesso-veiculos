@@ -111,7 +111,7 @@ describe("ExceptionalClosureDialog", () => {
     await openDialog(user);
 
     expect(
-      screen.getByRole("dialog", { name: "Regularizar saída não registrada" }),
+      screen.getByRole("dialog", { name: "Já saiu e ninguém registrou" }),
     ).toHaveTextContent("DEM1A23");
     expect(screen.getByRole("dialog")).toHaveTextContent("Pessoa Fictícia");
     expect(screen.getByLabelText("Motivo *")).toHaveFocus();
@@ -126,11 +126,14 @@ describe("ExceptionalClosureDialog", () => {
     }
     await user.click(screen.getByRole("option", { name: "Outro motivo" }));
     expect(
-      screen.getByText(/somente quando a saída não foi registrada/i),
+      screen.getByText(/só quando o veículo já saiu e ninguém registrou/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/o sistema não estima esse horário/i),
-    ).toBeInTheDocument();
+      screen.getByLabelText("Hora da saída (opcional)"),
+    ).toHaveAccessibleDescription(/Só preencha se alguém viu a hora/);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(
+      /servidor|fonte confiável|excepcional/i,
+    );
     await expectNoSeriousAccessibilityViolations(container);
   });
 
@@ -141,13 +144,11 @@ describe("ExceptionalClosureDialog", () => {
     await openDialog(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
-    expect(
-      await screen.findByText("Selecione o motivo da regularização."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Selecione o motivo.")).toBeInTheDocument();
     expect(
       screen.getByText("A observação deve possuir pelo menos 10 caracteres."),
     ).toBeInTheDocument();
@@ -162,7 +163,7 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
@@ -186,12 +187,12 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     const localTime = "2026-09-10T23:30";
     await user.type(
-      screen.getByLabelText("Horário observado da saída (opcional)"),
+      screen.getByLabelText("Hora da saída (opcional)"),
       localTime,
     );
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
@@ -218,18 +219,18 @@ describe("ExceptionalClosureDialog", () => {
       await openDialog(user);
       await fillRequiredFields(user);
       await user.type(
-        screen.getByLabelText("Horário observado da saída (opcional)"),
+        screen.getByLabelText("Hora da saída (opcional)"),
         localTime,
       );
       await user.click(
         screen.getByRole("button", {
-          name: "Confirmar regularização excepcional",
+          name: "Confirmar saída",
         }),
       );
 
       expect(onConfirm).toHaveBeenCalledTimes(accepted ? 1 : 0);
       expect(
-        screen.queryAllByText(/horário observado válido que não esteja/),
+        screen.queryAllByText("Informe uma data e hora que já passaram."),
       ).toHaveLength(accepted ? 0 : 1);
     },
   );
@@ -241,10 +242,10 @@ describe("ExceptionalClosureDialog", () => {
     const trigger = await openDialog(user);
     const dialog = screen.getByRole("dialog");
     const close = within(dialog).getByRole("button", {
-      name: "Fechar regularização",
+      name: "Fechar",
     });
     const confirm = within(dialog).getByRole("button", {
-      name: "Confirmar regularização excepcional",
+      name: "Confirmar saída",
     });
 
     close.focus();
@@ -272,13 +273,13 @@ describe("ExceptionalClosureDialog", () => {
     await openDialog(user);
     await fillRequiredFields(user);
     const confirm = screen.getByRole("button", {
-      name: "Confirmar regularização excepcional",
+      name: "Confirmar saída",
     });
     await user.dblClick(confirm);
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByRole("button", { name: "Regularizando saída…" }),
+      screen.getByRole("button", { name: "Registrando saída…" }),
     ).toBeDisabled();
     expect(screen.getByLabelText("Observação *")).toHaveValue(
       "Saída confirmada posteriormente.",
@@ -304,7 +305,7 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
@@ -337,7 +338,7 @@ describe("ExceptionalClosureDialog", () => {
       await fillRequiredFields(user);
       await user.click(
         screen.getByRole("button", {
-          name: "Confirmar regularização excepcional",
+          name: "Confirmar saída",
         }),
       );
 
@@ -357,7 +358,7 @@ describe("ExceptionalClosureDialog", () => {
     await fillRequiredFields(user);
     await user.click(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 

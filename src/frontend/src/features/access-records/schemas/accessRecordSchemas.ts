@@ -155,7 +155,7 @@ export const exceptionalClosureFormSchema = z
     if (!values.reason) {
       context.addIssue({
         code: "custom",
-        message: "Selecione o motivo da regularização.",
+        message: "Selecione o motivo.",
         path: ["reason"],
       });
     }
@@ -165,8 +165,7 @@ export const exceptionalClosureFormSchema = z
       if (Number.isNaN(observedAt) || observedAt > Date.now()) {
         context.addIssue({
           code: "custom",
-          message:
-            "Informe um horário observado válido que não esteja no futuro.",
+          message: "Informe uma data e hora que já passaram.",
           path: ["observedExitAtLocal"],
         });
       }

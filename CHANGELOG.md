@@ -24,6 +24,7 @@ from its first published release.
   sends it (Refs #1119).
 - Say reserved spaces in the event form and mark its fields only after trying to
   save (Refs #1119).
+- Use everyday words to register an exit that nobody registered (Refs #1119).
 
 ### Fixed
 
