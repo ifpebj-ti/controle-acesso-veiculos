@@ -502,6 +502,10 @@ const paperImports = (status, incidentId, profileName) =>
           ? "Entrega fictícia de equipamentos para o laboratório"
           : "Reunião",
       vehicleType: index === 1 ? null : "Automóvel",
+      // The sheet of line 1 has another type. Line 5 is older than this field.
+      paperVehicleType: ["Caminhonete", null, "Automóvel", "Automóvel", null][
+        index
+      ],
       observation:
         index === 4
           ? "Carga fictícia no porta-malas. Entrou acompanhado pelo setor que recebeu os equipamentos."
