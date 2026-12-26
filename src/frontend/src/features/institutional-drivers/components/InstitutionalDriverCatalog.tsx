@@ -1,8 +1,6 @@
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
-import { MetricCard } from "../../../components/ui/MetricCard";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import type { InstitutionalDriver } from "../types";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
@@ -28,83 +26,16 @@ export function InstitutionalDriverCatalog({
   query,
   status,
 }: InstitutionalDriverCatalogProps) {
-  const now = new Date();
-  const currentMonthDrivers = drivers.filter((driver) => {
-    const authorizedAt = new Date(driver.authorizedAtUtc);
-    return (
-      authorizedAt.getFullYear() === now.getFullYear() &&
-      authorizedAt.getMonth() === now.getMonth()
-    );
-  }).length;
-  const recentThreshold = new Date(now);
-  recentThreshold.setDate(recentThreshold.getDate() - 30);
-  const recentDrivers = drivers.filter(
-    (driver) => new Date(driver.authorizedAtUtc) >= recentThreshold,
-  ).length;
-  const latestAuthorization = drivers.reduce<Date | null>((latest, driver) => {
-    const authorizedAt = new Date(driver.authorizedAtUtc);
-    return !latest || authorizedAt > latest ? authorizedAt : latest;
-  }, null);
-
   return (
     <>
-      {status === "ready" && (
-        <section
-          aria-label="Resumo dos motoristas autorizados"
-          className="institutional-metric-grid mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <MetricCard
-            description="disponíveis para a frota"
-            icon="users"
-            label="Total autorizado"
-            tone="forest"
-            value={drivers.length}
-          />
-          <MetricCard
-            description="no mês atual"
-            icon="calendar"
-            label="Autorizações no mês"
-            tone="leaf"
-            value={currentMonthDrivers}
-          />
-          <MetricCard
-            description="nos últimos 30 dias"
-            icon="history"
-            label="Autorizações recentes"
-            tone="sage"
-            value={recentDrivers}
-          />
-          <MetricCard
-            description="autorização mais recente"
-            icon="clock"
-            label="Último cadastro"
-            tone="teal"
-            value={
-              latestAuthorization
-                ? dateFormatter.format(latestAuthorization)
-                : "—"
-            }
-          />
-        </section>
-      )}
-
       <section
         aria-busy={status === "loading"}
-        className="institutional-catalog mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_12px_35px_var(--ui-shadow)]"
+        className="institutional-catalog mt-6"
       >
-        <div className="institutional-catalog__heading flex flex-col gap-4 border-b border-ink/8 bg-brand-soft/20 p-5 sm:p-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="institutional-catalog__heading flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-12 shrink-0 place-items-center rounded-xl rounded-bl-md bg-surface text-primary shadow-sm"
-            >
-              <Icon name="users" size={25} />
-            </span>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
-                Autorizações ativas
-              </p>
-              <h2 className="mt-1 text-2xl font-bold text-ink">
+              <h2 className="text-2xl font-bold text-ink">
                 Motoristas institucionais
               </h2>
               {status === "ready" && (
@@ -115,7 +46,7 @@ export function InstitutionalDriverCatalog({
             </div>
           </div>
           {status === "ready" && drivers.length > 0 && (
-            <div className="institutional-catalog__search w-full max-w-md rounded-xl p-3">
+            <div className="institutional-catalog__search w-full max-w-md">
               <label
                 className="text-sm font-semibold text-ink"
                 htmlFor="driver-search"
@@ -142,13 +73,13 @@ export function InstitutionalDriverCatalog({
 
         {status === "loading" ? (
           <ContentState
-            className="m-5 sm:m-6"
+            className="mt-4 "
             title="Carregando motoristas autorizados…"
             variant="loading"
           />
         ) : status === "error" ? null : filteredDrivers.length === 0 ? (
           <ContentState
-            className="m-5 sm:m-6"
+            className="mt-4 "
             description={
               drivers.length === 0 && canManage
                 ? "Autorize o primeiro motorista institucional para iniciar o catálogo."
@@ -166,7 +97,7 @@ export function InstitutionalDriverCatalog({
           />
         ) : (
           <>
-            <div className="institutional-catalog__grid grid gap-4 p-5 sm:p-6 md:grid-cols-2 xl:grid-cols-3">
+            <div className="institutional-catalog__grid grid gap-4  md:grid-cols-2 xl:grid-cols-3">
               {filteredDrivers.map((driver) => (
                 <InstitutionalDriverCard
                   canManage={canManage}
@@ -179,7 +110,7 @@ export function InstitutionalDriverCatalog({
             </div>
             <p
               aria-live="polite"
-              className="institutional-catalog__footer border-t border-border px-5 py-4 text-sm text-ink-soft sm:px-6"
+              className="institutional-catalog__footer text-sm text-ink-soft pt-4"
             >
               Mostrando {filteredDrivers.length} de {drivers.length}{" "}
               motorista(s)
@@ -210,49 +141,43 @@ function InstitutionalDriverCard({
     .join("");
 
   return (
-    <article className="driver-authorization-card flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-5 shadow-[0_8px_22px_rgba(1,36,40,0.04)]">
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="driver-authorization-card__avatar grid size-14 shrink-0 place-items-center rounded-full border border-success-border/40 bg-success-surface text-lg font-extrabold text-primary"
-        >
+    <article className="driver-authorization-card flex min-w-0 flex-col overflow-hidden border border-line bg-surface px-5 pb-3">
+      <div className="flex items-center gap-4">
+        <span aria-hidden="true" className="person-mark">
           {initials || <Icon name="user" size={24} />}
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="break-words text-lg font-bold text-ink">
-            {driver.name}
-          </h3>
-          <div className="mt-1.5">
-            <StatusBadge label="Autorizado" tone="success" />
-          </div>
-        </div>
+        <h3 className="min-w-0 break-words text-xl font-bold leading-snug text-ink">
+          {driver.name}
+        </h3>
       </div>
-
-      <dl className="driver-authorization-card__meta mt-5 rounded-xl bg-surface-subtle p-4 text-sm">
-        <div className="flex items-center gap-3">
-          <Icon className="shrink-0 text-primary" name="calendar" size={18} />
-          <dt className="font-semibold text-ink-soft">Autorizado em</dt>
-          <dd className="ml-auto font-bold tabular-nums text-ink">
+      <dl className="fact-list mt-4">
+        <div>
+          <Icon name="calendar" size={18} />
+          <dt>Autorizado em</dt>
+          <dd className="font-semibold tabular-nums text-text">
             {dateFormatter.format(new Date(driver.authorizedAtUtc))}
           </dd>
         </div>
       </dl>
 
       {canManage ? (
-        <Button
-          className="mt-5 w-full"
-          disabled={pendingAction !== null}
-          onClick={() => onDeactivate(driver)}
-          type="button"
-          variant="danger"
-        >
-          <Icon name="x" size={17} />
-          {pendingAction === `deactivate-${driver.id}`
-            ? "Desativando…"
-            : "Desativar autorização"}
-        </Button>
+        <div className="record-actions">
+          <Button
+            className="px-3"
+            disabled={pendingAction !== null}
+            onClick={() => onDeactivate(driver)}
+            type="button"
+            variant="danger-quiet"
+          >
+            {pendingAction === `check-${driver.id}`
+              ? "Verificando…"
+              : pendingAction === `deactivate-${driver.id}`
+                ? "Desativando…"
+                : "Desativar autorização"}
+          </Button>
+        </div>
       ) : (
-        <p className="mt-auto pt-5 text-xs font-semibold text-brand-dark">
+        <p className="mt-auto pb-2 pt-4 text-sm text-text-muted">
           Consulta para conferência operacional
         </p>
       )}

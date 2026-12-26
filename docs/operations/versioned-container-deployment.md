@@ -328,6 +328,38 @@ No ensaio de preparação da v0.6.0, a base fictícia v0.5.1 passou de 23 para
 IDs anteriores ao último registrado. A Issue #382 reúne as evidências a
 conferir na VM antes da promoção.
 
+### Verificação prévia: motorista com uso aberto duplicado
+
+A migration `20261225162115_PreventDuplicateOpenInstitutionalDriverUsage` cria o
+índice único parcial `ux_usos_institucionais_motorista_aberto`, que permite um só
+uso institucional aberto por motorista. Antes de aplicá-la, execute a consulta de
+leitura abaixo no banco de destino. Ela retorna somente identificadores:
+
+```sql
+SELECT motorista_id, count(*) AS usos_abertos, array_agg(id ORDER BY id) AS usos
+FROM dbo.usos_veiculos_institucionais
+WHERE status IN ('EmUso', 'PendenteRetorno')
+GROUP BY motorista_id
+HAVING count(*) > 1
+ORDER BY motorista_id;
+```
+
+- Sem linhas: siga com o plano de promoção.
+- Com linhas: confirme cada viagem com o setor de Transporte e registre os
+  retornos pendentes pela aplicação, para manter a auditoria. Não altere nem
+  apague os registros por SQL. Repita a consulta até não haver linhas.
+
+Se ainda houver duplicidade, a migration para com uma mensagem própria, sem
+alterar registros e sem entrar em `__EFMigrationsHistory`. A tabela fica
+bloqueada para escrita durante a verificação e a criação do índice; aplique em
+janela controlada.
+
+O rollback da migration remove apenas o índice e preserva os registros. Uma
+imagem anterior funciona com o índice presente, mas responde com erro interno,
+sem gravar a saída, quando o motorista já tem uso aberto. Se for preciso manter a
+imagem anterior, reverta também esta migration, com SQL revisado e gerado por
+`dotnet ef migrations script` da migration atual para a anterior.
+
 Depois dessa etapa controlada, inicie os serviços:
 
 ```bash

@@ -30,6 +30,27 @@ public sealed class CampusDriverServiceTests
         Assert.False(store.Called);
     }
 
+    [Theory]
+    [InlineData("  José  ", "")]
+    [InlineData("J-O", "")]
+    [InlineData("a+b.c", "")]
+    [InlineData("---", "")]
+    [InlineData("123", "")]
+    [InlineData("abcd", "")]
+    [InlineData("ABC1D2F", "")]
+    [InlineData("abc-12345", "")]
+    [InlineData("a b c", "ABC")]
+    [InlineData("abc-1d", "ABC1D")]
+    [InlineData("abc1d23", "ABC1D23")]
+    [InlineData("abc-1234", "ABC1234")]
+    public async Task SuggestPreservesNameAndUsesOnlyValidPlatePrefixes(string query, string prefix)
+    {
+        var store = new StubStore();
+        var service = Create(store, "2026-11-13T02:59:59Z");
+        await service.SuggestAsync(query, 42, TestContext.Current.CancellationToken);
+        Assert.Equal((query.Trim(), prefix, 42, service.CurrentWindow()), store.Search);
+    }
+
     private static CampusDriverService Create(StubStore store, string now) =>
         new(store, new FrozenClock(DateTimeOffset.Parse(now)), TimeZoneInfo.FindSystemTimeZoneById("America/Recife"));
     private sealed class FrozenClock(DateTimeOffset now) : TimeProvider
@@ -47,6 +68,12 @@ public sealed class CampusDriverServiceTests
         public Task<CampusDriverResult> AddVehicleAsync(int personId, AddCampusDriverVehicleCommand command, int actorId, DateTime nowUtc, DateOnly today, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> DeactivateAsync(int personId, int actorId, DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<CampusDriverPage> SearchAsync(string? query, int page, int pageSize, bool includeInactive, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<EntrySuggestion>> SuggestAsync(string query, string platePrefix, int actorId, EntrySuggestionWindow window, CancellationToken ct) => throw new NotSupportedException();
+        public (string Query, string Prefix, int Actor, EntrySuggestionWindow Window) Search { get; private set; }
+        public Task<IReadOnlyList<EntrySuggestion>> SuggestAsync(string query, string platePrefix,
+            int actorId, EntrySuggestionWindow window, CancellationToken ct)
+        {
+            Search = (query, platePrefix, actorId, window);
+            return Task.FromResult<IReadOnlyList<EntrySuggestion>>([]);
+        }
     }
 }

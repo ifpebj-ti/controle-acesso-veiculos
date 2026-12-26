@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Alvos para bancada de câmera do DAT</title>
+    <style>
+      @page {
+        size: A4 landscape;
+        margin: 15mm;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        color: #111;
+      }
+      header,
+      main {
+        padding: 20px;
+      }
+      article {
+        margin: 0 auto 36px;
+        max-width: 267mm;
+      }
+      .label {
+        color: #333;
+      }
+      .target {
+        width: min(200mm, 100%);
+        height: 58mm;
+        box-sizing: border-box;
+        border: 1px solid #111;
+        display: grid;
+        place-items: center;
+        font: 700 clamp(1.5rem, 8vw, 28mm)/1 monospace;
+        letter-spacing: 0.08em;
+      }
+      .blank {
+        border: 0;
+      }
+      .scale {
+        width: 50mm;
+        border-bottom: 2px solid #111;
+        box-sizing: border-box;
+        margin-top: 20mm;
+      }
+      @media print {
+        header {
+          display: none;
+        }
+        main {
+          padding: 0;
+        }
+        article {
+          break-after: page;
+          margin: 0;
+        }
+        article:last-child {
+          break-after: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Alvos de bancada do DAT</h1>
+      <p>
+        Imprima em A4 paisagem, escala de 100%, com cabeçalhos e rodapés
+        desativados. Confira a régua de 50 mm antes do ensaio.
+      </p>
+      <p>
+        As sequências foram inventadas para o ensaio. Posicione cada alvo de forma que a câmera
+        enquadre a área de leitura e exclua identificadores e régua.
+      </p>
+    </header>
+    <main>
+      <article>
+        <h2>A · formato antigo</h2>
+        <p class="label">Material de teste. Uso em bancada.</p>
+        <div class="target">QAI-0180</div>
+        <div class="scale">50 mm</div>
+      </article>
+      <article>
+        <h2>B · formato Mercosul</h2>
+        <p class="label">Material de teste. Uso em bancada.</p>
+        <div class="target">QAI1B08</div>
+        <div class="scale">50 mm</div>
+      </article>
+      <article>
+        <h2>C · controle sem placa</h2>
+        <p class="label">Enquadre apenas o espaço em branco.</p>
+        <div aria-label="Superfície em branco" class="target blank"></div>
+        <div class="scale">50 mm</div>
+      </article>
+    </main>
+  </body>
+</html>

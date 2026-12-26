@@ -1,19 +1,39 @@
+import { useEffect, useRef, useState } from "react";
+
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
-import { MetricCard, type MetricCardTone } from "../components/ui/MetricCard";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
   InstitutionalDepartureForm,
   InstitutionalUsageHistory,
+  MileageRequestForm,
+  MileageRequestQueue,
+  MileageRequestReview,
+  MileageTripAction,
   OpenInstitutionalUsages,
   useInstitutionalUsageCatalogs,
   useInstitutionalUsageHistory,
   useInstitutionalUsageOperations,
+  useMileageCorrections,
+  type InstitutionalVehicleUsage,
 } from "../features/institutional-usages";
+import type { MileageCorrection } from "../features/institutional-usages/mileage-corrections/schemas";
+import { FleetDailyIndicators } from "../features/institutional-usages/components/FleetDailyIndicators";
 import { profileHasCapability } from "../routes/routeMetadata";
+
+type MileageDialog = { trigger: HTMLElement } & (
+  { request: MileageCorrection } | { usageId: number }
+);
+
+const decisionNotices: Record<MileageCorrection["status"], string> = {
+  Aprovada: "Correção aprovada. A viagem já mostra a quilometragem corrigida.",
+  Cancelada: "Pedido cancelado. A viagem continua como estava.",
+  Pendente: "O pedido continua em análise.",
+  Rejeitada: "Pedido rejeitado. A viagem continua como estava.",
+};
 
 export function InstitutionalUsagesPage() {
   const { user } = useAuthenticatedSession();
@@ -26,8 +46,25 @@ export function InstitutionalUsagesPage() {
     "review-institutional-fleet",
   );
   const catalogs = useInstitutionalUsageCatalogs();
-  const operations = useInstitutionalUsageOperations(canOperate);
   const history = useInstitutionalUsageHistory(canReview);
+  const goToTrips = useRef(false);
+  useEffect(() => {
+    // The filters are taller than a phone, so go past them to the answer.
+    if (!goToTrips.current || history.status === "loading") return;
+    goToTrips.current = false;
+    const results = document.getElementById("institutional-history-results");
+    results?.focus({ preventScroll: true });
+    results?.scrollIntoView?.({ block: "start" });
+  }, [history.status]);
+  const mileage = useMileageCorrections(canOperate || canReview, canReview);
+  const [mileageDialog, setMileageDialog] = useState<MileageDialog | null>(
+    null,
+  );
+  const operations = useInstitutionalUsageOperations(canOperate, () => {
+    history.refresh();
+    mileage.refresh();
+    void catalogs.refreshVehicles();
+  });
 
   if (
     catalogs.status === "denied" ||
@@ -46,17 +83,89 @@ export function InstitutionalUsagesPage() {
     );
   }
 
+  const pendingByTrip = new Map(
+    mileage.pending.map((request) => [request.usageId, request]),
+  );
+  const requestIntent =
+    mileageDialog && "usageId" in mileageDialog
+      ? mileage.intents[mileageDialog.usageId]
+      : undefined;
+
+  function openDeparture() {
+    operations.openDeparture();
+    // Another gatehouse may have registered the last return of a vehicle.
+    void catalogs.refreshVehicles();
+  }
+
+  function refreshTrips() {
+    void operations.refreshSilently();
+    history.refresh();
+    void catalogs.refreshVehicles();
+  }
+
+  function correctMileage(
+    usage: InstitutionalVehicleUsage,
+    trigger: HTMLElement,
+  ) {
+    mileage.begin(usage);
+    setMileageDialog({ trigger, usageId: usage.id });
+  }
+
+  function reviewMileage(request: MileageCorrection, trigger: HTMLElement) {
+    setMileageDialog({ request, trigger });
+  }
+
+  function closeMileageRequest() {
+    setMileageDialog(null);
+    if (requestIntent?.phase === "outdated") {
+      operations.setNotice(null);
+      refreshTrips();
+    }
+  }
+
+  async function submitMileage(usageId: number) {
+    const request = await mileage.submit(usageId);
+    if (!request) return;
+    setMileageDialog((current) =>
+      current && "usageId" in current && current.usageId === usageId
+        ? null
+        : current,
+    );
+    operations.setNotice(
+      "Pedido de correção enviado. A viagem continua como está até outra pessoa aprovar.",
+    );
+  }
+
+  function finishMileageReview(request: MileageCorrection) {
+    setMileageDialog(null);
+    mileage.refresh();
+    if (request.status === "Aprovada") refreshTrips();
+    operations.setNotice(decisionNotices[request.status]);
+  }
+
+  function renderMileageAction(usage: InstitutionalVehicleUsage) {
+    return (
+      <MileageTripAction
+        onCorrect={(trigger) => correctMileage(usage, trigger)}
+        onOpen={reviewMileage}
+        pending={pendingByTrip.get(usage.id)}
+        usage={usage}
+      />
+    );
+  }
+
   return (
     <div>
       <PageHeader
+        icon="van"
         action={
           canOperate ? (
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+              className={`ui-button ${operations.departureOpen ? "ui-button--secondary" : "ui-button--primary"}`}
               disabled={
                 catalogs.status !== "ready" || operations.pendingAction !== null
               }
-              onClick={operations.openDeparture}
+              onClick={openDeparture}
               type="button"
             >
               <Icon name="plus" size={18} /> Registrar saída
@@ -70,14 +179,12 @@ export function InstitutionalUsagesPage() {
               ? "Registre saídas e retornos usando veículos e motoristas previamente autorizados."
               : "Consulte o histórico da frota sem executar movimentações operacionais."
         }
-        eyebrow={canOperate ? "Operação da portaria" : "Supervisão"}
         title="Utilizações da frota"
-        variant="prominent"
       />
 
       {catalogs.status === "error" && catalogs.errorMessage && (
         <div
-          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-surface p-4 text-sm text-warning-text"
           role="alert"
         >
           <p>
@@ -86,7 +193,7 @@ export function InstitutionalUsagesPage() {
             {catalogs.errorMessage}
           </p>
           <button
-            className="min-h-10 rounded-xl border border-amber-300 px-4 font-bold"
+            className="ui-button ui-button--secondary"
             onClick={() => void catalogs.load()}
             type="button"
           >
@@ -97,6 +204,10 @@ export function InstitutionalUsagesPage() {
 
       {operations.notice && (
         <ActionFeedback
+          action={
+            operations.returnedUsage &&
+            renderMileageAction(operations.returnedUsage)
+          }
           className="mt-6"
           floating
           focusOnChange
@@ -110,7 +221,7 @@ export function InstitutionalUsagesPage() {
         <ContentState
           action={
             <button
-              className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+              className="ui-button ui-button--secondary"
               onClick={() => void operations.load()}
               type="button"
             >
@@ -130,29 +241,18 @@ export function InstitutionalUsagesPage() {
           formError={operations.formError}
           onCancel={operations.closeDeparture}
           onSubmit={operations.saveDeparture}
+          openUsages={operations.usages}
           serverErrors={operations.serverErrors}
           vehicles={catalogs.vehicles}
         />
       )}
 
-      <InstitutionalUsageSummary
-        activeVehicles={
-          catalogs.status === "ready" ? catalogs.vehicles.length : undefined
-        }
-        authorizedDrivers={
-          catalogs.status === "ready" ? catalogs.drivers.length : undefined
-        }
-        openUsages={
-          canOperate && operations.status === "ready"
-            ? operations.usages.length
-            : undefined
-        }
-        periodUsages={
-          canReview && history.status === "ready"
-            ? history.page?.totalCount
-            : undefined
-        }
-      />
+      {(canOperate || canReview) && (
+        <FleetDailyIndicators
+          key={`${user.id}:${user.profileName}`}
+          movementRevision={operations.movementRevision}
+        />
+      )}
 
       {canOperate && (
         <OpenInstitutionalUsages
@@ -161,11 +261,30 @@ export function InstitutionalUsagesPage() {
           onOpenReturn={operations.openReturn}
           onReturn={operations.saveReturn}
           pendingAction={operations.pendingAction}
+          renderMileageAction={renderMileageAction}
           returningUsage={operations.returningUsage}
           serverErrors={operations.serverErrors}
           status={operations.status}
           usages={operations.usages}
           vehicles={catalogs.vehicles}
+        />
+      )}
+
+      {(canOperate || canReview) && (
+        <MileageRequestQueue
+          canReview={canReview}
+          intents={mileage.intents}
+          onOpen={reviewMileage}
+          onResume={correctMileage}
+          onShowUnderReview={() => {
+            goToTrips.current = true;
+            history.showUnderReview();
+          }}
+          pending={mileage.pending}
+          pendingStatus={mileage.pendingStatus}
+          revision={mileage.revision}
+          underReview={mileage.underReview}
+          userId={user.id}
         />
       )}
 
@@ -182,82 +301,38 @@ export function InstitutionalUsagesPage() {
           onRetry={history.retry}
           page={history.page}
           periodError={history.filterError}
+          renderMileageAction={renderMileageAction}
           serverErrors={history.serverFilterErrors}
           status={history.status}
           vehicles={catalogs.vehicles}
         />
       )}
-    </div>
-  );
-}
 
-function InstitutionalUsageSummary({
-  activeVehicles,
-  authorizedDrivers,
-  openUsages,
-  periodUsages,
-}: {
-  activeVehicles?: number;
-  authorizedDrivers?: number;
-  openUsages?: number;
-  periodUsages?: number;
-}) {
-  const metrics = [
-    openUsages === undefined
-      ? null
-      : {
-          description: "aguardando retorno",
-          icon: "car" as const,
-          label: "Veículos em uso",
-          tone: "forest" as MetricCardTone,
-          value: openUsages,
-        },
-    periodUsages === undefined
-      ? null
-      : {
-          description: "no período filtrado",
-          icon: "history" as const,
-          label: "Utilizações registradas",
-          tone: "teal" as MetricCardTone,
-          value: periodUsages,
-        },
-    activeVehicles === undefined
-      ? null
-      : {
-          description: "disponíveis no catálogo",
-          icon: "bus" as const,
-          label: "Veículos ativos",
-          tone: "leaf" as MetricCardTone,
-          value: activeVehicles,
-        },
-    authorizedDrivers === undefined
-      ? null
-      : {
-          description: "aptos para a frota",
-          icon: "users" as const,
-          label: "Motoristas autorizados",
-          tone: "sage" as MetricCardTone,
-          value: authorizedDrivers,
-        },
-  ].filter((metric) => metric !== null);
-
-  if (metrics.length === 0) return null;
-
-  return (
-    <section
-      aria-label="Resumo das utilizações da frota"
-      className="institutional-metric-grid mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-    >
-      {metrics.map((metric) => (
-        <MetricCard
-          description={metric.description}
-          icon={metric.icon}
-          key={metric.label}
-          label={metric.label}
-          tone={metric.tone}
-          value={metric.value}
+      {mileageDialog && requestIntent && (
+        <MileageRequestForm
+          intent={requestIntent}
+          onChange={(field, value) =>
+            mileage.change(requestIntent.usage.id, field, value)
+          }
+          onClose={closeMileageRequest}
+          onSubmit={() => void submitMileage(requestIntent.usage.id)}
+          returnFocusTo={mileageDialog.trigger}
         />
-      ))}
-    </section>
+      )}
+      {mileageDialog && "request" in mileageDialog && (
+        <MileageRequestReview
+          canReview={canReview}
+          onClose={() => {
+            setMileageDialog(null);
+            // An unconfirmed decision may already be on the server.
+            mileage.refresh();
+          }}
+          onDecided={finishMileageReview}
+          request={mileageDialog.request}
+          returnFocusTo={mileageDialog.trigger}
+          userId={user.id}
+        />
+      )}
+    </div>
   );
 }

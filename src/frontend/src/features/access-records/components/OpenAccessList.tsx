@@ -1,12 +1,14 @@
 import { getAccessCategoryLabel } from "../model/accessCategories";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 import type { AccessRecord } from "../types";
+import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface OpenAccessListProps {
@@ -21,6 +23,9 @@ interface OpenAccessListProps {
   records: AccessRecord[];
 }
 
+/** Enough to scan. The search reaches every record, shown or not. */
+const batchSize = 12;
+
 const entryFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
@@ -34,6 +39,9 @@ export function OpenAccessList({
   onExceptionalClosure,
   records,
 }: OpenAccessListProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(batchSize);
+  const visible = records.slice(0, limit);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -47,76 +55,76 @@ export function OpenAccessList({
   const elapsed = (record: AccessRecord) =>
     formatElapsedTime(record.entryAtUtc, now);
 
+  function showMore() {
+    const next = records[limit];
+    flushSync(() => setLimit(limit + batchSize));
+    // One of the two layouts is hidden and ignores the focus.
+    listRef.current
+      ?.querySelectorAll<HTMLElement>(`[data-exit="${next.id}"]`)
+      .forEach((button) => button.focus());
+  }
+
   return (
-    <>
+    <div ref={listRef}>
       <div
-        className="mt-4 grid gap-3 md:grid-cols-2 2xl:hidden"
+        className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:hidden"
         data-testid="open-access-cards"
       >
-        {records.map((record) => {
+        {visible.map((record) => {
           const vehicle = getVehiclePresentation(record.vehicleType);
 
           return (
             <article
-              className="open-access-record-card rounded-xl border border-border bg-surface p-4 shadow-sm"
+              className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4"
               key={record.id}
             >
-              <div className="flex min-w-0 items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                <PlateBadge plate={record.plate} />
+                <span className="flex min-w-0 items-center gap-2 text-sm text-text-muted">
                   <VehicleTypeIndicator
-                    iconSize={24}
+                    iconSize={40}
                     showLabel={false}
                     vehicleType={record.vehicleType}
                   />
-                  <div className="min-w-0">
-                    <strong className="block font-mono text-xl font-extrabold uppercase leading-none tracking-[0.08em] text-ink">
-                      {record.plate}
-                    </strong>
-                    <p className="mt-1 text-xs font-semibold text-ink-soft">
-                      {vehicle.label}
-                    </p>
-                  </div>
-                </div>
-                <StatusBadge label="Em aberto" tone="warning" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {vehicle.label}
+                  </span>
+                </span>
               </div>
-              <p className="mt-3 break-words text-sm font-semibold text-ink">
+              <p className="mt-3 break-words text-lg font-bold text-text">
                 {record.driverName}
               </p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3 text-xs">
-                <div className="col-span-2">
-                  <dt className="font-bold uppercase tracking-wider text-ink-soft">
-                    Categoria
-                  </dt>
-                  <dd className="mt-0.5 break-words text-ink-soft">
+              <PaperReviewStatusBadge status={record.paperReviewStatus} />
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-text-muted">
+                <div className="col-span-2 flex flex-wrap gap-x-2">
+                  <dt>Categoria</dt>
+                  <dd className="break-words font-semibold text-text">
                     {getAccessCategoryLabel(record.categoryName)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-bold uppercase tracking-wider text-ink-soft">
-                    Entrada
-                  </dt>
-                  <dd className="mt-0.5 text-ink-soft">
+                  <dt>Entrada</dt>
+                  <dd className="font-semibold tabular-nums text-text">
                     {entryFormatter.format(new Date(record.entryAtUtc))}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-bold uppercase tracking-wider text-ink-soft">
-                    Tempo transcorrido
-                  </dt>
-                  <dd className="mt-0.5 font-semibold text-ink">
+                  <dt>Tempo transcorrido</dt>
+                  <dd className="font-semibold tabular-nums text-text">
                     {elapsed(record)}
                   </dd>
                 </div>
               </dl>
-              <div className="mt-4 grid gap-2">
+              <div className="mt-auto grid gap-1 pt-4">
                 <Button
                   aria-label={exitLabel(record)}
                   className="w-full"
+                  data-exit={record.id}
                   disabled={closingId !== null}
                   onClick={(event) => onExit(record, event.currentTarget)}
                   type="button"
                 >
-                  <Icon name="log-out" size={18} />
+                  <Icon name="gate-exit" size={18} />
                   {closingId === record.id && closingOperation === "normal"
                     ? "Registrando saída…"
                     : "Registrar saída"}
@@ -124,7 +132,7 @@ export function OpenAccessList({
                 {canExceptionallyClose && (
                   <Button
                     aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
-                    className="w-full"
+                    className="w-full border-transparent! bg-transparent! text-sm underline underline-offset-4"
                     disabled={closingId !== null}
                     onClick={(event) =>
                       onExceptionalClosure(record, event.currentTarget)
@@ -132,7 +140,6 @@ export function OpenAccessList({
                     type="button"
                     variant="secondary"
                   >
-                    <Icon name="clipboard" size={18} />
                     {closingId === record.id &&
                     closingOperation === "exceptional"
                       ? "Regularizando…"
@@ -146,7 +153,7 @@ export function OpenAccessList({
       </div>
 
       <div
-        className="open-access-table-shell mt-4 hidden overflow-hidden rounded-xl border border-border 2xl:block"
+        className="open-access-table-shell mt-4 hidden overflow-hidden rounded-xl border border-line 2xl:block"
         data-testid="open-access-table"
       >
         <table className="w-full table-fixed border-collapse text-left text-sm">
@@ -154,14 +161,14 @@ export function OpenAccessList({
             Acessos em aberto retornados pela API
           </caption>
           <thead>
-            <tr className="open-access-table-heading border-b border-border bg-surface-subtle text-[0.68rem] uppercase tracking-[0.12em] text-text-muted">
-              <th className="w-[12%] px-3 py-3" scope="col">
+            <tr className="open-access-table-heading border-b border-line bg-surface-subtle text-sm text-text-muted">
+              <th className="w-[11%] px-3 py-3" scope="col">
                 Tipo
               </th>
-              <th className="w-[10%] px-3 py-3" scope="col">
+              <th className="w-[13%] px-3 py-3" scope="col">
                 Placa
               </th>
-              <th className="w-[17%] px-3 py-3" scope="col">
+              <th className="w-[16%] px-3 py-3" scope="col">
                 Condutor
               </th>
               <th className="w-[13%] px-3 py-3" scope="col">
@@ -173,16 +180,16 @@ export function OpenAccessList({
               <th className="w-[11%] px-3 py-3" scope="col">
                 Tempo transcorrido
               </th>
-              <th className="w-[23%] px-3 py-3 text-center" scope="col">
+              <th className="w-[22%] px-3 py-3 text-center" scope="col">
                 Ações
               </th>
             </tr>
           </thead>
           <tbody>
-            {records.map((record) => {
+            {visible.map((record) => {
               return (
                 <tr
-                  className="open-access-table-row border-b border-border align-middle last:border-0 hover:bg-surface-subtle"
+                  className="open-access-table-row border-b border-line align-middle last:border-0 hover:bg-surface-subtle"
                   key={record.id}
                 >
                   <td className="px-3 py-4">
@@ -191,9 +198,7 @@ export function OpenAccessList({
                     </div>
                   </td>
                   <td className="px-3 py-4">
-                    <strong className="font-mono text-base font-extrabold uppercase tracking-[0.08em] text-ink">
-                      {record.plate}
-                    </strong>
+                    <PlateBadge plate={record.plate} />
                   </td>
                   <td className="break-words px-3 py-4 font-semibold text-ink">
                     {record.driverName}
@@ -202,6 +207,7 @@ export function OpenAccessList({
                     <span className="inline-flex rounded-full border border-success-border bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
                       {getAccessCategoryLabel(record.categoryName)}
                     </span>
+                    <PaperReviewStatusBadge status={record.paperReviewStatus} />
                   </td>
                   <td className="px-3 py-4 tabular-nums text-ink-soft">
                     {entryFormatter.format(new Date(record.entryAtUtc))}
@@ -214,11 +220,12 @@ export function OpenAccessList({
                       <Button
                         aria-label={exitLabel(record)}
                         className="w-full justify-center whitespace-normal text-center text-xs leading-snug"
+                        data-exit={record.id}
                         disabled={closingId !== null}
                         onClick={(event) => onExit(record, event.currentTarget)}
                         type="button"
                       >
-                        <Icon name="log-out" size={17} />
+                        <Icon name="gate-exit" size={17} />
                         {closingId === record.id &&
                         closingOperation === "normal"
                           ? "Registrando…"
@@ -227,7 +234,7 @@ export function OpenAccessList({
                       {canExceptionallyClose && (
                         <Button
                           aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
-                          className="w-full justify-center whitespace-normal text-center text-xs leading-snug"
+                          className="w-full justify-center whitespace-normal border-transparent! bg-transparent! text-center text-xs leading-snug underline underline-offset-4"
                           disabled={closingId !== null}
                           onClick={(event) =>
                             onExceptionalClosure(record, event.currentTarget)
@@ -235,7 +242,6 @@ export function OpenAccessList({
                           type="button"
                           variant="secondary"
                         >
-                          <Icon name="clipboard" size={17} />
                           {closingId === record.id &&
                           closingOperation === "exceptional"
                             ? "Regularizando…"
@@ -250,6 +256,17 @@ export function OpenAccessList({
           </tbody>
         </table>
       </div>
-    </>
+
+      {records.length > limit && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button onClick={showMore} type="button" variant="secondary">
+            Mostrar mais {Math.min(batchSize, records.length - limit)}
+          </Button>
+          <p className="text-sm text-text-muted">
+            {limit} de {records.length} na tela. A busca encontra todos.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

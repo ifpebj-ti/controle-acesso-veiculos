@@ -10,6 +10,7 @@ import {
 } from "../model/exceptionalClosure";
 import { formatElapsedTime } from "../model/openAccessTime";
 import type { AccessRecord } from "../types";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface AccessDetailsDialogProps {
@@ -72,7 +73,7 @@ function DetailRow({
   value: string;
 }) {
   return (
-    <div className="grid grid-cols-[1.25rem_minmax(5.5rem,0.7fr)_minmax(0,1fr)] items-start gap-2 border-b border-border py-3 last:border-0">
+    <div className="grid grid-cols-[1.25rem_minmax(5.5rem,0.7fr)_minmax(0,1fr)] items-start gap-2 border-b border-line py-3 last:border-0">
       <Icon className="mt-0.5 text-ink-soft" name={icon} size={17} />
       <dt className="text-sm text-ink-soft">{label}</dt>
       <dd className="break-words text-sm font-semibold text-ink">{value}</dd>
@@ -137,7 +138,7 @@ export function AccessDetailsDialog({
         aria-describedby="access-details-description"
         aria-labelledby="access-details-title"
         aria-modal="true"
-        className="institutional-catalog max-h-[100svh] w-full overflow-y-auto rounded-t-2xl border border-border bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-xl sm:rounded-2xl sm:p-6"
+        className="max-h-[100svh] w-full overflow-y-auto rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:mx-auto sm:max-h-[calc(100svh-3rem)] sm:max-w-xl sm:rounded-xl sm:p-6"
         ref={dialogRef}
         role="dialog"
       >
@@ -168,7 +169,7 @@ export function AccessDetailsDialog({
           </Button>
         </div>
 
-        <section className="history-details-summary mt-5 rounded-xl border border-border bg-surface-subtle p-4">
+        <section className="history-details-summary mt-5 rounded-xl border border-line bg-surface-subtle p-4">
           <div className="flex flex-wrap items-center gap-3">
             <VehicleTypeIndicator
               iconSize={26}
@@ -176,9 +177,7 @@ export function AccessDetailsDialog({
               vehicleType={record.vehicleType}
             />
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-lg font-extrabold uppercase tracking-[0.08em] text-ink">
-                {record.plate}
-              </p>
+              <PlateBadge plate={record.plate} />
               <p className="mt-1 text-xs text-ink-soft">
                 {record.vehicleType?.trim() || "Tipo de veículo não informado"}
               </p>
@@ -190,7 +189,7 @@ export function AccessDetailsDialog({
           </div>
         </section>
 
-        <section className="history-details-section mt-4 rounded-xl border border-border p-4">
+        <section className="history-details-section mt-4 rounded-xl border border-line p-4">
           <h3 className="font-bold text-ink">Informações gerais</h3>
           <dl className="mt-2">
             <DetailRow icon="car" label="Placa" value={record.plate} />
@@ -216,7 +215,7 @@ export function AccessDetailsDialog({
           </dl>
         </section>
 
-        <section className="history-details-section mt-4 rounded-xl border border-border p-4">
+        <section className="history-details-section mt-4 rounded-xl border border-line p-4">
           <h3 className="font-bold text-ink">Registro de acesso</h3>
           <div className="relative mt-4 space-y-5 pl-9 before:absolute before:bottom-3 before:left-[0.7rem] before:top-3 before:w-px before:bg-border">
             <div className="relative">
@@ -234,7 +233,7 @@ export function AccessDetailsDialog({
               </p>
             </div>
             <div className="relative">
-              <span className="absolute -left-[2.05rem] top-1 size-3 rounded-full border-2 border-border-strong bg-surface" />
+              <span className="absolute -left-[2.05rem] top-1 size-3 rounded-full border-2 border-line-strong bg-surface" />
               <p className="text-sm font-bold text-ink">
                 {record.exitAtUtc
                   ? isExceptionalClosure(record)
@@ -274,7 +273,7 @@ export function AccessDetailsDialog({
           </section>
         )}
 
-        <section className="history-details-section mt-4 rounded-xl border border-border p-4">
+        <section className="history-details-section mt-4 rounded-xl border border-line p-4">
           <h3 className="font-bold text-ink">Permanência</h3>
           <div className="mt-3 flex items-center justify-between gap-4 text-sm">
             <span className="flex items-center gap-2 text-ink-soft">
@@ -286,7 +285,7 @@ export function AccessDetailsDialog({
           </div>
         </section>
 
-        <section className="history-details-section mt-4 rounded-xl border border-border p-4">
+        <section className="history-details-section mt-4 rounded-xl border border-line p-4">
           <h3 className="font-bold text-ink">Observações</h3>
           <p className="mt-3 break-words rounded-lg bg-surface-subtle p-3 text-sm text-ink-soft">
             {record.observation?.trim() ||
@@ -300,7 +299,7 @@ export function AccessDetailsDialog({
           </Button>
           {onCorrect && (
             <Button onClick={onCorrect} type="button">
-              <Icon name="wrench" size={18} /> Corrigir registro
+              <Icon name="wrench" size={18} /> Solicitar correção
             </Button>
           )}
         </div>

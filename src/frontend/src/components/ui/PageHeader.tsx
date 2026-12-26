@@ -1,65 +1,67 @@
 import type { ReactNode } from "react";
 
-import { InstitutionalAccent } from "./InstitutionalAccent";
+import { Icon, type IconName } from "./Icon";
 
 interface PageHeaderProps {
-  eyebrow?: string;
-  title: string;
-  description: string;
   action?: ReactNode;
-  variant?: "default" | "prominent";
+  children?: ReactNode;
+  description?: string;
+  icon?: IconName;
+  photo?: boolean;
+  title: string;
+}
+
+/** The same road curve of the login separates the title from its scene. */
+function HeaderScene({ icon, photo }: Pick<PageHeaderProps, "icon" | "photo">) {
+  return (
+    <div
+      aria-hidden="true"
+      className="page-header__scene"
+      data-photo={photo || undefined}
+    >
+      {photo && <img alt="" src="/brand/campus-gatehouse.jpg" />}
+      <svg focusable="false" preserveAspectRatio="none" viewBox="0 0 80 120">
+        <path
+          className="page-header__verge"
+          d="M58 0C28 22 26 44 45 62 64 80 58 104 34 120H0V0Z"
+        />
+        <path
+          className="page-header__ground"
+          d="M48 0C18 22 17 44 36 62 55 80 48 104 24 120H0V0Z"
+        />
+        <path
+          className="page-header__lane"
+          d="M38 0C8 22 7 44 26 62 45 80 38 104 14 120"
+        />
+      </svg>
+      {icon && <Icon className="page-header__icon" name={icon} size={56} />}
+    </div>
+  );
 }
 
 export function PageHeader({
   action,
+  children,
   description,
-  eyebrow,
+  icon,
+  photo,
   title,
-  variant = "default",
 }: PageHeaderProps) {
-  const isProminent = variant === "prominent";
-
   return (
-    <header
-      className={`flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between ${
-        isProminent ? "institutional-page-hero" : ""
-      }`}
-    >
-      {isProminent && (
-        <InstitutionalAccent className="institutional-page-hero__accent" />
-      )}
-      <div className="relative z-1 min-w-0 flex-1 break-words">
-        {eyebrow && (
-          <p
-            className={
-              isProminent
-                ? "text-xs font-bold uppercase tracking-[0.14em] text-primary"
-                : "text-sm font-semibold text-text-muted"
-            }
-          >
-            {eyebrow}
-          </p>
-        )}
-        <h1
-          className={
-            isProminent
-              ? "mt-2 text-3xl font-semibold leading-tight text-text sm:text-4xl"
-              : "mt-3 text-2xl font-semibold leading-tight text-text sm:text-3xl"
-          }
-        >
+    <header className="page-header" data-photo={photo || undefined}>
+      <div className="page-header__main">
+        <h1 className="font-display text-[1.75rem] font-bold leading-tight text-text sm:text-4xl">
           {title}
         </h1>
-        <p
-          className={`${isProminent ? "max-w-5xl" : "max-w-3xl"} mt-2 text-base leading-6 text-text-muted`}
-        >
-          {description}
-        </p>
+        {description && (
+          <p className="mt-1 max-w-3xl text-base leading-6 text-text-muted">
+            {description}
+          </p>
+        )}
+        {children}
+        {(icon || photo) && <HeaderScene icon={icon} photo={photo} />}
       </div>
-      {action && (
-        <div className="relative z-1 flex max-w-full flex-wrap gap-3">
-          {action}
-        </div>
-      )}
+      {action && <div className="page-header__action">{action}</div>}
     </header>
   );
 }

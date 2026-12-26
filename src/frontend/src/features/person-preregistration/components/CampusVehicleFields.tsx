@@ -33,7 +33,6 @@ export function CampusVehicleFields({
           className="mt-2 w-full"
           disabled={disabled}
           id={`${id}-plate`}
-          maxLength={10}
           onChange={(event) =>
             onChange({
               ...value,

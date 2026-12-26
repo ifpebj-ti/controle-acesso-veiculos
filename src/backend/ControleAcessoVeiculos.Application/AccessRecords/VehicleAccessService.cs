@@ -5,7 +5,8 @@ namespace ControleAcessoVeiculos.Application.AccessRecords;
 
 public sealed class VehicleAccessService(
     IVehicleAccessStore vehicleAccessStore,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    TimeZoneInfo institutionalTimeZone)
 {
     private const int CandidateSearchLimit = 10;
 
@@ -51,6 +52,9 @@ public sealed class VehicleAccessService(
         {
             VehicleAccessStoreRegistrationStatus.Success =>
                 RegisterVehicleEntryResult.Success(stored.AccessRecord!),
+            VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage =>
+                RegisterVehicleEntryResult.Conflict(
+                    "O veículo está em viagem da frota. Registre o retorno em Utilizações da frota."),
             VehicleAccessStoreRegistrationStatus.EventNotFound =>
                 RegisterVehicleEntryResult.Conflict("A autorização de evento não foi encontrada."),
             VehicleAccessStoreRegistrationStatus.EventInactive =>
@@ -90,7 +94,7 @@ public sealed class VehicleAccessService(
             new AccessEntryCandidateSearchCriteria(
                 query,
                 platePrefix,
-                DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime),
+                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), institutionalTimeZone).DateTime),
                 CandidateSearchLimit),
             cancellationToken);
 

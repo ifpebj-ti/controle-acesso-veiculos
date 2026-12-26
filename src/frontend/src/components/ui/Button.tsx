@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 type ButtonProps = ComponentProps<"button"> & {
-  variant?: "primary" | "secondary" | "neutral" | "danger";
+  variant?: "primary" | "secondary" | "neutral" | "danger" | "danger-quiet";
 };
 
 /** Defaults to a non-submitting action; forms must opt in to type="submit". */

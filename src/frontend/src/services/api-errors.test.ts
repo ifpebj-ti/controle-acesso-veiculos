@@ -144,4 +144,18 @@ describe("describeApiError", () => {
         .message,
     ).toBe("Conflito fictício.");
   });
+
+  it("reads field errors from the body of a conflict", () => {
+    const error = httpFailure(409, {
+      message: "Não foi possível registrar a saída institucional.",
+      errors: { driverId: ["Este motorista já está em viagem."] },
+    });
+    expect(getApiValidationErrors(error)).toEqual({
+      driverId: "Este motorista já está em viagem.",
+    });
+    expect(describeApiError(error)).toMatchObject({
+      kind: "conflict",
+      message: "Não foi possível registrar a saída institucional.",
+    });
+  });
 });

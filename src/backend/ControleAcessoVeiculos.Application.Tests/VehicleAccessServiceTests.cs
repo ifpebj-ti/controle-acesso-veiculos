@@ -18,7 +18,7 @@ public sealed class VehicleAccessServiceTests
     public async Task EntryRejectsNullCharactersBeforePersistence(string field)
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
         var command = new RegisterVehicleEntryCommand("QA driver", "ABC1D23", "Visita", AccessCategoryNames.Visitor);
         command = field switch
         {
@@ -42,13 +42,16 @@ public sealed class VehicleAccessServiceTests
     public async Task EntryPreservesUnicodeAndMultilineObservation()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
         const string note = "Observação de teste\nSegunda linha\tcom tabulação";
         var result = await service.RegisterEntryAsync(new("Condutor de teste", "ABC1D23", "Visita", AccessCategoryNames.Visitor,
             Observation: note), 7, TestContext.Current.CancellationToken);
         Assert.Equal(RegisterVehicleEntryStatus.Success, result.Status);
         Assert.Equal(note, store.LastEntry?.Observation);
     }
+
+    private static VehicleAccessService CreateService(IVehicleAccessStore store) =>
+        new(store, new FixedTimeProvider(FixedNow), TimeZoneInfo.FindSystemTimeZoneById("America/Recife"));
 
     private static readonly DateTimeOffset FixedNow =
         new(2026, 8, 28, 12, 30, 0, TimeSpan.Zero);
@@ -57,7 +60,7 @@ public sealed class VehicleAccessServiceTests
     public async Task RegisterEntryAsync_ShouldValidateBeforeCallingStore()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(new RegisterVehicleEntryCommand("", "---", "", "Desconhecida"), actorUserId: 7, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -73,7 +76,7 @@ public sealed class VehicleAccessServiceTests
     public async Task RegisterEntryAsync_ShouldNormalizeDataAndUseServerTime()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(new RegisterVehicleEntryCommand(
                 "  Condutor de Teste  ",
@@ -100,7 +103,7 @@ public sealed class VehicleAccessServiceTests
     public async Task RegisterEntryAsync_ShouldRejectNumericOnlyPlate()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(
             new("Condutor", "777777", "Visita", AccessCategoryNames.Visitor),
@@ -116,7 +119,7 @@ public sealed class VehicleAccessServiceTests
     public async Task RegisterEntryAsync_ShouldRejectInvalidEventAuthorizationId()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(new RegisterVehicleEntryCommand(
                 "Condutor",
@@ -134,7 +137,7 @@ public sealed class VehicleAccessServiceTests
     public async Task RegisterEntryAsync_ShouldRejectIncompleteCandidateSelection()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(new RegisterVehicleEntryCommand(
                 "Condutor",
@@ -163,7 +166,7 @@ public sealed class VehicleAccessServiceTests
         {
             NextRegistrationStatus = storeStatus
         };
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(
             new("Condutor", "ABC1D23", "Visita", AccessCategoryNames.Visitor),
@@ -176,10 +179,31 @@ public sealed class VehicleAccessServiceTests
     }
 
     [Fact]
+    public async Task RegisterEntryAsync_ShouldGuideReturnWhenVehicleIsInFleetUsage()
+    {
+        var service = CreateService(new FakeVehicleAccessStore
+        {
+            NextRegistrationStatus = VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage
+        });
+
+        var result = await service.RegisterEntryAsync(
+            new("Condutor", "ABC1D23", "Visita", AccessCategoryNames.Visitor),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegisterVehicleEntryStatus.Conflict, result.Status);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("accessRecord", error.Key);
+        Assert.Equal(
+            "O veículo está em viagem da frota. Registre o retorno em Utilizações da frota.",
+            Assert.Single(error.Value));
+    }
+
+    [Fact]
     public async Task RegisterEntryAsync_ShouldNormalizeAllOptionalDataAndCandidate()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(
             new(
@@ -212,7 +236,7 @@ public sealed class VehicleAccessServiceTests
     public async Task RegisterEntryAsync_ShouldRejectInvalidOptionalLimits()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.RegisterEntryAsync(
             new(
@@ -249,7 +273,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchEntryCandidatesAsync_ShouldNormalizeAndLimitSearch()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.SearchEntryCandidatesAsync(new SearchAccessEntryCandidatesCommand("  abc-1  "), TestContext.Current.CancellationToken);
 
@@ -257,7 +281,7 @@ public sealed class VehicleAccessServiceTests
         Assert.NotNull(store.LastCandidateSearchCriteria);
         Assert.Equal("abc-1", store.LastCandidateSearchCriteria.Query);
         Assert.Equal("ABC1", store.LastCandidateSearchCriteria.PlatePrefix);
-        Assert.Equal(DateOnly.FromDateTime(FixedNow.UtcDateTime),
+        Assert.Equal(new DateOnly(2026, 8, 28),
             store.LastCandidateSearchCriteria.ActiveOn);
         Assert.Equal(10, store.LastCandidateSearchCriteria.Limit);
     }
@@ -268,7 +292,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchEntryCandidatesAsync_ShouldRejectInvalidQuery(string query)
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.SearchEntryCandidatesAsync(new SearchAccessEntryCandidatesCommand(query), TestContext.Current.CancellationToken);
 
@@ -281,7 +305,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchEntryCandidatesAsync_ShouldHandleNullLongAndNonPlateQueries()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var nullResult = await service.SearchEntryCandidatesAsync(
             new(null!),
@@ -303,7 +327,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchHistoryAsync_ShouldUseDefaultsAndNormalizeFilters()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.SearchHistoryAsync(new(
             Plate: "abc-1d23",
@@ -328,7 +352,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchHistoryAsync_ShouldRejectInvalidFiltersBeforeCallingStore()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.SearchHistoryAsync(new(
             Plate: "---",
@@ -355,7 +379,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchHistoryAsync_ShouldRejectPeriodLongerThanOneYear()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.SearchHistoryAsync(new(
             From: FixedNow.AddDays(-367),
@@ -370,7 +394,7 @@ public sealed class VehicleAccessServiceTests
     public async Task SearchHistoryAsync_ShouldPreserveEmptyOptionalFiltersAndExplicitPeriod()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
         var from = FixedNow.AddDays(-5);
         var to = FixedNow.AddDays(-1);
 
@@ -391,7 +415,7 @@ public sealed class VehicleAccessServiceTests
     public async Task CorrectAsync_ShouldValidateBeforeCallingStore()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.CorrectAsync(accessRecordId: 1, new CorrectVehicleAccessCommand(
                 "",
@@ -411,7 +435,7 @@ public sealed class VehicleAccessServiceTests
     public async Task CorrectAsync_ShouldNormalizeDataAndUseServerContext()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.CorrectAsync(accessRecordId: 5, new CorrectVehicleAccessCommand(
                 "  Entrega autorizada  ",
@@ -439,7 +463,7 @@ public sealed class VehicleAccessServiceTests
         CorrectVehicleAccessStatus expectedStatus)
     {
         var store = new FakeVehicleAccessStore { NextCorrectionStatus = storeStatus };
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.CorrectAsync(
             5,
@@ -459,7 +483,7 @@ public sealed class VehicleAccessServiceTests
     public async Task CloseExceptionallyAsync_ShouldValidateBeforeCallingStore()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
 
         var result = await service.CloseExceptionallyAsync(5, new ExceptionallyCloseVehicleAccessCommand(
                 "MotivoInexistente",
@@ -477,7 +501,7 @@ public sealed class VehicleAccessServiceTests
     public async Task CloseExceptionallyAsync_ShouldNormalizeAndUseServerTime()
     {
         var store = new FakeVehicleAccessStore();
-        var service = new VehicleAccessService(store, new FixedTimeProvider(FixedNow));
+        var service = CreateService(store);
         var observedAt = FixedNow.AddMinutes(-15);
 
         await service.CloseExceptionallyAsync(5, new ExceptionallyCloseVehicleAccessCommand(

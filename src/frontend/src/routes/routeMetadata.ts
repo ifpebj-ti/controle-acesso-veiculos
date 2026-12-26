@@ -1,7 +1,8 @@
 import type { IconName } from "../components/ui/Icon";
 import type { ProfileName } from "../features/authentication";
 
-const applicationTitle = "Controle de Acesso de Veículos";
+export const systemName = "DAT";
+export const systemDescription = "Controle de acesso de veículos";
 
 export const allProfiles = [
   "Porteiro",
@@ -17,6 +18,7 @@ export type ProtectedRoutePath =
   | "/acessos/abertos"
   | "/acessos/historico"
   | "/utilizacoes-institucionais"
+  | "/contingencia/transcricoes"
   | "/frota"
   | "/motoristas-institucionais"
   | "/eventos"
@@ -56,11 +58,9 @@ export interface ProfileNavigationItem {
 }
 
 export interface ProfileNavigationSection {
-  icon: IconName;
   id: NavigationSectionId;
-  items?: readonly ProfileNavigationItem[];
+  items: readonly ProfileNavigationItem[];
   label: string;
-  to?: ProtectedRoutePath;
 }
 
 const portariaProfiles = ["Porteiro", "Vigilante"] as const;
@@ -75,14 +75,44 @@ const managementProfiles = [
 ] as const satisfies readonly ProfileName[];
 
 const sectionMetadata: Readonly<
-  Record<NavigationSectionId, { icon: IconName; label: string }>
+  Record<NavigationSectionId, { label: string }>
 > = {
-  management: { icon: "clipboard", label: "Gestão" },
-  operations: { icon: "history", label: "Operações" },
-  overview: { icon: "dashboard", label: "Visão geral" },
-  supervision: { icon: "history", label: "Supervisão" },
-  support: { icon: "clipboard", label: "Consultas de apoio" },
-  technical: { icon: "shield", label: "Gestão técnica" },
+  management: { label: "Gestão" },
+  operations: { label: "Operações" },
+  overview: { label: "Visão geral" },
+  supervision: { label: "Supervisão" },
+  support: { label: "Consultas de apoio" },
+  technical: { label: "Gestão técnica" },
+};
+
+/** Short labels for the phone bar. Every other screen stays in the menu. */
+const mobileShortcuts: Readonly<
+  Record<ProfileName, readonly (readonly [ProtectedRoutePath, string])[]>
+> = {
+  Administrador: [
+    ["/visao-geral", "Início"],
+    ["/acessos/historico", "Histórico"],
+    ["/administracao", "Usuários"],
+    ["/relatorios", "Relatórios"],
+  ],
+  Porteiro: [
+    ["/visao-geral", "Início"],
+    ["/acessos/novo", "Entrada"],
+    ["/acessos/abertos", "Saída"],
+    ["/acessos/historico", "Histórico"],
+  ],
+  SetorTransporte: [
+    ["/visao-geral", "Início"],
+    ["/acessos/abertos", "No campus"],
+    ["/utilizacoes-institucionais", "Uso da frota"],
+    ["/frota", "Veículos"],
+  ],
+  Vigilante: [
+    ["/visao-geral", "Início"],
+    ["/acessos/novo", "Entrada"],
+    ["/acessos/abertos", "Saída"],
+    ["/acessos/historico", "Histórico"],
+  ],
 };
 
 const profileSectionOrder: Readonly<
@@ -111,8 +141,10 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   },
   "/acessos/novo": {
     allowedProfiles: [...portariaProfiles, "Administrador"],
+    // The gatekeeper starts typing at once, so the title must not take focus.
+    focusSelector: "#entry-search",
     navigation: {
-      icon: "plus",
+      icon: "gate-open",
       label: "Registrar entrada",
       placements: [{ profiles: portariaProfiles, section: "operations" }],
     },
@@ -121,7 +153,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   "/acessos/abertos": {
     allowedProfiles: operationalProfiles,
     navigation: {
-      icon: "clock",
+      icon: "car",
       label: "Acessos em aberto",
       placements: [
         {
@@ -147,7 +179,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   "/utilizacoes-institucionais": {
     allowedProfiles: allProfiles,
     navigation: {
-      icon: "bus",
+      icon: "key",
       label: "Utilizações da frota",
       placements: [
         { profiles: portariaProfiles, section: "operations" },
@@ -155,6 +187,10 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
       ],
     },
     title: "Utilizações da frota",
+  },
+  "/contingencia/transcricoes": {
+    allowedProfiles: allProfiles,
+    title: "Transcrições de contingência",
   },
   "/frota": {
     allowedProfiles: allProfiles,
@@ -174,7 +210,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   "/motoristas-institucionais": {
     allowedProfiles: allProfiles,
     navigation: {
-      icon: "users",
+      icon: "id-card",
       label: "Motoristas autorizados",
       placements: [
         {
@@ -216,7 +252,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   "/administracao": {
     allowedProfiles: ["Administrador"],
     navigation: {
-      icon: "users",
+      icon: "user",
       label: "Usuários e permissões",
       placements: [{ profiles: ["Administrador"], section: "technical" }],
     },
@@ -237,7 +273,7 @@ export const routeMetadata: Readonly<Record<string, RouteMetadata>> = {
   "/relatorios": {
     allowedProfiles: managementProfiles,
     navigation: {
-      icon: "clipboard",
+      icon: "chart",
       label: "Relatórios",
       placements: [
         { profiles: ["Administrador"], section: "technical" },
@@ -350,33 +386,39 @@ export function getProfileNavigation(
     const items = itemsBySection.get(sectionId);
     if (!items?.length) continue;
 
-    const section = sectionMetadata[sectionId];
-    if (sectionId === "overview") {
-      sections.push({ ...section, id: sectionId, to: items[0].to });
-      continue;
-    }
-
-    sections.push({ ...section, id: sectionId, items });
+    sections.push({ ...sectionMetadata[sectionId], id: sectionId, items });
   }
 
   return sections;
+}
+
+export function getMobileShortcuts(
+  profileName: ProfileName,
+): readonly ProfileNavigationItem[] {
+  return mobileShortcuts[profileName]
+    .filter(([to]) => canProfileAccessRoute(profileName, to))
+    .map(([to, label]) => ({
+      icon: routeMetadata[to].navigation!.icon,
+      label,
+      to,
+    }));
 }
 
 export function getRouteTitle(pathname: string, profileName?: ProfileName) {
   const normalizedPathname = normalizePathname(pathname);
   const metadata = routeMetadata[normalizedPathname];
 
-  if (!metadata) return `Página não encontrada | ${applicationTitle}`;
+  if (!metadata) return `Página não encontrada | ${systemName}`;
 
   if (
     profileName &&
     metadata.allowedProfiles &&
     !metadata.allowedProfiles.includes(profileName)
   ) {
-    return `Acesso negado | ${applicationTitle}`;
+    return `Acesso negado | ${systemName}`;
   }
 
-  return `${metadata.title} | ${applicationTitle}`;
+  return `${metadata.title} | ${systemName}`;
 }
 
 export function getRouteFocusSelector(pathname: string) {

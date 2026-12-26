@@ -40,6 +40,26 @@ public sealed class InstitutionalVehicleUsageService(
             InstitutionalVehicleDepartureStoreStatus.NotFound =>
                 new(RegisterInstitutionalVehicleDepartureStatus.NotFound, null,
                     EmptyErrors()),
+            InstitutionalVehicleDepartureStoreStatus.VehicleHasOpenAccess =>
+                new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
+                    new Dictionary<string, string[]>
+                    {
+                        ["vehicle"] =
+                        [
+                            "O veículo tem um acesso aberto no campus. " +
+                            "Registre a saída em Acessos em aberto antes da viagem."
+                        ]
+                    }),
+            InstitutionalVehicleDepartureStoreStatus.DriverConflict =>
+                new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
+                    new Dictionary<string, string[]>
+                    {
+                        ["driverId"] =
+                        [
+                            "O motorista já está em uma viagem aberta. " +
+                            "Registre o retorno antes de uma nova saída."
+                        ]
+                    }),
             _ => new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
                 new Dictionary<string, string[]>
                 {
@@ -78,7 +98,8 @@ public sealed class InstitutionalVehicleUsageService(
                 from.UtcDateTime,
                 to.UtcDateTime,
                 command.Page,
-                command.PageSize),
+                command.PageSize,
+                command.MileageUnderReview),
             cancellationToken);
 
         return new(
@@ -117,6 +138,7 @@ public sealed class InstitutionalVehicleUsageService(
         var stored = await store.TryRegisterReturnAsync(
             usageId,
             command.ReturnMileage,
+            command.DepartureMileageDisputed,
             actorUserId,
             timeProvider.GetUtcNow().UtcDateTime,
             cancellationToken);

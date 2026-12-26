@@ -114,6 +114,48 @@ describe("useInstitutionalUsageHistory", () => {
     );
   });
 
+  it("shows a new movement and keeps the draft and an end date chosen by the operator", async () => {
+    vi.useFakeTimers({ now: new Date("2030-06-10T12:00:30Z") });
+    try {
+      const { result } = renderHook(() => useInstitutionalUsageHistory(true));
+      await act(async () => undefined);
+      vi.setSystemTime(new Date("2030-06-10T12:20:30Z"));
+      act(() =>
+        result.current.setDraft({ ...result.current.draft, plate: "TST1A" }),
+      );
+
+      await act(async () => result.current.refresh());
+
+      const movement = Date.parse("2030-06-10T12:20:20Z");
+      const refreshed = searchHistory.mock.lastCall![0];
+      expect(Date.parse(refreshed.toUtc)).toBeGreaterThan(movement);
+      expect(refreshed.plate).toBe("");
+      expect(result.current.draft.plate).toBe("TST1A");
+
+      const chosenEnd = "2030-06-09T10:00";
+      act(() =>
+        result.current.setDraft({ ...result.current.draft, toUtc: chosenEnd }),
+      );
+      await act(async () => result.current.applyFilters());
+      await act(async () => result.current.refresh());
+
+      expect(searchHistory).toHaveBeenCalledTimes(4);
+      expect(searchHistory.mock.lastCall![0]).toMatchObject({
+        plate: "TST1A",
+        toUtc: new Date(chosenEnd).toISOString(),
+      });
+      expect(result.current.draft.toUtc).toBe(chosenEnd);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not request the history of a profile that cannot review it", () => {
+    const { result } = renderHook(() => useInstitutionalUsageHistory(false));
+    act(() => result.current.refresh());
+    expect(searchHistory).not.toHaveBeenCalled();
+  });
+
   it("reports denied access and recovers when an authorized retry succeeds", async () => {
     searchHistory.mockRejectedValueOnce(new Error("denied"));
     vi.mocked(describeApiError).mockReturnValue({

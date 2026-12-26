@@ -42,6 +42,10 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         var response = await client.GetAsync("/operations/daily-summary?date=2099-01-15", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var summary = await response.Content.ReadFromJsonAsync<DailySummaryResponse>(
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(summary);
+        Assert.Null(summary.InstitutionalUsages.AverageCompletedUsageSeconds);
     }
 
     [Fact]
@@ -91,7 +95,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         Assert.Equal(periodStartUtc, summary.PeriodStartUtc);
         Assert.Equal(periodEndUtc, summary.PeriodEndUtcExclusive);
         Assert.Equal(new DailyTotals(3, 2, 1, 3, 3), summary.GeneralAccess);
-        Assert.Equal(new InstitutionalTotals(2, 2, 2, 2), summary.InstitutionalUsages);
+        Assert.Equal(new InstitutionalTotals(2, 2, 2, 2, 10_800.5), summary.InstitutionalUsages);
         Assert.Equal(new EventTotals(3, 2), summary.EventAccess);
         Assert.Equal(24, summary.HourlyAccess.Count);
         Assert.Equal(new HourlyTotals(1, 1, 0), summary.HourlyAccess[1]);
@@ -160,8 +164,12 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
                 $"FROTA-{suffix}-{index}",
                 true))
             .ToArray();
+        var institutionalDrivers = institutionalVehicles
+            .Select((_, index) => new Pessoa($"{personName} {index}"))
+            .ToArray();
         dbContext.AddRange(generalVehicles);
         dbContext.AddRange(institutionalVehicles);
+        dbContext.AddRange(institutionalDrivers);
 
         var eventOne = new EventoAcesso(
             $"Evento A {suffix}",
@@ -242,6 +250,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
 
         var institutionalCarryOverClosed = Usage(
             institutionalVehicles[0],
+            institutionalDrivers[0],
             periodStartUtc.AddHours(-1));
         institutionalCarryOverClosed.RegistrarRetorno(
             periodStartUtc.AddHours(2),
@@ -249,18 +258,24 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
             actorUserId);
         var institutionalDayClosed = Usage(
             institutionalVehicles[1],
+            institutionalDrivers[1],
             periodStartUtc.AddHours(1));
         institutionalDayClosed.RegistrarRetorno(
-            periodStartUtc.AddHours(4),
+            periodStartUtc.AddHours(4).AddSeconds(1),
             101,
             actorUserId);
         var institutionalDayOpen = Usage(
             institutionalVehicles[2],
+            institutionalDrivers[2],
             periodStartUtc.AddHours(5));
         var institutionalCarryOverOpen = Usage(
             institutionalVehicles[3],
+            institutionalDrivers[3],
             periodStartUtc.AddDays(-1));
-        var institutionalNextDay = Usage(institutionalVehicles[4], periodEndUtc);
+        var institutionalNextDay = Usage(
+            institutionalVehicles[4],
+            institutionalDrivers[4],
+            periodEndUtc);
         dbContext.AddRange(
             institutionalCarryOverClosed,
             institutionalDayClosed,
@@ -283,10 +298,13 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
                 actorUserId,
                 autorizacaoVeiculoEventoId: eventRuleId);
 
-        UsoVeiculoInstitucional Usage(Veiculo vehicle, DateTime departureAtUtc) =>
+        UsoVeiculoInstitucional Usage(
+            Veiculo vehicle,
+            Pessoa driver,
+            DateTime departureAtUtc) =>
             new(
                 vehicle.Id,
-                person.Id,
+                driver.Id,
                 departureAtUtc,
                 100,
                 "Itinerário de teste",
@@ -376,7 +394,8 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         int Departures,
         int Returns,
         int OpenAtStart,
-        int OpenAtEnd);
+        int OpenAtEnd,
+        double? AverageCompletedUsageSeconds);
 
     private sealed record EventTotals(int Entries, int EventsWithEntries);
 

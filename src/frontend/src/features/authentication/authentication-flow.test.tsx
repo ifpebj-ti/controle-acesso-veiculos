@@ -647,7 +647,9 @@ describe("authentication flow", () => {
         name: "Painel operacional fictício",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("navigation")).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Navegação principal" }),
+    ).toBeInTheDocument();
   });
 
   it("restores a restricted session into password change before rendering a manual operational URL", async () => {

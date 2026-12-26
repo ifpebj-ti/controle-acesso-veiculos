@@ -160,6 +160,10 @@ describe("semantic design tokens", () => {
         ["warning-text", "warning-surface"],
         ["danger-text", "danger-surface"],
         ["disabled-text", "disabled-surface"],
+        ["nav-text", "nav-surface"],
+        ["nav-text", "nav-hover"],
+        ["nav-text-muted", "nav-surface"],
+        ["nav-active-text", "nav-active"],
       ] as const;
       const nonTextPairs = [
         ["border", "background"],
@@ -173,6 +177,7 @@ describe("semantic design tokens", () => {
         ["warning-border", "warning-surface"],
         ["danger-border", "danger-surface"],
         ["disabled-border", "disabled-surface"],
+        ["nav-focus", "nav-surface"],
       ] as const;
 
       for (const [foreground, background] of textPairs) {
@@ -192,6 +197,16 @@ describe("semantic design tokens", () => {
             resolveColor(background, declarations),
           ),
           `${foreground} on ${background}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+
+      for (const index of [1, 2, 3, 4, 5, 6]) {
+        expect(
+          contrast(
+            resolveColor(`data-${index}`, declarations),
+            resolveColor("surface", declarations),
+          ),
+          `data-${index} on surface`,
         ).toBeGreaterThanOrEqual(3);
       }
     },

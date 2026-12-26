@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import {
   useFieldArray,
   useWatch,
@@ -9,66 +10,83 @@ import {
 
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
+import { TextField } from "../../../components/ui/TextField";
+import { vehicleTypeOptions } from "../../access-records/model/entryOptions";
 import {
   formatVehiclePlateInput,
   vehiclePlateFormatHint,
 } from "../../vehicle-plates/vehiclePlate";
+import { describedBy } from "../model/describedBy";
+import { newVehicleRow, savedVehicleRow } from "../model/eventFormValues";
+import { vehicleRuleName } from "../model/vehicleRules";
 import type { EventAuthorizationFormValues } from "../schemas/eventAuthorizationSchemas";
-import type { EventAuthorizationServerErrors } from "../types";
-
-const fieldClass =
-  "mt-2 min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-ink outline-none transition placeholder:text-ink-soft/75 focus:border-primary focus:ring-3 focus:ring-primary/15 disabled:opacity-60";
+import type {
+  EventAuthorizationServerErrors,
+  EventVehicleRule,
+} from "../types";
+import { FieldError } from "./FieldError";
 
 interface EventVehicleRulesFieldsProps {
   control: Control<EventAuthorizationFormValues>;
   disabled: boolean;
   errors: FieldErrors<EventAuthorizationFormValues>;
   register: UseFormRegister<EventAuthorizationFormValues>;
+  savedRules: EventVehicleRule[];
   serverErrors: EventAuthorizationServerErrors;
   setValue: UseFormSetValue<EventAuthorizationFormValues>;
 }
 
-function ErrorMessage({ id, message }: { id: string; message?: string }) {
-  return message ? (
-    <p className="mt-1.5 text-sm text-red-800" id={id}>
-      {message}
-    </p>
-  ) : null;
-}
-
-function describedBy(...ids: Array<string | false | undefined>) {
-  const value = ids.filter(Boolean).join(" ");
-  return value || undefined;
-}
+const modeLabels = {
+  plate: "Placa conhecida",
+  quota: "Sem placa: tipo e quantidade",
+} as const;
 
 export function EventVehicleRulesFields({
   control,
   disabled,
   errors,
   register,
+  savedRules,
   serverErrors,
   setValue,
 }: EventVehicleRulesFieldsProps) {
-  const { append, fields, remove } = useFieldArray({
+  const { append, fields, remove, update } = useFieldArray({
     control,
     name: "vehicleRules",
   });
   const watchedRules = useWatch({ control, name: "vehicleRules" });
+  const addButton = useRef<HTMLButtonElement>(null);
+  // Server errors name a position. They stop matching once a row is removed.
+  const [outdatedErrors, setOutdatedErrors] =
+    useState<EventAuthorizationServerErrors | null>(null);
+  const rowErrors = outdatedErrors === serverErrors ? {} : serverErrors;
   const rulesMessage =
     typeof errors.vehicleRules?.message === "string"
       ? errors.vehicleRules.message
       : serverErrors.vehicleRules;
+  const rows = fields.map((field, index) => watchedRules?.[index] ?? field);
 
-  function errorFor(
-    index: number,
-    field: "vehicleType" | "quantity" | "plate",
-    localMessage?: string,
-  ) {
-    return (
-      localMessage ??
-      serverErrors[`vehicleRules.${index}.${field}`] ??
-      serverErrors[`vehicleRules[${index}].${field}`]
+  // Somebody may have registered an entry after this form was opened.
+  const refusedRemovals = savedRules.filter(
+    (rule) =>
+      serverErrors[`removedVehicleRules[${rule.id}]`] &&
+      !rows.some((row) => row.ruleId === rule.id),
+  );
+
+  function focusRow(index: number) {
+    window.requestAnimationFrame(() =>
+      document.getElementById(`event-rule-${index}`)?.focus(),
     );
+  }
+
+  /** The refusal says there is an entry, so the row comes back locked. */
+  function restore(rule: EventVehicleRule, index: number) {
+    const row = { ...savedVehicleRow(rule), locked: true };
+    if (index < fields.length) {
+      setOutdatedErrors(serverErrors);
+      update(index, row);
+    } else append(row, { shouldFocus: false });
+    focusRow(index);
   }
 
   return (
@@ -78,214 +96,285 @@ export function EventVehicleRulesFields({
         rulesMessage && "event-rules-error",
       )}
       aria-invalid={Boolean(rulesMessage)}
-      className="event-rules-section rounded-2xl border border-border bg-surface-subtle/35 p-4 sm:p-5"
+      className="border-t border-line pt-5"
     >
-      <legend className="px-2 text-lg font-bold text-ink">
-        <span className="inline-flex items-center gap-2">
-          <Icon className="text-primary" name="car" size={21} />
-          Regras de veículos
-        </span>
+      <legend className="float-left w-full text-xl font-bold text-text">
+        Veículos autorizados
       </legend>
-      <p className="mb-4 text-sm text-ink-soft" id="event-rules-hint">
-        Use placa para um veículo específico ou cota para uma quantidade por
-        tipo.
+      <p className="clear-both text-text-muted" id="event-rules-hint">
+        Cada veículo entra e sai quantas vezes precisar até o fim do evento.
       </p>
-      <div className="space-y-4">
+      <datalist id="event-vehicle-types">
+        {vehicleTypeOptions
+          .filter((option) => option !== "Outro")
+          .map((option) => (
+            <option key={option} value={option} />
+          ))}
+      </datalist>
+
+      <div className="mt-2 divide-y divide-line">
         {fields.map((field, index) => {
+          const row = rows[index];
+          const id = `event-rule-${index}`;
           const ruleErrors = errors.vehicleRules?.[index];
-          const mode = watchedRules?.[index]?.mode ?? "quota";
-          const broadServerError = serverErrors[`vehicleRules[${index}]`];
-          const broadErrorId = `event-rule-${index}-error`;
-          const typeMessage = errorFor(
-            index,
-            "vehicleType",
-            ruleErrors?.vehicleType?.message,
-          );
-          const quantityMessage = errorFor(
-            index,
-            "quantity",
-            ruleErrors?.quantity?.message,
-          );
-          const plateMessage = errorFor(
-            index,
-            "plate",
-            ruleErrors?.plate?.message,
+          const savedRule = savedRules.find((rule) => rule.id === row.ruleId);
+          const rowMessage =
+            rowErrors[`vehicleRules[${index}]`] ??
+            (row.locked || row.ruleId === null
+              ? undefined
+              : rowErrors[`removedVehicleRules[${row.ruleId}]`]);
+          const rowErrorId = rowMessage && `${id}-error`;
+          const reasonId = `${id}-reason`;
+          const messageFor = (key: "vehicleType" | "quantity" | "plate") =>
+            ruleErrors?.[key]?.message ??
+            rowErrors[`vehicleRules[${index}].${key}`] ??
+            rowErrors[`vehicleRules.${index}.${key}`];
+          const typeMessage = messageFor("vehicleType");
+          const quantityMessage = messageFor("quantity");
+          const plateMessage = messageFor("plate");
+
+          const quantityField = (
+            <div>
+              <label className="field-label" htmlFor={`${id}-quantity`}>
+                Quantidade
+              </label>
+              <TextField
+                aria-describedby={describedBy(
+                  row.locked && reasonId,
+                  quantityMessage && `${id}-quantity-error`,
+                  rowErrorId,
+                )}
+                aria-invalid={Boolean(quantityMessage || rowMessage)}
+                className="mt-2"
+                disabled={disabled}
+                id={`${id}-quantity`}
+                inputMode="numeric"
+                max={1000}
+                min={row.minimumQuantity}
+                type="number"
+                {...register(`vehicleRules.${index}.quantity`)}
+              />
+              <FieldError
+                id={`${id}-quantity-error`}
+                message={quantityMessage}
+              />
+            </div>
           );
 
           return (
             <fieldset
-              aria-describedby={broadServerError ? broadErrorId : undefined}
-              aria-invalid={Boolean(broadServerError)}
-              className="event-rule-card rounded-2xl border border-border bg-surface p-4"
+              aria-describedby={describedBy(rowErrorId, row.locked && reasonId)}
+              aria-invalid={Boolean(rowMessage)}
+              className="py-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              data-focus-on-error={
+                (rowMessage && row.locked && row.mode === "plate") || undefined
+              }
+              id={id}
               key={field.id}
+              tabIndex={-1}
             >
-              <legend className="px-2 text-sm font-bold text-ink">
-                <span className="inline-flex items-center gap-2">
-                  <Icon className="text-primary" name="menu" size={16} />
-                  Regra {index + 1}
-                </span>
+              <legend className="float-left font-semibold text-text">
+                Veículo {index + 1}
               </legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(["quota", "plate"] as const).map((value) => (
-                  <label
-                    className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition ${
-                      mode === value
-                        ? "border-primary bg-success-surface text-ink"
-                        : "border-border bg-surface text-ink-soft hover:bg-primary/5"
-                    }`}
-                    key={value}
-                  >
-                    <input
-                      aria-describedby={
-                        broadServerError ? broadErrorId : undefined
-                      }
-                      aria-invalid={Boolean(broadServerError)}
-                      disabled={disabled}
-                      className="mt-1 size-4 accent-primary"
-                      type="radio"
-                      value={value}
-                      {...register(`vehicleRules.${index}.mode`, {
-                        onChange: () => {
-                          if (value === "plate") {
-                            setValue(`vehicleRules.${index}.quantity`, 1);
-                          }
-                        },
-                      })}
-                    />
-                    <span>
-                      <strong className="block text-ink">
-                        {value === "quota"
-                          ? "Cota por tipo"
-                          : "Placa específica"}
-                      </strong>
-                      <span className="mt-1 block text-xs leading-5">
-                        {value === "quota"
-                          ? "Defina uma quantidade por tipo de veículo."
-                          : "Autorize um veículo específico pela placa."}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <div className="mt-3 grid gap-4 md:grid-cols-[1fr_.55fr_1fr_auto] md:items-end">
-                <div>
-                  <label
-                    className="text-sm font-semibold"
-                    htmlFor={`event-rule-${index}-type`}
-                  >
-                    Tipo do veículo
-                  </label>
-                  <input
-                    aria-describedby={describedBy(
-                      typeMessage && `event-rule-${index}-type-error`,
-                      broadServerError && broadErrorId,
+              <div className="clear-both pt-2">
+                {row.locked ? (
+                  <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_9rem]">
+                    <div>
+                      <p className="flex items-start gap-2 text-lg font-semibold text-text">
+                        <Icon className="mt-1 shrink-0" name="lock" size={18} />
+                        {vehicleRuleName({
+                          plate: row.mode === "plate" ? row.plate : null,
+                          vehicleType: row.vehicleType,
+                        })}
+                      </p>
+                      <p className="mt-1 text-text-muted" id={reasonId}>
+                        {row.mode === "plate"
+                          ? "Já entrou neste evento. Por isso, não pode ser removido nem trocado."
+                          : `Já há entradas deste tipo. Só a quantidade muda, com mínimo de ${row.minimumQuantity}.`}
+                      </p>
+                      <FieldError
+                        id={`${id}-type-error`}
+                        message={plateMessage ?? typeMessage}
+                      />
+                    </div>
+                    {row.mode === "quota" && quantityField}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-x-6">
+                      {(["plate", "quota"] as const).map((value) => (
+                        <label
+                          className="flex min-h-11 cursor-pointer items-center gap-2.5 text-text"
+                          key={value}
+                        >
+                          <input
+                            className="size-5 shrink-0 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            disabled={disabled}
+                            type="radio"
+                            value={value}
+                            {...register(`vehicleRules.${index}.mode`, {
+                              onChange: () => {
+                                if (value === "plate")
+                                  setValue(`vehicleRules.${index}.quantity`, 1);
+                              },
+                            })}
+                          />
+                          {modeLabels[value]}
+                        </label>
+                      ))}
+                    </div>
+                    <div
+                      className={`mt-2 grid gap-4 ${
+                        row.mode === "plate"
+                          ? "md:grid-cols-[15rem_minmax(0,1fr)_auto]"
+                          : "md:grid-cols-[minmax(0,1fr)_9rem_auto]"
+                      }`}
+                    >
+                      {row.mode === "plate" && (
+                        <div>
+                          <label
+                            className="field-label"
+                            htmlFor={`${id}-plate`}
+                          >
+                            Placa
+                          </label>
+                          <TextField
+                            aria-describedby={describedBy(
+                              `${id}-plate-hint`,
+                              plateMessage && `${id}-plate-error`,
+                              rowErrorId,
+                            )}
+                            aria-invalid={Boolean(plateMessage || rowMessage)}
+                            autoCapitalize="characters"
+                            autoComplete="off"
+                            className="mt-2"
+                            disabled={disabled}
+                            id={`${id}-plate`}
+                            onInput={(event) => {
+                              event.currentTarget.value =
+                                formatVehiclePlateInput(
+                                  event.currentTarget.value,
+                                );
+                            }}
+                            placeholder="Ex.: ABC1D23"
+                            spellCheck={false}
+                            {...register(`vehicleRules.${index}.plate`)}
+                          />
+                          <p
+                            className="mt-1.5 text-sm text-text-muted"
+                            id={`${id}-plate-hint`}
+                          >
+                            {vehiclePlateFormatHint}
+                          </p>
+                          <FieldError
+                            id={`${id}-plate-error`}
+                            message={plateMessage}
+                          />
+                        </div>
+                      )}
+                      <div>
+                        <label className="field-label" htmlFor={`${id}-type`}>
+                          Tipo do veículo
+                        </label>
+                        <TextField
+                          aria-describedby={describedBy(
+                            typeMessage && `${id}-type-error`,
+                            rowErrorId,
+                          )}
+                          aria-invalid={Boolean(typeMessage || rowMessage)}
+                          autoComplete="off"
+                          className="mt-2"
+                          disabled={disabled}
+                          id={`${id}-type`}
+                          list="event-vehicle-types"
+                          maxLength={50}
+                          placeholder="Ex.: Van"
+                          {...register(`vehicleRules.${index}.vehicleType`)}
+                        />
+                        <FieldError
+                          id={`${id}-type-error`}
+                          message={typeMessage}
+                        />
+                      </div>
+                      {row.mode === "quota" && quantityField}
+                      <Button
+                        aria-label={`Remover veículo ${index + 1}`}
+                        className="self-start justify-self-start md:mt-[1.9rem]"
+                        disabled={disabled || fields.length === 1}
+                        onClick={() => {
+                          setOutdatedErrors(serverErrors);
+                          remove(index);
+                          addButton.current?.focus();
+                        }}
+                        variant="danger-quiet"
+                      >
+                        Remover
+                      </Button>
+                    </div>
+                    {row.mode === "quota" && (
+                      <p className="mt-2 text-sm text-text-muted">
+                        Sem a placa, outro veículo do mesmo tipo pode usar a
+                        vaga enquanto o primeiro estiver fora.
+                      </p>
                     )}
-                    aria-invalid={Boolean(typeMessage || broadServerError)}
-                    className={fieldClass}
+                  </>
+                )}
+                {rowMessage && (
+                  <FieldError id={`${id}-error`} message={rowMessage} />
+                )}
+                {rowMessage && savedRule && !row.locked && (
+                  <Button
+                    className="mt-2"
                     disabled={disabled}
-                    id={`event-rule-${index}-type`}
-                    maxLength={50}
-                    placeholder="Ex.: Automóvel"
-                    {...register(`vehicleRules.${index}.vehicleType`)}
-                  />
-                  <ErrorMessage
-                    id={`event-rule-${index}-type-error`}
-                    message={typeMessage}
-                  />
-                </div>
-                <div>
-                  <label
-                    className="text-sm font-semibold"
-                    htmlFor={`event-rule-${index}-quantity`}
+                    onClick={() => restore(savedRule, index)}
+                    variant="secondary"
                   >
-                    Quantidade
-                  </label>
-                  <input
-                    aria-describedby={describedBy(
-                      quantityMessage && `event-rule-${index}-quantity-error`,
-                      broadServerError && broadErrorId,
-                    )}
-                    aria-invalid={Boolean(quantityMessage || broadServerError)}
-                    className={fieldClass}
-                    disabled={disabled || mode === "plate"}
-                    id={`event-rule-${index}-quantity`}
-                    max={1000}
-                    min={1}
-                    type="number"
-                    {...register(`vehicleRules.${index}.quantity`)}
-                  />
-                  <ErrorMessage
-                    id={`event-rule-${index}-quantity-error`}
-                    message={quantityMessage}
-                  />
-                </div>
-                <div>
-                  <label
-                    className="text-sm font-semibold"
-                    htmlFor={`event-rule-${index}-plate`}
-                  >
-                    Placa{" "}
-                    {mode === "quota" && (
-                      <span className="font-normal text-ink-soft">
-                        (não se aplica)
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    aria-describedby={describedBy(
-                      `event-rule-${index}-plate-hint`,
-                      plateMessage && `event-rule-${index}-plate-error`,
-                      broadServerError && broadErrorId,
-                    )}
-                    aria-invalid={Boolean(plateMessage || broadServerError)}
-                    className={fieldClass}
-                    disabled={disabled || mode === "quota"}
-                    id={`event-rule-${index}-plate`}
-                    placeholder="Ex.: ABC1D23"
-                    onInput={(event) => {
-                      event.currentTarget.value = formatVehiclePlateInput(
-                        event.currentTarget.value,
-                      );
-                    }}
-                    {...register(`vehicleRules.${index}.plate`)}
-                  />
-                  <p
-                    className="mt-1.5 text-xs text-ink-soft"
-                    id={`event-rule-${index}-plate-hint`}
-                  >
-                    {vehiclePlateFormatHint}
-                  </p>
-                  <ErrorMessage
-                    id={`event-rule-${index}-plate-error`}
-                    message={plateMessage}
-                  />
-                </div>
-                <Button
-                  disabled={disabled || fields.length === 1}
-                  onClick={() => remove(index)}
-                  variant="danger"
-                >
-                  <Icon name="x" size={16} />
-                  Remover
-                </Button>
+                    Voltar para {vehicleRuleName(savedRule)}
+                  </Button>
+                )}
               </div>
-              <ErrorMessage id={broadErrorId} message={broadServerError} />
             </fieldset>
           );
         })}
       </div>
+
+      {refusedRemovals.map((rule) => (
+        <div
+          className="mb-4 rounded-xl border border-danger-border bg-danger-surface p-4 text-danger-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          data-focus-on-error
+          key={rule.id}
+          role="group"
+          aria-labelledby={`event-removed-rule-${rule.id}`}
+          tabIndex={-1}
+        >
+          <p id={`event-removed-rule-${rule.id}`}>
+            <strong>{vehicleRuleName(rule)}:</strong>{" "}
+            {serverErrors[`removedVehicleRules[${rule.id}]`]}
+          </p>
+          <Button
+            className="mt-3"
+            disabled={disabled}
+            onClick={() => restore(rule, fields.length)}
+            variant="secondary"
+          >
+            Recolocar na lista
+          </Button>
+        </div>
+      ))}
       <Button
-        className="mt-4"
         disabled={disabled || fields.length >= 100}
         onClick={() =>
-          append({ mode: "quota", plate: "", quantity: 1, vehicleType: "" })
+          append(newVehicleRow(), {
+            focusName: `vehicleRules.${fields.length}.plate`,
+          })
         }
+        ref={addButton}
         variant="secondary"
       >
-        <Icon name="plus" size={17} />
-        Adicionar regra
+        <Icon name="plus" size={18} />
+        Adicionar veículo
       </Button>
-      <ErrorMessage id="event-rules-error" message={rulesMessage} />
+      <FieldError id="event-rules-error" message={rulesMessage} />
     </fieldset>
   );
 }

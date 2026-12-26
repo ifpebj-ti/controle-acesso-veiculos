@@ -5,6 +5,7 @@ import {
   normalizeVehiclePlate,
   vehiclePlateFormatError,
 } from "../../vehicle-plates/vehiclePlate";
+import { normalizeOrganizerPhone } from "../model/organizerContact";
 
 const validDate = z
   .string()
@@ -15,8 +16,9 @@ export const eventVehicleRuleSchema = z.object({
   vehicleType: z.string().trim().min(1).max(50),
   quantity: z.number().int().positive().max(1000),
   plate: z.string().max(10).nullable(),
-  consumedQuantity: z.number().int().nonnegative(),
+  presentQuantity: z.number().int().nonnegative(),
   remainingQuantity: z.number().int().nonnegative(),
+  totalEntries: z.number().int().nonnegative(),
 });
 
 export const eventAuthorizationSchema = z.object({
@@ -24,6 +26,8 @@ export const eventAuthorizationSchema = z.object({
   name: z.string().trim().min(1).max(200),
   responsible: z.string().trim().min(1).max(200),
   responsibleContact: z.string().trim().min(1).max(254).nullable(),
+  responsibleEmail: z.string().trim().min(1).max(254).nullable(),
+  responsiblePhone: z.string().trim().min(1).max(20).nullable(),
   startsAtUtc: validDate,
   endsAtUtc: validDate,
   area: z.string().trim().min(1).max(200),
@@ -47,6 +51,11 @@ export const eventAuthorizationPageSchema = z.object({
 });
 
 const eventVehicleRuleFormSchema = z.object({
+  /** The saved rule this row edits. Null for a vehicle added now. */
+  ruleId: z.number().nullable(),
+  /** A rule with entries keeps its plate and type. */
+  locked: z.boolean(),
+  minimumQuantity: z.number(),
   mode: z.enum(["quota", "plate"]),
   vehicleType: z
     .string()
@@ -61,20 +70,6 @@ const eventVehicleRuleFormSchema = z.object({
   plate: z.string().trim(),
 });
 
-function isValidResponsibleContact(value: string) {
-  const contact = value.trim();
-  // The server remains authoritative for full MailAddress parsing. Accepting
-  // the e-mail channel here avoids introducing a conflicting browser rule.
-  if (contact.includes("@")) return true;
-
-  const digitCount = [...contact].filter((character) =>
-    /\p{Nd}/u.test(character),
-  ).length;
-  return (
-    digitCount >= 8 && digitCount <= 15 && /^[\p{Nd}+\-(). ]+$/u.test(contact)
-  );
-}
-
 export const eventAuthorizationFormSchema = z
   .object({
     name: z
@@ -87,14 +82,21 @@ export const eventAuthorizationFormSchema = z
       .trim()
       .min(1, "Informe a pessoa ou setor responsável.")
       .max(200, "O responsável deve possuir até 200 caracteres."),
-    responsibleContact: z
+    // The server remains authoritative for the full e-mail syntax.
+    responsibleEmail: z
       .string()
       .trim()
-      .min(1, "Informe o contato do responsável.")
-      .max(254, "O contato deve possuir até 254 caracteres.")
+      .max(254, "O e-mail deve possuir até 254 caracteres.")
       .refine(
-        isValidResponsibleContact,
-        "Informe um e-mail válido ou telefone com 8 a 15 dígitos.",
+        (value) => !value || /^[^\s@]+@[^\s@]+$/.test(value),
+        "Informe um e-mail válido, por exemplo nome@dominio.com.",
+      ),
+    responsiblePhone: z
+      .string()
+      .trim()
+      .refine(
+        (value) => !value || normalizeOrganizerPhone(value) !== null,
+        "Informe um telefone com DDD, por exemplo (81) 99999-0000.",
       ),
     startsAtLocal: z.string().min(1, "Informe o início do evento."),
     endsAtLocal: z.string().min(1, "Informe o fim do evento."),
@@ -113,10 +115,19 @@ export const eventAuthorizationFormSchema = z
       .max(1000, "A observação deve possuir até 1000 caracteres."),
     vehicleRules: z
       .array(eventVehicleRuleFormSchema)
-      .min(1, "Adicione ao menos uma regra de veículo.")
-      .max(100, "Um evento pode possuir no máximo 100 regras."),
+      .min(1, "Adicione ao menos um veículo.")
+      .max(100, "Um evento pode possuir no máximo 100 itens de veículos."),
   })
   .superRefine((values, context) => {
+    // On the second field, so that leaving the first one empty is not an error.
+    if (!values.responsibleEmail && !values.responsiblePhone) {
+      context.addIssue({
+        code: "custom",
+        message: "Informe o e-mail ou o telefone do organizador.",
+        path: ["responsiblePhone"],
+      });
+    }
+
     const startsAt = Date.parse(values.startsAtLocal);
     const endsAt = Date.parse(values.endsAtLocal);
     if (
@@ -166,10 +177,17 @@ export const eventAuthorizationFormSchema = z
           });
         }
       } else {
+        if (rule.quantity >= 1 && rule.quantity < rule.minimumQuantity) {
+          context.addIssue({
+            code: "custom",
+            message: `A quantidade não pode ser menor que os veículos no campus agora (${rule.minimumQuantity}).`,
+            path: ["vehicleRules", index, "quantity"],
+          });
+        }
         if (quotaTypes.has(normalizedType)) {
           context.addIssue({
             code: "custom",
-            message: "A cota por tipo não pode ser repetida.",
+            message: "Este tipo já está na lista. Aumente a quantidade dele.",
             path: ["vehicleRules", index, "vehicleType"],
           });
         }

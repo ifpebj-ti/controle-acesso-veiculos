@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Link } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
+import { Button } from "../components/ui/Button";
 import { useConfirmation } from "../components/ui/confirmationContext";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
@@ -12,12 +21,16 @@ import {
   deactivateInstitutionalVehicle,
   InstitutionalVehicleCatalog,
   InstitutionalVehicleForm,
+  listInactiveInstitutionalVehicles,
   listInstitutionalVehicles,
+  reactivateInstitutionalVehicle,
   updateInstitutionalVehicle,
   type InstitutionalVehicle,
   type InstitutionalVehicleField,
   type InstitutionalVehicleInput,
+  type InstitutionalVehicleView,
 } from "../features/institutional-vehicles";
+import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -37,6 +50,22 @@ const vehicleFieldNames: Record<string, InstitutionalVehicleField> = {
 type FormState =
   { mode: "create" } | { mode: "edit"; vehicle: InstitutionalVehicle } | null;
 
+interface InactiveVehicles {
+  status: "loading" | "ready" | "error";
+  vehicles: InstitutionalVehicle[];
+}
+
+function vehicleLabel(vehicle: InstitutionalVehicleInput) {
+  return vehicle.plate ?? vehicle.identification ?? "selecionado";
+}
+
+/** The button was disabled during the check, so the dialog lost track of it. */
+function restoreFocus(element: Element | null) {
+  window.requestAnimationFrame(() => {
+    if (element instanceof HTMLElement) element.focus();
+  });
+}
+
 function isSameFormState(current: FormState, expected: NonNullable<FormState>) {
   if (!current || current.mode !== expected.mode) return false;
   if (current.mode === "create") return true;
@@ -54,11 +83,19 @@ export function FleetPage() {
   const [status, setStatus] = useState<
     "loading" | "ready" | "error" | "denied"
   >("loading");
+  const [view, setView] = useState<InstitutionalVehicleView>("active");
+  const [inactive, setInactive] = useState<InactiveVehicles>({
+    status: "loading",
+    vehicles: [],
+  });
+  const inactiveRequest = useRef(0);
+  const [catalogFocusRequest, setCatalogFocusRequest] = useState(0);
   const [query, setQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [formState, setFormState] = useState<FormState>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorAction, setFormErrorAction] = useState<ReactNode>(null);
   const [serverErrors, setServerErrors] = useState<
     Partial<Record<InstitutionalVehicleField, string>>
   >({});
@@ -70,6 +107,7 @@ export function FleetPage() {
     setErrorMessage(null);
     setNotice(null);
     setFormError(null);
+    setFormErrorAction(null);
     setServerErrors({});
 
     try {
@@ -105,11 +143,12 @@ export function FleetPage() {
     };
   }, []);
 
+  const shownVehicles = view === "active" ? vehicles : inactive.vehicles;
   const filteredVehicles = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
-    if (!normalizedQuery) return vehicles;
+    if (!normalizedQuery) return shownVehicles;
 
-    return vehicles.filter((vehicle) =>
+    return shownVehicles.filter((vehicle) =>
       [
         vehicle.plate,
         vehicle.identification,
@@ -122,7 +161,98 @@ export function FleetPage() {
         value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
       ),
     );
-  }, [query, vehicles]);
+  }, [query, shownVehicles]);
+
+  async function loadInactiveVehicles() {
+    const request = ++inactiveRequest.current;
+    setInactive({ status: "loading", vehicles: [] });
+    try {
+      const response = await listInactiveInstitutionalVehicles();
+      if (request !== inactiveRequest.current) return;
+      setInactive({ status: "ready", vehicles: response });
+    } catch (error) {
+      if (request !== inactiveRequest.current) return;
+      const description = describeApiError(error);
+      setInactive({ status: "error", vehicles: [] });
+      if (description.kind === "access-denied") {
+        setStatus("denied");
+        setErrorMessage(description.message);
+      }
+    }
+  }
+
+  function changeView(nextView: InstitutionalVehicleView, nextQuery = "") {
+    setErrorMessage(null);
+    setNotice(null);
+    setQuery(nextQuery);
+    setView(nextView);
+    if (nextView === "inactive") void loadInactiveVehicles();
+  }
+
+  /** The server text names the obstacle. This offers the way to solve it. */
+  function nextStepFor(conflict: string, input: InstitutionalVehicleInput) {
+    const linkClass =
+      "inline-flex min-h-11 items-center font-bold underline underline-offset-4";
+    if (/desativado/i.test(conflict))
+      return (
+        <Button
+          onClick={() => {
+            setFormState(null);
+            changeView("inactive", input.plate ?? input.identification ?? "");
+            setCatalogFocusRequest((current) => current + 1);
+          }}
+          type="button"
+          variant="secondary"
+        >
+          Ver veículo desativado
+        </Button>
+      );
+    if (/acesso aberto/i.test(conflict))
+      return (
+        <Link
+          className={linkClass}
+          state={{ plate: input.plate }}
+          to="/acessos/abertos"
+        >
+          Ver acesso aberto
+        </Link>
+      );
+    if (/pré-cadastro/i.test(conflict))
+      return (
+        <Link className={linkClass} to="/condutores-vinculados">
+          Ver pré-cadastros
+        </Link>
+      );
+    return null;
+  }
+
+  /** Returns null when the person goes back to the form. */
+  async function createOnceConfirmed(input: InstitutionalVehicleInput) {
+    try {
+      return {
+        message: "Veículo institucional cadastrado com sucesso.",
+        vehicle: await createInstitutionalVehicle(input),
+      };
+    } catch (error) {
+      if (!getApiValidationErrors(error).fleetTransfer) throw error;
+      const label = vehicleLabel(input);
+      const confirmed = await confirmAction({
+        cancelLabel: "Voltar ao formulário",
+        confirmLabel: "Passar para a frota",
+        description: `A placa ${label} já é conhecida pela portaria. Se você confirmar, o veículo passa a ser da frota e mantém o histórico de acessos. Não há como desfazer pelo sistema.`,
+        title: "Passar o veículo para a frota?",
+        tone: "positive",
+      });
+      if (!confirmed) return null;
+      return {
+        message: `Veículo ${label} passou para a frota. O histórico de acessos foi mantido.`,
+        vehicle: await createInstitutionalVehicle({
+          ...input,
+          confirmFleetTransfer: true,
+        }),
+      };
+    }
+  }
 
   function openForm(nextState: FormState) {
     if (pendingAction) return;
@@ -130,6 +260,7 @@ export function FleetPage() {
     setErrorMessage(null);
     setNotice(null);
     setFormError(null);
+    setFormErrorAction(null);
     setServerErrors({});
     setFormState(nextState);
   }
@@ -142,13 +273,21 @@ export function FleetPage() {
     setErrorMessage(null);
     setNotice(null);
     setFormError(null);
+    setFormErrorAction(null);
     setServerErrors({});
 
     try {
       if (operationForm.mode === "create") {
-        const created = await createInstitutionalVehicle(input);
-        setVehicles((current) => [created, ...current]);
-        setNotice("Veículo institucional cadastrado com sucesso.");
+        const created = await createOnceConfirmed(input);
+        if (!created) {
+          window.requestAnimationFrame(() =>
+            document.getElementById("fleet-plate")?.focus(),
+          );
+          return;
+        }
+        setVehicles((current) => [created.vehicle, ...current]);
+        if (view === "inactive") changeView("active");
+        setNotice(created.message);
       } else {
         const updated = await updateInstitutionalVehicle(
           operationForm.vehicle.id,
@@ -177,7 +316,7 @@ export function FleetPage() {
 
       const description = describeApiError(error);
       const vehicleConflict =
-        operationForm.mode === "edit" && description.kind === "conflict"
+        description.kind === "conflict"
           ? validationErrors.vehicle?.trim()
           : undefined;
       if (description.kind === "access-denied") {
@@ -185,6 +324,8 @@ export function FleetPage() {
         setErrorMessage(description.message);
       } else {
         setServerErrors(nextServerErrors);
+        if (vehicleConflict && operationForm.mode === "create")
+          setFormErrorAction(nextStepFor(vehicleConflict, input));
         setFormError(
           vehicleConflict ||
             (Object.keys(nextServerErrors).length > 0
@@ -199,20 +340,30 @@ export function FleetPage() {
 
   async function deactivateVehicle(vehicle: InstitutionalVehicle) {
     if (pendingAction) return;
-    const label = vehicle.plate ?? vehicle.identification ?? "selecionado";
+    const label = vehicleLabel(vehicle);
+    const trigger = document.activeElement;
+    setPendingAction(`check-${vehicle.id}`);
+    const tripNotice = await getOpenTripNotice(
+      (usage) => usage.vehicleId === vehicle.id,
+      (usage) => `Este veículo está em viagem com ${usage.driverName}.`,
+    );
+    setPendingAction(null);
     const confirmed = await confirmAction({
       confirmLabel: "Desativar veículo",
-      description: `O veículo ${label} deixará de aparecer na lista ativa. O histórico de utilizações será preservado.`,
-      eyebrow: "Catálogo da frota",
+      description: `${tripNotice}O veículo ${label} deixará de aparecer na lista ativa. O histórico de utilizações será preservado.`,
       title: "Desativar veículo?",
       tone: "danger",
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      restoreFocus(trigger);
+      return;
+    }
 
     setPendingAction(`deactivate-${vehicle.id}`);
     setNotice(null);
     setErrorMessage(null);
     setFormError(null);
+    setFormErrorAction(null);
     setServerErrors({});
     try {
       await deactivateInstitutionalVehicle(vehicle.id);
@@ -232,6 +383,36 @@ export function FleetPage() {
     }
   }
 
+  async function reactivateVehicle(vehicle: InstitutionalVehicle) {
+    if (pendingAction) return;
+    setPendingAction(`reactivate-${vehicle.id}`);
+    setNotice(null);
+    setErrorMessage(null);
+    try {
+      await reactivateInstitutionalVehicle(vehicle.id);
+      setInactive((current) => ({
+        ...current,
+        vehicles: current.vehicles.filter((item) => item.id !== vehicle.id),
+      }));
+      setVehicles((current) => [
+        vehicle,
+        ...current.filter((item) => item.id !== vehicle.id),
+      ]);
+      setQuery("");
+      setNotice(
+        `Veículo ${vehicleLabel(vehicle)} reativado. Ele já pode sair em viagem.`,
+      );
+    } catch (error) {
+      const description = describeApiError(error);
+      if (description.kind === "access-denied") setStatus("denied");
+      setErrorMessage(
+        getApiValidationErrors(error).vehicle ?? description.message,
+      );
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
   if (status === "denied") {
     return <AccessDeniedState message={errorMessage ?? undefined} />;
   }
@@ -239,10 +420,11 @@ export function FleetPage() {
   return (
     <div>
       <PageHeader
+        icon="bus"
         action={
           canManageFleet ? (
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+              className="ui-button ui-button--primary"
               disabled={pendingAction !== null}
               onClick={() => openForm({ mode: "create" })}
               type="button"
@@ -253,18 +435,14 @@ export function FleetPage() {
         }
         description={
           canManageFleet
-            ? "Mantenha os dados dos veículos ativos usados pelo campus. Motoristas e movimentações pertencem a fluxos separados."
+            ? "Mantenha os dados dos veículos ativos usados pelo campus."
             : "Consulte a identificação já cadastrada antes da movimentação; a manutenção é feita pelo setor responsável."
-        }
-        eyebrow={
-          canManageFleet ? "Setor de Transporte" : "Consulta operacional"
         }
         title={
           canManageFleet
             ? "Frota institucional"
             : "Conferir frota institucional"
         }
-        variant="prominent"
       />
 
       {notice && (
@@ -283,7 +461,7 @@ export function FleetPage() {
           action={
             status === "error" ? (
               <button
-                className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+                className="ui-button ui-button--secondary"
                 onClick={() => void loadVehicles()}
                 type="button"
               >
@@ -301,6 +479,7 @@ export function FleetPage() {
         <InstitutionalVehicleForm
           busy={pendingAction !== null}
           formError={formError}
+          formErrorAction={formErrorAction}
           key={
             formState.mode === "create"
               ? "create"
@@ -317,13 +496,18 @@ export function FleetPage() {
       <InstitutionalVehicleCatalog
         canManage={canManageFleet}
         filteredVehicles={filteredVehicles}
+        focusRequest={catalogFocusRequest}
         onDeactivate={(vehicle) => void deactivateVehicle(vehicle)}
         onEdit={(vehicle) => openForm({ mode: "edit", vehicle })}
         onQueryChange={setQuery}
+        onReactivate={(vehicle) => void reactivateVehicle(vehicle)}
+        onRetryInactive={() => void loadInactiveVehicles()}
+        onViewChange={changeView}
         pendingAction={pendingAction}
         query={query}
-        status={status}
-        vehicles={vehicles}
+        status={view === "active" ? status : inactive.status}
+        vehicles={shownVehicles}
+        view={view}
       />
     </div>
   );

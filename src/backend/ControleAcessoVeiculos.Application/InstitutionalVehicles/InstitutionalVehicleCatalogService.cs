@@ -32,18 +32,38 @@ public sealed class InstitutionalVehicleCatalogService(
 
         var stored = await store.TryCreateAsync(
             vehicle,
+            command.ConfirmFleetTransfer,
             actorUserId,
             now.UtcDateTime,
             cancellationToken);
 
-        return stored.Status == InstitutionalVehicleStoreRegistrationStatus.Success
-            ? CreateInstitutionalVehicleResult.Success(stored.Vehicle!)
-            : CreateInstitutionalVehicleResult.Conflict();
+        return stored.Status switch
+        {
+            InstitutionalVehicleStoreRegistrationStatus.Success =>
+                CreateInstitutionalVehicleResult.Success(stored.Vehicle!),
+            InstitutionalVehicleStoreRegistrationStatus.InactiveFleetVehicle =>
+                CreateInstitutionalVehicleResult.Conflict("vehicle",
+                    "O veículo já está na frota, mas foi desativado. Reative o cadastro existente."),
+            InstitutionalVehicleStoreRegistrationStatus.TransferNotConfirmed =>
+                CreateInstitutionalVehicleResult.Conflict("fleetTransfer",
+                    "A placa já é conhecida pela portaria. Confirme para passar o veículo para a frota."),
+            InstitutionalVehicleStoreRegistrationStatus.OpenAccess =>
+                CreateInstitutionalVehicleResult.Conflict("vehicle",
+                    "O veículo tem um acesso aberto no campus. Registre a saída antes de passar o veículo para a frota."),
+            InstitutionalVehicleStoreRegistrationStatus.LinkedToCampusDriver =>
+                CreateInstitutionalVehicleResult.Conflict("vehicle",
+                    "O veículo está em um pré-cadastro ativo de condutor. Desative o pré-cadastro antes de passar o veículo para a frota."),
+            _ => CreateInstitutionalVehicleResult.Conflict()
+        };
     }
 
     public Task<IReadOnlyList<InstitutionalVehicleRecord>> ListActiveAsync(
         CancellationToken cancellationToken = default) =>
-        store.ListActiveAsync(cancellationToken);
+        store.ListAsync(active: true, cancellationToken);
+
+    public Task<IReadOnlyList<InstitutionalVehicleRecord>> ListInactiveAsync(
+        CancellationToken cancellationToken = default) =>
+        store.ListAsync(active: false, cancellationToken);
 
     public async Task<UpdateInstitutionalVehicleResult> UpdateAsync(
         int vehicleId,

@@ -5,8 +5,8 @@ type CardProps = ComponentProps<"div"> & {
 };
 
 const surfaces = {
-  default: "border-border bg-surface text-text",
-  subtle: "border-border bg-surface-subtle text-text",
+  default: "border-line bg-surface text-text",
+  subtle: "border-line bg-surface-subtle text-text",
   danger: "border-danger-border bg-danger-surface text-danger-text",
 };
 

@@ -1,0 +1,335 @@
+/* The entry form: search first, then the plate, the person and the visit. */
+.field-label {
+  display: block;
+  color: var(--ui-text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.entry-search-band {
+  margin: -1rem -1rem 0;
+  padding: 1rem 1rem 1.25rem;
+  border-radius: 0.6875rem 0.6875rem 0 0;
+  color: var(--ui-nav-text);
+  background: var(--ui-nav-surface);
+}
+
+.entry-search-band :focus-visible {
+  outline-color: var(--ui-nav-focus);
+}
+
+.ui-field.entry-search-input {
+  min-height: 3.5rem;
+  padding-left: 3.25rem;
+  border-color: transparent;
+  font-size: 1.125rem;
+}
+
+@media (min-width: 640px) {
+  .entry-search-band {
+    margin: -1.5rem -1.5rem 0;
+    padding: 1.25rem 1.5rem 1.5rem;
+  }
+}
+
+.entry-fields {
+  display: grid;
+  gap: 1.25rem 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .entry-fields {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .entry-fields__plate {
+    grid-row: span 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .entry-fields {
+    grid-template-columns: 15rem repeat(2, minmax(0, 1fr));
+  }
+
+  .entry-fields__plate {
+    grid-row: auto;
+  }
+}
+
+/* Typed on the drawing of a real plate, to be compared with the vehicle. */
+.plate-field {
+  position: relative;
+  max-width: 15rem;
+  margin-top: 0.5rem;
+}
+
+.plate-field::before {
+  position: absolute;
+  z-index: 1;
+  inset: 2px 2px auto;
+  height: 0.75rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: #003399;
+  content: "";
+  pointer-events: none;
+}
+
+.plate-field > .ui-field {
+  min-height: 4.5rem;
+  padding: 1rem 0.5rem 0.25rem;
+  border: 2px solid #1b1f23;
+  border-radius: 0.625rem;
+  color: #1b1f23;
+  background: #ffffff;
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.plate-field > .ui-field::placeholder {
+  color: #6b7378;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.plate-field[data-format="previous"]::before {
+  content: none;
+}
+
+.plate-field[data-format="previous"] > .ui-field {
+  padding-block: 0.5rem;
+  background: #d9dcdf;
+}
+
+.plate-field > .ui-field[aria-invalid="true"] {
+  border-color: var(--ui-danger-border);
+}
+
+:root[data-theme="dark"] .entry-search-band {
+  background: var(--ui-nav-hover);
+}
+
+:root[data-theme="dark"] .plate-field > .ui-field:not([aria-invalid="true"]) {
+  border-color: #8b9499;
+}
+
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.choice {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.75rem;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.choice:hover {
+  border-color: var(--ui-primary);
+  background: var(--ui-surface-subtle);
+}
+
+.choice[aria-checked="true"] {
+  border-color: var(--ui-primary);
+  color: var(--ui-primary-text);
+  background: var(--ui-primary);
+}
+
+.choice:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.choice-group[data-icons] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.choice-group[data-icons] > .choice {
+  min-height: 5.25rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem 0.25rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* Three columns would break "Motocicleta" inside the word. */
+@media (max-width: 339px) {
+  .choice-group[data-icons] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.choice > svg {
+  flex: none;
+  color: var(--ui-text-muted);
+}
+
+.choice[aria-checked="true"] > svg {
+  color: inherit;
+}
+
+@media (min-width: 640px) {
+  .choice-group[data-icons] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .choice-group[data-icons] {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+
+.entry-extras {
+  display: grid;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.entry-extra {
+  min-width: 0;
+  padding-inline: 1rem;
+  border-radius: 0.75rem;
+  background: var(--ui-surface-subtle);
+}
+
+.entry-extra__toggle {
+  display: flex;
+  width: 100%;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ui-text);
+  font-weight: 600;
+  text-align: left;
+}
+
+.entry-extra__action {
+  min-height: 2.75rem;
+  flex: none;
+  padding-inline: 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--ui-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+:is(.entry-extra__toggle, .entry-extra__action):focus-visible {
+  border-radius: 0.5rem;
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .entry-extras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .entry-extra[data-open] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The gate opens for the vehicle that has just been registered. */
+.gate-scene {
+  width: 12.5rem;
+  max-width: 100%;
+  flex: none;
+  border-radius: 0.625rem;
+  color: var(--ui-nav-text);
+  background: var(--ui-nav-surface);
+}
+
+.gate-scene__road {
+  stroke: var(--ui-nav-text-muted);
+  stroke-width: 2;
+  stroke-dasharray: 9 7;
+}
+
+.gate-scene__post {
+  fill: none;
+  stroke: var(--ui-nav-text);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.gate-scene__arm {
+  transform: rotate(72deg);
+  transform-origin: 122px 30px;
+}
+
+.gate-scene__beam {
+  stroke: #ffffff;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.gate-scene__stripes {
+  stroke: #d8343f;
+  stroke-width: 5;
+  stroke-dasharray: 8 8;
+}
+
+.gate-scene__pivot {
+  fill: var(--ui-mark-barrier);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choice {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 100ms ease;
+  }
+
+  .choice:active {
+    transform: scale(0.97);
+  }
+
+  .gate-scene__arm {
+    animation: gate-scene-lift 700ms cubic-bezier(0.45, 0, 0.2, 1) 450ms
+      backwards;
+  }
+
+  .gate-scene__vehicle {
+    animation: gate-scene-pass 2200ms cubic-bezier(0.45, 0, 0.3, 1) backwards;
+  }
+}
+
+@keyframes gate-scene-lift {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes gate-scene-pass {
+  0% {
+    transform: translateX(-200px);
+  }
+
+  25%,
+  45% {
+    transform: translateX(-132px);
+  }
+}

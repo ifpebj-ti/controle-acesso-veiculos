@@ -38,6 +38,7 @@ function CampusDriversWorkspace({ scope }: { scope: string }) {
           pending={registry.pending}
           person={target.person}
           returnFocusTo={target.trigger}
+          serverErrors={registry.fieldErrors}
           uncertain={registry.uncertain}
         />
       )}

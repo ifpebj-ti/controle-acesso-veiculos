@@ -87,7 +87,8 @@ public sealed class AuditTrailStore(ControleAcessoVeiculosDbContext dbContext)
                  audit.Entidade == nameof(EventoAcesso) ||
                  audit.Entidade == nameof(Veiculo) ||
                  audit.Entidade == nameof(MotoristaInstitucional) ||
-                 audit.Entidade == nameof(UsoVeiculoInstitucional))) ||
+                 audit.Entidade == nameof(UsoVeiculoInstitucional) ||
+                 audit.Entidade == nameof(SolicitacaoCorrecaoQuilometragem))) ||
             (audit.Entidade == nameof(IncidenteContingencia) && audit.TipoAcao == TipoAcaoAuditoria.Inclusao) ||
             (audit.Entidade == nameof(ReconciliacaoContingencia) && audit.TipoAcao == TipoAcaoAuditoria.Alteracao) ||
             (audit.Entidade == nameof(Pessoa) && audit.DadosNovos != null &&

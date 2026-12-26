@@ -105,15 +105,14 @@ describe("appearance preference", () => {
     expect(window.localStorage).toHaveLength(1);
     expect(window.localStorage.getItem(appearanceStorageKey)).toBe("dark");
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
-    expect(document.querySelector(".appearance-selector-mark")).toHaveAttribute(
-      "data-resolved-theme",
+    expect(screen.getByRole("group", { name: "Aparência" })).toHaveAttribute(
+      "data-theme-choice",
       "dark",
     );
-    expect(document.querySelector(".appearance-selector-mark")).toHaveAttribute(
-      "data-preference",
-      "dark",
+    expect(screen.getByRole("button", { name: "Escuro" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
-    expect(document.querySelector(".appearance-gate-barrier")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
       "Preferência Escuro. Tema aplicado: Escuro.",
     );

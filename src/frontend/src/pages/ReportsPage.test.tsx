@@ -213,7 +213,8 @@ describe("ReportsPage", () => {
 
     const plate = screen.getByLabelText("Placa");
     const dates = screen.getAllByDisplayValue(/^\d{4}-\d{2}-\d{2}$/);
-    await user.type(plate, "PMA");
+    await user.type(plate, "PMA-1B23456");
+    expect(plate).toHaveValue("PMA1B23");
     await user.clear(dates[0]);
     await user.type(dates[0], "2026-01-01");
     await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
@@ -295,8 +296,15 @@ describe("ReportsPage", () => {
         completed,
         { ...active, id: 13, status: "PendenteRetorno" },
         { ...completed, id: 14, status: "Corrigido" },
+        {
+          ...completed,
+          distance: null,
+          id: 15,
+          mileageUnderReview: true,
+          returnMileage: 120,
+        },
       ],
-      totalCount: 4,
+      totalCount: 5,
     });
 
     renderPage();
@@ -314,6 +322,11 @@ describe("ReportsPage", () => {
     const activeCard = screen.getByText("Utilização #11").closest("li");
     const completedCard = screen.getByText("Utilização #12").closest("li");
 
+    for (const layout of [
+      screen.getByText("Utilização #15").closest("li"),
+      within(table).getByRole("row", { name: /Registro #15/ }),
+    ])
+      expect(layout).toHaveTextContent("Distância: quilometragem em revisão");
     expect(activeCard).toHaveTextContent("Não informada");
     expect(activeRow).toHaveTextContent("Sem placa");
     for (const layout of [activeCard, activeRow]) {
@@ -330,6 +343,74 @@ describe("ReportsPage", () => {
 
     expect(within(table).getByText("Pendente de retorno")).toBeInTheDocument();
     expect(within(table).getByText("Corrigido")).toBeInTheDocument();
+  });
+
+  it("shows the plate, the event and how a finished movement was closed in both layouts", async () => {
+    const [open] = movementPage.items;
+    vi.mocked(searchVehicleMovementReport).mockResolvedValue({
+      ...movementPage,
+      items: [
+        open,
+        {
+          ...open,
+          id: 2,
+          plate: "QAZ8R12",
+          vehicleIdentification: null,
+          vehicleType: null,
+          status: "Encerrado",
+          closureType: "Saída normal",
+          eventName: "Semana Fictícia",
+          exitAtUtc: "2026-10-10T13:00:00Z",
+          exitRecordedBy: {
+            userId: 3,
+            name: "Vigilante Fictício",
+            profile: "Vigilante",
+          },
+        },
+        { ...open, id: 3, status: "Pendente" },
+      ],
+      totalCount: 3,
+    });
+    renderPage();
+
+    const table = await screen.findByRole("table", {
+      name: "Relatório de movimentações gerais de veículos",
+    });
+    const openRow = within(table).getByRole("row", { name: /Registro #1/ });
+    const closedRow = within(table).getByRole("row", { name: /Registro #2/ });
+    const openCard = screen.getByText("Movimentação #1").closest("li");
+    const closedCard = screen.getByText("Movimentação #2").closest("li");
+
+    for (const layout of [closedCard, closedRow]) {
+      expect(layout).toHaveTextContent("QAZ8R12");
+      expect(layout).toHaveTextContent("Evento: Semana Fictícia");
+      expect(layout).toHaveTextContent("Saída normal");
+      expect(layout).toHaveTextContent("Vigilante Fictício");
+      expect(layout).toHaveTextContent("Encerrado");
+    }
+    for (const layout of [openCard, openRow]) {
+      expect(layout).toHaveTextContent("INTERNO-01");
+      expect(layout).toHaveTextContent("Automóvel");
+      expect(layout).not.toHaveTextContent("Evento:");
+      expect(layout).toHaveTextContent("Aberto");
+    }
+    expect(openRow).toHaveTextContent("Sem placa");
+    expect(closedRow).toHaveTextContent("Tipo não informado");
+    expect(within(table).getByText("Pendente")).toBeInTheDocument();
+  });
+
+  it("says how many of the extra filters are in use in each tab", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Pessoa Fictícia");
+    await user.click(screen.getByText("Mais filtros"));
+    await user.type(screen.getByLabelText("Categoria"), "Visitante");
+    expect(screen.getByText("Mais filtros (1 em uso)")).toBeVisible();
+
+    await user.click(
+      screen.getByRole("button", { name: "Frota institucional" }),
+    );
+    expect(screen.getByText("Mais filtros")).toBeVisible();
   });
 
   it("restores each tab's filters and selection focus while sharing only the period", async () => {

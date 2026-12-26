@@ -18,6 +18,20 @@ O aviso orienta a conferência da portaria. A saída continua sendo registrada
 pela operação normal. A regra de dez minutos aguarda validação com a portaria
 no ensaio da #162.
 
+## Guia rápido na Visão geral
+
+O guia da #819 apresenta tarefas por perfil com os nomes e destinos do menu
+existente. Abre sob demanda na própria página, seguindo o padrão de
+[conteúdo expansível da WAI](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+e a orientação do [GOV.UK Design System](https://design-system.service.gov.uk/components/details/)
+para ajuda que aparece quando a pessoa precisa. Consulte também o
+[Manual de Uso](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Manual-de-Uso)
+para orientações completas.
+
+O navegador guarda somente a preferência visual de abertura por perfil.
+Em um dispositivo compartilhado, o destaque inicial pode já ter sido visto
+por outra pessoa do mesmo perfil. O guia permanece disponível.
+
 ## Versão da aplicação (Refs #782)
 
 Na área autenticada, a versão aparece após a navegação lateral em desktop e
@@ -94,18 +108,43 @@ institucional fica reservado principalmente às ações. Lógica de sessão, coo
 API, capacidades e armazenamento permanecem inalterados. A ativação de temas e a
 migração das páginas operacionais e administrativas continuam nas etapas seguintes.
 
+## Identidade DAT e estrutura das telas
+
+A Issue #1069 adotou o nome DAT no menu, no login e no título da aba e reorganizou
+as telas. O menu lateral é verde nos dois temas, pode ser recolhido e reúne tema,
+tela cheia, conta e saída. No celular, uma barra inferior leva às quatro
+tarefas principais do perfil; no tablet, elas ficam na barra do topo. O menu completo
+continua no topo. As rotas e
+permissões continuam definidas em `routeMetadata.ts`.
+
+No formulário de entrada, a placa é digitada sobre o desenho de uma placa real, e o
+objetivo e o tipo do veículo ficam à vista, com um toque por escolha (`ChoiceGroup`).
+Tocar de novo no tipo escolhido o deixa sem informação. Depois do registro, uma
+cancela sobe no aviso de sucesso; ela só ilustra a mensagem e não atrasa a próxima
+entrada.
+
+O menu, os cabeçalhos e a visão do pátio têm estilos próprios em `src/styles`. Esta seção
+substitui a descrição de superfícies neutras do menu nos incrementos acima. O
+significado institucional da sigla segue pendente na Issue #453.
+
+## Responsividade operacional móvel
+
+Os ajustes móveis das telas operacionais e seus limites de validação estão em
+[`docs/mobile-operational-layout.md`](docs/mobile-operational-layout.md) (Issue #762).
+O recorte preserva os controles nativos e os fluxos existentes; não inclui o login.
+
 ## Tela cheia opcional (candidato #620)
 
 A melhoria #622 acrescenta um convite não bloqueante na Visão geral, depois da
 autenticação. “Agora não” informa, no próprio local, que o controle permanece no
-menu lateral abaixo de Aparência e no atalho do canto inferior direito. O convite não abre o menu, não ativa tela cheia
+menu. O convite não abre o menu, não ativa tela cheia
 automaticamente e não é exibido nos formulários operacionais. Os critérios de
 validação e o ciclo de vida da marca não sensível por aba estão em
 [`docs/fullscreen.md`](docs/fullscreen.md#convite-opcional--issue-622).
 A orientação após a dispensa é temporária: desaparece após 12 segundos, com pausa
 por mouse/foco no aviso ou aba em segundo plano. O controle permanece no menu.
-O ícone fixo aparece nas páginas autenticadas, com nome acessível e estado real
-compartilhado com o menu. Diálogos e mensagens flutuantes têm prioridade sobre ele.
+O ícone fica sempre visível: no menu lateral, no computador, e na barra superior, em
+telas menores. Páginas sem menu, como a troca de senha, usam um ícone flutuante. Diálogos e mensagens flutuantes têm prioridade sobre ele.
 
 A área autenticada oferece, quando suportado, “Entrar em tela cheia” junto aos
 ajustes de aparência. O modo usa a API nativa e só inicia por ação explícita;
@@ -140,7 +179,7 @@ sem inventar zero. O contrato atual exige uma leitura de contagem por categoria
 (doze neste candidato), em lotes
 de até três, além da consulta de resultados. Trocar somente a categoria ou a
 página pelos atalhos reaproveita os totais. “Aplicar filtros”, nova tentativa e
-correção salva atualizam as contagens, mesmo sem mudar o período, a placa,
+aprovação confirmada atualizam as contagens, mesmo sem mudar o período, a placa,
 o condutor ou a situação. Isso não cria um endpoint agregado nem mede
 desempenho em produção.
 
@@ -192,7 +231,7 @@ Isso não persiste uma última página por pessoa nem substitui a autorização
 do servidor.
 O fluxo geral de veículos também consome a API para registrar
 entrada, listar acessos em aberto, registrar saída e consultar o histórico. O
-catálogo de frota também lista, cria, edita e desativa veículos institucionais;
+catálogo de frota também lista, cria, edita, desativa e reativa veículos institucionais;
 o catálogo de motoristas lista, autoriza e desativa autorizações pela API. A
 área de eventos também consulta, cria, edita e cancela autorizações antecipadas.
 A área de utilizações institucionais registra saídas e retornos e consulta usos
@@ -206,6 +245,22 @@ Na branch da #703, a Trilha de auditoria possui uma única entrada no menu later
 na rota `/auditoria`, para Administrador e Transporte. Usuários e permissões
 permanece dedicado às contas, sem aba de auditoria ou consulta a seus eventos.
 Esse recorte do candidato não significa implantação na URL pública.
+
+Na trilha, resumos em português usam somente a ação, a entidade e os estados
+estruturados de `GET /audits`. Uma ação de login não comprova sucesso: o resultado
+é apresentado somente quando o estado contém um código reconhecido. Mensagens
+livres, inclusive descrições JSON de relatórios, não são interpretadas como novos
+contratos ou traduzidas por comparação de texto. Quando faltam dados suficientes,
+o resumo permanece genérico.
+
+“Estado anterior” e “Novo estado” apresentam campos conhecidos de contas com
+rótulos legíveis, preservando nomes, justificativas e valores livres. Campos,
+formatos e entidades não reconhecidos permanecem conferíveis em “Dados originais”.
+“Detalhes técnicos originais” mantém a entidade e a descrição recebidas, como
+texto, sem HTML executável. Essas expansões não alteram filtros, paginação,
+autoria ou autorização. Um resumo específico de exportação, por exemplo, depende
+de um discriminador estruturado estável do backend; a interface não deduz seu
+resultado da descrição livre. Refs #638.
 
 Fluxo sugerido para validação local:
 
@@ -279,9 +334,17 @@ edição manual da placa ou do condutor remove esse vínculo antes do envio. A
 seleção reduz digitação, mas não autoriza a entrada: o backend revalida o par e
 usa os dados canônicos. A utilidade e a linguagem desse atalho ainda dependem da
 homologação institucional da Issue #162. Iniciar outra pesquisa mantém o
-candidato atual até que outro resultado seja escolhido. O retorno explícito ao
-preenchimento manual limpa placa, condutor e tipo derivados, preservando
-categoria, objetivo, evento e observação.
+candidato atual até que outro resultado seja escolhido. "Limpar seleção"
+apaga placa, condutor e tipo derivados, preservando categoria, objetivo, evento
+e observação.
+
+A tela pode ser usada só com o teclado. O cursor começa na busca e volta a ela
+depois de cada registro. Enter escolhe o único resultado ou destaca o primeiro
+de vários. Sem resultado, Enter leva a placa ou o nome digitado ao campo vazio
+correspondente, sem substituir campos preenchidos. Enter em um objetivo já
+marcado registra a entrada, desde que o condutor esteja confirmado quando houver
+seleção. Tecla mantida pressionada não avança etapas. Esse atalho ainda precisa
+ser validado com porteiros.
 
 A lista de acessos em aberto usa linhas compactas no desktop e cartões compactos
 no mobile. O tempo transcorrido é somente informativo e permanece separado do
@@ -300,23 +363,25 @@ consulta, e a visibilidade da interface não substitui a autorização da API.
 
 Quando necessário, o operador pode abrir a seção opcional de eventos, consultar
 as autorizações ativas e vigentes e escolher explicitamente uma delas. A interface
-mostra período, área, responsável e saldo das regras, mas não pré-seleciona um
-evento nem decide se a placa, o tipo, a janela ou a cota permitem a entrada. Essa
-validação permanece transacional no backend. Falha ao consultar eventos não
+mostra período, área, contato do organizador e vagas livres agora, com o motivo
+de cada regra sem vaga, mas não pré-seleciona um evento nem decide se a placa, o
+tipo, a janela ou a cota permitem a entrada. Essa validação permanece transacional no backend. Falha ao consultar eventos não
 bloqueia o fluxo geral; conflitos retornados ao registrar preservam o formulário
 para conferência. O histórico identifica pelo nome somente os acessos que foram
 associados a uma autorização.
 
-No histórico geral, os quatro perfis podem abrir uma correção auditada para
-alterar somente objetivo, categoria e observação, sempre com uma justificativa
-obrigatória. Para o Setor de Transporte, essa capacidade permanece limitada à
-correção descritiva supervisionada e não concede entrada, saída ou encerramento
-excepcional. Placa, condutor, horários, situação, autoria original e eventual
-associação com evento permanecem como contexto textual imutável. A interface
-usa a resposta canônica de `PUT /access-records/{id}/correction` e revalida o
-histórico com os filtros efetivamente aplicados. A página atual é preservada
+No histórico geral, os quatro perfis podem solicitar uma correção de objetivo,
+categoria e observação, com original canônico, proposta e justificativa. O pedido
+pendente não modifica o acesso nem bloqueia a saída normal. Administrador ou
+Transporte distinto do solicitante decide com justificativa; o solicitante pode
+cancelar o próprio pedido pendente. Placa, condutor, horários, situação, autoria
+original e eventual associação com evento permanecem imutáveis neste fluxo.
+Após aprovação confirmada, a interface reconsulta o histórico e as contagens das
+categorias com os filtros efetivamente aplicados. A página atual é preservada
 enquanto continuar válida; caso deixe de existir, a última página válida é
-carregada. A autorização efetiva permanece sob responsabilidade do backend.
+carregada. Não há fallback para o PUT direto bloqueado pelo backend candidato.
+A autorização efetiva permanece sob responsabilidade do servidor, inclusive as
+demais operações de Transporte previstas na matriz vigente.
 
 Após uma resposta bem-sucedida, o operador pode continuar na mesma tela para
 registrar o próximo veículo ou abrir a lista de acessos. A continuidade limpa os
@@ -331,10 +396,22 @@ institucionais permanecerem pendentes.
 
 O catálogo integrado usa `GET`, `POST`, `PUT` e `DELETE` em
 `/institutional-vehicles`. Porteiro e Vigilante apenas consultam; Setor de
-Transporte e Administrador podem criar, editar e desativar. A lista da API contém
-somente veículos ativos. Embora o backend possua uma operação de reativação, o
-frontend não oferece essa ação enquanto não existir contrato para consultar os
-veículos inativos. A desativação preserva viagens e histórico no servidor.
+Transporte e Administrador podem criar, editar, desativar e reativar. A lista
+principal contém somente veículos ativos. **Ver desativados** consulta
+`GET /institutional-vehicles/inactive` e reativa por
+`POST /institutional-vehicles/{id}/reactivation`; os perfis de consulta não veem
+essa opção. A desativação preserva viagens e histórico no servidor.
+
+Ao cadastrar uma placa já conhecida pela portaria, a tela explica que o veículo
+passa a ser da frota, mantém o histórico e não volta atrás pelo sistema. Só depois
+da confirmação o cadastro é reenviado com `confirmFleetTransfer: true`. Uma recusa
+em `errors.vehicle` aparece no formulário e oferece o próximo passo: a lista de
+desativados já filtrada, o acesso aberto ou os pré-cadastros. O próximo passo é
+escolhido pelo texto do servidor; um texto desconhecido aparece sem atalho.
+
+Antes de desativar um veículo ou motorista, a tela consulta as viagens abertas e
+avisa se houver uma. O retorno continua possível. Se a consulta falhar, o aviso diz
+que não foi possível conferir, e a desativação segue permitida. Refs #1078.
 
 Na edição, um HTTP 409 com orientação pública em `errors.vehicle` mostra esse
 texto no feedback acessível do formulário. Os campos permanecem preenchidos e
@@ -351,18 +428,27 @@ juntos; esses dados não retornam no catálogo nem são mantidos pela interface.
 backend não oferece edição ou consulta de autorizações inativas, portanto o
 frontend não inventa essas operações.
 
+Um nome igual ao de outro motorista devolve 409 em `errors.possibleDuplicate`. A
+tela mostra o texto do servidor, sugere informar o documento ou um nome que
+diferencie as pessoas e só reenvia com `confirmPossibleDuplicate: true` depois da
+confirmação. O documento digitado não aparece no aviso. Refs #1077.
+
 Autorizações de eventos usam `GET`, `POST`, `PUT` e `DELETE` em
 `/event-authorizations`. Os quatro perfis autenticados consultam; somente o
 Administrador cria, edita e cancela. A visibilidade das ações na interface reduz
 ações enganosas, mas não substitui a política de autorização aplicada pela API.
-A criação e a edição registram o contato operacional do responsável e uma
-opção fechada de estacionamento: A definir, Interno ou Externo. Porteiro e
-Vigilante consultam essas informações para orientar o atendimento; o local de
+A criação e a edição registram e-mail e telefone do organizador, com pelo menos
+um obrigatório, e uma opção fechada de estacionamento: A definir, Interno ou
+Externo. Porteiro e Vigilante consultam essas informações para orientar o atendimento; o local de
 estacionamento não libera a entrada automaticamente, que continua exigindo
 conferência e registro individual.
-A interface separa a vigência da autorização, a quantidade prevista nas regras,
-as entradas já consumidas e a quantidade restante. Placa específica representa
-exatamente um veículo; cota por tipo pode representar de 1 a 1000 veículos.
+A interface mostra os veículos no campus agora, as vagas livres e o total de
+entradas, com os retornos (#1080). A saída libera a vaga. Uma placa representa
+exatamente um veículo; tipo e quantidade representam de 1 a 1000 veículos.
+Veículo com entrada fica bloqueado na edição, exceto a quantidade por tipo
+(#1081). Toda edição envia `expectedVersionUtc` com o texto exato de
+`updatedAtUtc ?? createdAtUtc`. Se outra pessoa salvou antes, o que foi digitado
+permanece até o operador pedir a versão atual.
 Cancelamento é lógico, exige confirmação e não é descrito como exclusão do
 histórico.
 
@@ -558,8 +644,8 @@ preserva a orientação de quem navega por teclado ou leitor de tela.
 O frontend utiliza dois tons semânticos compartilhados para manter a linguagem
 visual consistente entre as páginas:
 
-- `ink` (`#004953`) identifica textos principais, títulos, controles e foco;
-- `ink-soft` (`#1A615D`) identifica descrições, metadados e textos de apoio.
+- `ink` (`#0C2E33`) identifica textos principais, títulos, controles e foco;
+- `ink-soft` (`#4A615F`) identifica descrições, metadados e textos de apoio.
 
 Os dois tons mantêm contraste superior a 4,5:1 sobre branco e sobre o fundo
 creme do sistema. Em superfícies coloridas, o componente deve usar a combinação
@@ -786,6 +872,17 @@ permanecem inalterados. Trata-se de candidato local; sua existência não compro
 incorporação, implantação ou homologação autenticada.
 
 ## Validação
+
+### Pedidos de correção do histórico (candidato #610)
+
+O formulário prepara um pedido pendente com original/proposta e justificativa;
+somente aprovação por revisor distinto altera o registro efetivo. A integração
+depende da promoção coordenada do backend #607. O fluxo, a reconciliação somente
+por leitura e os ensaios ainda pendentes estão em
+[docs/access-correction-review.md](docs/access-correction-review.md).
+
+A correção de quilometragem da frota (#1076) usa as mesmas janelas e segue
+[docs/operations/mileage-correction-review.md](../../docs/operations/mileage-correction-review.md).
 
 Na pasta `src/frontend`:
 

@@ -114,7 +114,7 @@ export function ReportExportDialog({
       <section
         aria-labelledby={titleId}
         aria-modal="true"
-        className="my-auto w-full max-w-lg rounded-2xl border border-border bg-surface p-5 shadow-xl sm:p-6"
+        className="my-auto w-full max-w-lg rounded-xl border border-line bg-surface p-5 shadow-xl sm:p-6"
         ref={dialogRef}
         role="dialog"
       >

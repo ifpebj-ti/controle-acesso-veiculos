@@ -8,6 +8,7 @@ import {
   type ProfileName,
   useAuthenticatedSession,
 } from "../features/authentication";
+import { listOpenInstitutionalUsages } from "../features/institutional-usages/services/institutionalUsagesService";
 import {
   createInstitutionalVehicle,
   deactivateInstitutionalVehicle,
@@ -37,6 +38,11 @@ vi.mock("../features/institutional-vehicles", async (importOriginal) => {
     updateInstitutionalVehicle: vi.fn(),
   };
 });
+
+vi.mock(
+  "../features/institutional-usages/services/institutionalUsagesService",
+  () => ({ listOpenInstitutionalUsages: vi.fn() }),
+);
 
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
@@ -90,6 +96,7 @@ describe("FleetPage", () => {
       message: "Não foi possível consultar a frota.",
     });
     vi.mocked(getApiValidationErrors).mockReturnValue({});
+    vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([]);
   });
 
   it("allows operational profiles to confer the active catalog without maintenance actions", async () => {
@@ -115,7 +122,12 @@ describe("FleetPage", () => {
     await screen.findByText("DEM1A23");
 
     await user.click(screen.getByRole("button", { name: "Novo veículo" }));
-    await user.type(screen.getByLabelText("Placa"), "dem 1a23");
+    const plate = screen.getByLabelText("Placa");
+    await user.click(plate);
+    await user.paste("dem 1a23");
+    expect(plate).toHaveValue("DEM1A23");
+    await user.type(plate, "456");
+    expect(plate).toHaveValue("DEM1A23");
     await user.type(
       screen.getByLabelText("Identificação institucional"),
       "VEICULO 05",
@@ -173,18 +185,7 @@ describe("FleetPage", () => {
     renderPage("Administrador");
 
     await screen.findByText("DEM1A23");
-    expect(
-      screen.getByText("Veículos ativos").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Tipos cadastrados").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Veículos com placa").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Identificados pelo campus").nextElementSibling,
-    ).toHaveTextContent("1");
+    expect(screen.getByText("1 veículo(s) ativo(s)")).toBeInTheDocument();
     expect(screen.getByText("Mostrando 1 de 1 veículo(s)")).toBeInTheDocument();
   });
 
@@ -518,7 +519,7 @@ describe("FleetPage", () => {
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Desativar" }));
-    const dialog = screen.getByRole("alertdialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("VEICULO 04");
     await user.click(
       within(dialog).getByRole("button", { name: "Manter como está" }),
@@ -544,7 +545,7 @@ describe("FleetPage", () => {
       await user.click(
         await screen.findByRole("button", { name: "Desativar" }),
       );
-      const dialog = screen.getByRole("alertdialog");
+      const dialog = await screen.findByRole("alertdialog");
       await user.click(
         within(dialog).getByRole("button", { name: "Desativar veículo" }),
       );

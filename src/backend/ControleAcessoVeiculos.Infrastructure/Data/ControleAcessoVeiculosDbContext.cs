@@ -18,6 +18,8 @@ public class ControleAcessoVeiculosDbContext(
     public DbSet<SolicitacaoCorrecaoAcesso> SolicitacoesCorrecaoAcesso => Set<SolicitacaoCorrecaoAcesso>();
     public DbSet<UsoVeiculoInstitucional> UsosVeiculosInstitucionais =>
         Set<UsoVeiculoInstitucional>();
+    public DbSet<SolicitacaoCorrecaoQuilometragem> SolicitacoesCorrecaoQuilometragem =>
+        Set<SolicitacaoCorrecaoQuilometragem>();
     public DbSet<MotoristaInstitucional> MotoristasInstitucionais =>
         Set<MotoristaInstitucional>();
     public DbSet<EventoAcesso> EventosAcesso => Set<EventoAcesso>();

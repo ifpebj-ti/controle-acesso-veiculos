@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import {
   fleetStatusOptions,
   movementStatusOptions,
@@ -34,6 +35,11 @@ export function ReportFilters({
   const update = (field: keyof AdministrativeReportFilters, value: string) =>
     onChange({ ...draft, [field]: value });
 
+  const moreInUse = [
+    kind === "movements" ? draft.categoryName : draft.vehicleIdentification,
+    draft.status,
+  ].filter(Boolean).length;
+
   function submit(event: FormEvent) {
     event.preventDefault();
     onSubmit();
@@ -42,16 +48,10 @@ export function ReportFilters({
   return (
     <form
       aria-labelledby="report-filters-title"
-      className="event-filter-panel mt-5 grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
+      className="filter-panel mt-5 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
       onSubmit={submit}
     >
-      <div className="event-filter-panel__heading flex items-start gap-3 sm:col-span-2 xl:col-span-4">
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-success-surface text-primary"
-        >
-          <Icon name="search" size={20} />
-        </span>
+      <div className="flex items-start gap-3 sm:col-span-2 xl:col-span-4">
         <div>
           <h2 className="font-bold text-ink" id="report-filters-title">
             Encontrar registros
@@ -89,7 +89,9 @@ export function ReportFilters({
       <FilterField label="Placa">
         <TextField
           className="font-normal"
-          onChange={(event) => update("plate", event.target.value)}
+          onChange={(event) =>
+            update("plate", formatVehiclePlateInput(event.target.value))
+          }
           placeholder="Busca parcial"
           value={draft.plate}
         />
@@ -102,40 +104,47 @@ export function ReportFilters({
           value={draft.driverName}
         />
       </FilterField>
-      {kind === "movements" ? (
-        <FilterField label="Categoria">
-          <TextField
-            className="font-normal"
-            onChange={(event) => update("categoryName", event.target.value)}
-            placeholder="Busca parcial"
-            value={draft.categoryName}
-          />
-        </FilterField>
-      ) : (
-        <FilterField label="Identificação interna">
-          <TextField
-            className="font-normal"
-            onChange={(event) =>
-              update("vehicleIdentification", event.target.value)
-            }
-            placeholder="Não é uma placa"
-            value={draft.vehicleIdentification}
-          />
-        </FilterField>
-      )}
-      <FilterField label="Situação">
-        <SelectField
-          className="font-normal"
-          id="report-status"
-          onValueChange={(value) => update("status", value)}
-          options={
-            kind === "movements"
-              ? movementStatusOptions.map((option) => ({ ...option }))
-              : fleetStatusOptions.map((option) => ({ ...option }))
-          }
-          value={draft.status}
-        />
-      </FilterField>
+      <details className="filter-more sm:col-span-2 xl:col-span-4">
+        <summary>
+          Mais filtros{moreInUse > 0 && ` (${moreInUse} em uso)`}
+        </summary>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {kind === "movements" ? (
+            <FilterField label="Categoria">
+              <TextField
+                className="font-normal"
+                onChange={(event) => update("categoryName", event.target.value)}
+                placeholder="Busca parcial"
+                value={draft.categoryName}
+              />
+            </FilterField>
+          ) : (
+            <FilterField label="Identificação interna">
+              <TextField
+                className="font-normal"
+                onChange={(event) =>
+                  update("vehicleIdentification", event.target.value)
+                }
+                placeholder="Não é uma placa"
+                value={draft.vehicleIdentification}
+              />
+            </FilterField>
+          )}
+          <FilterField label="Situação">
+            <SelectField
+              className="font-normal"
+              id="report-status"
+              onValueChange={(value) => update("status", value)}
+              options={
+                kind === "movements"
+                  ? movementStatusOptions.map((option) => ({ ...option }))
+                  : fleetStatusOptions.map((option) => ({ ...option }))
+              }
+              value={draft.status}
+            />
+          </FilterField>
+        </div>
+      </details>
 
       {validationMessage && (
         <p

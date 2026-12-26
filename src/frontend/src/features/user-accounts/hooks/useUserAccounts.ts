@@ -365,7 +365,6 @@ export function useUserAccounts() {
       description: account.active
         ? `A conta de ${account.name} perderá o acesso ao sistema. O histórico e a autoria serão preservados.`
         : `A conta de ${account.name} voltará a acessar o sistema conforme o perfil cadastrado.`,
-      eyebrow: "Conta de usuário",
       title: account.active ? "Desativar conta?" : "Reativar conta?",
       tone: account.active ? "danger" : "positive",
     });

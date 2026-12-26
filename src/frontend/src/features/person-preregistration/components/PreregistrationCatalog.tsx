@@ -1,6 +1,8 @@
+import { Icon } from "../../../components/ui/Icon";
+import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
+import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
-import { Icon } from "../../../components/ui/Icon";
 import {
   affiliationLabel,
   type PreregistrationCatalogStatus,
@@ -68,23 +70,25 @@ export function PreregistrationCatalog({
       <ul aria-label="Condutores pré-cadastrados" className="grid gap-3">
         {items.map((person) => (
           <li
-            className="flex min-w-0 flex-wrap items-center gap-4 rounded-xl border border-border bg-surface p-4 sm:p-5"
+            className="flex min-w-0 flex-wrap items-center gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5"
             key={`${person.personId}:${person.vehicleId}`}
           >
-            <span
-              aria-hidden="true"
-              className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-subtle text-primary"
-            >
-              <Icon name="user" />
-            </span>
-            <div className="min-w-0 flex-1 break-words">
-              <h3 className="font-semibold text-text">{person.name}</h3>
-              <p className="mt-1 text-sm text-text-muted">
+            <Icon
+              className="shrink-0 text-text-muted"
+              name={getVehiclePresentation(person.vehicleType).icon}
+              size={56}
+            />
+            <div className="min-w-0 flex-1 basis-60 break-words">
+              <h3 className="text-xl font-bold leading-snug text-text">
+                {person.name}
+              </h3>
+              <p className="text-text-muted">
                 {affiliationLabel(person.affiliation)} ·{" "}
                 {person.active ? "Ativo" : "Inativo"}
               </p>
-              <p className="mt-1 text-sm text-text-muted">
-                {person.plate} · {person.vehicleType ?? "Tipo não informado"}
+              <p className="mt-2 flex flex-wrap items-center gap-3 text-text-muted">
+                <PlateBadge plate={person.plate} />
+                {person.vehicleType ?? "Tipo não informado"}
               </p>
             </div>
             {person.active && (
@@ -104,7 +108,7 @@ export function PreregistrationCatalog({
                     aria-label={`Desativar pré-cadastro de ${person.name}, placa ${person.plate}`}
                     disabled={locked}
                     onClick={() => onDeactivate(person)}
-                    variant="secondary"
+                    variant="danger-quiet"
                   >
                     Desativar pré-cadastro
                   </Button>

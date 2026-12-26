@@ -12,6 +12,7 @@ public static class OperationalSummaryEndpoints
             .RequireAuthorization(AuthorizationPolicies.ReviewOperationalSummary)
             .WithTags("Operations")
             .WithName("GetDailyOperationalSummary")
+            .Produces<DailyOperationalSummary>()
             .WithSummary("Obtém o resumo operacional diário");
 
         return endpoints;

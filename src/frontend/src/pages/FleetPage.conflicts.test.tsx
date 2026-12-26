@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders } from "axios";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmationProvider } from "../components/ui/ConfirmationProvider";
@@ -50,11 +50,40 @@ function responseError(
   );
 }
 
+function Destination() {
+  const { pathname, state } = useLocation();
+  return <p>{`${pathname} ${JSON.stringify(state)}`}</p>;
+}
+
+const inactiveVehicle = {
+  ...vehicle,
+  id: 9,
+  identification: "VEICULO 09",
+  plate: "INA1C23",
+};
+
+function answerGets(responses: Record<string, unknown> = {}) {
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    const answer = {
+      "/institutional-vehicles": [vehicle],
+      "/institutional-vehicles/inactive": [inactiveVehicle],
+      "/institutional-vehicle-usages/open": [],
+      ...responses,
+    }[url];
+    if (answer instanceof Error) throw answer;
+    if (answer === undefined) throw new Error(`Unexpected GET ${url}`);
+    return { data: answer };
+  });
+}
+
 function show() {
   return render(
     <ConfirmationProvider>
       <MemoryRouter>
-        <FleetPage />
+        <Routes>
+          <Route element={<FleetPage />} path="/" />
+          <Route element={<Destination />} path="*" />
+        </Routes>
       </MemoryRouter>
     </ConfirmationProvider>,
   );
@@ -259,19 +288,340 @@ describe("FleetPage real conflict contract", () => {
     expect(api.put).toHaveBeenCalledTimes(2);
   });
 
-  it("does not apply edit-specific guidance to vehicle creation", async () => {
-    vi.mocked(api.post).mockRejectedValueOnce(responseError());
+  async function submitNew(plate: string, ...responses: unknown[]) {
+    answerGets();
+    for (const response of responses)
+      if (response instanceof Error)
+        vi.mocked(api.post).mockRejectedValueOnce(response);
+      else vi.mocked(api.post).mockResolvedValueOnce({ data: response });
     const user = userEvent.setup();
     show();
     await screen.findByText("DEM1A23");
     await user.click(screen.getByRole("button", { name: "Novo veículo" }));
-    await user.type(
-      screen.getByLabelText("Identificação institucional"),
-      "VEICULO FICTICIO NOVO",
-    );
+    await user.type(screen.getByLabelText("Placa"), plate);
     await user.click(screen.getByRole("button", { name: "Cadastrar veículo" }));
-    expect(await screen.findByText(genericMessage)).toBeVisible();
-    expect(screen.queryByText(guidance)).not.toBeInTheDocument();
-    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    return user;
+  }
+  const refusal = (errors: object) =>
+    responseError(409, { message: genericMessage, errors });
+  const transferRefusal = refusal({
+    fleetTransfer: ["A placa já é conhecida pela portaria."],
   });
+  const newVehicleBody = {
+    brand: null,
+    color: null,
+    identification: null,
+    model: null,
+    plate: "VIS1T23",
+    vehicleType: null,
+    year: null,
+  };
+
+  it("moves a known plate to the fleet only after the explicit confirmation", async () => {
+    const user = await submitNew("VIS1T23", transferRefusal, {
+      ...vehicle,
+      id: 12,
+      plate: "VIS1T23",
+    });
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "A placa VIS1T23 já é conhecida pela portaria. Se você confirmar, o veículo passa a ser da frota e mantém o histórico de acessos.",
+    );
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(
+      "/institutional-vehicles",
+      newVehicleBody,
+    );
+    await user.dblClick(
+      within(dialog).getByRole("button", { name: "Passar para a frota" }),
+    );
+    expect(
+      await screen.findByText(
+        "Veículo VIS1T23 passou para a frota. O histórico de acessos foi mantido.",
+      ),
+    ).toBeVisible();
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(api.post).toHaveBeenLastCalledWith("/institutional-vehicles", {
+      ...newVehicleBody,
+      confirmFleetTransfer: true,
+    });
+    expect(screen.getByText("VIS1T23")).toBeVisible();
+  });
+
+  it("returns to the filled form when the transfer is not confirmed", async () => {
+    const user = await submitNew("VIS1T23", transferRefusal);
+    await user.click(
+      await screen.findByRole("button", { name: "Voltar ao formulário" }),
+    );
+    const plate = screen.getByLabelText("Placa");
+    await waitFor(() => expect(plate).toHaveFocus());
+    expect(plate).toHaveValue("VIS1T23");
+    expect(api.post).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows an obstacle found after the transfer was confirmed", async () => {
+    const text =
+      "O veículo tem um acesso aberto no campus. Registre a saída antes de passar o veículo para a frota.";
+    const user = await submitNew(
+      "VIS1T23",
+      transferRefusal,
+      refusal({ vehicle: [text] }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Passar para a frota" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).toHaveFocus();
+    await user.click(screen.getByRole("link", { name: "Ver acesso aberto" }));
+    expect(
+      screen.getByText('/acessos/abertos {"plate":"VIS1T23"}'),
+    ).toBeVisible();
+  });
+
+  it("points to the campus driver registration that keeps the vehicle", async () => {
+    const user = await submitNew(
+      "VIS1T23",
+      refusal({
+        vehicle: [
+          "O veículo está em um pré-cadastro ativo de condutor. Desative o pré-cadastro antes de passar o veículo para a frota.",
+        ],
+      }),
+    );
+    await user.click(
+      await screen.findByRole("link", { name: "Ver pré-cadastros" }),
+    );
+    expect(screen.getByText("/condutores-vinculados null")).toBeVisible();
+  });
+
+  it("shows a repeated vehicle without inventing a next step", async () => {
+    await submitNew(
+      "VIS1T23",
+      refusal({ vehicle: ["Já existe um veículo com a placa informada."] }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Já existe um veículo");
+    expect(within(alert).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(alert).queryByRole("link")).not.toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it("takes the person from the refused plate to the deactivated vehicle and reactivates it", async () => {
+    const user = await submitNew(
+      "INA1C23",
+      refusal({
+        vehicle: [
+          "O veículo já está na frota, mas foi desativado. Reative o cadastro existente.",
+        ],
+      }),
+      "",
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Ver veículo desativado" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Veículos desativados" }),
+    ).toHaveFocus();
+    expect(
+      screen.queryByRole("heading", { name: "Cadastrar veículo" }),
+    ).not.toBeInTheDocument();
+    expect(await screen.findByRole("searchbox")).toHaveValue("INA1C23");
+    await user.click(screen.getByRole("button", { name: "Reativar INA1C23" }));
+
+    expect(
+      await screen.findByText(
+        "Veículo INA1C23 reativado. Ele já pode sair em viagem.",
+      ),
+    ).toBeVisible();
+    expect(api.post).toHaveBeenLastCalledWith(
+      "/institutional-vehicles/9/reactivation",
+    );
+    expect(screen.getByText("Nenhum veículo desativado")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Voltar aos ativos" }));
+    expect(screen.getByText("INA1C23")).toBeVisible();
+    expect(screen.getByText("2 veículo(s) ativo(s)")).toBeVisible();
+  });
+
+  it("returns to the active list when a vehicle is created from the deactivated one", async () => {
+    const user = userEvent.setup();
+    answerGets();
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: { ...vehicle, id: 12, plate: "NEW1A23" },
+    });
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    expect(await screen.findByText("INA1C23")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Desativar" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Novo veículo" }));
+    await user.type(screen.getByLabelText("Placa"), "NEW1A23");
+    await user.click(screen.getByRole("button", { name: "Cadastrar veículo" }));
+    expect(await screen.findByText("NEW1A23")).toBeVisible();
+    expect(
+      screen.getByText("Veículo institucional cadastrado com sucesso."),
+    ).toBeVisible();
+    expect(screen.queryByText("INA1C23")).not.toBeInTheDocument();
+  });
+
+  it("retries the deactivated list without hiding the active one", async () => {
+    const user = userEvent.setup();
+    answerGets({ "/institutional-vehicles/inactive": responseError(500) });
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    expect(
+      await screen.findByText(
+        "Não foi possível carregar os veículos desativados",
+      ),
+    ).toBeVisible();
+    answerGets();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByText("INA1C23")).toBeVisible();
+  });
+
+  it("ignores a late answer of an earlier visit to the deactivated list", async () => {
+    const user = userEvent.setup();
+    const settle: Array<(outcome: unknown) => void> = [];
+    answerGets();
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((url, ...rest) =>
+      url.endsWith("/inactive")
+        ? new Promise((resolve, reject) =>
+            settle.push((outcome) =>
+              outcome instanceof Error
+                ? reject(outcome)
+                : resolve({ data: outcome }),
+            ),
+          )
+        : answer(url, ...rest),
+    );
+    show();
+    const open = async () =>
+      user.click(
+        await screen.findByRole("button", { name: "Ver desativados" }),
+      );
+    const leave = () =>
+      user.click(screen.getByRole("button", { name: "Voltar aos ativos" }));
+    await open();
+    await leave();
+    await open();
+    await leave();
+    await open();
+    settle[2]([inactiveVehicle]);
+    expect(await screen.findByText("INA1C23")).toBeVisible();
+    settle[0]([]);
+    settle[1](responseError(403));
+    await waitFor(() => expect(screen.getByText("INA1C23")).toBeVisible());
+    expect(screen.queryByText("Acesso negado")).not.toBeInTheDocument();
+  });
+
+  it("closes the screen when the server denies the deactivated list", async () => {
+    const user = userEvent.setup();
+    answerGets({ "/institutional-vehicles/inactive": responseError(403) });
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    expect(await screen.findByText("Acesso negado")).toBeVisible();
+  });
+
+  it.each([
+    [409, "O veículo já está ativo.", "O veículo já está ativo."],
+    [500, undefined, /erro inesperado/],
+    [403, undefined, "Acesso negado"],
+  ])("explains a refused reactivation (%s)", async (status, text, shown) => {
+    const user = userEvent.setup();
+    answerGets();
+    vi.mocked(api.post).mockRejectedValueOnce(
+      responseError(status, text ? { errors: { vehicle: [text] } } : {}),
+    );
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Reativar INA1C23" }),
+    );
+    expect(await screen.findByText(shown)).toBeVisible();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it("sends a reactivation once while the server has not answered", async () => {
+    const user = userEvent.setup();
+    answerGets();
+    vi.mocked(api.post).mockReturnValueOnce(new Promise(() => {}));
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    const reactivate = await screen.findByRole("button", {
+      name: "Reativar INA1C23",
+    });
+    await user.dblClick(reactivate);
+    expect(reactivate).toBeDisabled();
+    expect(reactivate).toHaveTextContent("Reativando…");
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it("does not offer deactivated vehicles to who only consults the fleet", async () => {
+    answerGets();
+    const session = vi.mocked(useAuthenticatedSession)();
+    vi.mocked(useAuthenticatedSession).mockReturnValue({
+      ...session,
+      user: { ...session.user!, profileName: "Porteiro" },
+    } as ReturnType<typeof useAuthenticatedSession>);
+    show();
+    await screen.findByText("DEM1A23");
+    expect(
+      screen.queryByRole("button", { name: "Ver desativados" }),
+    ).not.toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledExactlyOnceWith("/institutional-vehicles");
+  });
+
+  it.each([
+    [vehicle.id, true],
+    [99, false],
+  ])(
+    "warns before deactivating a vehicle when the trip of vehicle %s is open",
+    async (vehicleId, warns) => {
+      const user = userEvent.setup();
+      answerGets({
+        "/institutional-vehicle-usages/open": [
+          {
+            createdById: 1,
+            departureAtUtc: "2030-06-10T11:00:00Z",
+            departureMileage: 100,
+            driverId: 4,
+            driverName: "Motorista Fictício",
+            id: 70,
+            itinerary: "Trajeto fictício",
+            plate: vehicle.plate,
+            returnAtUtc: null,
+            returnMileage: null,
+            status: "EmUso",
+            updatedById: null,
+            vehicleId,
+            vehicleIdentification: null,
+          },
+        ],
+      });
+      show();
+      const deactivate = await screen.findByRole("button", {
+        name: "Desativar",
+      });
+      await user.click(deactivate);
+      const dialog = await screen.findByRole("alertdialog");
+      const notice =
+        "Este veículo está em viagem com Motorista Fictício. O retorno ainda poderá ser registrado em Utilizações da frota.";
+      if (warns) expect(dialog).toHaveTextContent(notice);
+      else expect(dialog).not.toHaveTextContent("em viagem");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(deactivate).toHaveFocus());
+      expect(api.delete).not.toHaveBeenCalled();
+    },
+  );
 });

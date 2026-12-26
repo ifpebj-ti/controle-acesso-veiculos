@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ControleAcessoVeiculosDbContext))]
-    [Migration("20261205111810_LimitAuthenticatedPasswordConfirmation")]
-    partial class LimitAuthenticatedPasswordConfirmation
+    [Migration("20261225163508_SplitEventResponsibleContact")]
+    partial class SplitEventResponsibleContact
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,7 +21,7 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("dbo")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -228,6 +228,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("data_criacao");
 
+                    b.Property<string>("EmailResponsavel")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email_responsavel");
+
                     b.Property<DateTime>("Fim")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fim");
@@ -271,6 +276,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("responsavel");
 
+                    b.Property<string>("TelefoneResponsavel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefone_responsavel");
+
                     b.HasKey("Id")
                         .HasName("pk_eventos_acesso");
 
@@ -291,6 +301,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("ck_eventos_acesso_local_estacionamento", "local_estacionamento IN ('ADefinir', 'Interno', 'Externo')");
 
                             t.HasCheckConstraint("ck_eventos_acesso_periodo", "fim > inicio");
+
+                            t.HasCheckConstraint("ck_eventos_acesso_telefone_responsavel", "telefone_responsavel ~ '^\\+55[1-9][1-9](9[0-9]{8}|[2-5][0-9]{7})$'");
                         });
                 });
 
@@ -1132,12 +1144,6 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
-                    b.Property<int>("FalhasConfirmacaoSenha")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("falhas_confirmacao_senha");
-
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
@@ -1153,10 +1159,6 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("metodo_autenticacao");
 
-                    b.Property<DateTime?>("PausaConfirmacaoSenhaAte")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pausa_confirmacao_senha_ate");
-
                     b.Property<int>("PerfilId")
                         .HasColumnType("integer")
                         .HasColumnName("perfil_id");
@@ -1164,10 +1166,6 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.Property<int>("PessoaId")
                         .HasColumnType("integer")
                         .HasColumnName("pessoa_id");
-
-                    b.Property<DateTime?>("PrimeiraFalhaConfirmacaoSenhaEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("primeira_falha_confirmacao_senha_em");
 
                     b.Property<string>("SenhaHash")
                         .HasMaxLength(255)

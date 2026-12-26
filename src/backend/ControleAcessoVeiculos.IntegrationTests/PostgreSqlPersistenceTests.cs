@@ -31,6 +31,7 @@ public sealed class PostgreSqlPersistenceTests(ApiFactory factory)
         Assert.Contains("20260913185634_AddSecureAuthenticationSessions", migrations);
         Assert.Contains("20261015023225_AddEventContactAndParking", migrations);
         Assert.Contains("20261103160537_AddAccessCorrectionReview", migrations);
+        Assert.Contains("20261225164821_AddMileageCorrectionReview", migrations);
 
         await dbContext.Database.OpenConnectionAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var command = dbContext.Database.GetDbConnection().CreateCommand();
@@ -50,8 +51,9 @@ public sealed class PostgreSqlPersistenceTests(ApiFactory factory)
             }
         }
 
-        Assert.Equal(16, tables.Count);
+        Assert.Equal(17, tables.Count);
         Assert.Contains("solicitacoes_correcao_acesso", tables);
+        Assert.Contains("solicitacoes_correcao_quilometragem", tables);
         Assert.Contains("incidentes_contingencia", tables);
         Assert.Contains("reconciliacoes_contingencia", tables);
         Assert.Contains("20261114132630_AddPaperReconciliation", migrations);

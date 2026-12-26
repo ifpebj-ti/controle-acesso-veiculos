@@ -41,6 +41,7 @@ function BusinessReports({ canExport }: { canExport: boolean }) {
   return (
     <div>
       <PageHeader
+        icon="chart"
         action={
           <Button
             disabled={!canExport || report.status === "loading"}
@@ -54,14 +55,12 @@ function BusinessReports({ canExport }: { canExport: boolean }) {
           </Button>
         }
         description="Consulte as movimentações por período e exporte uma cópia em PDF."
-        eyebrow="Administração"
         title="Relatórios"
-        variant="prominent"
       />
 
       {!canExport && (
         <p
-          className="mt-5 rounded-xl border border-border bg-surface-subtle p-4 text-sm leading-6 text-text"
+          className="mt-5 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-6 text-text"
           id="transport-export-availability"
         >
           Para o Setor de Transporte, a consulta está disponível. A exportação
@@ -115,7 +114,7 @@ function ReportContent({
   if (report.status === "loading") {
     return (
       <ContentState
-        className="mt-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+        className="mt-5 rounded-xl border border-line bg-surface p-5 sm:p-6"
         title="Carregando relatório"
         variant="loading"
       />
@@ -129,7 +128,7 @@ function ReportContent({
             Tentar novamente
           </Button>
         }
-        className="mt-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+        className="mt-5 rounded-xl border border-line bg-surface p-5 sm:p-6"
         description="Os filtros e o período foram preservados."
         title={report.errorMessage ?? "O relatório está indisponível agora."}
         variant="error"
@@ -140,7 +139,7 @@ function ReportContent({
     return (
       <>
         <ContentState
-          className="mt-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+          className="mt-5 rounded-xl border border-line bg-surface p-5 sm:p-6"
           description={`Nenhum registro entre ${report.applied.from} e ${report.applied.to}. Altere o período ou os filtros para realizar outra consulta.`}
           icon="search"
           title="Nenhum registro encontrado"
@@ -171,7 +170,7 @@ function ReportKindSelector({
   return (
     <nav
       aria-label="Tipo de relatório"
-      className="admin-area-tabs mt-6 flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1"
+      className="admin-area-tabs mt-6 flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1"
     >
       <ReportKindButton
         active={kind === "movements"}

@@ -17,7 +17,9 @@ public sealed record CreateEventAuthorizationCommand(
     bool OvernightAllowed,
     string? ParkingLocation,
     IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
-    string? Notes = null);
+    string? Notes = null,
+    string? ResponsibleEmail = null,
+    string? ResponsiblePhone = null);
 
 public sealed record UpdateEventAuthorizationCommand(
     string? Name,
@@ -29,38 +31,54 @@ public sealed record UpdateEventAuthorizationCommand(
     bool OvernightAllowed,
     string? ParkingLocation,
     IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
-    string? Notes = null);
+    string? Notes = null,
+    string? ResponsibleEmail = null,
+    string? ResponsiblePhone = null,
+    DateTimeOffset? ExpectedVersionUtc = null);
 
 public sealed record EventVehicleRuleData(
     string VehicleType,
     int Quantity,
     string? Plate);
 
+/// <param name="LegacyContact">Single contact sent by clients that do not know e-mail and phone; null otherwise.</param>
+/// <param name="ExpectedVersionUtc">Last change the editor saw, in microseconds; null skips the check.</param>
 public sealed record EventAuthorizationData(
     string Name,
     string Responsible,
-    string ResponsibleContact,
+    string? LegacyContact,
+    string? ResponsibleEmail,
+    string? ResponsiblePhone,
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
     string Area,
     bool OvernightAllowed,
     LocalEstacionamentoEvento ParkingLocation,
     string? Notes,
-    IReadOnlyList<EventVehicleRuleData> VehicleRules);
+    IReadOnlyList<EventVehicleRuleData> VehicleRules,
+    DateTime? ExpectedVersionUtc = null);
 
+/// <param name="ConsumedQuantity">Every entry ever linked to the rule; kept for existing clients, equal to TotalEntries.</param>
+/// <param name="RemainingQuantity">Free slots now: Quantity minus PresentQuantity, never negative.</param>
+/// <param name="PresentQuantity">Vehicles with an open access linked to the rule.</param>
+/// <param name="TotalEntries">Every entry linked to the rule, including repeated ones.</param>
 public sealed record EventVehicleRuleRecord(
     int Id,
     string VehicleType,
     int Quantity,
     string? Plate,
     int ConsumedQuantity,
-    int RemainingQuantity);
+    int RemainingQuantity,
+    int PresentQuantity,
+    int TotalEntries);
 
 public sealed record EventAuthorizationRecord(
     int Id,
     string Name,
     string Responsible,
     string? ResponsibleContact,
+    string? ResponsibleEmail,
+    string? ResponsiblePhone,
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
     string Area,
@@ -118,10 +136,12 @@ public sealed record SearchEventAuthorizationsResult(
 public enum EventAuthorizationStoreStatus
 {
     Success,
+    Invalid,
     NotFound,
     Conflict
 }
 
 public sealed record EventAuthorizationStoreResult(
     EventAuthorizationStoreStatus Status,
-    EventAuthorizationRecord? Event);
+    EventAuthorizationRecord? Event,
+    IReadOnlyDictionary<string, string[]>? Errors = null);

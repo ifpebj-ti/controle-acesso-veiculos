@@ -1,3 +1,4 @@
+import { accessRecordSchema } from "../features/access-records/schemas/accessRecordSchemas";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -102,11 +103,14 @@ function mockProfile(profileName: ProfileName) {
   });
 }
 
-function renderPage(profileName: ProfileName = "Porteiro") {
+function renderPage(
+  profileName: ProfileName = "Porteiro",
+  state?: { plate: string },
+) {
   mockProfile(profileName);
   return render(
     <StrictMode>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: "/acessos/abertos", state }]}>
         <OpenAccessPage />
       </MemoryRouter>
     </StrictMode>,
@@ -141,6 +145,47 @@ describe("OpenAccessPage", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  it("opens on the vehicle chosen in the overview", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([record, secondRecord]);
+    renderPage("Porteiro", { plate: secondRecord.plate });
+
+    await screen.findByTestId("open-access-cards");
+    expect(screen.getByRole("searchbox")).toHaveValue(secondRecord.plate);
+    expect(exitButton(secondRecord)).toBeEnabled();
+    expect(within(mobileList()).queryByText(record.driverName)).toBeNull();
+  });
+
+  it.each([
+    ["Pendente", "Aguardando conferência do papel"],
+    ["Conferida", "Papel conferido"],
+    ["Recusada", "Conferência do papel recusada"],
+    ["NovoEstado", "Situação da conferência indisponível"],
+  ])(
+    "shows paper review state %s without blocking normal exit",
+    async (status, label) => {
+      const paperRecord = accessRecordSchema.parse({
+        ...record,
+        paperReviewStatus: status,
+      });
+      const ordinaryRecord = accessRecordSchema.parse({
+        ...secondRecord,
+        paperReviewStatus: null,
+      });
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([
+        paperRecord,
+        ordinaryRecord,
+      ]);
+
+      renderPage();
+
+      const table = await screen.findByTestId("open-access-table");
+      expect(within(table).getAllByText(label)).toHaveLength(1);
+      expect(within(mobileList()).getAllByText(label)).toHaveLength(1);
+      expect(exitButton(paperRecord)).toBeEnabled();
+      expect(exitButton(ordinaryRecord)).toBeEnabled();
+    },
+  );
 
   it("renders compact desktop rows and mobile cards with the operational fields", async () => {
     vi.mocked(listOpenAccessRecords).mockResolvedValue([record, secondRecord]);
@@ -435,7 +480,9 @@ describe("OpenAccessPage", () => {
       renderPage(profileName);
 
       await screen.findByText("1 em aberto");
-      expect(screen.getByRole("link", { name: "Nova entrada" })).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "Registrar entrada" }),
+      ).toBeVisible();
       expect(exitButton()).toBeInTheDocument();
       expect(exceptionalButton()).toBeInTheDocument();
     },
@@ -446,7 +493,9 @@ describe("OpenAccessPage", () => {
     renderPage("SetorTransporte");
 
     await screen.findByText("1 em aberto");
-    expect(screen.queryByRole("link", { name: "Nova entrada" })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Registrar entrada" }),
+    ).toBeNull();
     expect(exitButton()).toBeInTheDocument();
     expect(
       within(mobileList()).queryByRole("button", {
@@ -567,6 +616,7 @@ describe("OpenAccessPage", () => {
     await waitFor(() => expect(listOpenAccessRecords).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(normalFeedback).toHaveFocus());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("gate-scene")).toBeInTheDocument();
   });
 
   it("keeps the dialog open for a conflict and does not retry the mutation", async () => {

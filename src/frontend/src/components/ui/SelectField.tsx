@@ -126,7 +126,7 @@ export function SelectField({
 
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
-          className="z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-border bg-surface-raised p-1.5 text-text shadow-lg shadow-shadow"
+          className="z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface-raised p-1.5 text-text shadow-lg shadow-shadow"
           collisionPadding={12}
           onCloseAutoFocus={(event) => {
             onCloseAutoFocus?.(event);
@@ -148,7 +148,7 @@ export function SelectField({
           <SelectPrimitive.Viewport>
             {options.map((option) => (
               <SelectPrimitive.Item
-                className="ui-select-option relative flex min-h-12 cursor-default select-none items-center break-words rounded-lg border-b border-border py-2.5 pl-3 pr-10 text-base last:border-b-0 data-[disabled]:pointer-events-none data-[disabled]:bg-disabled-surface data-[disabled]:text-disabled-text data-[highlighted]:bg-surface-subtle data-[state=checked]:bg-surface-subtle data-[state=checked]:font-bold"
+                className="ui-select-option relative flex min-h-12 cursor-default select-none items-center break-words rounded-lg border-b border-line py-2.5 pl-3 pr-10 text-base last:border-b-0 data-[disabled]:pointer-events-none data-[disabled]:bg-disabled-surface data-[disabled]:text-disabled-text data-[highlighted]:bg-surface-subtle data-[state=checked]:bg-surface-subtle data-[state=checked]:font-bold"
                 data-value={option.value}
                 disabled={option.disabled}
                 key={`${option.value}-${option.label}`}

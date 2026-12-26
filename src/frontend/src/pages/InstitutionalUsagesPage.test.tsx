@@ -36,6 +36,8 @@ import {
   getApiValidationErrors,
 } from "../services/api-errors";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
+import { getDailyOperationalSummary } from "../features/operational-summary";
+import type { DailyOperationalSummary } from "../features/operational-summary/types";
 import { selectFieldOption } from "../test/selectField";
 import { InstitutionalUsagesPage } from "./InstitutionalUsagesPage";
 
@@ -59,6 +61,19 @@ vi.mock(
     searchInstitutionalUsageHistory: vi.fn(),
   }),
 );
+vi.mock("../features/institutional-usages/mileage-corrections/service", () => ({
+  countTripsUnderReview: async () => 0,
+  searchMileageCorrections: async () => ({
+    items: [],
+    page: 1,
+    pageSize: 100,
+    totalCount: 0,
+    totalPages: 0,
+  }),
+}));
+vi.mock("../features/operational-summary", () => ({
+  getDailyOperationalSummary: vi.fn(),
+}));
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
   getApiValidationErrors: vi.fn(),
@@ -86,6 +101,20 @@ const driver: InstitutionalDriver = {
   updatedById: null,
 };
 
+const freeVehicle: InstitutionalVehicle = {
+  ...vehicle,
+  id: 5,
+  identification: "FROTA-TESTE-05",
+  plate: "TST4B56",
+};
+
+const freeDriver: InstitutionalDriver = {
+  ...driver,
+  id: 7,
+  name: "Motorista Disponível Fictícia",
+  personId: 9,
+};
+
 const openUsage: InstitutionalVehicleUsage = {
   createdById: 3,
   departureAtUtc: "2030-06-10T11:00:00Z",
@@ -101,6 +130,26 @@ const openUsage: InstitutionalVehicleUsage = {
   updatedById: null,
   vehicleId: vehicle.id,
   vehicleIdentification: vehicle.identification,
+};
+
+const fleetDay: DailyOperationalSummary = {
+  localDate: "2030-06-10",
+  timeZoneId: "America/Recife",
+  periodStartUtc: "2030-06-10T03:00:00Z",
+  periodEndUtcExclusive: "2030-06-11T03:00:00Z",
+  generalAccess: { entries: 0, exits: 0, openAtStart: 0, openAtEnd: 0 },
+  institutionalUsages: {
+    departures: 7,
+    returns: 5,
+    openAtStart: 3,
+    openAtEnd: 5,
+    averageCompletedUsageSeconds: 5_400,
+  },
+  eventAccess: { entries: 0, eventsWithEntries: 0 },
+  hourlyAccess: [],
+  recentDailyAccess: [],
+  accessCategories: [],
+  vehicleTypes: [],
 };
 
 const historyPage: InstitutionalVehicleUsagePage = {
@@ -158,28 +207,35 @@ async function openAndFillDeparture(user: ReturnType<typeof userEvent.setup>) {
   );
   await selectFieldOption(
     user,
-    screen.getByLabelText("Veículo institucional"),
-    "4",
+    screen.getByLabelText(/Veículo institucional/),
+    String(freeVehicle.id),
   );
   await selectFieldOption(
     user,
-    screen.getByLabelText("Motorista autorizado"),
-    "8",
+    screen.getByLabelText(/Motorista autorizado/),
+    String(freeDriver.personId),
   );
-  const mileage = screen.getByLabelText("Quilometragem de saída");
+  const mileage = screen.getByLabelText(/Quilometragem de saída/);
   await user.clear(mileage);
   await user.type(mileage, "12500");
+  await user.click(
+    screen.getByRole("radio", { name: "Viagem para outra cidade" }),
+  );
   await user.type(
-    screen.getByLabelText("Itinerário"),
-    "Campus — destino fictício",
+    screen.getByLabelText(/Cidade de destino/),
+    "Cidade Fictícia",
   );
 }
 
 describe("InstitutionalUsagesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(listInstitutionalVehicles).mockResolvedValue([vehicle]);
-    vi.mocked(listInstitutionalDrivers).mockResolvedValue([driver]);
+    vi.mocked(getDailyOperationalSummary).mockResolvedValue(fleetDay);
+    vi.mocked(listInstitutionalVehicles).mockResolvedValue([
+      vehicle,
+      freeVehicle,
+    ]);
+    vi.mocked(listInstitutionalDrivers).mockResolvedValue([driver, freeDriver]);
     vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([openUsage]);
     vi.mocked(searchInstitutionalUsageHistory).mockResolvedValue(historyPage);
     vi.mocked(describeApiError).mockReturnValue({
@@ -237,7 +293,7 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(
       await screen.findByRole("button", { name: "Registrar saída" }),
     );
-    await user.click(screen.getByLabelText("Veículo institucional"));
+    await user.click(screen.getByLabelText(/Veículo institucional/));
 
     expect(
       await screen.findByRole("option", { name: /FROTA-TESTE-04/ }),
@@ -259,9 +315,9 @@ describe("InstitutionalUsagesPage", () => {
     await waitFor(() =>
       expect(registerInstitutionalDeparture).toHaveBeenCalledWith({
         departureMileage: 12500,
-        driverId: driver.personId,
-        itinerary: "Campus — destino fictício",
-        vehicleId: vehicle.id,
+        driverId: freeDriver.personId,
+        itinerary: "Viagem para outra cidade: Cidade Fictícia",
+        vehicleId: freeVehicle.id,
       }),
     );
     expect(
@@ -318,16 +374,16 @@ describe("InstitutionalUsagesPage", () => {
       screen.getAllByRole("button", { name: "Registrar saída" })[1],
     );
 
-    const itinerary = screen.getByLabelText("Itinerário");
+    const itinerary = screen.getByLabelText(/Cidade de destino/);
     const error = await screen.findByText(
       "O itinerário fictício não é válido.",
     );
     expect(itinerary).toHaveAttribute("aria-invalid", "true");
     expect(itinerary).toHaveAttribute(
       "aria-describedby",
-      "usage-itinerary-error",
+      "usage-itinerary-detail-error",
     );
-    expect(error).toHaveAttribute("id", "usage-itinerary-error");
+    expect(error).toHaveAttribute("id", "usage-itinerary-detail-error");
   });
 
   it("validates and confirms a return before calling the API", async () => {
@@ -342,7 +398,7 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
@@ -359,7 +415,7 @@ describe("InstitutionalUsagesPage", () => {
     );
   });
 
-  it("does not confirm or submit a return with a lower mileage", async () => {
+  it("asks for a missing mileage and goes back to a lower one before sending", async () => {
     vi.mocked(registerInstitutionalReturn).mockResolvedValue({
       ...openUsage,
       returnAtUtc: "2030-06-10T13:00:00Z",
@@ -371,18 +427,25 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
+    expect(mileage).toHaveValue("12500");
+    expect(mileage).toHaveAccessibleDescription(/Na saída: 12\.500 km/);
     await user.clear(mileage);
+    await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
+    expect(
+      await screen.findByText("Informe a quilometragem no retorno."),
+    ).toBeVisible();
     await user.type(mileage, "12499");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
 
-    expect(
-      await screen.findByText(
-        "A quilometragem de retorno não pode ser inferior à de saída.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    const question = await screen.findByRole("alertdialog", {
+      name: "O painel mostra 12.499 km?",
+    });
+    await user.click(
+      within(question).getByRole("button", { name: "Corrigir o número" }),
+    );
     expect(registerInstitutionalReturn).not.toHaveBeenCalled();
+    await waitFor(() => expect(mileage).toHaveFocus());
 
     await user.clear(mileage);
     await user.type(mileage, "12540");
@@ -408,7 +471,7 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
@@ -523,6 +586,7 @@ describe("InstitutionalUsagesPage", () => {
     await screen.findAllByText(openUsage.driverName);
     const plate = screen.getByLabelText("Placa");
     await user.type(plate, "INVALIDA");
+    expect(plate).toHaveValue("INVALID");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
 
     const message = await screen.findByText("A placa informada não é válida.");
@@ -590,7 +654,9 @@ describe("InstitutionalUsagesPage", () => {
   });
 
   it("retries a failed refresh without repeating a saved departure", async () => {
+    // On arrival, when the form opens, after the departure and on the retry.
     vi.mocked(listOpenInstitutionalUsages)
+      .mockResolvedValueOnce([openUsage])
       .mockResolvedValueOnce([openUsage])
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce([openUsage]);
@@ -608,7 +674,7 @@ describe("InstitutionalUsagesPage", () => {
     await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(await screen.findByText(openUsage.driverName)).toBeInTheDocument();
     expect(registerInstitutionalDeparture).toHaveBeenCalledTimes(1);
-    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(3);
+    expect(listOpenInstitutionalUsages).toHaveBeenCalledTimes(4);
   });
 
   it("retries a failed refresh without repeating a saved return", async () => {
@@ -627,7 +693,7 @@ describe("InstitutionalUsagesPage", () => {
     renderPage("Vigilante");
     await screen.findByText(openUsage.driverName);
     await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
-    const mileage = screen.getByLabelText("Quilometragem no retorno");
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
     await user.clear(mileage);
     await user.type(mileage, "12540");
     await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
@@ -653,18 +719,112 @@ describe("InstitutionalUsagesPage", () => {
 
     await screen.findAllByText(openUsage.driverName);
     expect(
-      screen.getAllByText("Veículos em uso")[0].nextElementSibling,
-    ).toHaveTextContent("1");
+      screen.getByText("1 veículo(s) aguardando retorno"),
+    ).toBeInTheDocument();
+    const daily = within(screen.getByRole("region", { name: "Hoje na frota" }));
     expect(
-      screen.getByText("Utilizações registradas").nextElementSibling,
-    ).toHaveTextContent("1");
+      (await daily.findByText("Saídas hoje")).nextElementSibling,
+    ).toHaveTextContent("7");
     expect(
-      screen.getByText("Veículos ativos").nextElementSibling,
-    ).toHaveTextContent("1");
+      daily.getByText("Retornos hoje").nextElementSibling,
+    ).toHaveTextContent("5");
     expect(
-      screen.getByText("Motoristas autorizados").nextElementSibling,
-    ).toHaveTextContent("1");
+      daily.getByText("Tempo médio de uso").nextElementSibling,
+    ).toHaveTextContent("1 h 30 min");
+  });
+
+  it("refreshes the fleet metrics independently even when the open list fails after a successful return", async () => {
+    vi.mocked(listOpenInstitutionalUsages)
+      .mockResolvedValueOnce([openUsage])
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(registerInstitutionalReturn).mockResolvedValue({
+      ...openUsage,
+      status: "Concluido",
+      returnAtUtc: "2030-06-10T13:00:00Z",
+      returnMileage: 12540,
+    });
+    vi.mocked(getDailyOperationalSummary)
+      .mockResolvedValueOnce(fleetDay)
+      .mockResolvedValueOnce({
+        ...fleetDay,
+        institutionalUsages: { ...fleetDay.institutionalUsages, returns: 6 },
+      });
+    const user = userEvent.setup();
+    renderPage("Vigilante");
+    await screen.findByText("Retornos hoje");
+    await user.click(
+      await screen.findByRole("button", { name: "Registrar retorno" }),
+    );
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
+    await user.clear(mileage);
+    await user.type(mileage, "12540");
+    await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Confirmar retorno",
+      }),
+    );
+    const daily = within(screen.getByRole("region", { name: "Hoje na frota" }));
+    await waitFor(() =>
+      expect(
+        daily.getByText("Retornos hoje").nextElementSibling,
+      ).toHaveTextContent("6"),
+    );
+    expect(getDailyOperationalSummary).toHaveBeenCalledTimes(2);
+    expect(registerInstitutionalReturn).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes earlier metrics on refresh failure and recovers with an empty day", async () => {
+    vi.mocked(getDailyOperationalSummary)
+      .mockResolvedValueOnce(fleetDay)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({
+        ...fleetDay,
+        institutionalUsages: {
+          departures: 0,
+          returns: 0,
+          openAtStart: 0,
+          openAtEnd: 0,
+          averageCompletedUsageSeconds: null,
+        },
+      });
+    const user = userEvent.setup();
+    renderPage("Porteiro");
+    const daily = within(screen.getByRole("region", { name: "Hoje na frota" }));
+    await daily.findByText("1 h 30 min");
+    const refresh = daily.getByRole("button", {
+      name: "Atualizar indicadores",
+    });
+    refresh.focus();
+    await user.keyboard("{Enter}");
+    expect(await daily.findByRole("alert")).toHaveTextContent(
+      "Indicadores da frota indisponíveis",
+    );
+    expect(daily.queryByText("1 h 30 min")).not.toBeInTheDocument();
+    expect(refresh).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await daily.findByText("Sem retornos")).toBeInTheDocument();
+    expect(
+      daily.getByText("Retornos hoje").nextElementSibling,
+    ).toHaveTextContent("0");
+  });
+
+  it("isolates a denied daily summary from the authorized fleet workflow", async () => {
+    vi.mocked(getDailyOperationalSummary).mockRejectedValueOnce(
+      new Error("forbidden"),
+    );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "access-denied",
+      message: "Acesso negado",
+    });
+    renderPage("SetorTransporte");
+    expect(
+      await screen.findByText("Sem permissão para consultar os indicadores"),
+    ).toBeVisible();
     expect(screen.queryByText("Tempo médio de uso")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Registrar saída" }),
+    ).toBeVisible();
   });
 
   it("renders the administrator workflow without serious accessibility violations", async () => {

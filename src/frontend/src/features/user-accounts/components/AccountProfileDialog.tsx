@@ -124,11 +124,11 @@ export function AccountProfileDialog({
       <div
         aria-labelledby="account-profile-title"
         aria-modal="true"
-        className="mx-auto max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-xl overflow-y-auto break-words rounded-2xl border border-border bg-surface p-5 text-text shadow-xl sm:p-7"
+        className="mx-auto max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-xl overflow-y-auto break-words rounded-xl border border-line bg-surface p-5 text-text shadow-xl sm:p-7"
         ref={dialogRef}
         role="dialog"
       >
-        <h2 className="font-display text-2xl" id="account-profile-title">
+        <h2 className="font-bold text-2xl" id="account-profile-title">
           Alterar perfil de acesso
         </h2>
         <p className="mt-3 text-sm text-text-muted">
@@ -219,7 +219,7 @@ export function AccountProfileDialog({
           <div aria-live="polite" className="text-sm">
             {busy ? "Alterando perfil… Aguarde a confirmação." : ""}
           </div>
-          <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:justify-end">
             <Button
               disabled={busy}
               onClick={onCancel}

@@ -7,7 +7,8 @@ public sealed record RegisterInstitutionalVehicleDepartureCommand(
     string? Itinerary);
 
 public sealed record RegisterInstitutionalVehicleReturnCommand(
-    int ReturnMileage);
+    int ReturnMileage,
+    bool DepartureMileageDisputed = false);
 
 public sealed record SearchInstitutionalVehicleUsagesCommand(
     int? VehicleId = null,
@@ -17,7 +18,8 @@ public sealed record SearchInstitutionalVehicleUsagesCommand(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     int Page = 1,
-    int PageSize = 25);
+    int PageSize = 25,
+    bool? MileageUnderReview = null);
 
 public sealed record InstitutionalVehicleUsageSearchCriteria(
     int? VehicleId,
@@ -27,7 +29,8 @@ public sealed record InstitutionalVehicleUsageSearchCriteria(
     DateTime FromUtc,
     DateTime ToUtc,
     int Page,
-    int PageSize);
+    int PageSize,
+    bool? MileageUnderReview);
 
 public sealed record InstitutionalVehicleUsageRecord(
     int Id,
@@ -43,7 +46,10 @@ public sealed record InstitutionalVehicleUsageRecord(
     int? ReturnMileage,
     string Status,
     int CreatedById,
-    int? UpdatedById);
+    int? UpdatedById)
+{
+    public bool MileageUnderReview => ReturnMileage < DepartureMileage;
+}
 
 public sealed record PagedInstitutionalVehicleUsageResult(
     IReadOnlyList<InstitutionalVehicleUsageRecord> Items,
@@ -93,7 +99,9 @@ public enum InstitutionalVehicleDepartureStoreStatus
 {
     Success,
     NotFound,
-    Conflict
+    VehicleConflict,
+    VehicleHasOpenAccess,
+    DriverConflict
 }
 
 public sealed record InstitutionalVehicleDepartureStoreResult(

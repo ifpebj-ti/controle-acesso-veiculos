@@ -15,6 +15,8 @@ A política `ManageUsers` protege todas essas operações no servidor.
 | Registrar saída e encerramento excepcional justificado | Sim                        | Sim                  | Sim           |
 | Consultar acessos e resumo operacional                 | Sim                        | Sim                  | Sim           |
 | Correção descritiva vigente com auditoria              | Sim                        | Sim                  | Sim           |
+| Solicitar correção de quilometragem (#1076)            | Sim                        | Sim                  | Sim           |
+| Decidir correção de quilometragem de outra pessoa      | Não                        | Sim                  | Sim           |
 | Consultar catálogos da frota, motoristas e eventos     | Sim                        | Sim                  | Sim           |
 | Manter frota, motoristas, eventos e pré-cadastros      | Não                        | Sim                  | Sim           |
 | Consultar utilizações e relatórios administrativos     | Conforme fluxo operacional | Sim                  | Sim           |
@@ -38,6 +40,7 @@ da contagem e da paginação.
 | Entidade                                                                                                                      | Ações visíveis para Transporte |
 | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `RegistroAcesso`, `SolicitacaoCorrecaoAcesso`, `EventoAcesso`, `Veiculo`, `MotoristaInstitucional`, `UsoVeiculoInstitucional` | `Inclusao`, `Alteracao`        |
+| `SolicitacaoCorrecaoQuilometragem`                                                                                            | `Inclusao`, `Alteracao`        |
 | `IncidenteContingencia`                                                                                                       | `Inclusao`                     |
 | `ReconciliacaoContingencia`                                                                                                   | `Alteracao`                    |
 | `Pessoa` com origem `campus-driver-registry`                                                                                  | `Inclusao`, `Alteracao`        |

@@ -1,31 +1,38 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Icon } from "./Icon";
 
 interface ActionFeedbackProps {
+  /** What can be done next about this message. */
+  action?: ReactNode;
   className?: string;
   floating?: boolean;
   focusOnChange?: boolean;
   message?: string | null;
   onDismiss?: () => void;
+  /** Decorative drawing shown in place of the symbol. */
+  scene?: ReactNode;
   tone: "error" | "success";
 }
 
 export function ActionFeedback({
+  action,
   className = "",
   floating = false,
   focusOnChange = false,
   message,
   onDismiss,
+  scene,
   tone,
 }: ActionFeedbackProps) {
   const feedbackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (message && focusOnChange) {
-      feedbackRef.current?.focus({ preventScroll: true });
+      // A floating message is always in view. Any other may be off screen.
+      feedbackRef.current?.focus({ preventScroll: floating });
     }
-  }, [focusOnChange, message]);
+  }, [floating, focusOnChange, message]);
 
   if (!message) return null;
 
@@ -34,7 +41,9 @@ export function ActionFeedback({
     <div
       aria-atomic="true"
       aria-live={error ? "assertive" : "polite"}
-      className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${
+      className={`reveal flex gap-3 rounded-xl border p-4 text-base ${
+        scene ? "flex-wrap items-center" : "items-start"
+      } ${
         floating
           ? "fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 max-h-[min(50vh,20rem)] overflow-auto shadow-lg md:left-auto md:max-w-xl"
           : "relative"
@@ -47,12 +56,17 @@ export function ActionFeedback({
       role={error ? "alert" : "status"}
       tabIndex={focusOnChange ? -1 : undefined}
     >
-      <Icon
-        className="mt-0.5 shrink-0"
-        name={error ? "shield" : "clipboard"}
-        size={18}
-      />
-      <p className="min-w-0 flex-1 break-words">{message}</p>
+      {scene ?? (
+        <Icon
+          className="mt-0.5 shrink-0"
+          name={error ? "alert-triangle" : "check"}
+          size={20}
+        />
+      )}
+      <div className={`min-w-0 flex-1 break-words ${scene ? "basis-48" : ""}`}>
+        <p>{message}</p>
+        {action && <div className="mt-2">{action}</div>}
+      </div>
       {onDismiss && (
         <button
           aria-label="Fechar mensagem"

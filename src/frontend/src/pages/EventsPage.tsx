@@ -11,6 +11,7 @@ import {
   EventAuthorizationFilterForm,
   EventAuthorizationForm,
   type EventAuthorizationPage,
+  sumOccupancy,
   useEventAuthorizations,
 } from "../features/event-authorizations";
 import { profileHasCapability } from "../routes/routeMetadata";
@@ -30,10 +31,11 @@ export function EventsPage() {
   return (
     <div>
       <PageHeader
+        icon="calendar"
         action={
           canManage ? (
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+              className="ui-button ui-button--primary"
               disabled={events.pendingAction !== null}
               onClick={() => events.openForm()}
               type="button"
@@ -44,18 +46,14 @@ export function EventsPage() {
         }
         description={
           canManage
-            ? "Planeje autorizações antecipadas e acompanhe o uso das regras de acesso."
-            : "Consulte autorizações, períodos, regras e quantidades registradas."
-        }
-        eyebrow={
-          canManage ? "Planejamento e conferência" : "Consulta operacional"
+            ? "Planeje autorizações antecipadas e acompanhe os veículos no campus."
+            : "Consulte períodos, organizadores, veículos autorizados e vagas livres."
         }
         title={
           canManage
             ? "Eventos e autorizações"
             : "Consultar eventos e autorizações"
         }
-        variant="prominent"
       />
 
       {events.notice && (
@@ -74,7 +72,7 @@ export function EventsPage() {
           action={
             events.status === "error" ? (
               <button
-                className="min-h-10 rounded-xl border border-red-300 px-4 font-bold focus:outline-none focus-visible:ring-3 focus-visible:ring-red-700/30"
+                className="ui-button ui-button--secondary"
                 onClick={events.retry}
                 type="button"
               >
@@ -93,7 +91,9 @@ export function EventsPage() {
           busy={events.pendingAction !== null}
           event={events.selectedEvent}
           formError={events.formError}
+          key={`${events.selectedEvent?.id ?? "new"}:${events.formRevision}`}
           onCancel={events.closeForm}
+          onReload={() => void events.reloadSelectedEvent()}
           onSubmit={events.saveEvent}
           serverErrors={events.serverErrors}
         />
@@ -110,12 +110,8 @@ export function EventsPage() {
         periodError={events.filterError}
       />
 
-      <section className="institutional-catalog mt-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_24px_rgba(1,36,40,0.035)]">
-        <SectionHeader
-          className="px-5 pt-5 sm:px-6"
-          eyebrow="Planejamento e acompanhamento"
-          title="Eventos e autorizações cadastrados"
-        />
+      <section className="institutional-catalog mt-4">
+        <SectionHeader title="Eventos e autorizações cadastrados" />
         <EventAuthorizationCatalog
           canManage={canManage}
           onCancel={(event) => void events.cancelAuthorization(event)}
@@ -139,16 +135,8 @@ function EventAuthorizationSummary({
 }) {
   if (status !== "ready" || !page) return null;
 
-  const visibleTotals = page.items.reduce(
-    (totals, event) => {
-      for (const rule of event.vehicleRules) {
-        totals.expected += rule.quantity;
-        totals.consumed += rule.consumedQuantity;
-        totals.remaining += rule.remainingQuantity;
-      }
-      return totals;
-    },
-    { consumed: 0, expected: 0, remaining: 0 },
+  const { entries, free, limit, present } = sumOccupancy(
+    page.items.flatMap((event) => event.vehicleRules),
   );
 
   const metrics = [
@@ -160,25 +148,25 @@ function EventAuthorizationSummary({
       value: page.totalCount,
     },
     {
-      description: "na página atual",
-      icon: "clipboard" as const,
-      label: "Capacidade prevista",
+      description: `${present > limit ? "acima do limite de" : "do limite de"} ${limit}, na página atual`,
+      icon: "car" as const,
+      label: "Veículos no campus agora",
       tone: "leaf" as MetricCardTone,
-      value: visibleTotals.expected,
+      value: present,
     },
     {
-      description: "na página atual",
-      icon: "log-out" as const,
-      label: "Entradas utilizadas",
-      tone: "teal" as MetricCardTone,
-      value: visibleTotals.consumed,
-    },
-    {
-      description: "na página atual",
+      description: "agora, na página atual",
       icon: "clock" as const,
-      label: "Autorizações restantes",
+      label: "Vagas livres",
       tone: "amber" as MetricCardTone,
-      value: visibleTotals.remaining,
+      value: free,
+    },
+    {
+      description: "com os retornos, na página atual",
+      icon: "gate-open" as const,
+      label: "Total de entradas",
+      tone: "teal" as MetricCardTone,
+      value: entries,
     },
   ];
 

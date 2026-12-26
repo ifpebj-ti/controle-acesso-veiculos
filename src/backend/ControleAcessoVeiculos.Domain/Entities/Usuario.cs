@@ -114,7 +114,7 @@ public class Usuario
             }
 
             throw new InvalidOperationException(
-                "A conta jÃ¡ possui uma identidade Google diferente.");
+                "A conta já possui uma identidade Google diferente.");
         }
 
         MetodoAutenticacao = MetodoAutenticacao.Google;

@@ -39,6 +39,7 @@ export function InstitutionalDriverForm({
   serverErrors,
 }: InstitutionalDriverFormProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -51,6 +52,14 @@ export function InstitutionalDriverForm({
 
   useEffect(() => titleRef.current?.focus(), []);
 
+  // Take the person to the first field the server refused.
+  useEffect(() => {
+    if (Object.keys(serverErrors).length === 0) return;
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [serverErrors]);
+
   function errorFor(field: InstitutionalDriverField) {
     return errors[field]?.message ?? serverErrors[field];
   }
@@ -58,7 +67,7 @@ export function InstitutionalDriverForm({
   function fieldError(field: InstitutionalDriverField) {
     const message = errorFor(field);
     return message ? (
-      <p className="mt-1.5 text-sm text-red-800" id={errorId(field)}>
+      <p className="mt-1.5 text-sm text-danger-text" id={errorId(field)}>
         {message}
       </p>
     ) : null;
@@ -75,14 +84,14 @@ export function InstitutionalDriverForm({
   return (
     <section
       aria-labelledby="driver-form-title"
-      className="mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_14px_40px_var(--ui-shadow)]"
+      className="mt-6 overflow-hidden rounded-xl border border-line bg-surface"
     >
-      <div className="border-b border-ink/8 bg-brand-soft/30 px-5 py-5 sm:px-7">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+      <div className="border-b border-line bg-brand-soft/30 px-5 py-5 sm:px-7">
+        <p className="text-xs font-bold text-brand-dark">
           Autorização institucional
         </p>
         <h2
-          className="mt-3 font-display text-2xl text-ink"
+          className="mt-3 font-bold text-2xl text-ink"
           id="driver-form-title"
           ref={titleRef}
           tabIndex={-1}
@@ -99,6 +108,7 @@ export function InstitutionalDriverForm({
         className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
         noValidate
         onSubmit={handleSubmit(submit)}
+        ref={formRef}
       >
         <div className="sm:col-span-2 lg:col-span-1">
           <label
@@ -166,12 +176,13 @@ export function InstitutionalDriverForm({
 
         <ActionFeedback
           className="sm:col-span-2 lg:col-span-3"
+          focusOnChange
           message={formError}
           tone="error"
         />
-        <div className="flex flex-col-reverse gap-3 border-t border-ink/10 pt-5 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
           <button
-            className="min-h-12 rounded-xl border border-ink/20 px-5 font-bold text-ink hover:bg-cream focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/25 disabled:cursor-wait disabled:opacity-60"
+            className="ui-button ui-button--secondary"
             disabled={disabled}
             onClick={onCancel}
             type="button"
@@ -179,7 +190,7 @@ export function InstitutionalDriverForm({
             Cancelar
           </button>
           <button
-            className="min-h-12 rounded-xl bg-primary px-7 font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+            className="ui-button ui-button--primary"
             disabled={disabled}
             type="submit"
           >

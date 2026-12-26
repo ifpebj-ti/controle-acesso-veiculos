@@ -116,14 +116,19 @@ export function PreregistrationForm({
     } finally {
       sending.current = false;
       setBusy(false);
+      window.requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus(),
+      );
     }
   }
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface text-text"
+      className="mt-6 overflow-hidden rounded-xl border border-line bg-surface text-text"
     >
-      <div className="border-b border-border bg-surface-subtle p-5 sm:p-6">
+      <div className="border-b border-line bg-surface-subtle p-5 sm:p-6">
         <h2 className="text-xl font-semibold" id={`${id}-title`}>
           Novo pré-cadastro
         </h2>
@@ -264,7 +269,7 @@ export function PreregistrationForm({
           />
         </fieldset>
         {possibleDuplicate && (
-          <div className="mt-5 rounded-xl border border-border bg-surface-subtle p-4">
+          <div className="mt-5 rounded-xl border border-line bg-surface-subtle p-4">
             <p className="text-sm leading-6">
               Confira os registros existentes na consulta abaixo. Para adicionar
               outro veículo, use o cadastro da pessoa existente.
@@ -302,7 +307,7 @@ export function PreregistrationForm({
             tone="error"
           />
         </div>
-        <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-border pt-5">
+        <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
           <Button disabled={busy} onClick={onCancel} variant="secondary">
             Cancelar
           </Button>

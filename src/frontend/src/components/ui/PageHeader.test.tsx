@@ -4,18 +4,24 @@ import { describe, expect, it } from "vitest";
 import { PageHeader } from "./PageHeader";
 
 describe("PageHeader", () => {
-  it("keeps a clear separation between the eyebrow and page title", () => {
+  it("shows the title, the description and the page action", () => {
     render(
       <PageHeader
+        action={<button type="button">Ação fictícia</button>}
         description="Descrição fictícia da página."
-        eyebrow="Contexto fictício"
         title="Título fictício"
       />,
     );
 
-    expect(screen.getByText("Contexto fictício")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 1, name: "Título fictício" }),
-    ).toHaveClass("mt-3");
+    ).toBeVisible();
+    expect(screen.getByText("Descrição fictícia da página.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Ação fictícia" })).toBeVisible();
+  });
+
+  it("does not leave an empty paragraph without a description", () => {
+    render(<PageHeader title="Título fictício" />);
+    expect(screen.queryByRole("paragraph")).not.toBeInTheDocument();
   });
 });

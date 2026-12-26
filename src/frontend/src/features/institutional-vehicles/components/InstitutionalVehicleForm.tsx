@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
@@ -22,6 +22,8 @@ export type InstitutionalVehicleField = keyof InstitutionalVehicleFormValues;
 interface InstitutionalVehicleFormProps {
   busy: boolean;
   formError?: string | null;
+  /** What can be done next about `formError`. */
+  formErrorAction?: ReactNode;
   mode: "create" | "edit";
   onCancel: () => void;
   onSubmit: (input: InstitutionalVehicleInput) => Promise<void>;
@@ -55,7 +57,7 @@ function errorId(field: InstitutionalVehicleField) {
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p className="mt-1.5 text-sm text-red-800" id={id}>
+    <p className="mt-1.5 text-sm text-danger-text" id={id}>
       {message}
     </p>
   );
@@ -64,6 +66,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function InstitutionalVehicleForm({
   busy,
   formError,
+  formErrorAction,
   mode,
   onCancel,
   onSubmit,
@@ -71,6 +74,7 @@ export function InstitutionalVehicleForm({
   vehicle,
 }: InstitutionalVehicleFormProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -87,6 +91,14 @@ export function InstitutionalVehicleForm({
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
+
+  // Take the person to the first field the server refused.
+  useEffect(() => {
+    if (Object.keys(serverErrors).length === 0) return;
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [serverErrors]);
 
   async function submit(values: InstitutionalVehicleFormValues) {
     await onSubmit({
@@ -107,14 +119,14 @@ export function InstitutionalVehicleForm({
   return (
     <section
       aria-labelledby="vehicle-form-title"
-      className="mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[0_14px_40px_var(--ui-shadow)]"
+      className="mt-6 overflow-hidden rounded-xl border border-line bg-surface"
     >
-      <div className="border-b border-ink/8 bg-brand-soft/30 px-5 py-5 sm:px-7">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
+      <div className="border-b border-line bg-brand-soft/30 px-5 py-5 sm:px-7">
+        <p className="text-xs font-bold text-brand-dark">
           Manutenção autorizada
         </p>
         <h2
-          className="mt-3 font-display text-2xl text-ink"
+          className="mt-3 font-bold text-2xl text-ink"
           id="vehicle-form-title"
           ref={titleRef}
           tabIndex={-1}
@@ -131,6 +143,7 @@ export function InstitutionalVehicleForm({
         className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
         noValidate
         onSubmit={handleSubmit(submit)}
+        ref={formRef}
       >
         <div>
           <label
@@ -286,13 +299,15 @@ export function InstitutionalVehicleForm({
         </div>
 
         <ActionFeedback
+          action={formErrorAction}
           className="sm:col-span-2 lg:col-span-3"
+          focusOnChange
           message={formError}
           tone="error"
         />
-        <div className="flex flex-col-reverse gap-3 border-t border-ink/10 pt-5 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
           <button
-            className="min-h-12 rounded-xl border border-ink/20 px-5 font-bold text-ink hover:bg-cream focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/25"
+            className="ui-button ui-button--secondary"
             disabled={disabled}
             onClick={onCancel}
             type="button"
@@ -300,7 +315,7 @@ export function InstitutionalVehicleForm({
             Cancelar
           </button>
           <button
-            className="min-h-12 rounded-xl bg-primary px-7 font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:bg-disabled-surface disabled:text-disabled-text disabled:opacity-100"
+            className="ui-button ui-button--primary"
             disabled={disabled}
             type="submit"
           >

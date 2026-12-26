@@ -95,15 +95,13 @@ export function TemporaryCredentialDialog({
         aria-describedby="temporary-credential-description"
         aria-labelledby="temporary-credential-title"
         aria-modal="true"
-        className="w-full rounded-t-[2rem] bg-surface p-5 shadow-2xl sm:mx-auto sm:max-w-xl sm:rounded-[2rem] sm:p-7"
+        className="w-full rounded-t-xl bg-surface p-5 shadow-2xl sm:mx-auto sm:max-w-xl sm:rounded-xl sm:p-7"
         ref={dialogRef}
         role="dialog"
       >
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-dark">
-          Exibição única
-        </p>
+        <p className="text-xs font-bold text-brand-dark">Exibição única</p>
         <h2
-          className="mt-3 font-display text-3xl text-ink outline-none"
+          className="mt-3 font-bold text-3xl text-ink outline-none"
           id="temporary-credential-title"
           ref={titleRef}
           tabIndex={-1}
@@ -124,11 +122,11 @@ export function TemporaryCredentialDialog({
           </p>
         </div>
 
-        <div className="mt-5 rounded-2xl border border-ink/15 bg-cream/55 p-4">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
+        <div className="mt-5 rounded-xl border border-line bg-cream/55 p-4">
+          <p className="text-xs font-bold text-ink-soft">
             Credencial temporária
           </p>
-          <output className="mt-2 block break-all font-mono text-lg font-bold text-ink">
+          <output className="mt-2 block break-all text-lg font-bold text-ink">
             {credential.temporaryCredential}
           </output>
           <p className="mt-3 text-sm text-ink-soft">
@@ -148,9 +146,9 @@ export function TemporaryCredentialDialog({
           {copyMessage}
         </p>
 
-        <div className="mt-4 flex flex-col-reverse gap-3 border-t border-ink/10 pt-5 sm:flex-row sm:justify-end">
+        <div className="mt-4 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
           <button
-            className="min-h-12 rounded-xl border border-ink/20 px-5 font-bold text-ink hover:bg-cream focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/30"
+            className="ui-button ui-button--secondary"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"
@@ -158,7 +156,7 @@ export function TemporaryCredentialDialog({
             Fechar e apagar da tela
           </button>
           <button
-            className="min-h-12 rounded-xl bg-primary px-6 font-bold text-primary-text hover:bg-primary-hover focus:outline-none focus-visible:ring-3 focus-visible:ring-focus"
+            className="ui-button ui-button--primary"
             onClick={() => void copyCredential()}
             type="button"
           >

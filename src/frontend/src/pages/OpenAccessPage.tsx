@@ -13,6 +13,7 @@ import { TextField } from "../components/ui/TextField";
 import {
   AccessExitDialog,
   ExceptionalClosureDialog,
+  GateScene,
   OpenAccessList,
   type AccessRecord,
   useOpenAccessRecords,
@@ -25,8 +26,16 @@ import {
 import { MotorcycleTaxiAlert } from "../features/access-records/components/MotorcycleTaxiAlert";
 import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorcycleTaxiMonitoring";
 
+interface Passage {
+  vehicleType?: string | null;
+}
+
 interface LocationState {
   notice?: string;
+  /** Vehicle of the entry that has just been registered. */
+  passage?: Passage;
+  /** Vehicle chosen on the overview. It only fills the search. */
+  plate?: string;
 }
 
 interface ExitSelection {
@@ -49,10 +58,15 @@ export function OpenAccessPage() {
   const { user } = useAuthenticatedSession();
   const location = useLocation();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(
+    () => (location.state as LocationState | null)?.plate ?? "",
+  );
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [navigationNotice, setNavigationNotice] = useState(
     (location.state as LocationState | null)?.notice ?? null,
+  );
+  const [passage, setPassage] = useState<Passage | null>(
+    (location.state as LocationState | null)?.passage ?? null,
   );
   const [exitSelection, setExitSelection] = useState<ExitSelection | null>(
     null,
@@ -109,6 +123,7 @@ export function OpenAccessPage() {
 
   function dismissNotice() {
     accessRecords.clearNotice();
+    setPassage(null);
     setNavigationNotice(null);
   }
 
@@ -126,8 +141,11 @@ export function OpenAccessPage() {
 
   async function confirmExit() {
     if (!exitSelection) return;
+    setPassage(null);
     const succeeded = await accessRecords.closeRecord(exitSelection.record);
-    if (succeeded) setExitSelection(null);
+    if (!succeeded) return;
+    setPassage({ vehicleType: exitSelection.record.vehicleType });
+    setExitSelection(null);
   }
 
   function openExceptionalDialog(
@@ -135,6 +153,7 @@ export function OpenAccessPage() {
     trigger: HTMLButtonElement,
   ) {
     if (!canExceptionallyClose || accessRecords.closingId !== null) return;
+    setPassage(null);
     setExceptionalSelection({ record, trigger });
   }
 
@@ -155,17 +174,16 @@ export function OpenAccessPage() {
         <MotorcycleTaxiAlert access={accessRecords} onOpenAccessPage />
       )}
       <PageHeader
+        icon="car"
         action={
           canProfileAccessRoute(user.profileName, "/acessos/novo") ? (
             <Link className="ui-button ui-button--primary" to="/acessos/novo">
-              <Icon name="plus" size={18} /> Nova entrada
+              <Icon name="gate-open" size={20} /> Registrar entrada
             </Link>
           ) : undefined
         }
-        description="Localize veículos que ainda não registraram saída e encerre o acesso após a conferência manual."
-        eyebrow="Operação da portaria"
+        description="Confira a placa e o condutor antes de registrar a saída."
         title="Acessos em aberto"
-        variant="prominent"
       />
 
       {notice && (
@@ -175,6 +193,7 @@ export function OpenAccessPage() {
           focusOnChange={Boolean(accessRecords.notice)}
           message={notice}
           onDismiss={dismissNotice}
+          scene={passage && <GateScene vehicleType={passage.vehicleType} />}
           tone="success"
         />
       )}
@@ -204,31 +223,15 @@ export function OpenAccessPage() {
           accessRecords.isRefreshing || accessRecords.status === "loading"
         }
         aria-labelledby="open-access-list-title"
-        className="institutional-catalog mt-6 overflow-hidden rounded-[2rem] border border-border bg-surface shadow-sm"
+        className="mt-6 rounded-xl border border-line bg-surface"
       >
         <div className="p-4 sm:p-6">
-          <div className="open-access-section-heading flex flex-wrap items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-11 shrink-0 place-items-center rounded-xl rounded-bl-md bg-success-surface text-primary"
-            >
-              <Icon name="car" size={23} />
-            </span>
-            <div className="min-w-0">
-              <h2
-                className="text-lg font-bold text-text"
-                id="open-access-list-title"
-              >
-                Veículos aguardando saída
-              </h2>
-              <p className="mt-0.5 text-sm text-text-muted">
-                Pesquise, confira os dados e escolha a ação adequada.
-              </p>
-            </div>
-          </div>
+          <h2 className="sr-only" id="open-access-list-title">
+            Veículos aguardando saída
+          </h2>
 
-          <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(18rem,1fr)_auto_auto] lg:items-end">
-            <div className="w-full">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 lg:grid-cols-[minmax(18rem,1fr)_auto_auto]">
+            <div className="col-span-2 lg:col-span-1">
               <label className="sr-only" htmlFor="open-search">
                 Buscar acesso aberto
               </label>
@@ -252,16 +255,18 @@ export function OpenAccessPage() {
 
             {accessRecords.status === "ready" && (
               <>
-                <div className="open-access-counter flex min-h-13 items-center gap-3 rounded-xl border border-success-border bg-success-surface px-4 py-2.5 text-sm text-success-text">
-                  <Icon className="shrink-0" name="clock" size={26} />
+                <div className="text-sm lg:px-2">
                   <div>
-                    <p aria-live="polite" className="font-bold text-ink">
+                    <p
+                      aria-live="polite"
+                      className="text-base font-bold text-ink"
+                    >
                       {accessRecords.records.length} em aberto
                       {hasActiveFilters &&
                         ` · ${filteredRecords.length} exibido(s)`}
                     </p>
                     {accessRecords.lastUpdatedAt && (
-                      <p className="mt-0.5 whitespace-nowrap text-xs text-ink-soft">
+                      <p className="mt-0.5 text-xs text-ink-soft">
                         Última atualização:{" "}
                         {updateTimeFormatter.format(
                           accessRecords.lastUpdatedAt,
@@ -295,7 +300,7 @@ export function OpenAccessPage() {
 
           {accessRecords.status === "ready" &&
             availableCategories.length > 0 && (
-              <div className="open-access-filter-strip mt-5 rounded-xl border border-border px-4 py-3">
+              <div className="mt-4">
                 <div className="sm:hidden">
                   <label
                     className="text-sm font-semibold text-ink"

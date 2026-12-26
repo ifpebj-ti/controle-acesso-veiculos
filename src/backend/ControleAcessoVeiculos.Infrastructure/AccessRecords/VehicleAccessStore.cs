@@ -1,6 +1,7 @@
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -36,12 +37,24 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         }
     }
 
+    // General entries and fleet departures share this row lock, always taken before the event
+    // row. NO KEY UPDATE keeps it compatible with foreign key checks of other transactions.
+    internal Task<int> LockVehicleAsync(VehicleEntryData entry, CancellationToken cancellationToken) =>
+        entry.VehicleId.HasValue && entry.PersonId.HasValue
+            ? dbContext.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM dbo.veiculos WHERE id = {entry.VehicleId.Value} FOR NO KEY UPDATE",
+                cancellationToken)
+            : dbContext.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM dbo.veiculos WHERE placa = {entry.Plate} FOR NO KEY UPDATE",
+                cancellationToken);
+
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
         DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
+        await LockVehicleAsync(entry, cancellationToken);
         Veiculo? vehicle;
         Pessoa? person = null;
 
@@ -103,6 +116,15 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             return Conflict();
         }
 
+        if (!observedExitAtUtc.HasValue && vehicle is not null &&
+            await dbContext.UsosVeiculosInstitucionais.AnyAsync(
+                item => item.VeiculoId == vehicle.Id &&
+                    item.Status != StatusUsoVeiculoInstitucional.Concluido,
+                cancellationToken))
+        {
+            return Conflict(VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage);
+        }
+
         EventoAcesso? eventAuthorization = null;
         AutorizacaoVeiculoEvento? eventVehicleRule = null;
         if (entry.EventAuthorizationId.HasValue)
@@ -136,7 +158,9 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
             if (eventVehicleRule is null)
             {
-                var vehicleType = vehicle?.Tipo ?? entry.VehicleType;
+                var vehicleType = string.IsNullOrWhiteSpace(vehicle?.Tipo)
+                    ? entry.VehicleType
+                    : vehicle.Tipo;
                 if (!string.IsNullOrWhiteSpace(vehicleType))
                 {
                     var normalizedVehicleType = vehicleType.Trim().ToUpperInvariant();
@@ -152,10 +176,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                     VehicleAccessStoreRegistrationStatus.EventVehicleNotAuthorized);
             }
 
-            var consumedQuantity = await dbContext.RegistrosAcesso.CountAsync(
-                record => record.AutorizacaoVeiculoEventoId == eventVehicleRule.Id,
+            var occupiedQuantity = await GetMaximumOccupancyAsync(
+                eventVehicleRule.Id,
+                entryAtUtc,
+                observedExitAtUtc,
                 cancellationToken);
-            if (consumedQuantity >= eventVehicleRule.Quantidade)
+            if (occupiedQuantity >= eventVehicleRule.Quantidade)
             {
                 return Conflict(VehicleAccessStoreRegistrationStatus.EventQuotaExceeded);
             }
@@ -173,6 +199,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 entry.Color,
                 entry.Year);
             dbContext.Veiculos.Add(vehicle);
+        }
+        // The fleet catalog belongs to the profiles that manage it, not to the gatehouse.
+        else if (!vehicle.EhInstitucional && vehicle.PreencherTipo(entry.VehicleType, auditAtUtc))
+        {
+            dbContext.Auditorias.Add(
+                VehicleTypeAudit.Create(vehicle, "access-entry", actorUserId, auditAtUtc));
         }
 
         if (person is null &&
@@ -265,6 +297,32 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 eventAuthorization));
     }
 
+    /// <summary>Requires the event row lock, which serializes every entry linked to its rules.</summary>
+    private async Task<int> GetMaximumOccupancyAsync(
+        int eventVehicleRuleId,
+        DateTime entryAtUtc,
+        DateTime? exitAtUtc,
+        CancellationToken cancellationToken)
+    {
+        // An exceptional closure may have no observed exit; the regularization then frees the slot.
+        var stays = await dbContext.RegistrosAcesso
+            .AsNoTracking()
+            .Where(record => record.AutorizacaoVeiculoEventoId == eventVehicleRuleId)
+            .Select(record => new
+            {
+                record.DataHoraEntrada,
+                Fim = record.DataHoraSaida ?? record.DataHoraRegularizacao
+            })
+            .Where(stay => (stay.Fim == null || stay.Fim > entryAtUtc) &&
+                (exitAtUtc == null || stay.DataHoraEntrada <= exitAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return EventOccupancyPolicy.MaximumSimultaneous(
+            stays.Select(stay => new EventStay(stay.DataHoraEntrada, stay.Fim)),
+            entryAtUtc,
+            exitAtUtc);
+    }
+
     public async Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(
         CancellationToken cancellationToken) =>
         await ProjectRecords(dbContext.RegistrosAcesso
@@ -295,6 +353,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 !vehicle.EhInstitucional &&
                 vehicle.Placa != null &&
                 person.Ativo && (person.CadastroCampusConferidoEm == null || person.CadastroCampusAtivo) &&
+                (!person.DataNascimento.HasValue || person.DataNascimento <= criteria.ActiveOn.AddYears(-18)) &&
                 ((criteria.PlatePrefix != string.Empty &&
                     vehicle.Placa.StartsWith(criteria.PlatePrefix)) ||
                     EF.Functions.ILike(person.Nome, namePattern, "\\"))

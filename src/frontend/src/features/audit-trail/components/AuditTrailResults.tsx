@@ -1,21 +1,27 @@
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
-import { Icon } from "../../../components/ui/Icon";
-import type { AuditEntry, AuditTrailPage, JsonValue } from "../types";
+import { Icon, type IconName } from "../../../components/ui/Icon";
+import type { AuditEntry, AuditTrailPage } from "../types";
+import {
+  auditActionLabels,
+  auditEntityLabel,
+  auditSummary,
+} from "../model/auditPresentation";
+import { AuditStateDetails } from "./AuditStateDetails";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "medium",
 });
 
-const actionLabels = {
-  Alteracao: "Alteração",
-  Consulta: "Consulta",
-  Exclusao: "Exclusão",
-  Inclusao: "Inclusão",
-  Login: "Login",
-  Logout: "Logout",
-} as const;
+const actionIcons: Record<AuditEntry["action"], IconName> = {
+  Alteracao: "wrench",
+  Consulta: "search",
+  Exclusao: "x",
+  Inclusao: "plus",
+  Login: "user",
+  Logout: "log-out",
+};
 
 interface AuditTrailResultsProps {
   onPageChange: (page: number) => void;
@@ -31,7 +37,7 @@ export function AuditTrailResults({
   if (status === "loading") {
     return (
       <ContentState
-        className="m-5 sm:m-6"
+        className="mt-4 "
         title="Carregando eventos de auditoria…"
         variant="loading"
       />
@@ -43,14 +49,14 @@ export function AuditTrailResults({
     <>
       {page.items.length === 0 ? (
         <ContentState
-          className="m-5 sm:m-6"
+          className="mt-4 "
           description="Ajuste os filtros ou consulte outro período."
           icon="history"
           title="Nenhum evento encontrado"
           variant="empty"
         />
       ) : (
-        <ol className="audit-results-list grid gap-3 p-4 sm:p-5">
+        <ol className="audit-trail">
           {page.items.map((entry) => (
             <li key={entry.id}>
               <AuditEntryCard entry={entry} />
@@ -58,7 +64,7 @@ export function AuditTrailResults({
           ))}
         </ol>
       )}
-      <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
+      <div className="institutional-catalog__footer flex flex-wrap items-center justify-between gap-3 pt-4">
         <p
           aria-live="polite"
           className="flex items-center gap-2 font-bold text-ink"
@@ -73,7 +79,7 @@ export function AuditTrailResults({
       {page.totalPages > 1 && (
         <nav
           aria-label="Paginação da auditoria"
-          className="flex items-center justify-between gap-4 border-t border-border px-5 py-4 sm:px-6"
+          className="flex items-center justify-between gap-4 pt-4"
         >
           <Button
             disabled={page.page <= 1}
@@ -104,75 +110,69 @@ function AuditEntryCard({ entry }: { entry: AuditEntry }) {
         : `Usuário #${entry.actorUserId}`;
   return (
     <article
-      className="audit-entry-card grid min-w-0 gap-4 rounded-2xl border border-border bg-surface p-4 xl:grid-cols-[minmax(12rem,1.1fr)_minmax(11rem,.8fr)_minmax(14rem,1.1fr)_minmax(18rem,1.5fr)] xl:items-center"
+      aria-labelledby={`audit-entry-${entry.id}`}
+      className="audit-entry"
       data-audit-action={entry.action.toLocaleLowerCase("pt-BR")}
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="audit-entry-card__icon grid size-11 shrink-0 place-items-center rounded-xl bg-success-surface text-primary">
-          <Icon
-            name={entry.action === "Logout" ? "log-out" : "user"}
-            size={22}
-          />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-dark">
-            {entry.entity} · registro #{entry.recordId}
-          </p>
-          <h3 className="mt-1 text-lg font-bold text-ink">
-            {actionLabels[entry.action]}
-          </h3>
-        </div>
-      </div>
-      <div className="border-border xl:border-l xl:pl-4">
+      <span className="audit-entry__icon">
+        <Icon name={actionIcons[entry.action]} size={22} />
+      </span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h3
+          className="text-xl font-bold leading-snug text-ink"
+          id={`audit-entry-${entry.id}`}
+        >
+          {auditActionLabels[entry.action]}
+        </h3>
         <time
-          className="flex items-center gap-2 text-sm font-semibold text-ink-soft"
+          className="font-semibold tabular-nums text-text"
           dateTime={entry.occurredAtUtc}
         >
-          <Icon name="calendar" size={16} />
           {dateTimeFormatter.format(new Date(entry.occurredAtUtc))}
         </time>
-        <p className="mt-2 flex items-center gap-2 text-sm text-ink-soft">
-          <Icon name="user" size={16} />
-          <span>{actor}</span>
-        </p>
       </div>
-      <dl className="grid gap-2 border-border text-sm xl:border-l xl:pl-4">
-        <div>
-          <dt className="text-ink-soft">Evento</dt>
+      <p className="mt-1 text-lg">{auditSummary(entry)}</p>
+      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-text-muted">
+        <div className="flex gap-1.5">
+          <dt>{auditEntityLabel(entry.entity)}</dt>
+          <dd className="font-semibold">registro #{entry.recordId}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt>Por</dt>
+          <dd className="font-semibold">{actor}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt>Evento</dt>
           <dd className="font-semibold">#{entry.id}</dd>
         </div>
-        <div>
-          <dt className="text-ink-soft">Detalhes</dt>
-          <dd className="break-words">{entry.details ?? "Não informado"}</dd>
-        </div>
       </dl>
-      <div className="grid gap-2 border-border sm:grid-cols-2 xl:border-l xl:pl-4">
-        <StateDetails label="Estado anterior" value={entry.previousState} />
-        <StateDetails label="Novo estado" value={entry.newState} />
+      <div className="audit-entry__disclosures">
+        <details className="audit-entry__disclosure">
+          <summary>Detalhes técnicos originais</summary>
+          <dl className="grid gap-2">
+            <div>
+              <dt className="font-semibold">Entidade original</dt>
+              <dd>{entry.entity}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Descrição original</dt>
+              <dd className="whitespace-pre-wrap">
+                {entry.details ?? "Não informado"}
+              </dd>
+            </div>
+          </dl>
+        </details>
+        <AuditStateDetails
+          entity={entry.entity}
+          label="Estado anterior"
+          value={entry.previousState}
+        />
+        <AuditStateDetails
+          entity={entry.entity}
+          label="Novo estado"
+          value={entry.newState}
+        />
       </div>
     </article>
-  );
-}
-
-function StateDetails({
-  label,
-  value,
-}: {
-  label: string;
-  value: JsonValue | null;
-}) {
-  return (
-    <details className="rounded-xl border border-border bg-surface p-3">
-      <summary className="cursor-pointer text-sm font-bold text-primary">
-        {label}
-      </summary>
-      {value === null ? (
-        <p className="mt-3 text-sm text-ink-soft">Não informado</p>
-      ) : (
-        <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-text p-3 text-xs text-background">
-          {JSON.stringify(value, null, 2)}
-        </pre>
-      )}
-    </details>
   );
 }

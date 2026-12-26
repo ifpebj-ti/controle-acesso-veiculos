@@ -76,7 +76,7 @@ public sealed class EventAuthorizationServiceTests
         Assert.Equal(1, store.CreateCalls);
         Assert.Equal(FixedNow.UtcDateTime, store.LastOccurredAtUtc);
         Assert.Equal("AUTOMÓVEL", store.LastData!.VehicleRules[0].VehicleType);
-        Assert.Equal("extensao@example.test", store.LastData.ResponsibleContact);
+        Assert.Equal("extensao@example.test", store.LastData.ResponsibleEmail);
         Assert.Equal("Interno", store.LastData.ParkingLocation.ToString());
         Assert.Equal("ABC1D23", store.LastData.VehicleRules[0].Plate);
         Assert.Equal("ÔNIBUS", store.LastData.VehicleRules[1].VehicleType);
@@ -123,6 +123,53 @@ public sealed class EventAuthorizationServiceTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(EventAuthorizationOperationStatus.Invalid, result.Status);
+        Assert.Equal(0, store.CreateCalls);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldPreferSeparateContactAndNormalizePhone()
+    {
+        var store = new FakeStore();
+
+        var result = await CreateService(store).CreateAsync(
+            ValidCommand([new("Automóvel", 1)]) with
+            {
+                ResponsibleEmail = " organizacao@example.test ",
+                ResponsiblePhone = " (81) 99999-0000 "
+            },
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(EventAuthorizationOperationStatus.Success, result.Status);
+        Assert.Null(store.LastData!.LegacyContact);
+        Assert.Equal("organizacao@example.test", store.LastData.ResponsibleEmail);
+        Assert.Equal("+5581999990000", store.LastData.ResponsiblePhone);
+    }
+
+    [Theory]
+    [InlineData("invalido", null, "responsibleEmail")]
+    [InlineData(null, "3726-1234", "responsiblePhone")]
+    [InlineData("organizacao@example.test", "123", "responsiblePhone")]
+    [InlineData(" ", "", "responsibleContact")]
+    public async Task CreateAsync_ShouldRejectInvalidSeparateContact(
+        string? email,
+        string? phone,
+        string expectedKey)
+    {
+        var store = new FakeStore();
+
+        var result = await CreateService(store).CreateAsync(
+            ValidCommand([new("Automóvel", 1)]) with
+            {
+                ResponsibleContact = null,
+                ResponsibleEmail = email,
+                ResponsiblePhone = phone
+            },
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(EventAuthorizationOperationStatus.Invalid, result.Status);
+        Assert.Equal(expectedKey, Assert.Single(result.Errors).Key);
         Assert.Equal(0, store.CreateCalls);
     }
 
@@ -285,6 +332,23 @@ public sealed class EventAuthorizationServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_ShouldCompareVersionInMicroseconds()
+    {
+        var store = new FakeStore();
+        var version = new DateTimeOffset(2026, 8, 30, 9, 0, 0, TimeSpan.FromHours(-3)).AddTicks(1234567);
+
+        await CreateService(store).UpdateAsync(
+            10,
+            new UpdateEventAuthorizationCommand("Evento", "Responsável", "responsavel@example.test",
+                FixedNow.AddDays(1), FixedNow.AddDays(2), "Campus", false, "Externo", [new("Automóvel", 1)],
+                ExpectedVersionUtc: version),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(FixedNow.UtcDateTime.AddTicks(1234560), store.LastData!.ExpectedVersionUtc);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ShouldRejectNonPositiveId()
     {
         var store = new FakeStore();
@@ -438,7 +502,9 @@ public sealed class EventAuthorizationServiceTests
                 1,
                 data.Name,
                 data.Responsible,
-                data.ResponsibleContact,
+                data.ResponsibleEmail ?? data.ResponsiblePhone,
+                data.ResponsibleEmail,
+                data.ResponsiblePhone,
                 data.StartsAtUtc,
                 data.EndsAtUtc,
                 data.Area,

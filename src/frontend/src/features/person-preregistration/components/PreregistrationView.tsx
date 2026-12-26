@@ -72,6 +72,7 @@ export function PreregistrationView({
   return (
     <div className="min-w-0">
       <PageHeader
+        icon="car"
         action={
           status !== "denied" ? (
             <Button
@@ -88,9 +89,7 @@ export function PreregistrationView({
           ) : undefined
         }
         description="Cadastre condutores vinculados ao campus e associe seus veículos para agilizar o atendimento."
-        eyebrow="Organização e atendimento"
         title="Pré-cadastro de condutores"
-        variant="prominent"
       />
       {status === "denied" ? (
         <div className="mt-6">
@@ -132,7 +131,7 @@ export function PreregistrationView({
             )}
           </div>
           {uncertain && (
-            <div className="mt-4 rounded-xl border border-border bg-surface-subtle p-4 text-sm leading-6 text-text">
+            <div className="mt-4 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-6 text-text">
               <p>
                 O resultado continua incerto. A consulta não repete o envio;
                 ausência momentânea na lista não prova que ele falhou. Confira o
@@ -150,9 +149,9 @@ export function PreregistrationView({
           )}
           <section
             aria-labelledby={`${id}-search-title`}
-            className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface text-text"
+            className="mt-6 overflow-hidden rounded-xl border border-line bg-surface text-text"
           >
-            <div className="border-b border-border bg-surface-subtle p-5 sm:p-6">
+            <div className="filter-panel rounded-b-none! p-5 sm:p-6">
               <h2 className="text-xl font-semibold" id={`${id}-search-title`}>
                 Encontre um pré-cadastro
               </h2>
@@ -228,7 +227,7 @@ export function PreregistrationView({
               />
             </div>
             {status === "ready" && onPageChange && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-5">
                 <p className="text-sm text-text-muted">
                   Página {page} de {pages} · {totalCount} vínculo(s)
                 </p>

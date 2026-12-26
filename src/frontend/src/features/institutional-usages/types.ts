@@ -10,6 +10,8 @@ export interface InstitutionalVehicleUsage {
   itinerary: string;
   returnAtUtc: string | null;
   returnMileage: number | null;
+  /** The return is below the departure and Transporte has to check it. */
+  mileageUnderReview?: boolean;
   status: "EmUso" | "Concluido";
   createdById: number;
   updatedById: number | null;
@@ -31,12 +33,15 @@ export interface InstitutionalDepartureInput {
 }
 
 export interface InstitutionalReturnInput {
+  /** Sent only with a return below the registered departure. */
+  departureMileageDisputed?: true;
   returnMileage: number;
 }
 
 export interface InstitutionalUsageHistoryFilters {
   vehicleId?: number;
   driverId?: number;
+  mileageUnderReview?: true;
   plate: string;
   vehicleIdentification: string;
   fromUtc: string;

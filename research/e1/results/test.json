@@ -1,0 +1,397 @@
+{
+  "environment": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "logical_cpus": 16,
+    "system": "Windows",
+    "python": "3.11.8",
+    "packages": {
+      "fast-plate-ocr": "1.1.0",
+      "rapidocr": "3.10.1",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.4.6",
+      "opencv-python-headless": "5.1.0.95",
+      "pillow": "13.0.0"
+    },
+    "execution_provider": "CPUExecutionProvider",
+    "batch_size": 1,
+    "processes": 1,
+    "intra_op_threads": 1,
+    "inter_op_threads": 1,
+    "opencv_threads": 1,
+    "warmup_images": 24
+  },
+  "test_set": {
+    "source": "synthetic",
+    "seed": 2033,
+    "per_format_and_condition": 150,
+    "images": 1200,
+    "sha256": "b99b46f204476b3da3b1c462bc3d8a82c370db7c214583c4cc44652aa777b3f4"
+  },
+  "readers": {
+    "fast-plate-ocr/cct-s-v2": {
+      "threshold": 0.59,
+      "models": {
+        "cct_s_v2_global.onnx": "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b",
+        "cct_s_v2_global_plate_config.yaml": "0335c74a305173bb6f393efed0fde03cadeaa0b649ed8e19f431016d8232d0a6"
+      },
+      "overall": {
+        "attempts": 1200,
+        "exact": 1000,
+        "exact_rate": 0.8333333333333334,
+        "exact_ci95": [
+          0.8111906267494204,
+          0.8533487061820897
+        ],
+        "wrong_reads": 160,
+        "abstained": 40,
+        "failed": 0,
+        "edits_per_reference_character": 0.05357142857142857,
+        "median_ms": 59.28845,
+        "p95_ms": 84.9138
+      },
+      "overall_without_threshold": {
+        "attempts": 1200,
+        "exact": 1021,
+        "exact_rate": 0.8508333333333333,
+        "exact_ci95": [
+          0.8295583719606348,
+          0.8698692759497795
+        ],
+        "wrong_reads": 179,
+        "abstained": 0,
+        "failed": 0,
+        "edits_per_reference_character": 0.022857142857142857,
+        "median_ms": 59.28845,
+        "p95_ms": 84.9138
+      },
+      "groups": [
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "angled",
+          "attempts": 150,
+          "exact": 140,
+          "exact_rate": 0.9333333333333333,
+          "exact_ci95": [
+            0.8816376448839411,
+            0.9633881433303926
+          ],
+          "wrong_reads": 6,
+          "abstained": 4,
+          "failed": 0,
+          "edits_per_reference_character": 0.03238095238095238,
+          "median_ms": 58.72675,
+          "p95_ms": 79.4569
+        },
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "blurred",
+          "attempts": 150,
+          "exact": 121,
+          "exact_rate": 0.8066666666666666,
+          "exact_ci95": [
+            0.7361371418228314,
+            0.8618811082980816
+          ],
+          "wrong_reads": 23,
+          "abstained": 6,
+          "failed": 0,
+          "edits_per_reference_character": 0.06190476190476191,
+          "median_ms": 58.271150000000006,
+          "p95_ms": 85.895
+        },
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "low_light",
+          "attempts": 150,
+          "exact": 122,
+          "exact_rate": 0.8133333333333334,
+          "exact_ci95": [
+            0.7434428016958636,
+            0.8675758451668085
+          ],
+          "wrong_reads": 20,
+          "abstained": 8,
+          "failed": 0,
+          "edits_per_reference_character": 0.07428571428571429,
+          "median_ms": 59.2783,
+          "p95_ms": 87.8118
+        },
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "normal",
+          "attempts": 150,
+          "exact": 150,
+          "exact_rate": 1.0,
+          "exact_ci95": [
+            0.9750297556319235,
+            1.0
+          ],
+          "wrong_reads": 0,
+          "abstained": 0,
+          "failed": 0,
+          "edits_per_reference_character": 0.0,
+          "median_ms": 59.67775,
+          "p95_ms": 85.9255
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "angled",
+          "attempts": 150,
+          "exact": 108,
+          "exact_rate": 0.72,
+          "exact_ci95": [
+            0.643343498954437,
+            0.7856695935236092
+          ],
+          "wrong_reads": 32,
+          "abstained": 10,
+          "failed": 0,
+          "edits_per_reference_character": 0.1,
+          "median_ms": 59.72345,
+          "p95_ms": 81.2317
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "blurred",
+          "attempts": 150,
+          "exact": 113,
+          "exact_rate": 0.7533333333333333,
+          "exact_ci95": [
+            0.6785967057397266,
+            0.8154183704471145
+          ],
+          "wrong_reads": 33,
+          "abstained": 4,
+          "failed": 0,
+          "edits_per_reference_character": 0.06095238095238095,
+          "median_ms": 60.053650000000005,
+          "p95_ms": 87.3147
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "low_light",
+          "attempts": 150,
+          "exact": 115,
+          "exact_rate": 0.7666666666666667,
+          "exact_ci95": [
+            0.6928421847843321,
+            0.827173684886027
+          ],
+          "wrong_reads": 28,
+          "abstained": 7,
+          "failed": 0,
+          "edits_per_reference_character": 0.07428571428571429,
+          "median_ms": 59.29155,
+          "p95_ms": 88.2387
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "normal",
+          "attempts": 150,
+          "exact": 131,
+          "exact_rate": 0.8733333333333333,
+          "exact_ci95": [
+            0.8106335124178631,
+            0.9173887051206396
+          ],
+          "wrong_reads": 18,
+          "abstained": 1,
+          "failed": 0,
+          "edits_per_reference_character": 0.024761904761904763,
+          "median_ms": 60.03575,
+          "p95_ms": 79.3342
+        }
+      ]
+    },
+    "rapidocr/ppocrv6-small-rec": {
+      "threshold": 0.89,
+      "models": {
+        "PP-OCRv6_rec_small.onnx": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+      },
+      "overall": {
+        "attempts": 1200,
+        "exact": 977,
+        "exact_rate": 0.8141666666666667,
+        "exact_ci95": [
+          0.7911686794365377,
+          0.8351596418514106
+        ],
+        "wrong_reads": 178,
+        "abstained": 45,
+        "failed": 0,
+        "edits_per_reference_character": 0.062142857142857146,
+        "median_ms": 35.097449999999995,
+        "p95_ms": 50.3976
+      },
+      "overall_without_threshold": {
+        "attempts": 1200,
+        "exact": 997,
+        "exact_rate": 0.8308333333333333,
+        "exact_ci95": [
+          0.8085736962504005,
+          0.8509815916841231
+        ],
+        "wrong_reads": 203,
+        "abstained": 0,
+        "failed": 0,
+        "edits_per_reference_character": 0.02892857142857143,
+        "median_ms": 35.097449999999995,
+        "p95_ms": 50.3976
+      },
+      "groups": [
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "angled",
+          "attempts": 150,
+          "exact": 119,
+          "exact_rate": 0.7933333333333333,
+          "exact_ci95": [
+            0.7216063981873552,
+            0.8504110584500398
+          ],
+          "wrong_reads": 17,
+          "abstained": 14,
+          "failed": 0,
+          "edits_per_reference_character": 0.11238095238095239,
+          "median_ms": 34.79405,
+          "p95_ms": 47.2604
+        },
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "blurred",
+          "attempts": 150,
+          "exact": 144,
+          "exact_rate": 0.96,
+          "exact_ci95": [
+            0.915486535783444,
+            0.9815408393979256
+          ],
+          "wrong_reads": 6,
+          "abstained": 0,
+          "failed": 0,
+          "edits_per_reference_character": 0.007619047619047619,
+          "median_ms": 35.30575,
+          "p95_ms": 51.0852
+        },
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "low_light",
+          "attempts": 150,
+          "exact": 129,
+          "exact_rate": 0.86,
+          "exact_ci95": [
+            0.7954479122405028,
+            0.9065735118144821
+          ],
+          "wrong_reads": 11,
+          "abstained": 10,
+          "failed": 0,
+          "edits_per_reference_character": 0.07904761904761905,
+          "median_ms": 34.868300000000005,
+          "p95_ms": 51.0031
+        },
+        {
+          "source": "synthetic",
+          "format": "legacy",
+          "condition": "normal",
+          "attempts": 150,
+          "exact": 137,
+          "exact_rate": 0.9133333333333333,
+          "exact_ci95": [
+            0.8573717762637809,
+            0.9486528217252759
+          ],
+          "wrong_reads": 11,
+          "abstained": 2,
+          "failed": 0,
+          "edits_per_reference_character": 0.025714285714285714,
+          "median_ms": 35.4985,
+          "p95_ms": 53.6928
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "angled",
+          "attempts": 150,
+          "exact": 88,
+          "exact_rate": 0.5866666666666667,
+          "exact_ci95": [
+            0.5066585675662263,
+            0.6623465900766405
+          ],
+          "wrong_reads": 47,
+          "abstained": 15,
+          "failed": 0,
+          "edits_per_reference_character": 0.15142857142857144,
+          "median_ms": 35.27845,
+          "p95_ms": 50.1385
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "blurred",
+          "attempts": 150,
+          "exact": 122,
+          "exact_rate": 0.8133333333333334,
+          "exact_ci95": [
+            0.7434428016958636,
+            0.8675758451668085
+          ],
+          "wrong_reads": 28,
+          "abstained": 0,
+          "failed": 0,
+          "edits_per_reference_character": 0.029523809523809525,
+          "median_ms": 34.8719,
+          "p95_ms": 53.0052
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "low_light",
+          "attempts": 150,
+          "exact": 112,
+          "exact_rate": 0.7466666666666667,
+          "exact_ci95": [
+            0.6715059067359275,
+            0.8095087727091548
+          ],
+          "wrong_reads": 36,
+          "abstained": 2,
+          "failed": 0,
+          "edits_per_reference_character": 0.054285714285714284,
+          "median_ms": 34.8498,
+          "p95_ms": 49.6608
+        },
+        {
+          "source": "synthetic",
+          "format": "mercosur",
+          "condition": "normal",
+          "attempts": 150,
+          "exact": 126,
+          "exact_rate": 0.84,
+          "exact_ci95": [
+            0.7729603179581628,
+            0.890059915871545
+          ],
+          "wrong_reads": 22,
+          "abstained": 2,
+          "failed": 0,
+          "edits_per_reference_character": 0.037142857142857144,
+          "median_ms": 35.3735,
+          "p95_ms": 49.5697
+        }
+      ]
+    }
+  }
+}

@@ -24,9 +24,9 @@ export function SummaryDateFilter({
     typeof HTMLInputElement.prototype.showPicker === "function";
 
   return (
-    <div className="w-full sm:w-auto">
+    <div className="min-w-0 w-full max-w-full sm:w-auto">
       <label
-        className="block text-xs font-bold text-ink-soft"
+        className="block text-sm font-semibold text-text-muted"
         htmlFor="summary-date"
       >
         Data do resumo
@@ -79,7 +79,7 @@ export function SummaryDateFilter({
           </div>
         )}
       </div>
-      <p className="mt-1 text-xs text-ink-soft" id="summary-date-format">
+      <p className="sr-only" id="summary-date-format">
         Formato dd/mm/aaaa
       </p>
       {error && (

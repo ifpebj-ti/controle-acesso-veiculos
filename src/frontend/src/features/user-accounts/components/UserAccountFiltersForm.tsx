@@ -25,19 +25,13 @@ export function UserAccountFiltersForm({
 }: UserAccountFiltersFormProps) {
   return (
     <form
-      className="account-filter-panel mt-4 grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[minmax(14rem,1fr)_13rem_auto] sm:items-end sm:p-5"
+      className="filter-panel mt-4 grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-end lg:grid-cols-[minmax(14rem,1fr)_13rem_auto] sm:p-5"
       onSubmit={(event) => {
         event.preventDefault();
         onApply();
       }}
     >
-      <div className="account-filter-panel__heading flex items-start gap-3 sm:col-span-3">
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-success-surface text-primary"
-        >
-          <Icon name="search" size={20} />
-        </span>
+      <div className="flex items-start gap-3 sm:col-span-2 lg:col-span-3">
         <div>
           <h2 className="font-bold text-ink">Encontrar uma conta</h2>
           <p className="mt-0.5 text-sm text-ink-soft">
