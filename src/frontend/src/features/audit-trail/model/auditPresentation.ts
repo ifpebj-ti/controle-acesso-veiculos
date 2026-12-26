@@ -32,7 +32,7 @@ const outcomeLabels: Record<string, string> = {
   SessionRevoked: "Sessão revogada",
 };
 
-const fieldLabels: Record<string, string> = {
+const accountFieldLabels: Record<string, string> = {
   active: "Conta ativa",
   profileName: "Perfil",
   authenticationMethod: "Método de autenticação",
@@ -48,7 +48,12 @@ const fieldLabels: Record<string, string> = {
   temporaryCredentialWasUsed: "Credencial temporária utilizada",
 };
 
-function lookup(labels: Record<string, string>, value: string) {
+const fieldLabels: Record<string, Record<string, string>> = {
+  Usuario: accountFieldLabels,
+  Veiculo: { vehicleType: "Tipo do veículo", reason: "Justificativa" },
+};
+
+function lookup<T>(labels: Record<string, T>, value: string) {
   return Object.hasOwn(labels, value) ? labels[value] : undefined;
 }
 
@@ -97,6 +102,15 @@ export function auditSummary(entry: AuditEntry) {
     }
   }
 
+  if (
+    entry.entity === "Veiculo" &&
+    entry.action === "Alteracao" &&
+    typeof after?.vehicleType === "string" &&
+    before?.vehicleType !== after.vehicleType
+  ) {
+    return "Tipo do veículo corrigido.";
+  }
+
   switch (entry.action) {
     case "Login":
       return "Evento de autenticação registrado.";
@@ -109,10 +123,11 @@ export function auditSummary(entry: AuditEntry) {
 
 export function auditStateFields(entity: string, value: JsonValue | null) {
   const state = asObject(value);
-  if (entity !== "Usuario" || !state) return [];
+  const labels = lookup(fieldLabels, entity);
+  if (!labels || !state) return [];
 
   return Object.entries(state).flatMap(([key, raw]) => {
-    const label = lookup(fieldLabels, key);
+    const label = lookup(labels, key);
     if (!label || (raw !== null && typeof raw === "object")) return [];
 
     let display = raw === null ? "Não informado" : String(raw);
