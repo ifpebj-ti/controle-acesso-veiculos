@@ -304,11 +304,13 @@ async function main() {
   );
   const views = [
     [320, 640, "light"],
+    [320, 640, "dark"],
     [360, 800, "light"],
     [360, 800, "dark"],
     [390, 844, "light"],
     [412, 915, "light"],
     [720, 450, "light"],
+    [720, 450, "dark"],
     [768, 1024, "light"],
     [768, 1024, "dark"],
     [844, 390, "light"],
