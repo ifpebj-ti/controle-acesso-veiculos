@@ -10,8 +10,12 @@ import {
   deactivateCampusDriver,
   searchCampusDrivers,
 } from "../features/person-preregistration/services/campusDriversService";
+import { correctVehicleType } from "../features/access-records/services/vehicleTypesService";
 import { CampusDriversPage } from "./CampusDriversPage";
 import { MemoryRouter } from "react-router-dom";
+vi.mock("../features/access-records/services/vehicleTypesService", () => ({
+  correctVehicleType: vi.fn(),
+}));
 vi.mock("../features/authentication", () => ({
   useAuthenticatedSession: vi.fn(),
 }));
@@ -217,4 +221,105 @@ describe("CampusDriversPage route scope", () => {
     expect(type).toHaveAccessibleDescription(text);
     expect(addCampusDriverVehicle).toHaveBeenCalledOnce();
   });
+
+  async function sendType(vehicleType: string | null) {
+    const operator = userEvent.setup();
+    renderRegistry();
+    vi.mocked(searchCampusDrivers).mockResolvedValue({
+      items: [
+        { ...person, vehicleType },
+        { ...person, name: "Condutora Fictícia", personId: 32, vehicleType },
+        { ...person, plate: "QAZ8R14", vehicleId: 43 },
+      ],
+      totalCount: 3,
+      page: 1,
+      pageSize: 25,
+    });
+    await screen.findByText(person.name);
+    await operator.click(
+      screen.getByRole("button", { name: "Aplicar filtros" }),
+    );
+    await screen.findByText("Condutora Fictícia");
+    const trigger = screen.getByRole("button", {
+      name: `${vehicleType ? "Corrigir" : "Informar"} tipo do veículo QAZ8R12, de ${person.name}`,
+    });
+    await operator.click(trigger);
+    const dialog = screen.getByRole("dialog", {
+      name: "Corrigir tipo do veículo",
+    });
+    await operator.click(
+      within(dialog).getByRole("combobox", { name: "Tipo correto" }),
+    );
+    await operator.click(
+      await screen.findByRole("option", { name: "Motocicleta" }),
+    );
+    await operator.type(
+      within(dialog).getByLabelText("Motivo da correção"),
+      "Tipo fictício errado",
+    );
+    await operator.click(
+      within(dialog).getByRole("button", { name: "Corrigir tipo" }),
+    );
+    return { dialog, operator, trigger };
+  }
+
+  it.each(["Van", null])(
+    "corrects the type %s for everyone linked to the vehicle",
+    async (vehicleType) => {
+      vi.mocked(correctVehicleType).mockResolvedValue("Motocicleta");
+      const { dialog, operator, trigger } = await sendType(vehicleType);
+      const notice = await screen.findByText(
+        "Tipo do veículo QAZ8R12 corrigido para Motocicleta.",
+      );
+      expect(dialog).not.toBeInTheDocument();
+      expect(correctVehicleType).toHaveBeenCalledExactlyOnceWith(41, {
+        currentVehicleType: vehicleType,
+        reason: "Tipo fictício errado",
+        vehicleType: "Motocicleta",
+      });
+      expect(screen.getAllByText("Motocicleta")).toHaveLength(2);
+      expect(screen.getAllByText("Automóvel")).toHaveLength(1);
+      await waitFor(() => expect(trigger).toHaveFocus());
+      await operator.click(
+        screen.getByRole("button", { name: "Fechar mensagem" }),
+      );
+      expect(notice).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([true, false])(
+    "consults the registry after a stale type (still listed: %s)",
+    async (listed) => {
+      vi.mocked(correctVehicleType).mockRejectedValue({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: { errors: { currentVehicleType: ["O tipo mudou."] } },
+        },
+      });
+      const { dialog, operator, trigger } = await sendType("Van");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "O tipo mudou.",
+      );
+      vi.mocked(searchCampusDrivers).mockResolvedValue({
+        items: listed ? [{ ...person, vehicleType: "Caminhonete" }] : [],
+        totalCount: listed ? 1 : 0,
+        page: 1,
+        pageSize: 25,
+      });
+      await operator.click(
+        within(dialog).getByRole("button", { name: "Conferir tipo gravado" }),
+      );
+      expect(
+        await within(dialog).findByText(
+          listed ? /agora é Caminhonete/ : /não aparece mais nesta lista/,
+        ),
+      ).toBeVisible();
+      expect(correctVehicleType).toHaveBeenCalledOnce();
+      await operator.click(
+        within(dialog).getByRole("button", { name: "Cancelar" }),
+      );
+      if (listed) await waitFor(() => expect(trigger).toHaveFocus());
+    },
+  );
 });

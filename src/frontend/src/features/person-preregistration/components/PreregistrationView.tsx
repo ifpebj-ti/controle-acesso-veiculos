@@ -27,6 +27,10 @@ interface Props {
   pending?: boolean;
   onEdit?: () => void;
   onAddVehicle?: (person: PreregistrationListItem) => void;
+  onCorrectType?: (
+    person: PreregistrationListItem,
+    trigger: HTMLButtonElement,
+  ) => void;
   onDeactivate?: (person: PreregistrationListItem) => void;
   page?: number;
   totalCount?: number;
@@ -47,6 +51,7 @@ export function PreregistrationView({
   pending,
   onEdit,
   onAddVehicle,
+  onCorrectType,
   onDeactivate,
   page = 1,
   totalCount,
@@ -221,6 +226,7 @@ export function PreregistrationView({
                 items={items}
                 locked={pending || uncertain || formOpen}
                 onAddVehicle={onAddVehicle}
+                onCorrectType={onCorrectType}
                 onDeactivate={onDeactivate}
                 onRetry={onRetry}
                 status={status}
