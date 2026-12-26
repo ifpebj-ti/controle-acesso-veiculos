@@ -13,7 +13,11 @@ import { OperationalSummaryContractError } from "../features/operational-summary
 import { AuditTrailContractError } from "../features/audit-trail/services/auditTrailService";
 import { describeApiError, getApiValidationErrors } from "./api-errors";
 
-function httpFailure(status: number, data: unknown = {}) {
+function httpFailure(
+  status: number,
+  data: unknown = {},
+  headers: Record<string, string> = {},
+) {
   return new AxiosError(
     "internal-test-only",
     "ERR_BAD_RESPONSE",
@@ -23,7 +27,7 @@ function httpFailure(status: number, data: unknown = {}) {
       status,
       data,
       statusText: "",
-      headers: {},
+      headers,
       config: { headers: new AxiosHeaders() },
     },
   );
@@ -129,6 +133,22 @@ describe("describeApiError", () => {
     expect(describeApiError(error)).toMatchObject({ status, kind });
     if (status !== 409)
       expect(describeApiError(error).message).not.toContain("fixture-message");
+  });
+
+  it.each([
+    ["1", "Aguarde 1 segundo e tente novamente."],
+    ["45", "Aguarde 45 segundos e tente novamente."],
+    ["60", "Aguarde 1 minuto e tente novamente."],
+    ["241", "Aguarde 5 minutos e tente novamente."],
+    ["300", "Aguarde 5 minutos e tente novamente."],
+    ["0", "Aguarde e tente novamente."],
+    ["-5", "Aguarde e tente novamente."],
+    ["Sat, 26 Dec 2026 12:00:00 GMT", "Aguarde e tente novamente."],
+  ])("tells how long to wait when Retry-After is %s", (retryAfter, wait) => {
+    const error = httpFailure(429, {}, { "retry-after": retryAfter });
+    expect(describeApiError(error).message).toBe(
+      `Muitas tentativas em pouco tempo. ${wait}`,
+    );
   });
 
   it("keeps field validation and documented conflict messages", () => {

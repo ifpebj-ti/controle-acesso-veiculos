@@ -54,6 +54,19 @@ function firstValidationMessage(errors: unknown) {
   return null;
 }
 
+function describeWait(headers: unknown) {
+  if (!headers || typeof headers !== "object") return "";
+
+  const value = (headers as Record<string, unknown>)["retry-after"];
+  const seconds = /^\d{1,5}$/.test(String(value)) ? Number(value) : 0;
+  if (seconds === 0) return "";
+  if (seconds < 60)
+    return seconds === 1 ? " 1 segundo" : ` ${seconds} segundos`;
+
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? " 1 minuto" : ` ${minutes} minutos`;
+}
+
 export function describeApiError(error: unknown): ApiErrorDescription {
   if (
     axios.isCancel(error) ||
@@ -150,7 +163,7 @@ export function describeApiError(error: unknown): ApiErrorDescription {
   if (status === 429) {
     return {
       kind: "rate-limited",
-      message: "Muitas tentativas em pouco tempo. Aguarde e tente novamente.",
+      message: `Muitas tentativas em pouco tempo. Aguarde${describeWait(error.response.headers)} e tente novamente.`,
       status,
     };
   }
