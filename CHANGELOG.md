@@ -18,6 +18,8 @@ from its first published release.
   Older records keep their labels (Refs #1116).
 - Show how far the vehicle went before confirming its return, and name the
   button that goes back to correct it (Refs #1119).
+- Mark everything missing in a new entry at once, with the driver confirmation
+  beside its box (Refs #1119).
 
 ### Fixed
 
