@@ -11,7 +11,9 @@ import {
 import {
   authorizeInstitutionalDriver,
   deactivateInstitutionalDriver,
+  listInactiveInstitutionalDrivers,
   listInstitutionalDrivers,
+  reactivateInstitutionalDriver,
   type InstitutionalDriver,
 } from "../features/institutional-drivers";
 import { listOpenInstitutionalUsages } from "../features/institutional-usages/services/institutionalUsagesService";
@@ -34,7 +36,9 @@ vi.mock("../features/institutional-drivers", async (importOriginal) => {
     ...original,
     authorizeInstitutionalDriver: vi.fn(),
     deactivateInstitutionalDriver: vi.fn(),
+    listInactiveInstitutionalDrivers: vi.fn(),
     listInstitutionalDrivers: vi.fn(),
+    reactivateInstitutionalDriver: vi.fn(),
   };
 });
 
@@ -56,6 +60,13 @@ const driver: InstitutionalDriver = {
   personId: 8,
   updatedAtUtc: null,
   updatedById: null,
+};
+
+const inactiveDriver: InstitutionalDriver = {
+  ...driver,
+  id: 6,
+  name: "Motorista Desativada Fictícia",
+  personId: 90,
 };
 
 function renderPage(profileName: ProfileName = "Administrador") {
@@ -88,6 +99,10 @@ describe("InstitutionalDriversPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(listInstitutionalDrivers).mockResolvedValue([driver]);
+    vi.mocked(listInactiveInstitutionalDrivers).mockResolvedValue([
+      inactiveDriver,
+    ]);
+    vi.mocked(reactivateInstitutionalDriver).mockReset();
     vi.mocked(describeApiError).mockReturnValue({
       kind: "network",
       message: "Não foi possível consultar os motoristas.",
@@ -729,5 +744,290 @@ describe("InstitutionalDriversPage", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("já possui uma autorização ativa");
     expect(alert).toHaveFocus();
+  });
+
+  async function openInactiveList(profileName: ProfileName = "Administrador") {
+    const user = userEvent.setup();
+    renderPage(profileName);
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    const reactivate = await screen.findByRole("button", {
+      name: `Reativar ${inactiveDriver.name}`,
+    });
+    return { user, reactivate };
+  }
+
+  it.each<ProfileName>(["Porteiro", "Vigilante"])(
+    "offers no deactivated list to %s",
+    async (profileName) => {
+      renderPage(profileName);
+      await screen.findByText(driver.name);
+      expect(
+        screen.queryByRole("button", { name: "Ver desativados" }),
+      ).not.toBeInTheDocument();
+      expect(listInactiveInstitutionalDrivers).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each<ProfileName>(["Administrador", "SetorTransporte"])(
+    "lets %s reactivate the same authorization once",
+    async (profileName) => {
+      let finish: (() => void) | undefined;
+      vi.mocked(reactivateInstitutionalDriver).mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const { user, reactivate } = await openInactiveList(profileName);
+      expect(
+        screen.getByRole("heading", { name: "Motoristas desativados" }),
+      ).toBeVisible();
+      expect(screen.getByText("1 motorista(s) desativado(s)")).toBeVisible();
+      expect(screen.queryByText(driver.name)).not.toBeInTheDocument();
+
+      await user.dblClick(reactivate);
+      expect(vi.mocked(reactivateInstitutionalDriver).mock.calls).toEqual([
+        [inactiveDriver.id],
+      ]);
+      expect(reactivate).toBeDisabled();
+      expect(reactivate).toHaveTextContent("Reativando…");
+      finish?.();
+
+      expect(
+        await screen.findByText(
+          `Autorização de ${inactiveDriver.name} reativada. As viagens anteriores continuam no mesmo cadastro.`,
+        ),
+      ).toBeVisible();
+      expect(screen.getByText("Nenhum motorista desativado")).toBeVisible();
+      await user.click(
+        screen.getByRole("button", { name: "Voltar aos ativos" }),
+      );
+      expect(screen.getByText(inactiveDriver.name)).toBeVisible();
+      expect(screen.getByText(driver.name)).toBeVisible();
+    },
+  );
+
+  it("reactivates beside an active namesake only after the confirmation", async () => {
+    vi.mocked(reactivateInstitutionalDriver).mockRejectedValueOnce(new Error());
+    vi.mocked(getApiValidationErrors).mockReturnValue({
+      possibleDuplicate:
+        "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa.",
+    });
+    const { user, reactivate } = await openInactiveList();
+    await user.click(reactivate);
+
+    let dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Já existe um motorista ativo");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Manter desativado" }),
+    );
+    await waitFor(() => expect(reactivate).toHaveFocus());
+    expect(reactivateInstitutionalDriver).toHaveBeenCalledOnce();
+
+    vi.mocked(reactivateInstitutionalDriver)
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce();
+    await user.click(reactivate);
+    dialog = await screen.findByRole("alertdialog");
+    await user.dblClick(
+      within(dialog).getByRole("button", { name: "É outra pessoa, reativar" }),
+    );
+    expect(await screen.findByText(/reativada\. As viagens/)).toBeVisible();
+    expect(reactivateInstitutionalDriver).toHaveBeenCalledTimes(3);
+    expect(reactivateInstitutionalDriver).toHaveBeenLastCalledWith(
+      inactiveDriver.id,
+      { confirmPossibleDuplicate: true },
+    );
+  });
+
+  it("shows the server text when the driver is already active and updates the active list", async () => {
+    vi.mocked(reactivateInstitutionalDriver).mockRejectedValueOnce(new Error());
+    vi.mocked(getApiValidationErrors).mockReturnValue({
+      driver: "O motorista já está ativo.",
+    });
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "conflict",
+      message: "Conflito.",
+      status: 409,
+    });
+    const { user, reactivate } = await openInactiveList();
+    vi.mocked(listInstitutionalDrivers).mockResolvedValue([
+      driver,
+      inactiveDriver,
+    ]);
+    await user.click(reactivate);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("O motorista já está ativo.");
+    expect(alert).toHaveFocus();
+    expect(reactivateInstitutionalDriver).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Fechar mensagem" }));
+    expect(alert).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Voltar aos ativos" }));
+    expect(screen.getByText(inactiveDriver.name)).toBeVisible();
+  });
+
+  it("explains a registration that no longer exists", async () => {
+    vi.mocked(reactivateInstitutionalDriver).mockRejectedValueOnce(new Error());
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "unexpected",
+      message: "Erro genérico.",
+      status: 404,
+    });
+    const { user, reactivate } = await openInactiveList();
+    await user.click(reactivate);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Este cadastro não foi encontrado.",
+    );
+    expect(reactivate).toBeEnabled();
+  });
+
+  it.each(["list", "reactivation"])(
+    "hides the drivers when the server denies the %s",
+    async (step) => {
+      const denied = {
+        kind: "access-denied" as const,
+        message: "Seu perfil não pode reativar motoristas.",
+        status: 403,
+      };
+      if (step === "list") {
+        vi.mocked(listInactiveInstitutionalDrivers).mockRejectedValue(
+          new Error(),
+        );
+        vi.mocked(describeApiError).mockReturnValue(denied);
+        const user = userEvent.setup();
+        renderPage();
+        await user.click(
+          await screen.findByRole("button", { name: "Ver desativados" }),
+        );
+      } else {
+        vi.mocked(reactivateInstitutionalDriver).mockRejectedValue(new Error());
+        const { user, reactivate } = await openInactiveList();
+        vi.mocked(describeApiError).mockReturnValue(denied);
+        await user.click(reactivate);
+      }
+      expect(await screen.findByText(denied.message)).toBeVisible();
+      expect(screen.queryByText(inactiveDriver.name)).not.toBeInTheDocument();
+    },
+  );
+
+  it("retries the deactivated list and ignores a late answer", async () => {
+    let answerLate: ((drivers: InstitutionalDriver[]) => void) | undefined;
+    vi.mocked(listInactiveInstitutionalDrivers)
+      .mockRejectedValueOnce(new Error("network"))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerLate = resolve;
+        }),
+      )
+      .mockResolvedValueOnce([]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      await screen.findByRole("button", { name: "Ver desativados" }),
+    );
+    expect(
+      await screen.findByText(
+        "Não foi possível carregar os motoristas desativados",
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(
+      screen.getByText("Carregando motoristas desativados…"),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Voltar aos ativos" }));
+    await user.click(screen.getByRole("button", { name: "Ver desativados" }));
+    expect(
+      await screen.findByText("Nenhum motorista desativado"),
+    ).toBeVisible();
+    answerLate?.([inactiveDriver]);
+    await Promise.resolve();
+    expect(screen.queryByText(inactiveDriver.name)).not.toBeInTheDocument();
+  });
+
+  async function submitDeactivatedName() {
+    vi.mocked(authorizeInstitutionalDriver).mockRejectedValueOnce(new Error());
+    vi.mocked(getApiValidationErrors).mockReturnValue({
+      possibleDuplicate:
+        "Já existe um motorista desativado com este nome. Reative o cadastro existente ou confirme se for outra pessoa.",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      await screen.findByRole("button", { name: "Nova autorização" }),
+    );
+    await user.type(
+      screen.getByLabelText("Nome completo"),
+      "motorista desativada ficticia{Enter}",
+    );
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    return user;
+  }
+
+  it("takes the person from the repeated name to the deactivated driver", async () => {
+    const user = await submitDeactivatedName();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await user.tab();
+    await user.keyboard("{Enter}");
+
+    expect(
+      await screen.findByRole("button", {
+        name: `Reativar ${inactiveDriver.name}`,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Motoristas desativados" }),
+    ).toHaveFocus();
+    expect(screen.queryByLabelText("Nome completo")).not.toBeInTheDocument();
+    expect(authorizeInstitutionalDriver).toHaveBeenCalledOnce();
+  });
+
+  it("registers another person with the name of a deactivated driver", async () => {
+    const user = await submitDeactivatedName();
+    vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce({
+      ...driver,
+      id: 7,
+      name: "motorista desativada ficticia",
+    });
+    await user.click(
+      screen.getByRole("button", { name: "É outra pessoa, autorizar" }),
+    );
+    expect(
+      await screen.findByText(
+        "Motorista institucional autorizado com sucesso.",
+      ),
+    ).toBeVisible();
+    expect(authorizeInstitutionalDriver).toHaveBeenLastCalledWith({
+      confirmPossibleDuplicate: true,
+      documentNumber: null,
+      documentType: null,
+      name: "motorista desativada ficticia",
+    });
+  });
+
+  it("asks again after the typed name changes", async () => {
+    const user = await submitDeactivatedName();
+    const name = screen.getByLabelText("Nome completo");
+    await user.type(name, " Silva");
+    expect(
+      screen.queryByRole("button", { name: "É outra pessoa, autorizar" }),
+    ).not.toBeInTheDocument();
+    expect(name).toHaveValue("motorista desativada ficticia Silva");
+  });
+
+  it("goes back to the active list after authorizing from the deactivated one", async () => {
+    const created = { ...driver, id: 8, name: "Condutora de Teste" };
+    vi.mocked(authorizeInstitutionalDriver).mockResolvedValue(created);
+    const { user } = await openInactiveList();
+    await user.click(screen.getByRole("button", { name: "Nova autorização" }));
+    await user.type(
+      screen.getByLabelText("Nome completo"),
+      `${created.name}{Enter}`,
+    );
+    expect(await screen.findByText(created.name)).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Motoristas institucionais" }),
+    ).toBeVisible();
   });
 });

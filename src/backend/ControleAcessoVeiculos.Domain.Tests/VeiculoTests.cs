@@ -204,6 +204,22 @@ public class VeiculoTests
     }
 
     [Fact]
+    public void CorrigirTipo_ShouldReplaceTheTypeOnlyOutsideTheFleet()
+    {
+        var veiculo = new Veiculo("ABC1234", "Van", null, false);
+        var fleet = new Veiculo("DEF1234", "Van", null, true);
+        var changedAt = veiculo.DataCriacao.AddMinutes(1);
+
+        veiculo.CorrigirTipo(" Automóvel ", changedAt);
+
+        Assert.Equal("Automóvel", veiculo.Tipo);
+        Assert.Equal(changedAt, veiculo.DataAlteracao);
+        Assert.Throws<ArgumentException>(() => veiculo.CorrigirTipo(" ", changedAt));
+        Assert.Throws<InvalidOperationException>(() =>
+            fleet.CorrigirTipo("Automóvel", fleet.DataCriacao.AddMinutes(1)));
+    }
+
+    [Fact]
     public void Changes_ShouldRejectTimestampBeforeCreation()
     {
         var veiculo = new Veiculo("ABC1234", "Automóvel", null, true);

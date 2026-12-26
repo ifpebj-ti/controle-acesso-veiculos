@@ -12,6 +12,7 @@ import {
   correctAccessRecord,
   searchAccessHistory,
 } from "../features/access-records/services/accessRecordsService";
+import { correctVehicleType } from "../features/access-records/services/vehicleTypesService";
 import {
   useAuthenticatedSession,
   type ProfileName,
@@ -49,12 +50,17 @@ vi.mock("../features/access-records/services/accessRecordsService", () => ({
   searchAccessHistory: vi.fn(),
 }));
 
+vi.mock("../features/access-records/services/vehicleTypesService", () => ({
+  correctVehicleType: vi.fn(),
+}));
+
 vi.mock("../features/authentication", () => ({
   useAuthenticatedSession: vi.fn(),
 }));
 
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
+  getApiValidationErrors: vi.fn(() => ({})),
 }));
 
 const record: AccessRecord = {
@@ -185,6 +191,7 @@ describe("HistoryPage", () => {
       totalCount: 0,
       totalPages: 0,
     });
+    vi.mocked(correctVehicleType).mockReset();
     vi.mocked(countAccessHistoryByCategory).mockReset();
     vi.mocked(countAccessHistoryByCategory).mockResolvedValue({
       Entrega: 1,
@@ -805,6 +812,145 @@ describe("HistoryPage", () => {
       expect(countAccessHistoryByCategory).toHaveBeenCalledTimes(1);
     },
   );
+  const typeReason = "Tipo fictício errado na entrada";
+  async function openTypeCorrection(profileName: ProfileName) {
+    const user = userEvent.setup();
+    renderPage(profileName);
+    const details = (
+      await screen.findAllByRole("button", {
+        name: /Ver detalhes do registro DEM1A23/,
+      })
+    )[0];
+    await user.click(details);
+    await user.click(
+      screen.getByRole("button", { name: /tipo do veículo DEM1A23$/ }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Corrigir tipo do veículo",
+    });
+    return { details, dialog, user };
+  }
+  async function sendType(user: ReturnType<typeof userEvent.setup>) {
+    await selectFieldOption(
+      user,
+      screen.getByRole("combobox", { name: "Tipo correto" }),
+      "Motocicleta",
+    );
+    await user.type(screen.getByLabelText("Motivo da correção"), typeReason);
+    await user.click(screen.getByRole("button", { name: "Corrigir tipo" }));
+  }
+
+  it.each<ProfileName>(["Porteiro", "Vigilante"])(
+    "does not offer the type correction to %s",
+    async (profileName) => {
+      vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
+      const user = userEvent.setup();
+      renderPage(profileName);
+      await user.click(
+        (await screen.findAllByRole("button", { name: /Ver detalhes/ }))[0],
+      );
+      expect(screen.getByRole("dialog")).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /tipo do veículo/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each<ProfileName>(["SetorTransporte", "Administrador"])(
+    "lets %s correct the type and updates every record of the vehicle",
+    async (profileName) => {
+      vi.mocked(searchAccessHistory).mockResolvedValue(
+        pageResult([
+          { ...record, vehicleType: "Van" },
+          { ...record, id: 11, driverName: "Outra pessoa", vehicleType: "Van" },
+          { ...record, id: 12, plate: "DEM2B34", vehicleId: 4 },
+        ]),
+      );
+      vi.mocked(correctVehicleType).mockResolvedValue("Motocicleta");
+      const { details, dialog, user } = await openTypeCorrection(profileName);
+      expect(
+        within(dialog).getByText("Van", { selector: "strong" }),
+      ).toBeVisible();
+      await sendType(user);
+
+      expect(
+        await screen.findByText(
+          "Tipo do veículo DEM1A23 corrigido para Motocicleta.",
+        ),
+      ).toBeVisible();
+      expect(correctVehicleType).toHaveBeenCalledExactlyOnceWith(3, {
+        currentVehicleType: "Van",
+        reason: typeReason,
+        vehicleType: "Motocicleta",
+      });
+      await waitFor(() => expect(details).toHaveFocus());
+      expect(searchAccessHistory).toHaveBeenCalledOnce();
+      for (const [name, type] of [
+        [/DEM1A23 de Outra pessoa/, "Motocicleta"],
+        [/DEM2B34/, "Tipo de veículo não informado"],
+      ] as const) {
+        await user.click(
+          screen
+            .getAllByRole("button", { name })
+            .find((item) => item.textContent?.includes("Ver detalhes"))!,
+        );
+        expect(
+          within(screen.getByRole("dialog")).getByText(type),
+        ).toBeVisible();
+        await user.keyboard("{Escape}");
+      }
+    },
+  );
+
+  it.each([
+    ["Caminhonete", "O tipo gravado agora é Caminhonete."],
+    [undefined, "O tipo gravado continua não informado."],
+  ])(
+    "consults the same page again after a stale type (%s)",
+    async (vehicleType, text) => {
+      vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
+      vi.mocked(correctVehicleType).mockRejectedValue(new Error("stale"));
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: "conflict",
+        message: "O tipo mudou.",
+        status: 409,
+      });
+      const { details, user } = await openTypeCorrection("SetorTransporte");
+      await sendType(user);
+      vi.mocked(searchAccessHistory).mockResolvedValue(
+        pageResult([{ ...record, vehicleType }]),
+      );
+      await user.click(
+        await screen.findByRole("button", { name: "Conferir tipo gravado" }),
+      );
+      expect(await screen.findByText(text, { exact: false })).toBeVisible();
+      const [first, second] = vi.mocked(searchAccessHistory).mock.calls;
+      expect(second).toEqual(first);
+      expect(correctVehicleType).toHaveBeenCalledOnce();
+
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(details).toHaveFocus());
+    },
+  );
+
+  it("says when the vehicle left the consulted page", async () => {
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([record]));
+    vi.mocked(correctVehicleType).mockRejectedValue(new Error("network"));
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "network",
+      message: "Sem rede.",
+    });
+    const { user } = await openTypeCorrection("Administrador");
+    await sendType(user);
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
+    await user.click(
+      await screen.findByRole("button", { name: "Conferir tipo gravado" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O veículo não aparece mais nesta lista.",
+    );
+  });
+
   it("offers requests for both open and closed records", async () => {
     vi.mocked(searchAccessHistory).mockResolvedValue(
       pageResult([

@@ -64,7 +64,7 @@ public sealed record AuthorizeInstitutionalDriverResult(
                 ["possibleDuplicate"] =
                     [hasActiveDriver
                         ? "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa."
-                        : "Já existe um motorista desativado com este nome. Confirme para criar um novo cadastro."]
+                        : "Já existe um motorista desativado com este nome. Reative o cadastro existente ou confirme se for outra pessoa."]
             });
 }
 
@@ -89,3 +89,29 @@ public enum DeactivateInstitutionalDriverStatus
 
 public sealed record DeactivateInstitutionalDriverResult(
     DeactivateInstitutionalDriverStatus Status);
+
+public enum InstitutionalDriverStoreReactivationStatus
+{
+    Success,
+    NotFound,
+    AlreadyActive,
+    PersonInactive,
+    NameMatchesActiveDriver
+}
+
+public enum ReactivateInstitutionalDriverStatus
+{
+    Success,
+    NotFound,
+    Conflict
+}
+
+public sealed record ReactivateInstitutionalDriverResult(
+    ReactivateInstitutionalDriverStatus Status,
+    IReadOnlyDictionary<string, string[]> Errors)
+{
+    public static ReactivateInstitutionalDriverResult Conflict(string field, string message) =>
+        new(
+            ReactivateInstitutionalDriverStatus.Conflict,
+            new Dictionary<string, string[]> { [field] = [message] });
+}

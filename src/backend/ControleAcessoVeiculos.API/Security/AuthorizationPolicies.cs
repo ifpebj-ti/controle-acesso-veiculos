@@ -14,6 +14,7 @@ public static class AuthorizationPolicies
     public const string ReviewTransportationRecords = "transportation:review";
     public const string ReadInstitutionalVehicleCatalog = "institutional-vehicles:read";
     public const string ManageInstitutionalVehicleCatalog = "institutional-vehicles:manage";
+    public const string CorrectVehicleTypes = "vehicles:correct-type";
     public const string ReadInstitutionalDrivers = "institutional-drivers:read";
     public const string ManageInstitutionalDrivers = "institutional-drivers:manage";
     public const string ReadEventAuthorizations = "event-authorizations:read";

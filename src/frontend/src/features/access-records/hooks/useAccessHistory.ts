@@ -245,15 +245,39 @@ export function useAccessHistory() {
     }
   }
 
+  /** The type belongs to the vehicle, so all of its records change together. */
+  function applyVehicleType(vehicleId: number, vehicleType: string) {
+    setResult(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((item) =>
+            item.vehicleId === vehicleId ? { ...item, vehicleType } : item,
+          ),
+        },
+    );
+  }
+
+  /** Consults the same page again and keeps it on screen meanwhile. */
+  async function readVehicleType(vehicleId: number) {
+    const requestId = ++requestSequence.current;
+    const response = await searchAccessHistory(filters);
+    if (requestId === requestSequence.current) setResult(response);
+    const record = response.items.find((item) => item.vehicleId === vehicleId);
+    return record ? { vehicleType: record.vehicleType ?? null } : null;
+  }
+
   return {
     appliedFilters: filters,
     applyFilters,
+    applyVehicleType,
     categoryCounts,
     categoryCountsStatus,
     clearFilters,
     draft,
     errorMessage,
     goToPage,
+    readVehicleType,
     requestStatus,
     revalidateAfterApproval,
     result,

@@ -184,7 +184,29 @@ export function useCampusDriverRegistry(scope: string) {
       }
     }
   }
+  /** Consults the same page again and keeps it on screen meanwhile. */
+  async function readVehicleType(vehicleId: number) {
+    const sequence = ++readSequence.current;
+    const page = await searchCampusDrivers(filters);
+    if (sequence === readSequence.current) setResult(page);
+    const item = page.items.find((entry) => entry.vehicleId === vehicleId);
+    return item ? { vehicleType: item.vehicleType } : null;
+  }
+  /** One vehicle may be linked to more than one person. */
+  function applyVehicleType(vehicleId: number, vehicleType: string) {
+    setResult(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((item) =>
+            item.vehicleId === vehicleId ? { ...item, vehicleType } : item,
+          ),
+        },
+    );
+  }
   return {
+    applyVehicleType,
+    readVehicleType,
     filters,
     result,
     status,

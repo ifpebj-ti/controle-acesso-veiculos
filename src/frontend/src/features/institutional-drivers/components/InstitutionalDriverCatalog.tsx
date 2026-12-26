@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
@@ -5,27 +7,48 @@ import type { InstitutionalDriver } from "../types";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
 
+export type InstitutionalDriverView = "active" | "inactive";
+
 interface InstitutionalDriverCatalogProps {
   canManage: boolean;
+  /** Drivers of the current view. */
   drivers: InstitutionalDriver[];
   filteredDrivers: InstitutionalDriver[];
+  /** Counts the times that a message brought the person to this list. */
+  focusRequest: number;
   onDeactivate: (driver: InstitutionalDriver) => void;
   onQueryChange: (query: string) => void;
+  onReactivate: (driver: InstitutionalDriver) => void;
+  onRetryInactive: () => void;
+  onViewChange: (view: InstitutionalDriverView) => void;
   pendingAction: string | null;
   query: string;
   status: "loading" | "ready" | "error";
+  view: InstitutionalDriverView;
 }
 
 export function InstitutionalDriverCatalog({
   canManage,
   drivers,
   filteredDrivers,
+  focusRequest,
   onDeactivate,
   onQueryChange,
+  onReactivate,
+  onRetryInactive,
+  onViewChange,
   pendingAction,
   query,
   status,
+  view,
 }: InstitutionalDriverCatalogProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const inactive = view === "inactive";
+
+  useEffect(() => {
+    if (focusRequest) titleRef.current?.focus();
+  }, [focusRequest]);
+
   return (
     <>
       <section
@@ -35,13 +58,31 @@ export function InstitutionalDriverCatalog({
         <div className="institutional-catalog__heading flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <div>
-              <h2 className="text-2xl font-bold text-ink">
-                Motoristas institucionais
+              <h2
+                className="text-2xl font-bold text-ink"
+                ref={titleRef}
+                tabIndex={-1}
+              >
+                {inactive
+                  ? "Motoristas desativados"
+                  : "Motoristas institucionais"}
               </h2>
               {status === "ready" && (
                 <p aria-live="polite" className="mt-1 text-sm text-ink-soft">
-                  {drivers.length} motorista(s) autorizado(s)
+                  {drivers.length} motorista(s){" "}
+                  {inactive ? "desativado(s)" : "autorizado(s)"}
                 </p>
+              )}
+              {canManage && (inactive || status === "ready") && (
+                <Button
+                  className="mt-3"
+                  disabled={pendingAction !== null}
+                  onClick={() => onViewChange(inactive ? "active" : "inactive")}
+                  type="button"
+                  variant="secondary"
+                >
+                  {inactive ? "Voltar aos ativos" : "Ver desativados"}
+                </Button>
               )}
             </div>
           </div>
@@ -74,23 +115,48 @@ export function InstitutionalDriverCatalog({
         {status === "loading" ? (
           <ContentState
             className="mt-4 "
-            title="Carregando motoristas autorizados…"
+            title={
+              inactive
+                ? "Carregando motoristas desativados…"
+                : "Carregando motoristas autorizados…"
+            }
             variant="loading"
           />
-        ) : status === "error" ? null : filteredDrivers.length === 0 ? (
+        ) : status === "error" ? (
+          inactive && (
+            <ContentState
+              action={
+                <Button
+                  onClick={onRetryInactive}
+                  type="button"
+                  variant="secondary"
+                >
+                  Tentar novamente
+                </Button>
+              }
+              className="mt-4"
+              title="Não foi possível carregar os motoristas desativados"
+              variant="error"
+            />
+          )
+        ) : filteredDrivers.length === 0 ? (
           <ContentState
             className="mt-4 "
             description={
-              drivers.length === 0 && canManage
-                ? "Autorize o primeiro motorista institucional para iniciar o catálogo."
-                : drivers.length === 0
-                  ? "O setor responsável ainda não disponibilizou motoristas ativos."
-                  : "Revise o nome informado ou limpe a busca."
+              drivers.length === 0 && inactive
+                ? "As autorizações que forem desativadas aparecem aqui."
+                : drivers.length === 0 && canManage
+                  ? "Autorize o primeiro motorista institucional para iniciar o catálogo."
+                  : drivers.length === 0
+                    ? "O setor responsável ainda não disponibilizou motoristas ativos."
+                    : "Revise o nome informado ou limpe a busca."
             }
             icon="users"
             title={
               drivers.length === 0
-                ? "Nenhum motorista autorizado"
+                ? inactive
+                  ? "Nenhum motorista desativado"
+                  : "Nenhum motorista autorizado"
                 : "Nenhum motorista corresponde à busca"
             }
             variant="empty"
@@ -102,8 +168,10 @@ export function InstitutionalDriverCatalog({
                 <InstitutionalDriverCard
                   canManage={canManage}
                   driver={driver}
+                  inactive={inactive}
                   key={driver.id}
                   onDeactivate={onDeactivate}
+                  onReactivate={onReactivate}
                   pendingAction={pendingAction}
                 />
               ))}
@@ -125,12 +193,16 @@ export function InstitutionalDriverCatalog({
 function InstitutionalDriverCard({
   canManage,
   driver,
+  inactive,
   onDeactivate,
+  onReactivate,
   pendingAction,
 }: {
   canManage: boolean;
   driver: InstitutionalDriver;
+  inactive: boolean;
   onDeactivate: (driver: InstitutionalDriver) => void;
+  onReactivate: (driver: InstitutionalDriver) => void;
   pendingAction: string | null;
 }) {
   const initials = driver.name
@@ -160,7 +232,22 @@ function InstitutionalDriverCard({
         </div>
       </dl>
 
-      {canManage ? (
+      {canManage && inactive ? (
+        <div className="record-actions">
+          <Button
+            aria-label={`Reativar ${driver.name}`}
+            className="px-6"
+            disabled={pendingAction !== null}
+            onClick={() => onReactivate(driver)}
+            type="button"
+            variant="secondary"
+          >
+            {pendingAction === `reactivate-${driver.id}`
+              ? "Reativando…"
+              : "Reativar"}
+          </Button>
+        </div>
+      ) : canManage ? (
         <div className="record-actions">
           <Button
             className="px-3"

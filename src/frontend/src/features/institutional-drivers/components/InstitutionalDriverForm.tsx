@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
@@ -17,7 +17,9 @@ export type InstitutionalDriverField = keyof InstitutionalDriverFormValues;
 interface InstitutionalDriverFormProps {
   busy: boolean;
   formError?: string | null;
+  formErrorAction?: ReactNode;
   onCancel: () => void;
+  onEdit: () => void;
   onSubmit: (input: InstitutionalDriverInput) => Promise<void>;
   serverErrors: Partial<Record<InstitutionalDriverField, string>>;
 }
@@ -34,7 +36,9 @@ function optionalValue(value: string) {
 export function InstitutionalDriverForm({
   busy,
   formError,
+  formErrorAction,
   onCancel,
+  onEdit,
   onSubmit,
   serverErrors,
 }: InstitutionalDriverFormProps) {
@@ -107,6 +111,7 @@ export function InstitutionalDriverForm({
       <form
         className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
         noValidate
+        onChange={onEdit}
         onSubmit={handleSubmit(submit)}
         ref={formRef}
       >
@@ -175,6 +180,7 @@ export function InstitutionalDriverForm({
         </div>
 
         <ActionFeedback
+          action={formErrorAction}
           className="sm:col-span-2 lg:col-span-3"
           focusOnChange
           message={formError}

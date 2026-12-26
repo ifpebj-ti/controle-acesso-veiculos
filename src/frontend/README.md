@@ -232,7 +232,7 @@ do servidor.
 O fluxo geral de veículos também consome a API para registrar
 entrada, listar acessos em aberto, registrar saída e consultar o histórico. O
 catálogo de frota também lista, cria, edita, desativa e reativa veículos institucionais;
-o catálogo de motoristas lista, autoriza e desativa autorizações pela API. A
+o catálogo de motoristas lista, autoriza, desativa e reativa autorizações pela API. A
 área de eventos também consulta, cria, edita e cancela autorizações antecipadas.
 A área de utilizações institucionais registra saídas e retornos e consulta usos
 abertos e histórico conforme o perfil autenticado.
@@ -422,16 +422,34 @@ descritiva posterior exige nova ação explícita. Refs #665.
 
 O catálogo de motoristas usa `GET`, `POST` e `DELETE` em
 `/institutional-drivers`. Os quatro perfis autenticados consultam os motoristas
-ativos; somente Setor de Transporte e Administrador autorizam ou desativam. Nome
-é obrigatório. Tipo e número do documento são opcionais, mas devem ser enviados
-juntos; esses dados não retornam no catálogo nem são mantidos pela interface. O
-backend não oferece edição ou consulta de autorizações inativas, portanto o
-frontend não inventa essas operações.
+ativos; somente Setor de Transporte e Administrador autorizam, desativam ou
+reativam. Nome é obrigatório. Tipo e número do documento são opcionais, mas devem
+ser enviados juntos; esses dados não retornam no catálogo nem são mantidos pela
+interface. O backend não oferece edição de autorizações.
+
+**Ver desativados** consulta `GET /institutional-drivers/inactive` e reativa por
+`POST /institutional-drivers/{id}/reactivation`, com o identificador da
+autorização. Se houver um motorista ativo com o mesmo nome, a tela mostra o texto
+do servidor e só reenvia com `confirmPossibleDuplicate: true` depois da
+confirmação. A regra é uma proposta da equipe, ainda sem confirmação do Transporte
+(#162). Refs #1098.
 
 Um nome igual ao de outro motorista devolve 409 em `errors.possibleDuplicate`. A
 tela mostra o texto do servidor, sugere informar o documento ou um nome que
 diferencie as pessoas e só reenvia com `confirmPossibleDuplicate: true` depois da
-confirmação. O documento digitado não aparece no aviso. Refs #1077.
+confirmação. O documento digitado não aparece no aviso. Refs #1077. Se o motorista
+de mesmo nome estiver desativado, o formulário oferece a lista de desativados já
+filtrada pelo nome ou a autorização de outra pessoa. O próximo passo é escolhido
+pelo texto do servidor. Refs #1098.
+
+Transporte e Administrador corrigem o tipo gravado de um veículo fora da frota por
+`PUT /vehicles/{vehicleId}/type`, em **Corrigir tipo**, nos detalhes do histórico e
+em Condutores vinculados. O formulário pede o tipo e o motivo, avisa que acessos
+anteriores e relatórios também mudam e pede para não escrever dados pessoais. O
+histórico não informa se o veículo é da frota; nesse caso a recusa do servidor
+aparece com o atalho para o cadastro da frota. Toda falha preserva os valores.
+Se o tipo mudou ou o resultado é incerto, **Conferir tipo gravado** apenas consulta
+e mostra a comparação; o reenvio é sempre uma ação da pessoa. Refs #1079.
 
 Autorizações de eventos usam `GET`, `POST`, `PUT` e `DELETE` em
 `/event-authorizations`. Os quatro perfis autenticados consultam; somente o

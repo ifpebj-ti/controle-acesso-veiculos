@@ -11,11 +11,13 @@ import {
 import { formatElapsedTime } from "../model/openAccessTime";
 import type { AccessRecord } from "../types";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
+import { CorrectVehicleTypeButton } from "./CorrectVehicleTypeButton";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface AccessDetailsDialogProps {
   onClose: () => void;
   onCorrect?: () => void;
+  onCorrectType?: () => void;
   record: AccessRecord;
   returnFocusTo: HTMLElement | null;
 }
@@ -84,6 +86,7 @@ function DetailRow({
 export function AccessDetailsDialog({
   onClose,
   onCorrect,
+  onCorrectType,
   record,
   returnFocusTo,
 }: AccessDetailsDialogProps) {
@@ -184,6 +187,13 @@ export function AccessDetailsDialog({
               <p className="mt-0.5 text-xs text-ink-soft">
                 Categoria: {getAccessCategoryLabel(record.categoryName)}
               </p>
+              {onCorrectType && (
+                <CorrectVehicleTypeButton
+                  onClick={onCorrectType}
+                  plate={record.plate}
+                  vehicleType={record.vehicleType}
+                />
+              )}
             </div>
             <StatusBadge {...status} />
           </div>

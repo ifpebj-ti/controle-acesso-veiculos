@@ -65,6 +65,49 @@ public sealed class InstitutionalDriverServiceTests
         Assert.True(store.LastDriver!.ConfirmPossibleDuplicate);
     }
 
+    [Theory]
+    [InlineData(InstitutionalDriverStoreReactivationStatus.Success, ReactivateInstitutionalDriverStatus.Success, null, null)]
+    [InlineData(InstitutionalDriverStoreReactivationStatus.NotFound, ReactivateInstitutionalDriverStatus.NotFound, null, null)]
+    [InlineData(InstitutionalDriverStoreReactivationStatus.AlreadyActive, ReactivateInstitutionalDriverStatus.Conflict, "driver", "já está ativo")]
+    [InlineData(InstitutionalDriverStoreReactivationStatus.PersonInactive, ReactivateInstitutionalDriverStatus.Conflict, "driver", "pessoa está inativa")]
+    [InlineData(InstitutionalDriverStoreReactivationStatus.NameMatchesActiveDriver, ReactivateInstitutionalDriverStatus.Conflict, "possibleDuplicate", "Confirme")]
+    public async Task ReactivateAsync_ShouldExplainEachOutcome(
+        InstitutionalDriverStoreReactivationStatus stored,
+        ReactivateInstitutionalDriverStatus expected,
+        string? expectedKey,
+        string? expectedText)
+    {
+        var store = new FakeStore { Reactivation = stored };
+        var service = new InstitutionalDriverService(store, new FixedTimeProvider(FixedNow));
+
+        var result = await service.ReactivateAsync(10, true, 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, result.Status);
+        Assert.Equal((10, true), store.LastReactivation);
+        Assert.Equal(7, store.LastActorUserId);
+        Assert.Equal(FixedNow.UtcDateTime, store.LastOccurredAtUtc);
+        if (expectedKey is null)
+        {
+            Assert.Empty(result.Errors);
+        }
+        else
+        {
+            Assert.Contains(expectedText!, Assert.Single(result.Errors[expectedKey]));
+        }
+    }
+
+    [Fact]
+    public async Task Lists_ShouldRequestTheMatchingState()
+    {
+        var store = new FakeStore();
+        var service = new InstitutionalDriverService(store, new FixedTimeProvider(FixedNow));
+
+        await service.ListActiveAsync(TestContext.Current.CancellationToken);
+        await service.ListInactiveAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { true, false }, store.ListedStates);
+    }
+
     [Fact]
     public async Task DeactivateAsync_ShouldUseServerTimeAndActor()
     {
@@ -89,6 +132,9 @@ public sealed class InstitutionalDriverServiceTests
     private sealed class FakeStore : IInstitutionalDriverStore
     {
         public InstitutionalDriverStoreAuthorizationStatus? Refusal { get; init; }
+        public InstitutionalDriverStoreReactivationStatus Reactivation { get; init; }
+        public (int DriverId, bool Confirmed) LastReactivation { get; private set; }
+        public List<bool> ListedStates { get; } = [];
         public int AuthorizeCalls { get; private set; }
         public InstitutionalDriverData? LastDriver { get; private set; }
         public int LastDeactivatedDriverId { get; private set; }
@@ -123,9 +169,26 @@ public sealed class InstitutionalDriverServiceTests
                     null)));
         }
 
-        public Task<IReadOnlyList<InstitutionalDriverRecord>> ListActiveAsync(
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<InstitutionalDriverRecord>>([]);
+        public Task<IReadOnlyList<InstitutionalDriverRecord>> ListAsync(
+            bool active,
+            CancellationToken cancellationToken)
+        {
+            ListedStates.Add(active);
+            return Task.FromResult<IReadOnlyList<InstitutionalDriverRecord>>([]);
+        }
+
+        public Task<InstitutionalDriverStoreReactivationStatus> TryReactivateAsync(
+            int driverId,
+            bool confirmPossibleDuplicate,
+            int actorUserId,
+            DateTime occurredAtUtc,
+            CancellationToken cancellationToken)
+        {
+            LastReactivation = (driverId, confirmPossibleDuplicate);
+            LastActorUserId = actorUserId;
+            LastOccurredAtUtc = occurredAtUtc;
+            return Task.FromResult(Reactivation);
+        }
 
         public Task<DeactivateInstitutionalDriverResult> TryDeactivateAsync(
             int driverId,

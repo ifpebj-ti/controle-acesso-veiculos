@@ -25,6 +25,16 @@ public static class InstitutionalDriverEndpoints
             .WithName("DeactivateInstitutionalDriver")
             .WithSummary("Desativa uma autorização de motorista institucional");
 
+        group.MapGet("/inactive", ListInactiveAsync)
+            .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
+            .WithName("ListInactiveInstitutionalDrivers")
+            .WithSummary("Lista motoristas institucionais desativados");
+        group.MapPost("/{id:int}/reactivation", ReactivateAsync)
+            .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
+            .WithName("ReactivateInstitutionalDriver")
+            .WithSummary("Reativa a autorização existente de um motorista institucional")
+            .WithDescription("Corpo opcional. Nome semelhante ao de um motorista ativo devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate.");
+
         return endpoints;
     }
 
@@ -32,6 +42,11 @@ public static class InstitutionalDriverEndpoints
         InstitutionalDriverService service,
         CancellationToken cancellationToken) =>
         Results.Ok(await service.ListActiveAsync(cancellationToken));
+
+    private static async Task<IResult> ListInactiveAsync(
+        InstitutionalDriverService service,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await service.ListInactiveAsync(cancellationToken));
 
     private static async Task<IResult> AuthorizeAsync(
         AuthorizeInstitutionalDriverRequest request,
@@ -64,6 +79,47 @@ public static class InstitutionalDriverEndpoints
                 Errors = result.Errors
             }),
             _ => Results.ValidationProblem(result.Errors)
+        };
+    }
+
+    private static async Task<IResult> ReactivateAsync(
+        int id,
+        ReactivateInstitutionalDriverRequest? request,
+        HttpContext httpContext,
+        InstitutionalDriverService service,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (id <= 0)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["id"] = ["O identificador deve ser maior que zero."]
+            });
+        }
+
+        var result = await service.ReactivateAsync(
+            id,
+            request?.ConfirmPossibleDuplicate ?? false,
+            actorUserId,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            ReactivateInstitutionalDriverStatus.Success => Results.NoContent(),
+            ReactivateInstitutionalDriverStatus.NotFound => Results.NotFound(new
+            {
+                Message = "Autorização de motorista institucional não encontrada."
+            }),
+            _ => Results.Conflict(new
+            {
+                Message = "Não foi possível reativar o motorista institucional.",
+                Errors = result.Errors
+            })
         };
     }
 
@@ -111,3 +167,5 @@ public sealed record AuthorizeInstitutionalDriverRequest(
     string? DocumentType = null,
     string? DocumentNumber = null,
     bool ConfirmPossibleDuplicate = false);
+
+public sealed record ReactivateInstitutionalDriverRequest(bool ConfirmPossibleDuplicate = false);
