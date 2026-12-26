@@ -1,5 +1,5 @@
 import { categoryIcons } from "../model/accessCategoryIcons";
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import type { AccessHistoryRequestStatus } from "../hooks/useAccessHistory";
@@ -71,34 +71,34 @@ export function AccessHistoryCategoryTabs({
               const count = categoryCounts?.[label];
 
               return (
-                <button
-                  aria-pressed={isActive}
-                  aria-labelledby={`${shelfId}-label-${index}`}
-                  aria-disabled={isLoading || undefined}
-                  aria-describedby={`${shelfId}-count-${index}`}
-                  className="history-category-card"
-                  data-active={isActive || undefined}
-                  key={label}
-                  onClick={() => {
-                    if (!isLoading) onSelect(isActive ? "" : label);
-                  }}
-                  type="button"
-                >
-                  <Icon name={categoryIcons[label]} size={20} />
-                  <span id={`${shelfId}-label-${index}`}>
-                    {getAccessCategoryLabel(label)}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="history-category-count"
-                    title={
-                      categoryCountsStatus === "ready" && count !== undefined
-                        ? `${count} registros no período e filtros atuais`
-                        : undefined
-                    }
+                <Fragment key={label}>
+                  <button
+                    aria-pressed={isActive}
+                    aria-disabled={isLoading || undefined}
+                    aria-describedby={`${shelfId}-count-${index}`}
+                    className="history-category-card"
+                    data-active={isActive || undefined}
+                    onClick={() => {
+                      if (!isLoading) onSelect(isActive ? "" : label);
+                    }}
+                    type="button"
                   >
-                    {categoryCountsStatus === "loading" ? "…" : (count ?? "—")}
-                  </span>
+                    <Icon name={categoryIcons[label]} size={20} />
+                    <span>{getAccessCategoryLabel(label)}</span>
+                    <span
+                      aria-hidden="true"
+                      className="history-category-count"
+                      title={
+                        categoryCountsStatus === "ready" && count !== undefined
+                          ? `${count} registros no período e filtros atuais`
+                          : undefined
+                      }
+                    >
+                      {categoryCountsStatus === "loading"
+                        ? "…"
+                        : (count ?? "—")}
+                    </span>
+                  </button>
                   <span className="sr-only" id={`${shelfId}-count-${index}`}>
                     {categoryCountsStatus === "loading"
                       ? "Carregando contagem."
@@ -106,7 +106,7 @@ export function AccessHistoryCategoryTabs({
                         ? `${count} registros no período e filtros atuais.`
                         : "Contagem indisponível."}
                   </span>
-                </button>
+                </Fragment>
               );
             })}
           </div>

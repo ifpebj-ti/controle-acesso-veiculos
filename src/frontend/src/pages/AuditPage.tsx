@@ -16,7 +16,11 @@ export function AuditPage() {
         description="Consulte as ações registradas e preserve a autoria e o histórico das operações."
         title="Trilha de auditoria"
       />
-      <AuditTrailPanel enabled key={`${user.id}:${user.profileName}`} />
+      <AuditTrailPanel
+        allSubjects={user.profileName === "Administrador"}
+        enabled
+        key={`${user.id}:${user.profileName}`}
+      />
     </>
   );
 }

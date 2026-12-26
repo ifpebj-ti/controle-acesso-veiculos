@@ -167,6 +167,16 @@ function lookup<T>(labels: Record<string, T>, value: string) {
   return Object.hasOwn(labels, value) ? labels[value] : undefined;
 }
 
+const fullTrailOnly = ["AdministrativeReport", "Usuario"];
+
+/** The subjects that the profile can find in its trail. */
+export function auditSubjectOptions(allSubjects: boolean) {
+  return Object.entries(entityLabels)
+    .filter(([value]) => allSubjects || !fullTrailOnly.includes(value))
+    .map(([value, label]) => ({ label, value }))
+    .sort((first, second) => first.label.localeCompare(second.label, "pt-BR"));
+}
+
 export function auditEntityLabel(entity: string) {
   return lookup(entityLabels, entity) ?? "Registro de auditoria";
 }

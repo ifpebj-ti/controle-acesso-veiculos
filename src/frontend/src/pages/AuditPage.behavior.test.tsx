@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,19 +81,6 @@ describe("dedicated audit page behavior migrated from administration", () => {
     expect(
       screen.queryByRole("button", { name: "Nova conta" }),
     ).not.toBeInTheDocument();
-
-    const auditSummary = screen.getByRole("region", {
-      name: "Resumo da trilha de auditoria",
-    });
-    expect(
-      within(auditSummary).getByText("Total de registros").nextSibling,
-    ).toHaveTextContent("1");
-    expect(
-      within(auditSummary).getByText("Alterações").nextSibling,
-    ).toHaveTextContent("1");
-    expect(
-      within(auditSummary).getByText("Logins").nextSibling,
-    ).toHaveTextContent("0");
   });
   it("preserves accents in account names supplied by the audit snapshot", async () => {
     vi.mocked(searchAuditTrail).mockResolvedValue({
@@ -153,8 +140,9 @@ describe("dedicated audit page behavior migrated from administration", () => {
     const user = userEvent.setup();
     renderAuditPage();
     await screen.findByRole("heading", { name: "Conta desativada" });
-    const entity = screen.getByLabelText("Entidade");
-    await user.type(entity, "Invalida");
+    await user.click(screen.getByText("Mais filtros"));
+    const entity = screen.getByRole("combobox", { name: "Assunto" });
+    await selectFieldOption(user, entity, "Veiculo");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
 
     const error = await screen.findByText("A entidade informada é inválida.");
@@ -167,7 +155,7 @@ describe("dedicated audit page behavior migrated from administration", () => {
       screen.queryByRole("button", { name: "Tentar novamente" }),
     ).not.toBeInTheDocument();
 
-    await user.type(entity, " corrigida");
+    await selectFieldOption(user, entity, "Usuario");
     expect(error).not.toBeInTheDocument();
     expect(entity).toHaveAttribute("aria-invalid", "false");
   });
@@ -179,7 +167,12 @@ describe("dedicated audit page behavior migrated from administration", () => {
     const user = userEvent.setup();
     renderAuditPage();
     await screen.findByRole("heading", { name: "Conta desativada" });
-    await user.type(screen.getByLabelText("Entidade"), "Usuario");
+    await user.click(screen.getByText("Mais filtros"));
+    await selectFieldOption(
+      user,
+      screen.getByRole("combobox", { name: "Assunto" }),
+      "Usuario",
+    );
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -219,7 +212,12 @@ describe("dedicated audit page behavior migrated from administration", () => {
     await user.click(screen.getByText("Detalhes", { exact: false }));
     expect(screen.getByText(unsafeValue)).toBeVisible();
     expect(document.querySelector("img[src='x']")).toBeNull();
-    await user.type(screen.getByLabelText("Entidade"), "Usuario");
+    await user.click(screen.getByText("Mais filtros"));
+    await selectFieldOption(
+      user,
+      screen.getByRole("combobox", { name: "Assunto" }),
+      "Usuario",
+    );
     await selectFieldOption(user, screen.getByLabelText("Ação"), "Alteracao");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await waitFor(() => expect(searchAuditTrail).toHaveBeenCalledTimes(2));

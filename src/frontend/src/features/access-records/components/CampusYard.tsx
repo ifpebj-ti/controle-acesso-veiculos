@@ -83,14 +83,15 @@ function YardVehicles({
           return (
             <li key={record.id}>
               <Link
-                aria-label={`Ir para a saída de ${record.plate}, ${record.driverName}, ${vehicle.label}`}
                 className="yard-vehicle"
                 state={{ plate: record.plate }}
                 to="/acessos/abertos"
               >
+                <span className="sr-only">Ir para a saída de</span>{" "}
                 <span>
                   <PlateBadge plate={record.plate} />
-                </span>
+                </span>{" "}
+                <span className="sr-only">{vehicle.label}</span>{" "}
                 <Icon
                   className="yard-vehicle__shape"
                   name={vehicle.icon}
@@ -98,7 +99,7 @@ function YardVehicles({
                 />
                 <span className="yard-vehicle__driver">
                   {record.driverName}
-                </span>
+                </span>{" "}
                 <span className="yard-vehicle__time">
                   {formatElapsedTime(record.entryAtUtc, now)}
                 </span>
