@@ -154,9 +154,10 @@ transação por concorrência, a API repete a operação inteira, até três ten
 Cadastros iguais: um recebe 201 e o outro 409. Se as tentativas acabarem, a
 resposta é 409 com a chave `registration`. O vínculo de veículo segue a mesma regra.
 
-A busca recorrente antiga `/entry-candidates` permanece por compatibilidade;
-a interface nova deve usar `/entry-suggestions`. Cadastros conferidos e depois
-desativados são excluídos também da busca antiga e da seleção por IDs. A data
+`GET /access-records/entry-suggestions` é a única busca que preenche a entrada. A
+busca recorrente antiga, `/access-records/entry-candidates`, foi retirada na #1115
+e responde 404. Cadastros conferidos e depois desativados são excluídos também da
+seleção por IDs, que o servidor continua revalidando na gravação. A data
 de início de novos vínculos passa a usar o dia institucional, não o dia UTC.
 
 ## Fluxo esperado na interface de Raíssa

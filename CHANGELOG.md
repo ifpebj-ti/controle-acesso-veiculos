@@ -23,6 +23,11 @@ from its first published release.
 - Stop writing the text of every SQL query to the application log. Failed queries
   are still logged (Refs #1112).
 
+### Removed
+
+- Remove the old search of recurring drivers, `/access-records/entry-candidates`,
+  which no screen used. The entry suggestions replace it (Refs #1115).
+
 ### Fixed
 
 - Store two campus driver registrations sent at the same time. One of them used to

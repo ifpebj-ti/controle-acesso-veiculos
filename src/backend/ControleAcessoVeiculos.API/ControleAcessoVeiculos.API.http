@@ -75,13 +75,13 @@ Content-Type: application/json
 
 ###
 
-GET {{ControleAcessoVeiculos.API_HostAddress}}/access-records/entry-candidates?query=ABC-1D23
+GET {{ControleAcessoVeiculos.API_HostAddress}}/access-records/entry-suggestions?query=ABC-1D23
 Authorization: Bearer {{AccessToken}}
 Accept: application/json
 
 ###
 
-# Depois de selecionar um candidato retornado pela consulta acima, envie os dois
+# Depois de selecionar uma sugestão retornada pela consulta acima, envie os dois
 # identificadores juntos. A API revalida o vínculo e usa placa e condutor canônicos.
 POST {{ControleAcessoVeiculos.API_HostAddress}}/access-records/entries
 Authorization: Bearer {{AccessToken}}

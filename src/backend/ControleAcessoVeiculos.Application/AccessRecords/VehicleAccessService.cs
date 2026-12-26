@@ -6,11 +6,8 @@ namespace ControleAcessoVeiculos.Application.AccessRecords;
 
 public sealed class VehicleAccessService(
     IVehicleAccessStore vehicleAccessStore,
-    TimeProvider timeProvider,
-    TimeZoneInfo institutionalTimeZone)
+    TimeProvider timeProvider)
 {
-    private const int CandidateSearchLimit = 10;
-
     public async Task<RegisterVehicleEntryResult> RegisterEntryAsync(
         RegisterVehicleEntryCommand command,
         int actorUserId,
@@ -72,37 +69,6 @@ public sealed class VehicleAccessService(
             _ => RegisterVehicleEntryResult.Conflict(
                 "O veículo já possui um acesso aberto ou os dados informados estão inativos.")
         };
-    }
-
-    public async Task<SearchAccessEntryCandidatesResult> SearchEntryCandidatesAsync(
-        SearchAccessEntryCandidatesCommand command,
-        CancellationToken cancellationToken = default)
-    {
-        var query = command.Query?.Trim();
-        if (query is null || query.Length is < 3 or > 80)
-        {
-            return new(
-                SearchAccessEntryCandidatesStatus.Invalid,
-                [],
-                new Dictionary<string, string[]>
-                {
-                    ["query"] = ["A busca deve possuir entre 3 e 80 caracteres."]
-                });
-        }
-
-        var platePrefix = NormalizeCandidatePlatePrefix(query);
-        var items = await vehicleAccessStore.SearchEntryCandidatesAsync(
-            new AccessEntryCandidateSearchCriteria(
-                query,
-                platePrefix,
-                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), institutionalTimeZone).DateTime),
-                CandidateSearchLimit),
-            cancellationToken);
-
-        return new(
-            SearchAccessEntryCandidatesStatus.Success,
-            items,
-            new Dictionary<string, string[]>());
     }
 
     public Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(
@@ -472,18 +438,6 @@ public sealed class VehicleAccessService(
 
     private static string? NormalizePlate(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : Veiculo.NormalizarFiltroPlaca(value);
-
-    private static string NormalizeCandidatePlatePrefix(string value)
-    {
-        try
-        {
-            return Veiculo.NormalizarFiltroPlaca(value);
-        }
-        catch (ArgumentException)
-        {
-            return string.Empty;
-        }
-    }
 
     private static bool TryParseStatus(
         string value,

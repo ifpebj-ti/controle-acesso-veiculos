@@ -74,8 +74,7 @@ public sealed class ProfilePermissionMatrixTests(ApiFactory factory)
     [
         new("GET /access-records/open", Everyone),
         new("GET /access-records/history", Everyone),
-        // These two only fill in a new entry, so Administrador does not receive the personal data.
-        new("GET /access-records/entry-candidates", Operation),
+        // This one only fills in a new entry, so Administrador does not receive the personal data.
         new("GET /access-records/entry-suggestions", Operation, "?query=zzz"),
         new("GET /access-correction-requests", Everyone),
         new("GET /access-correction-requests/{id:int}", Everyone),
