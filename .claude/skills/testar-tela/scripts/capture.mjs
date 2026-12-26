@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -22,6 +23,7 @@ import {
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    axe: { type: "boolean", default: false },
     frames: { type: "string", default: "" },
     keys: { type: "string", default: "" },
     only: { type: "string", default: "" },
@@ -51,7 +53,7 @@ if (
   !output
 ) {
   console.error(
-    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100]",
+    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100] [--axe]",
   );
   process.exit(2);
 }
@@ -290,6 +292,33 @@ async function main() {
       });
   }
 
+  // jsdom has no layout, so contrast and target size only get a real answer here.
+  const axeSource =
+    values.axe &&
+    readFileSync(join(frontend, "node_modules/axe-core/axe.min.js"), "utf8");
+  async function audit() {
+    await evaluate(`${axeSource};undefined`);
+    const { result, exceptionDetails } = await send("Runtime.evaluate", {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] })
+        .then(({ incomplete, passes, violations }) => {
+          const list = (rules) => rules.map(({ id, nodes }) => ({
+            id, nodes: nodes.map(({ any, target }) => ({
+              target: target.join(" "), message: any[0]?.message,
+            })),
+          }));
+          return {
+            contrastPassed: passes.find(({ id }) => id === "color-contrast")?.nodes.length ?? 0,
+            unsure: list(incomplete),
+            violations: list(violations),
+          };
+        })`,
+    });
+    if (exceptionDetails) throw new Error("axe-core did not run");
+    return result.value;
+  }
+
   let healthy = true;
   const steps = values.keys.split(",").filter(Boolean);
   const keystrokes = steps.reduce(
@@ -392,8 +421,18 @@ async function main() {
       await send("Emulation.setScrollbarsHidden", { hidden: false });
       const file = join(folder, `${width}-${theme}.png`);
       writeFileSync(file, Buffer.from(image.data, "base64"));
+      const axe = values.axe ? await audit() : undefined;
+      healthy &&= !axe?.violations.length;
       console.log(
-        JSON.stringify({ width, theme, ...state, keystrokes, saved, file }),
+        JSON.stringify({
+          width,
+          theme,
+          ...state,
+          keystrokes,
+          saved,
+          file,
+          axe,
+        }),
       );
     }
   }
