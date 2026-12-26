@@ -357,13 +357,16 @@ const incidents = () =>
     endedAtUtc: new Date(`${day(endDay)}T${end}:00-03:00`).toISOString(),
     createdById: 3,
     createdAtUtc: minutes(-300),
+    lastLineNumber: index ? null : 5,
   }));
-const paperImports = (status) =>
+// The last line was corrected later and fills every field of the sheet.
+const paperImports = (status, incidentId, profileName) =>
   [
     ["Pendente", 7],
     ["Pendente", 1],
     ["Conferida", 7],
     ["Recusada", 7],
+    ["Pendente", 7],
   ]
     .map(([reviewStatus, importedById], index) => ({
       accessRecordId: index + 1,
@@ -376,14 +379,41 @@ const paperImports = (status) =>
       importedAtUtc: minutes(-400),
       justification: "Queda de energia fictícia",
       reviewStatus,
-      reviewedById: index > 1 ? 3 : null,
-      reviewedAtUtc: index > 1 ? minutes(-300) : null,
+      reviewedById: reviewStatus === "Pendente" ? null : 3,
+      reviewedAtUtc: reviewStatus === "Pendente" ? null : minutes(-300),
       reviewReason:
-        index > 1 ? "Conferido com a folha guardada na portaria." : null,
+        reviewStatus === "Pendente"
+          ? null
+          : "Conferido com a folha guardada na portaria.",
       plate: people[index % 3][0],
       driverName: people[index % 3][1],
+      paperReference: incidents()[0].paperReference,
+      categoryName: index === 1 ? "Entrega" : "Visitante",
+      objective:
+        index === 4
+          ? "Entrega fictícia de equipamentos para o laboratório"
+          : "Reunião",
+      vehicleType: index === 1 ? null : "Automóvel",
+      observation:
+        index === 4
+          ? "Carga fictícia no porta-malas. Entrou acompanhado pelo setor que recebeu os equipamentos."
+          : null,
+      eventAuthorizationName: index === 4 ? "Semana fictícia de ciência" : null,
+      importedByName:
+        importedById === 7 ? "Operador Fictício Sete" : "Conta Fictícia 1",
+      // The API sends this name only to who reads the whole queue.
+      reviewedByName:
+        reviewStatus !== "Pendente" &&
+        ["Administrador", "SetorTransporte"].includes(profileName)
+          ? "Conta Fictícia 3"
+          : null,
+      correctedFields: index === 4 ? ["objective"] : [],
     }))
-    .filter((item) => !status || item.reviewStatus === status);
+    .filter(
+      (item) =>
+        (!status || item.reviewStatus === status) &&
+        (!incidentId || item.incidentId === incidentId),
+    );
 
 export const sessionHeaders = () => ({
   "X-Session-Inactivity-Expires-At": minutes(14),
@@ -508,10 +538,15 @@ export function respond(method, url, profileName, body) {
         endedAtUtc: new Date(endedAt).toISOString(),
         createdById: 1,
         createdAtUtc: minutes(0),
+        lastLineNumber: null,
       };
     },
     "GET /paper-reconciliation/imports": () => {
-      const items = paperImports(url.searchParams.get("status"));
+      const items = paperImports(
+        url.searchParams.get("status"),
+        url.searchParams.get("incidentId"),
+        profileName,
+      );
       return { items, page: 1, pageSize: 25, totalCount: items.length };
     },
     // Line 88 is taken and line 99 loses its answer, to see both messages.
