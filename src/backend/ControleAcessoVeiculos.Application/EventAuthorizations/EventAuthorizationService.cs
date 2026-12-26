@@ -162,7 +162,7 @@ public sealed class EventAuthorizationService(
                 rule.VehicleType!.Trim().ToUpperInvariant(),
                 rule.Quantity,
                 NormalizePlate(rule.Plate))).ToArray(),
-            ToStoredPrecision(expectedVersionUtc));
+            ExpectedVersion.ToStoredPrecision(expectedVersionUtc));
         var occurredAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         var stored = eventId.HasValue
             ? await store.TryUpdateAsync(
@@ -343,11 +343,6 @@ public sealed class EventAuthorizationService(
     }
 
     // PostgreSQL keeps microseconds, while the response to a write still carries 100 ns ticks.
-    private static DateTime? ToStoredPrecision(DateTimeOffset? value) =>
-        value is { } version
-            ? version.UtcDateTime.AddTicks(-(version.UtcTicks % TimeSpan.TicksPerMicrosecond))
-            : null;
-
     private static EventAuthorizationOperationResult Invalid(string key, string message) =>
         new(
             EventAuthorizationOperationStatus.Invalid,

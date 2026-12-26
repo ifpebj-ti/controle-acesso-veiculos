@@ -13,9 +13,11 @@ public interface IInstitutionalVehicleCatalogStore
         bool active,
         CancellationToken cancellationToken);
 
+    /// <param name="expectedVersionUtc">Last change the editor saw, in microseconds; null skips the check.</param>
     Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(
         int vehicleId,
         InstitutionalVehicleData vehicle,
+        DateTime? expectedVersionUtc,
         int actorUserId,
         DateTime updatedAtUtc,
         CancellationToken cancellationToken);

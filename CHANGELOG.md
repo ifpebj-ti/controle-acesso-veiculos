@@ -8,6 +8,12 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Refuse the edition of a fleet vehicle that another person changed meanwhile, when
+  the client sends the version it read. The API returns the last change of each
+  vehicle (Refs #1114).
+
 ### Changed
 
 - Give session renewal its own request limits, one with and another without the

@@ -29,7 +29,8 @@ public static class InstitutionalVehicleCatalogEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
             .WithName("UpdateInstitutionalVehicle")
             .WithSummary("Atualiza um veículo institucional")
-            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate);
+            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
+                " Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada com 409 em version.");
         group.MapDelete("/{id:int}", DeactivateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
             .WithName("DeactivateInstitutionalVehicle")
@@ -114,7 +115,8 @@ public static class InstitutionalVehicleCatalogEndpoints
                 request.Brand,
                 request.Model,
                 request.Color,
-                request.Year),
+                request.Year,
+                request.ExpectedVersionUtc),
             actorUserId,
             cancellationToken);
 
@@ -200,4 +202,5 @@ public sealed record UpdateInstitutionalVehicleRequest(
     string? Brand = null,
     string? Model = null,
     string? Color = null,
-    int? Year = null);
+    int? Year = null,
+    DateTimeOffset? ExpectedVersionUtc = null);

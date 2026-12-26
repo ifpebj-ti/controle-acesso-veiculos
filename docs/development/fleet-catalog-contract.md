@@ -30,6 +30,31 @@ A confirmação não ignora os impedimentos. Com ela, a resposta é 201 e traz o
 A operação bloqueia a linha do veículo, como a entrada geral e a saída da frota.
 Não há ação para devolver um veículo da frota ao uso comum.
 
+## Edições simultâneas
+
+Cadastro, edição e listas devolvem `createdAtUtc` e `updatedAtUtc` (`null` se nunca
+alterado). `PUT /institutional-vehicles/{id}` aceita `expectedVersionUtc`, opcional,
+com a mesma regra dos [eventos](event-authorization-query.md#edições-simultâneas): o
+`updatedAtUtc` recebido ou, se for nulo, o `createdAtUtc`. Devolva o texto exatamente
+como veio; converter para `Date` no navegador perde os microssegundos e causa recusa.
+
+Se o veículo mudou depois disso, nada é gravado e a resposta é 409:
+
+```json
+{
+  "message": "Não foi possível atualizar o veículo institucional.",
+  "errors": {
+    "version": [
+      "Outra pessoa alterou este veículo. Recarregue para ver a versão atual antes de salvar."
+    ]
+  }
+}
+```
+
+A comparação ocorre com o veículo bloqueado, antes das demais regras. Desativar e
+reativar também mudam a versão. Sem o campo, não há verificação, como nos clientes
+anteriores.
+
 ## Veículos desativados
 
 - `GET /institutional-vehicles/inactive`: mesmo formato da lista de ativos.
