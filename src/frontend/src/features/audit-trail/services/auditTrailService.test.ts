@@ -55,12 +55,12 @@ describe("auditTrailService", () => {
         action: "Alteracao",
         actorUserId: 4,
         entity: "Usuario",
-        fromUtc: new Date("2030-05-12T08:00").toISOString(),
+        fromUtc: "2030-05-12T11:00:00.000Z",
         page: 2,
         pageSize: 25,
         recordId: 8,
         systemOnly: false,
-        toUtc: new Date("2030-06-10T08:00").toISOString(),
+        toUtc: "2030-06-10T11:00:00.000Z",
       },
     });
     expect(result.items[0]).toEqual(auditEntry);

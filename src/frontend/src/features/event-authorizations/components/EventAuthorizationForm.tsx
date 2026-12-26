@@ -6,6 +6,7 @@ import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextArea, TextField } from "../../../components/ui/TextField";
+import { campusInstant } from "../../../lib/campusTime";
 import { normalizeVehiclePlate } from "../../vehicle-plates/vehiclePlate";
 import { describedBy } from "../model/describedBy";
 import { eventFormValues } from "../model/eventFormValues";
@@ -43,7 +44,7 @@ function toInput(
 ): EventAuthorizationInput {
   return {
     area: values.area.trim(),
-    endsAtUtc: new Date(values.endsAtLocal).toISOString(),
+    endsAtUtc: campusInstant(values.endsAtLocal),
     // Never through Date, which would drop the microseconds being compared.
     ...(event && {
       expectedVersionUtc: event.updatedAtUtc ?? event.createdAtUtc,
@@ -55,7 +56,7 @@ function toInput(
     responsible: values.responsible.trim(),
     responsibleEmail: values.responsibleEmail.trim() || null,
     responsiblePhone: normalizeOrganizerPhone(values.responsiblePhone),
-    startsAtUtc: new Date(values.startsAtLocal).toISOString(),
+    startsAtUtc: campusInstant(values.startsAtLocal),
     vehicleRules: values.vehicleRules.map((rule) => ({
       plate: rule.mode === "plate" ? normalizeVehiclePlate(rule.plate) : null,
       quantity: rule.mode === "plate" ? 1 : rule.quantity,

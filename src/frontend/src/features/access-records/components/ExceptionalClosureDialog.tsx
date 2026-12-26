@@ -6,6 +6,7 @@ import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextArea, TextField } from "../../../components/ui/TextField";
+import { campusInstant } from "../../../lib/campusTime";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -124,7 +125,7 @@ export function ExceptionalClosureDialog({
       const closed = await onConfirm({
         observation: values.observation.trim(),
         observedExitAtUtc: values.observedExitAtLocal
-          ? new Date(values.observedExitAtLocal).toISOString()
+          ? campusInstant(values.observedExitAtLocal)
           : null,
         reason: values.reason as ExceptionallyCloseAccessRecordInput["reason"],
       });

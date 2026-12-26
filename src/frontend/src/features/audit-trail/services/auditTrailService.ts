@@ -1,3 +1,4 @@
+import { campusInstant } from "../../../lib/campusTime";
 import { api } from "../../../services/api";
 import { auditTrailPageSchema } from "../schemas/auditTrailSchemas";
 import type { AuditTrailFilters, AuditTrailPage } from "../types";
@@ -17,12 +18,12 @@ export async function searchAuditTrail(
       action: filters.action || undefined,
       actorUserId: filters.actorUserId,
       entity: filters.entity.trim() || undefined,
-      fromUtc: new Date(filters.fromUtc).toISOString(),
+      fromUtc: campusInstant(filters.fromUtc),
       page: filters.page,
       pageSize: filters.pageSize,
       recordId: filters.recordId,
       systemOnly: filters.systemOnly,
-      toUtc: new Date(filters.toUtc).toISOString(),
+      toUtc: campusInstant(filters.toUtc),
     },
   });
   const result = auditTrailPageSchema.safeParse(response.data);

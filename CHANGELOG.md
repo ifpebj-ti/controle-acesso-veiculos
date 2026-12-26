@@ -21,6 +21,8 @@ from its first published release.
   accesses, the fleet and the drivers (Refs #1111).
 - Open the history on the access of a paper line when its vehicle type must be
   corrected (Refs #712).
+- Read and show the times of accesses, events, fleet trips and audit on the campus
+  clock, whatever the time zone of the device is (Refs #1116).
 
 ## [0.8.0] - 2026-12-26
 

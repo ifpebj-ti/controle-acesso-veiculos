@@ -2,6 +2,7 @@ import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import type { AuditEntry, AuditTrailPage } from "../types";
 import {
   auditActionLabels,
@@ -14,11 +15,6 @@ import {
   isOwnAccount,
 } from "../model/auditPresentation";
 import { AuditStateDetails } from "./AuditStateDetails";
-
-const shortDateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 interface AuditTrailResultsProps {
   onPageChange: (page: number) => void;
@@ -124,7 +120,7 @@ function AuditEntryCard({ entry }: { entry: AuditEntry }) {
           className="tabular-nums text-text-muted"
           dateTime={entry.occurredAtUtc}
         >
-          {shortDateTimeFormatter.format(new Date(entry.occurredAtUtc))}
+          {formatCampusDateTime(entry.occurredAtUtc)}
         </time>
       </div>
       {subject && (subject.plate || subject.text) && (

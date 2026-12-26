@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import { campusTimeZone } from "../../../lib/campusTime";
 import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import {
   generalAccessCategoryOptions,
@@ -28,6 +29,7 @@ interface AccessHistoryFiltersProps {
 
 const periodFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
+  timeZone: campusTimeZone,
 });
 
 // On a phone the open filters fill the whole screen and hide the records.

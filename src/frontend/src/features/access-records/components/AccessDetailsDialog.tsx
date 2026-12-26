@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "../../../components/ui/Button";
 import { Icon, type IconName } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import {
   exceptionalClosureReasonLabels,
   exceptionalClosureReasons,
@@ -21,11 +22,6 @@ interface AccessDetailsDialogProps {
   record: AccessRecord;
   returnFocusTo: HTMLElement | null;
 }
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 function isExceptionalClosure(record: AccessRecord) {
   return record.closureType?.toLocaleLowerCase("pt-BR") === "excepcional";
@@ -236,7 +232,7 @@ export function AccessDetailsDialog({
                 Entrada registrada
               </p>
               <p className="mt-1 text-sm font-semibold text-ink">
-                {dateFormatter.format(new Date(record.entryAtUtc))}
+                {formatCampusDateTime(record.entryAtUtc)}
               </p>
               <p className="mt-1 text-xs text-ink-soft">
                 Registrado pelo usuário #{record.createdById}.
@@ -255,7 +251,7 @@ export function AccessDetailsDialog({
               </p>
               {record.exitAtUtc && (
                 <p className="mt-1 text-sm text-ink">
-                  {dateFormatter.format(new Date(record.exitAtUtc))}
+                  {formatCampusDateTime(record.exitAtUtc)}
                 </p>
               )}
               <p className="mt-1 text-xs text-ink-soft">
@@ -270,8 +266,7 @@ export function AccessDetailsDialog({
             <h3 className="font-bold">Regularização excepcional</h3>
             {record.regularizedAtUtc && (
               <p className="mt-2">
-                Regularizado em:{" "}
-                {dateFormatter.format(new Date(record.regularizedAtUtc))}
+                Regularizado em: {formatCampusDateTime(record.regularizedAtUtc)}
               </p>
             )}
             {reason && <p className="mt-1">Motivo: {reason}</p>}

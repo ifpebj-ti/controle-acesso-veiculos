@@ -1,3 +1,5 @@
+import { campusDay } from "../../../lib/campusTime";
+
 /** One access another screen asks the history to show. */
 export interface HistoryTarget {
   date: string;
@@ -10,12 +12,7 @@ export interface HistoryTarget {
  */
 export function historyTargetState(plate: string | null, entryAtUtc: string) {
   if (plate === null) return undefined;
-  const entry = new Date(entryAtUtc);
-  const month = String(entry.getMonth() + 1).padStart(2, "0");
-  const day = String(entry.getDate()).padStart(2, "0");
-  return {
-    historyTarget: { date: `${entry.getFullYear()}-${month}-${day}`, plate },
-  };
+  return { historyTarget: { date: campusDay(entryAtUtc), plate } };
 }
 
 export function readHistoryTarget(state: unknown): HistoryTarget | undefined {

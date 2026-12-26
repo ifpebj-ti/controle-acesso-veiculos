@@ -9,15 +9,18 @@ import {
   sumOccupancy,
   vehicleRuleName,
 } from "../model/vehicleRules";
+import {
+  campusDay,
+  campusTimeZone,
+  formatCampusDateTime,
+} from "../../../lib/campusTime";
 import type { EventAuthorization, EventAuthorizationPage } from "../types";
 import { EventOrganizerContact } from "./EventOrganizerContact";
 
-const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
+const monthFormatter = new Intl.DateTimeFormat("pt-BR", {
+  month: "short",
+  timeZone: campusTimeZone,
 });
-
-const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 
 function eventStatus(event: EventAuthorization) {
   if (!event.active)
@@ -99,7 +102,7 @@ export function EventAuthorizationCatalog({
                   key={event.id}
                 >
                   <div className="flex gap-4">
-                    <CalendarLeaf date={new Date(event.startsAtUtc)} />
+                    <CalendarLeaf startsAtUtc={event.startsAtUtc} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="break-words text-xl font-bold leading-snug text-text">
@@ -111,9 +114,8 @@ export function EventAuthorizationCatalog({
                         />
                       </div>
                       <p className="mt-1 font-semibold tabular-nums text-text">
-                        {dateTimeFormatter.format(new Date(event.startsAtUtc))}{" "}
-                        até{" "}
-                        {dateTimeFormatter.format(new Date(event.endsAtUtc))}
+                        {formatCampusDateTime(event.startsAtUtc)} até{" "}
+                        {formatCampusDateTime(event.endsAtUtc)}
                       </p>
                     </div>
                   </div>
@@ -263,13 +265,15 @@ export function EventAuthorizationCatalog({
 }
 
 /** The day the event starts. The full period is written beside it. */
-function CalendarLeaf({ date }: { date: Date }) {
+function CalendarLeaf({ startsAtUtc }: { startsAtUtc: string }) {
   return (
     <span aria-hidden="true" className="calendar-leaf">
       <span className="calendar-leaf__month">
-        {monthFormatter.format(date)}
+        {monthFormatter.format(new Date(startsAtUtc))}
       </span>
-      <span className="calendar-leaf__day">{date.getDate()}</span>
+      <span className="calendar-leaf__day">
+        {Number(campusDay(startsAtUtc).slice(-2))}
+      </span>
     </span>
   );
 }

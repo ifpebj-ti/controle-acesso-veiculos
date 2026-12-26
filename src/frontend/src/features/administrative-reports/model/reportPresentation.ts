@@ -1,3 +1,4 @@
+import { campusToday } from "../../../lib/campusTime";
 import type {
   AdministrativeReportFilters,
   InstitutionalFleetStatus,
@@ -26,20 +27,10 @@ export const fleetStatusOptions: ReadonlyArray<{
   { label: "Corrigido", value: "Corrigido" },
 ];
 
-export function currentLocalDate(offsetDays = 0) {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + offsetDays);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export function createInitialReportFilters(): AdministrativeReportFilters {
   return {
-    from: currentLocalDate(-6),
-    to: currentLocalDate(),
+    from: campusToday(-6),
+    to: campusToday(),
     plate: "",
     driverName: "",
     categoryName: "",

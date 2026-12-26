@@ -10,7 +10,7 @@ import type {
   PaperImport,
   PaperReviewStatus,
 } from "./paperImportService";
-import { formatPaperDateTime } from "./paperTime";
+import { formatCampusDateTime } from "../../lib/campusTime";
 
 const tones: Record<
   PaperReviewStatus,
@@ -53,11 +53,11 @@ export function PaperImportCard({
     value: string | null;
     wide?: boolean;
   }[] = [
-    { label: "Entrada", value: formatPaperDateTime(item.observedEntryAtUtc) },
+    { label: "Entrada", value: formatCampusDateTime(item.observedEntryAtUtc) },
     {
       label: "Saída",
       value: item.observedExitAtUtc
-        ? formatPaperDateTime(item.observedExitAtUtc)
+        ? formatCampusDateTime(item.observedExitAtUtc)
         : "Não anotada",
     },
     ...(typesDiffer
@@ -162,13 +162,13 @@ export function PaperImportCard({
       )}
       <div className="mt-3 border-t border-line pt-3 text-sm text-text-muted [overflow-wrap:anywhere]">
         <p>
-          Digitada em {formatPaperDateTime(item.importedAtUtc)} por{" "}
+          Digitada em {formatCampusDateTime(item.importedAtUtc)} por{" "}
           {item.importedById === userId ? "você" : item.importedByName}. Motivo:{" "}
           {item.justification}
         </p>
         {item.reviewedAtUtc && (
           <p className="mt-1 text-text">
-            Decisão em {formatPaperDateTime(item.reviewedAtUtc)}
+            Decisão em {formatCampusDateTime(item.reviewedAtUtc)}
             {item.reviewedById === userId
               ? " por você"
               : item.reviewedByName && ` por ${item.reviewedByName}`}

@@ -272,8 +272,8 @@ export function AuditTrailFilters({
         className="text-xs text-ink-soft sm:col-span-2 xl:col-span-4"
         id="audit-period-hint"
       >
-        A consulta inicia com os últimos 30 dias e aceita intervalos de até 90
-        dias.
+        Use a data e a hora do campus. A consulta inicia com os últimos 30 dias
+        e aceita intervalos de até 90 dias.
       </p>
       {errors.period && (
         <FieldError id="audit-period-error" message={errors.period} wide />

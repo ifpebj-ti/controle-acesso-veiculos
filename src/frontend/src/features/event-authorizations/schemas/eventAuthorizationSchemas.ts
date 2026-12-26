@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseCampusTime } from "../../../lib/campusTime";
 import {
   isValidVehiclePlate,
   normalizeVehiclePlate,
@@ -128,8 +129,8 @@ export const eventAuthorizationFormSchema = z
       });
     }
 
-    const startsAt = Date.parse(values.startsAtLocal);
-    const endsAt = Date.parse(values.endsAtLocal);
+    const startsAt = parseCampusTime(values.startsAtLocal);
+    const endsAt = parseCampusTime(values.endsAtLocal);
     if (
       !Number.isNaN(startsAt) &&
       !Number.isNaN(endsAt) &&

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { useRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoSeriousAccessibilityViolations } from "../../../test/accessibility";
 import { selectFieldOption } from "../../../test/selectField";
@@ -102,6 +102,8 @@ async function fillRequiredFields(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("ExceptionalClosureDialog", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("shows immutable context, all reasons and safe time guidance", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
@@ -172,16 +174,17 @@ describe("ExceptionalClosureDialog", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("DEM1A23");
   });
 
-  it("converts an explicitly observed local time to UTC", async () => {
+  it("reads the observed time on the campus clock, not on the device", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue({
       ...closedRecord,
-      exitAtUtc: "2026-09-10T13:30:00.000Z",
+      exitAtUtc: "2026-09-11T02:30:00.000Z",
     });
     render(<DialogHarness onConfirm={onConfirm} />);
     await openDialog(user);
     await fillRequiredFields(user);
-    const localTime = "2026-09-10T10:30";
+    const localTime = "2026-09-10T23:30";
     await user.type(
       screen.getByLabelText("Horário observado da saída (opcional)"),
       localTime,
@@ -194,7 +197,7 @@ describe("ExceptionalClosureDialog", () => {
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        observedExitAtUtc: new Date(localTime).toISOString(),
+        observedExitAtUtc: "2026-09-11T02:30:00.000Z",
       }),
     );
   });

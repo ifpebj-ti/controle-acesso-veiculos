@@ -1,4 +1,5 @@
 import type { IconName } from "../../../components/ui/Icon";
+import { campusTimeZone } from "../../../lib/campusTime";
 import { exceptionalClosureReasonLabels } from "../../access-records/model/exceptionalClosure";
 import { profileLabels } from "../../authentication/types";
 import type { AuditEntry, JsonValue } from "../types";
@@ -161,6 +162,7 @@ const changedFieldLabels: Record<string, string> = {
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "medium",
+  timeZone: campusTimeZone,
 });
 
 function lookup<T>(labels: Record<string, T>, value: string) {

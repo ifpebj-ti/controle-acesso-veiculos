@@ -8,16 +8,12 @@ import {
 } from "../../access-corrections/schemas";
 import { Button } from "../../../components/ui/Button";
 import { TextArea } from "../../../components/ui/TextField";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import { MileageComparison } from "./MileageComparison";
 import { readMileageFailure } from "./mileageErrors";
 import { formatKilometres, vehicleName } from "./mileageFormat";
 import { isOutdated, type MileageCorrection } from "./schemas";
 import { decideMileageCorrection, getMileageCorrection } from "./service";
-
-const dateTime = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 const actionLabels: Record<CorrectionAction, string> = {
   Approve: "Aprovar correção",
@@ -134,7 +130,7 @@ export function MileageRequestReview({
         {own
           ? "Pedido por você"
           : `Pedido pelo usuário #${request.requestedByUserId}`}{" "}
-        em {dateTime.format(new Date(request.requestedAtUtc))} ·{" "}
+        em {formatCampusDateTime(request.requestedAtUtc)} ·{" "}
         <strong className="text-text">{request.status}</strong>
       </p>
       <MileageComparison request={request} />
@@ -145,8 +141,8 @@ export function MileageRequestReview({
       {request.decidedAtUtc && (
         <p className="mt-3 whitespace-pre-wrap break-words text-text">
           <strong>
-            {request.status} em{" "}
-            {dateTime.format(new Date(request.decidedAtUtc))}:{" "}
+            {request.status} em {formatCampusDateTime(request.decidedAtUtc)}
+            :{" "}
           </strong>
           {request.decisionReason}
         </p>

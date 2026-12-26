@@ -7,6 +7,7 @@ import { Icon } from "../../../components/ui/Icon";
 import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 import type { AccessRecord } from "../types";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
@@ -26,11 +27,6 @@ interface OpenAccessListProps {
 
 /** Enough to scan. The search reaches every record, shown or not. */
 const batchSize = 12;
-
-const entryFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 export function OpenAccessList({
   canExceptionallyClose,
@@ -111,7 +107,7 @@ export function OpenAccessList({
                 <div>
                   <dt>Entrada</dt>
                   <dd className="font-semibold tabular-nums text-text">
-                    {entryFormatter.format(new Date(record.entryAtUtc))}
+                    {formatCampusDateTime(record.entryAtUtc)}
                   </dd>
                 </div>
                 <div>
@@ -221,7 +217,7 @@ export function OpenAccessList({
                     <PaperReviewStatusBadge status={record.paperReviewStatus} />
                   </td>
                   <td className="px-3 py-4 tabular-nums text-ink-soft">
-                    {entryFormatter.format(new Date(record.entryAtUtc))}
+                    {formatCampusDateTime(record.entryAtUtc)}
                   </td>
                   <td className="px-3 py-4 font-semibold tabular-nums text-ink">
                     {elapsed(record)}

@@ -147,7 +147,7 @@ export function EventAuthorizationFilterForm({
         className="text-xs text-ink-soft sm:col-span-2 xl:col-span-5"
         id="event-filter-period-hint"
       >
-        O período considera data e hora locais e pode abranger no máximo 366
+        O período considera data e hora do campus e pode abranger no máximo 366
         dias.
       </p>
       {periodError && (

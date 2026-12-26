@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useConfirmation } from "../../../components/ui/confirmationContext";
 import {
+  campusInstant,
+  campusToday,
+  parseCampusTime,
+} from "../../../lib/campusTime";
+import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
@@ -22,24 +27,14 @@ import type {
 export type EventAuthorizationRequestStatus =
   "loading" | "ready" | "error" | "denied";
 
-function toLocalInput(date: Date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
 function initialFilters(): EventAuthorizationFilters {
-  const from = new Date();
-  from.setHours(0, 0, 0, 0);
-  const to = new Date(from);
-  to.setDate(to.getDate() + 30);
-  to.setHours(23, 59, 0, 0);
   return {
     active: "true",
-    fromUtc: toLocalInput(from),
+    fromUtc: `${campusToday()}T00:00`,
     name: "",
     page: 1,
     pageSize: 10,
-    toUtc: toLocalInput(to),
+    toUtc: `${campusToday(30)}T23:59`,
   };
 }
 
@@ -48,14 +43,14 @@ function asRequestFilters(
 ): EventAuthorizationFilters {
   return {
     ...filters,
-    fromUtc: filters.fromUtc ? new Date(filters.fromUtc).toISOString() : "",
-    toUtc: filters.toUtc ? new Date(filters.toUtc).toISOString() : "",
+    fromUtc: filters.fromUtc ? campusInstant(filters.fromUtc) : "",
+    toUtc: filters.toUtc ? campusInstant(filters.toUtc) : "",
   };
 }
 
 function hasValidPeriod(filters: EventAuthorizationFilters) {
-  const from = Date.parse(filters.fromUtc);
-  const to = Date.parse(filters.toUtc);
+  const from = parseCampusTime(filters.fromUtc);
+  const to = parseCampusTime(filters.toUtc);
   return (
     Number.isFinite(from) &&
     Number.isFinite(to) &&
