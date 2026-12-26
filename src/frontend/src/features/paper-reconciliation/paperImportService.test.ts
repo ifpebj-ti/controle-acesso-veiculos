@@ -28,6 +28,7 @@ const row = {
   categoryName: "Visitante",
   objective: "Entrega fictícia",
   vehicleType: "Automóvel",
+  paperVehicleType: "Van",
   observation: null,
   eventAuthorizationName: null,
   importedByName: "Operador fictício",
@@ -64,6 +65,7 @@ describe("paper import queue contract", () => {
     { ...page, totalCount: 0 },
     { ...page, items: [{ ...row, correctedFields: ["plate"] }] },
     { ...page, items: [{ ...row, vehicleType: undefined }] },
+    { ...page, items: [{ ...row, paperVehicleType: undefined }] },
     { ...page, items: [{ ...row, reviewStatus: "Desconhecida" }] },
     { ...page, items: [{ ...row, observedEntryAtUtc: "2026-12-05T10:00" }] },
   ])("rejects an incompatible queue response", async (data) => {

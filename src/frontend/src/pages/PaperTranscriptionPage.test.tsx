@@ -240,6 +240,11 @@ describe("PaperTranscriptionPage", () => {
     expect(field(/Categoria do acesso/)).toHaveTextContent("Aluno");
     expect(screen.getByText(/Sugerida pelo pré-cadastro/)).toBeVisible();
     expect(screen.getByText(/já tem um acesso em aberto/)).toBeVisible();
+    // The type is saved as written on the sheet, so its origin is shown.
+    expect(screen.getByText(/Preenchido pelo cadastro/)).toBeVisible();
+    expect(
+      screen.getByRole("group", { name: /Tipo do veículo/ }),
+    ).toHaveAccessibleDescription(/Mude se a folha mostra outro tipo/);
 
     await user.click(screen.getByRole("radio", { name: "Reunião" }));
     await user.click(save());
@@ -258,6 +263,35 @@ describe("PaperTranscriptionPage", () => {
       vehicleId: 33,
       vehicleType: "Automóvel",
     });
+  });
+
+  it("sends the type of the sheet when it is not the registered one", async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(receipt());
+    const user = userEvent.setup();
+    renderPage();
+    await fillSheet(user);
+    await user.type(entryTime(), "0710");
+    await user.type(
+      screen.getByRole("combobox", { name: /Buscar por placa ou nome/ }),
+      "rec1",
+    );
+    await user.click(await screen.findByRole("option"));
+    await user.click(screen.getByRole("radio", { name: "Van" }));
+    expect(
+      screen.queryByText(/Preenchido pelo cadastro/),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Reunião" }));
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(save());
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(bodyOf(0).entry).toMatchObject({
+      vehicleId: 33,
+      vehicleType: "Van",
+    });
+    // The next line starts empty, with nothing from the register.
+    expect(
+      screen.queryByText(/Preenchido pelo cadastro/),
+    ).not.toBeInTheDocument();
   });
 
   it("drops the register when the driver or the plate changes", async () => {
@@ -282,6 +316,11 @@ describe("PaperTranscriptionPage", () => {
     await choose();
     await user.click(screen.getByRole("button", { name: "Limpar seleção" }));
     expect(field(/Placa do veículo/)).toHaveValue("");
+    // The same type chosen by hand does not come from the register.
+    await user.click(screen.getByRole("radio", { name: "Automóvel" }));
+    expect(
+      screen.queryByText(/Preenchido pelo cadastro/),
+    ).not.toBeInTheDocument();
 
     await choose();
     await selectFieldOption(user, field(/Categoria do acesso/), "Entrega");

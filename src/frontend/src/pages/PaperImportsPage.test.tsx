@@ -92,6 +92,7 @@ const page: PaperImportPage = {
       categoryName: "Visitante",
       objective: "Entrega fictícia",
       vehicleType: "Automóvel",
+      paperVehicleType: "Automóvel",
       observation: null,
       eventAuthorizationName: null,
       importedByName: "Operador fictício",
@@ -454,16 +455,82 @@ describe("PaperImportsPage for who checks the sheets", () => {
       /Corrigido depois da digitação/,
     );
     expect(fact("Categoria").nextSibling).toBeNull();
-    expect(fact("Tipo do veículo").nextSibling).toHaveTextContent(
-      /Vem do cadastro do veículo/,
-    );
+    expect(fact("Tipo do veículo").nextSibling).toBeNull();
+    expect(screen.queryByText(/não muda o cadastro/)).not.toBeInTheDocument();
   });
+
+  it("shows both types when the sheet and the register differ", async () => {
+    await renderManager([
+      { ...page.items[0], paperVehicleType: "Van" },
+      {
+        ...page.items[0],
+        accessRecordId: 10,
+        lineNumber: 6,
+        paperVehicleType: "Micro-ônibus",
+        vehicleType: null,
+      },
+    ]);
+    const [stored, missing] = screen
+      .getAllByRole("listitem")
+      .filter((line) => within(line).queryByText("Tipo no cadastro"));
+    const value = (line: HTMLElement, label: string) =>
+      within(line).getByText(label, { selector: "dt" }).nextSibling;
+    expect(value(stored, "Tipo escrito na folha")).toHaveTextContent(/^Van$/);
+    expect(value(stored, "Tipo no cadastro")).toHaveTextContent(/^Automóvel$/);
+    expect(within(stored).getByText("Diferente da folha")).toBeVisible();
+    expect(within(stored).queryByText("Tipo do veículo")).toBeNull();
+    expect(
+      within(stored).getByText(/não muda o cadastro.*“Corrigir tipo”/),
+    ).toBeVisible();
+    expect(
+      within(stored).getByRole("link", { name: "Histórico de acessos" }),
+    ).toHaveAttribute("href", "/acessos/historico");
+    expect(value(missing, "Tipo no cadastro")).toHaveTextContent(
+      "Não informado",
+    );
+    expect(within(missing).getByText(/“Informar tipo”/)).toBeVisible();
+    // Reading the difference never changes the register.
+    expect(reviewPaperImport).not.toHaveBeenCalled();
+  });
+
+  it("treats the same type with other capital letters as equal", async () => {
+    await renderManager([{ ...page.items[0], paperVehicleType: "AUTOMÓVEL " }]);
+    expect(fact("Tipo do veículo")).toHaveTextContent(/^Automóvel$/);
+    expect(screen.queryByText("Tipo no cadastro")).not.toBeInTheDocument();
+  });
+
+  it("says when only the registered type is known", async () => {
+    await renderManager([{ ...page.items[0], paperVehicleType: null }]);
+    expect(fact("Tipo do veículo")).toHaveTextContent(/^Automóvel$/);
+    expect(fact("Tipo do veículo").nextSibling).toHaveTextContent(
+      "Vem do cadastro. Não há tipo da folha guardado.",
+    );
+    expect(screen.queryByText("Diferente da folha")).not.toBeInTheDocument();
+  });
+
+  it.each(["Porteiro", "Vigilante", "Administrador"] as const)(
+    "shows the difference to %s without the correction path",
+    async (profileName) => {
+      vi.mocked(useAuthenticatedSession).mockReturnValue(
+        paperSession(profileName),
+      );
+      vi.mocked(searchPaperImports).mockResolvedValue({
+        ...page,
+        items: [{ ...page.items[0], paperVehicleType: "Van" }],
+      });
+      render(<PaperImportsPage />, { wrapper: MemoryRouter });
+      expect(await screen.findByText("Tipo escrito na folha")).toBeVisible();
+      expect(fact("Tipo no cadastro")).toHaveTextContent("Automóvel");
+      expect(screen.queryByText(/não muda o cadastro/)).not.toBeInTheDocument();
+    },
+  );
 
   it("shows what was left empty while comparing", async () => {
     await renderManager([
       {
         ...page.items[0],
         correctedFields: ["observation"],
+        paperVehicleType: null,
         vehicleType: null,
       },
     ]);
