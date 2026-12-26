@@ -265,7 +265,7 @@ describe("OpenAccessPage", () => {
     renderPage();
 
     await screen.findByText("2 em aberto");
-    await user.type(screen.getByLabelText("Buscar acesso aberto"), "DMO2");
+    await user.type(screen.getByLabelText("Buscar acesso aberto"), "DMO-2");
 
     expect(within(mobileList()).queryByText("DEM1A23")).not.toBeInTheDocument();
     expect(within(mobileList()).getByText("DMO2B34")).toBeInTheDocument();

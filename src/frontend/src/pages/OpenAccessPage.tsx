@@ -18,6 +18,7 @@ import {
   type AccessRecord,
   useOpenAccessRecords,
 } from "../features/access-records";
+import { plateIncludes } from "../features/vehicle-plates/vehiclePlate";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
   canProfileAccessRoute,
@@ -109,15 +110,16 @@ export function OpenAccessPage() {
       (record) =>
         (selectedCategory === null ||
           record.categoryName === selectedCategory) &&
-        [
-          record.plate,
-          record.driverName,
-          record.categoryName,
-          getAccessCategoryLabel(record.categoryName),
-          record.objective,
-        ].some((value) =>
-          value.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
-        ),
+        (normalizedQuery === "" ||
+          plateIncludes(record.plate, normalizedQuery) ||
+          [
+            record.driverName,
+            record.categoryName,
+            getAccessCategoryLabel(record.categoryName),
+            record.objective,
+          ].some((value) =>
+            value.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
+          )),
     );
   }, [accessRecords.records, query, selectedCategory]);
 

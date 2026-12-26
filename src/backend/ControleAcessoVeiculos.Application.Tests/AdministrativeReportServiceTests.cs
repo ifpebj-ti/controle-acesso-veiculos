@@ -9,6 +9,23 @@ public sealed class AdministrativeReportServiceTests
 
     private static readonly ReportExportSession Session = new(7, 3, Guid.NewGuid());
 
+    [Theory]
+    [InlineData("ABC-1234", "ABC1234")]
+    [InlineData(" abc - 1d23 ", "abc1d23")]
+    [InlineData("-", "-")]
+    public async Task PlateFilterIgnoresTheSeparatorsShownOnScreen(string typed, string expected)
+    {
+        var store = new FakeStore();
+
+        var result = await CreateService(store).SearchVehicleMovementsAsync(
+            new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2), Plate: typed),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(AdministrativeReportStatus.Success, result.Status);
+        Assert.Equal(expected, store.Criteria!.Plate);
+    }
+
     [Fact]
     public async Task VehicleMovementQueryUsesInstitutionalBoundariesAndAuditsConsultation()
     {

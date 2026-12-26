@@ -103,8 +103,11 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
         if (!string.IsNullOrWhiteSpace(query))
         {
             var pattern = "%" + Escape(query) + "%";
+            // Plates are stored without the hyphen that the screens show.
+            var plate = query.Replace("-", string.Empty, StringComparison.Ordinal);
+            var platePattern = plate.Length == 0 ? pattern : "%" + Escape(plate) + "%";
             rows = rows.Where(x => EF.Functions.ILike(x.P.Nome, pattern, "\\") ||
-                EF.Functions.ILike(x.V.Placa!, pattern, "\\"));
+                EF.Functions.ILike(x.V.Placa!, platePattern, "\\"));
         }
         var count = await rows.CountAsync(ct);
         var items = await rows.OrderBy(x => x.P.Nome).ThenBy(x => x.P.Id).ThenBy(x => x.V.Id)

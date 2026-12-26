@@ -589,6 +589,10 @@ describe("FleetPage", () => {
     expect(screen.getByText("FROTA NORTE")).toBeVisible();
     expect(screen.queryByText("DEM1A23")).not.toBeInTheDocument();
     await user.clear(search);
+    await user.type(search, "dem-1a23");
+    expect(screen.getByText("DEM1A23")).toBeVisible();
+    expect(screen.queryByText("FROTA NORTE")).not.toBeInTheDocument();
+    await user.clear(search);
     await user.type(search, "sem correspondência");
     expect(
       screen.getByText("Nenhum veículo corresponde à busca"),

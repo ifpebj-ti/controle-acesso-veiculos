@@ -354,7 +354,7 @@ public sealed class AdministrativeReportTests(ApiFactory factory)
             $"/reports/vehicle-movements?from=2003-08-12&to=2003-08-12&plate={plate}", ct);
         var export = await client.PostAsJsonAsync(
             "/reports/vehicle-movements/pdf",
-            new { from = "2003-08-12", to = "2003-08-12", plate, currentPassword = Password },
+            new { from = "2003-08-12", to = "2003-08-12", plate = plate.Insert(3, "-"), currentPassword = Password },
             ct);
 
         Assert.Equal(HttpStatusCode.OK, export.StatusCode);

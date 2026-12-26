@@ -4,6 +4,7 @@ import {
   formatVehiclePlateInput,
   isValidVehiclePlate,
   normalizeVehiclePlate,
+  plateIncludes,
 } from "./vehiclePlate";
 
 describe("vehicle plate policy", () => {
@@ -46,6 +47,16 @@ describe("vehicle plate policy", () => {
     ["abc1", "ABC1"],
   ])("limits the typed or pasted value %j to one plate", (typed, expected) => {
     expect(formatVehiclePlateInput(typed)).toBe(expected);
+  });
+
+  it.each([
+    ["ABC1234", "abc-1234", true],
+    ["ABC1234", "bc12", true],
+    ["ABC1234", "ABD", false],
+    ["ABC1234", " - ", false],
+    [null, "ABC", false],
+  ])("matches the plate %j for the search %j: %j", (plate, search, found) => {
+    expect(plateIncludes(plate, search)).toBe(found);
   });
 
   it("does not turn an oversized stored value into a valid plate", () => {

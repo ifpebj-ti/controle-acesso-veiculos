@@ -15,6 +15,7 @@ import { useConfirmation } from "../components/ui/confirmationContext";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
+import { plateIncludes } from "../features/vehicle-plates/vehiclePlate";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
   createInstitutionalVehicle,
@@ -155,18 +156,19 @@ export function FleetPage() {
     const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
     if (!normalizedQuery) return shownVehicles;
 
-    return shownVehicles.filter((vehicle) =>
-      [
-        vehicle.plate,
-        vehicle.identification,
-        vehicle.vehicleType,
-        vehicle.brand,
-        vehicle.model,
-        vehicle.color,
-        vehicle.year?.toString(),
-      ].some((value) =>
-        value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
-      ),
+    return shownVehicles.filter(
+      (vehicle) =>
+        plateIncludes(vehicle.plate, normalizedQuery) ||
+        [
+          vehicle.identification,
+          vehicle.vehicleType,
+          vehicle.brand,
+          vehicle.model,
+          vehicle.color,
+          vehicle.year?.toString(),
+        ].some((value) =>
+          value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
+        ),
     );
   }, [query, shownVehicles]);
 
