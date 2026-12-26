@@ -18,6 +18,8 @@ from its first published release.
   vehicle (Refs #1114).
 - Return the names of who requested and who decided each access or mileage
   correction. The gatehouse does not receive the name of who decided (Refs #1119).
+- Add an infrastructure agent and a skill that promotes the homologation with a
+  rehearsal, a checked backup and automatic rollback of the images (Refs #1121).
 
 ### Changed
 

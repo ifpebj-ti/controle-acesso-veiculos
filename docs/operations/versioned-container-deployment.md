@@ -34,6 +34,12 @@ segredos, firewall, backup protegido, monitoramento e autorização instituciona
 
 ## Estado observado na homologação
 
+### Atualização de 26/12/2026 — Issue #1099
+
+A homologação usa a `v0.8.0`, com 31 migrations. Consulte o
+[registro da promoção](../validation/release-080-rollout-2026-12-26.md). O roteiro
+repetível está na skill `promover-homologacao`, em `.claude/skills/`.
+
 ### Atualização de 11/11/2026 — Issue #677
 
 Backend promovido à main `812b71e`, runtime 10.0.15 confirmado no container,
