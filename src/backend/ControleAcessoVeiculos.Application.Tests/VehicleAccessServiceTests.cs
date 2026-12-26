@@ -51,7 +51,7 @@ public sealed class VehicleAccessServiceTests
     }
 
     private static VehicleAccessService CreateService(IVehicleAccessStore store) =>
-        new(store, new FixedTimeProvider(FixedNow), TimeZoneInfo.FindSystemTimeZoneById("America/Recife"));
+        new(store, new FixedTimeProvider(FixedNow));
 
     private static readonly DateTimeOffset FixedNow =
         new(2026, 8, 28, 12, 30, 0, TimeSpan.Zero);
@@ -270,60 +270,6 @@ public sealed class VehicleAccessServiceTests
     }
 
     [Fact]
-    public async Task SearchEntryCandidatesAsync_ShouldNormalizeAndLimitSearch()
-    {
-        var store = new FakeVehicleAccessStore();
-        var service = CreateService(store);
-
-        var result = await service.SearchEntryCandidatesAsync(new SearchAccessEntryCandidatesCommand("  abc-1  "), TestContext.Current.CancellationToken);
-
-        Assert.Equal(SearchAccessEntryCandidatesStatus.Success, result.Status);
-        Assert.NotNull(store.LastCandidateSearchCriteria);
-        Assert.Equal("abc-1", store.LastCandidateSearchCriteria.Query);
-        Assert.Equal("ABC1", store.LastCandidateSearchCriteria.PlatePrefix);
-        Assert.Equal(new DateOnly(2026, 8, 28),
-            store.LastCandidateSearchCriteria.ActiveOn);
-        Assert.Equal(10, store.LastCandidateSearchCriteria.Limit);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("ab")]
-    public async Task SearchEntryCandidatesAsync_ShouldRejectInvalidQuery(string query)
-    {
-        var store = new FakeVehicleAccessStore();
-        var service = CreateService(store);
-
-        var result = await service.SearchEntryCandidatesAsync(new SearchAccessEntryCandidatesCommand(query), TestContext.Current.CancellationToken);
-
-        Assert.Equal(SearchAccessEntryCandidatesStatus.Invalid, result.Status);
-        Assert.Contains("query", result.Errors.Keys);
-        Assert.Null(store.LastCandidateSearchCriteria);
-    }
-
-    [Fact]
-    public async Task SearchEntryCandidatesAsync_ShouldHandleNullLongAndNonPlateQueries()
-    {
-        var store = new FakeVehicleAccessStore();
-        var service = CreateService(store);
-
-        var nullResult = await service.SearchEntryCandidatesAsync(
-            new(null!),
-            TestContext.Current.CancellationToken);
-        var longResult = await service.SearchEntryCandidatesAsync(
-            new(new string('Q', 81)),
-            TestContext.Current.CancellationToken);
-        var textResult = await service.SearchEntryCandidatesAsync(
-            new("Condutor de Teste"),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(SearchAccessEntryCandidatesStatus.Invalid, nullResult.Status);
-        Assert.Equal(SearchAccessEntryCandidatesStatus.Invalid, longResult.Status);
-        Assert.Equal(SearchAccessEntryCandidatesStatus.Success, textResult.Status);
-        Assert.Equal(string.Empty, store.LastCandidateSearchCriteria!.PlatePrefix);
-    }
-
-    [Fact]
     public async Task SearchHistoryAsync_ShouldUseDefaultsAndNormalizeFilters()
     {
         var store = new FakeVehicleAccessStore();
@@ -535,11 +481,6 @@ public sealed class VehicleAccessServiceTests
         public int LastActorUserId { get; private set; }
         public DateTime LastEntryAtUtc { get; private set; }
         public VehicleAccessSearchCriteria? LastSearchCriteria { get; private set; }
-        public AccessEntryCandidateSearchCriteria? LastCandidateSearchCriteria
-        {
-            get;
-            private set;
-        }
         public int CorrectionCalls { get; private set; }
         public VehicleAccessCorrectionStoreStatus NextCorrectionStatus { get; init; } =
             VehicleAccessCorrectionStoreStatus.Success;
@@ -586,14 +527,6 @@ public sealed class VehicleAccessServiceTests
         public Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<VehicleAccessRecord>>([]);
-
-        public Task<IReadOnlyList<AccessEntryCandidate>> SearchEntryCandidatesAsync(
-            AccessEntryCandidateSearchCriteria criteria,
-            CancellationToken cancellationToken)
-        {
-            LastCandidateSearchCriteria = criteria;
-            return Task.FromResult<IReadOnlyList<AccessEntryCandidate>>([]);
-        }
 
         public Task<PagedVehicleAccessResult> SearchAsync(
             VehicleAccessSearchCriteria criteria,

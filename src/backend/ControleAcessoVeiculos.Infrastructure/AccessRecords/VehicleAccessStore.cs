@@ -331,49 +331,6 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 .OrderBy(item => item.DataHoraEntrada))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<AccessEntryCandidate>> SearchEntryCandidatesAsync(
-        AccessEntryCandidateSearchCriteria criteria,
-        CancellationToken cancellationToken)
-    {
-        var namePattern = $"%{EscapeLikePattern(criteria.Query)}%";
-
-        return await (
-            from relationship in dbContext.PessoasVeiculos.AsNoTracking()
-            join vehicle in dbContext.Veiculos.AsNoTracking()
-                on relationship.VeiculoId equals vehicle.Id
-            join person in dbContext.Pessoas.AsNoTracking()
-                on relationship.PessoaId equals person.Id
-            where relationship.TipoRelacao == "Condutor" &&
-                relationship.Ativo &&
-                (!relationship.DataInicio.HasValue ||
-                    relationship.DataInicio.Value <= criteria.ActiveOn) &&
-                (!relationship.DataFim.HasValue ||
-                    relationship.DataFim.Value >= criteria.ActiveOn) &&
-                vehicle.Ativo &&
-                !vehicle.EhInstitucional &&
-                vehicle.Placa != null &&
-                person.Ativo && (person.CadastroCampusConferidoEm == null || person.CadastroCampusAtivo) &&
-                (!person.DataNascimento.HasValue || person.DataNascimento <= criteria.ActiveOn.AddYears(-18)) &&
-                ((criteria.PlatePrefix != string.Empty &&
-                    vehicle.Placa.StartsWith(criteria.PlatePrefix)) ||
-                    EF.Functions.ILike(person.Nome, namePattern, "\\"))
-            orderby (vehicle.Placa == criteria.PlatePrefix) descending,
-                vehicle.Placa!,
-                person.Nome,
-                relationship.Id
-            select new AccessEntryCandidate(
-                vehicle.Id,
-                person.Id,
-                vehicle.Placa!,
-                person.Nome,
-                vehicle.Tipo,
-                vehicle.Marca,
-                vehicle.Modelo,
-                vehicle.Cor))
-            .Take(criteria.Limit)
-            .ToListAsync(cancellationToken);
-    }
-
     public async Task<PagedVehicleAccessResult> SearchAsync(
         VehicleAccessSearchCriteria criteria,
         CancellationToken cancellationToken)

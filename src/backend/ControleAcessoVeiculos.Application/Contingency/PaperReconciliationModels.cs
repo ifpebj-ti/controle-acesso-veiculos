@@ -13,7 +13,7 @@ public sealed record ImportPaperAccessCommand(
     string Justification,
     RegisterVehicleEntryCommand Entry);
 
-public sealed record ReviewPaperAccessCommand(bool Accept, string Reason);
+public sealed record ReviewPaperAccessCommand(bool? Accept, string Reason);
 
 public sealed record PaperImportData(
     Guid RequestKey,

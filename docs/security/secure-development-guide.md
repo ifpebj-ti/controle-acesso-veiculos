@@ -67,7 +67,13 @@ Consulte o
 - usar DTOs na borda da API quando existirem casos de uso;
 - não confiar exclusivamente na validação do frontend;
 - usar listas permitidas para enums, ordenação e filtros;
-- limitar paginação, payload e tempo de execução.
+- limitar paginação, payload e tempo de execução;
+- declarar como anulável o número ou booleano obrigatório do corpo, para recusar a
+  ausência em vez de ler `0` ou `false`.
+
+O `NullCharacterMiddleware` recusa o caractere NUL, que o PostgreSQL não grava, na
+query e no corpo JSON. A resposta é 400 com o nome do campo, como em
+`vehicleRules[1].vehicleType`. Ele roda depois da autorização, então 401 e 403 vêm antes.
 
 Referência:
 [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html).
@@ -307,8 +313,9 @@ roteiro de verificação estão no
 - considerar rate limiting distribuído quando houver mais de uma instância da API.
 
 O estado da Issue #69 usa janela fixa em memória por instância: 300 requisições
-por minuto por usuário/IP na API e 30 por minuto por IP no login. Os valores são
-configuráveis e inválidos impedem o startup.
+por minuto por usuário/IP na API e 30 por minuto por IP no login. A renovação de
+sessão tem cotas próprias (#1113): 120 por minuto por IP com cookie de sessão e 30
+sem ele. Os valores são configuráveis e inválidos impedem o startup.
 
 Na borda OCI, a cota interativa da Issue #588 cobre tentativas de login e
 retornos Google. Descoberta de provedores, CSRF, refresh e logout não devem

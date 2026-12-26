@@ -133,7 +133,8 @@ e o histórico da frota; o sistema não ajusta horários por conta própria.
 { "accept": true, "reason": "Conferência da folha fictícia concluída." }
 ```
 
-Motivo tem de 10 a 500 caracteres. Recusa também exige motivo. A mesma decisão,
+`accept` é obrigatório: ausente ou `null` recebe 400 em `accept`, em vez de ser lido
+como recusa. Motivo tem de 10 a 500 caracteres. Recusa também exige motivo. A mesma decisão,
 ator e motivo repetidos preservam o primeiro instante e geram somente uma auditoria.
 Decisão divergente ou outra pessoa tentando sobrescrever decisão terminal recebe 409. Autoaprovação recebe
 403 com `{ "code": "paper_self_review" }`. Falta de permissão continua sendo 403

@@ -104,6 +104,7 @@ public sealed class InstitutionalVehicleCatalogService(
                 command.Model,
                 command.Color,
                 command.Year),
+            ExpectedVersion.ToStoredPrecision(command.ExpectedVersionUtc),
             actorUserId,
             now.UtcDateTime,
             cancellationToken);
@@ -121,6 +122,13 @@ public sealed class InstitutionalVehicleCatalogService(
                     {
                         ["vehicle"] =
                             ["A placa e a identificação não podem ser alteradas porque o veículo possui registros vinculados. Os demais dados podem ser atualizados."]
+                    }),
+            InstitutionalVehicleStoreUpdateStatus.OutdatedVersion =>
+                new(UpdateInstitutionalVehicleStatus.Conflict, null,
+                    new Dictionary<string, string[]>
+                    {
+                        ["version"] =
+                            ["Outra pessoa alterou este veículo. Recarregue para ver a versão atual antes de salvar."]
                     }),
             _ => new(UpdateInstitutionalVehicleStatus.Conflict, null,
                 new Dictionary<string, string[]>

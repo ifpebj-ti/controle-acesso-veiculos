@@ -16,7 +16,7 @@ public sealed record CreateEventAuthorizationCommand(
     string? Area,
     bool OvernightAllowed,
     string? ParkingLocation,
-    IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
+    IReadOnlyList<EventVehicleRuleInput?>? VehicleRules,
     string? Notes = null,
     string? ResponsibleEmail = null,
     string? ResponsiblePhone = null);
@@ -30,7 +30,7 @@ public sealed record UpdateEventAuthorizationCommand(
     string? Area,
     bool OvernightAllowed,
     string? ParkingLocation,
-    IReadOnlyList<EventVehicleRuleInput>? VehicleRules,
+    IReadOnlyList<EventVehicleRuleInput?>? VehicleRules,
     string? Notes = null,
     string? ResponsibleEmail = null,
     string? ResponsiblePhone = null,

@@ -142,7 +142,7 @@ public sealed class AccessCorrectionReviewServiceTests
         public Task<AccessCorrectionRecord?> GetAsync(int requestId, int actorId, bool canReview, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<AccessCorrectionRecord?> GetByKeyAsync(Guid requestKey, int actorId, CancellationToken cancellationToken) =>
+        public Task<AccessCorrectionRecord?> GetByKeyAsync(Guid requestKey, int actorId, bool canReview, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<AccessCorrectionPage> SearchAsync(int actorId, bool canReview, StatusSolicitacaoCorrecao? status,

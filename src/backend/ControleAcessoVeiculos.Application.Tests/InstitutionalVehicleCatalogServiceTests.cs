@@ -106,6 +106,29 @@ public sealed class InstitutionalVehicleCatalogServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_ShouldCompareTheVersionInTheStoredPrecision()
+    {
+        var store = new FakeStore();
+        var service = new InstitutionalVehicleCatalogService(store, new FixedTimeProvider(FixedNow));
+        var stored = new DateTime(2026, 12, 26, 15, 0, 0, DateTimeKind.Utc).AddMicroseconds(123_456);
+        var sent = new DateTimeOffset(stored.AddTicks(7)).ToOffset(TimeSpan.FromHours(-3));
+
+        await service.UpdateAsync(
+            1,
+            new(Plate: "ABC1D23", Identification: null, ExpectedVersionUtc: sent),
+            7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored, store.LastExpectedVersionUtc);
+        Assert.Equal(DateTimeKind.Utc, store.LastExpectedVersionUtc!.Value.Kind);
+
+        await service.UpdateAsync(
+            1, new(Plate: "ABC1D23", Identification: null), 7, TestContext.Current.CancellationToken);
+
+        Assert.Null(store.LastExpectedVersionUtc);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ShouldValidateBeforeCallingStore()
     {
         var store = new FakeStore();
@@ -180,6 +203,7 @@ public sealed class InstitutionalVehicleCatalogServiceTests
         public DateTime LastCreatedAtUtc { get; private set; }
         public DateTime LastUpdatedAtUtc { get; private set; }
         public int UpdateCalls { get; private set; }
+        public DateTime? LastExpectedVersionUtc { get; private set; }
         public List<bool> RequestedStates { get; } = [];
 
         public Task<InstitutionalVehicleStoreRegistration> TryCreateAsync(
@@ -225,12 +249,14 @@ public sealed class InstitutionalVehicleCatalogServiceTests
         public Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(
             int vehicleId,
             InstitutionalVehicleData vehicle,
+            DateTime? expectedVersionUtc,
             int actorUserId,
             DateTime updatedAtUtc,
             CancellationToken cancellationToken)
         {
             UpdateCalls++;
             LastVehicle = vehicle;
+            LastExpectedVersionUtc = expectedVersionUtc;
             LastActorUserId = actorUserId;
             LastUpdatedAtUtc = updatedAtUtc;
             return Task.FromResult(new InstitutionalVehicleStoreUpdate(

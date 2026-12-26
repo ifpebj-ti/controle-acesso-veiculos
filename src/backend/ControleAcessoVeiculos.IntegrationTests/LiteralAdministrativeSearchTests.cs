@@ -9,6 +9,7 @@ using ControleAcessoVeiculos.Infrastructure.Data;
 using ControleAcessoVeiculos.Infrastructure.EventAuthorizations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
 
@@ -57,7 +58,7 @@ public sealed class LiteralAdministrativeSearchTests(ApiFactory factory)
         var criteria = new AdministrativeReportCriteria(
             DateOnly.FromDateTime(day), DateOnly.FromDateTime(day), day.Date, day.Date.AddDays(1),
             null, null, null, null, null, 1, 25);
-        var reports = new AdministrativeReportStore(db);
+        var reports = new AdministrativeReportStore(db, NullLogger<AdministrativeReportStore>.Instance);
         Assert.Equal(2, (await reports.SearchVehicleMovementsAsync(criteria, "America/Recife", ct)).TotalCount);
         Assert.Equal(2, (await reports.SearchInstitutionalFleetAsync(criteria, "America/Recife", ct)).TotalCount);
         Assert.Equal(0, (await reports.SearchVehicleMovementsAsync(criteria with { Plate = character }, "America/Recife", ct)).TotalCount);

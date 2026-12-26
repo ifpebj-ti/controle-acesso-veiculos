@@ -21,7 +21,7 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
             var usage = await LockUsageAsync(usageId, cancellationToken);
             if (usage is null) return new(MileageCorrectionStatus.NotFound);
 
-            var previous = await GetByKeyAsync(command.RequestKey, actorId, cancellationToken);
+            var previous = await GetByKeyAsync(command.RequestKey, actorId, canReview: false, cancellationToken);
             if (previous is not null)
             {
                 return previous.UsageId == usageId && previous.Original == command.Original &&
@@ -46,7 +46,7 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
             await dbContext.SaveChangesAsync(cancellationToken);
             AddRequestAudit(request, actorId, nowUtc, TipoAcaoAuditoria.Inclusao, "Requested");
             await dbContext.SaveChangesAsync(cancellationToken);
-            var result = await ReadAsync(request.Id, cancellationToken);
+            var result = await ReadAsync(request.Id, showDecider: false, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return new(MileageCorrectionStatus.Created, result);
         }
@@ -68,6 +68,8 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
             .Where(x => x.Id == requestId).Select(x => (int?)x.UsoVeiculoInstitucionalId)
             .SingleOrDefaultAsync(cancellationToken);
         if (usageId is null) return new(MileageCorrectionStatus.NotFound);
+        // Only a reviewer approves or rejects; anyone who requested can cancel.
+        var showDecider = decision != StatusSolicitacaoCorrecao.Cancelada;
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         // Submission, decision and return lock the usage first; the request comes after it.
@@ -84,7 +86,7 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
         if (request.Status != StatusSolicitacaoCorrecao.Pendente)
         {
             return request.Status == decision && request.DecididoPorId == actorId && request.MotivoDecisao == reason
-                ? new(MileageCorrectionStatus.Success, await ReadAsync(requestId, cancellationToken))
+                ? new(MileageCorrectionStatus.Success, await ReadAsync(requestId, showDecider, cancellationToken))
                 : new(MileageCorrectionStatus.AlreadyDecided);
         }
 
@@ -114,19 +116,19 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
 
         AddRequestAudit(request, actorId, decidedAtUtc, TipoAcaoAuditoria.Alteracao, decision.ToString());
         await dbContext.SaveChangesAsync(cancellationToken);
-        var result = await ReadAsync(requestId, cancellationToken);
+        var result = await ReadAsync(requestId, showDecider, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(MileageCorrectionStatus.Success, result);
     }
 
     public Task<MileageCorrectionRecord?> GetAsync(
         int requestId, int actorId, bool canReview, CancellationToken cancellationToken) =>
-        Project(Visible(actorId, canReview).Where(x => x.Id == requestId))
+        Project(Visible(actorId, canReview).Where(x => x.Id == requestId), canReview)
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<MileageCorrectionRecord?> GetByKeyAsync(
-        Guid requestKey, int actorId, CancellationToken cancellationToken) =>
-        Project(Visible(actorId, canReview: false).Where(x => x.ChaveRequisicao == requestKey))
+        Guid requestKey, int actorId, bool canReview, CancellationToken cancellationToken) =>
+        Project(Visible(actorId, canReview: false).Where(x => x.ChaveRequisicao == requestKey), canReview)
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<MileageCorrectionPage> SearchAsync(
@@ -137,7 +139,7 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
         if (status is { } requestedStatus) query = query.Where(x => x.Status == requestedStatus);
         var count = await query.CountAsync(cancellationToken);
         var items = await Project(query.OrderByDescending(x => x.SolicitadoEmUtc).ThenByDescending(x => x.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize))
+                .Skip((page - 1) * pageSize).Take(pageSize), canReview)
             .ToListAsync(cancellationToken);
         return new(items, page, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
     }
@@ -150,15 +152,20 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
             $"SELECT * FROM dbo.usos_veiculos_institucionais WHERE id = {id} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-    private Task<MileageCorrectionRecord> ReadAsync(int requestId, CancellationToken cancellationToken) =>
-        Project(dbContext.SolicitacoesCorrecaoQuilometragem.Where(x => x.Id == requestId))
+    private Task<MileageCorrectionRecord> ReadAsync(
+        int requestId, bool showDecider, CancellationToken cancellationToken) =>
+        Project(dbContext.SolicitacoesCorrecaoQuilometragem.Where(x => x.Id == requestId), showDecider)
             .SingleAsync(cancellationToken);
 
-    private IQueryable<MileageCorrectionRecord> Project(IQueryable<SolicitacaoCorrecaoQuilometragem> query) =>
+    // The gatehouse does not receive the name of who decided, as in the paper queue.
+    private IQueryable<MileageCorrectionRecord> Project(
+        IQueryable<SolicitacaoCorrecaoQuilometragem> query, bool showDecider) =>
         from request in query.AsNoTracking()
         join usage in dbContext.UsosVeiculosInstitucionais on request.UsoVeiculoInstitucionalId equals usage.Id
         join vehicle in dbContext.Veiculos on usage.VeiculoId equals vehicle.Id
         join driver in dbContext.Pessoas on usage.MotoristaId equals driver.Id
+        join requester in dbContext.Usuarios on request.SolicitadoPorId equals requester.Id
+        join requesterPerson in dbContext.Pessoas on requester.PessoaId equals requesterPerson.Id
         orderby request.SolicitadoEmUtc descending, request.Id descending
         select new MileageCorrectionRecord(request.Id, usage.Id, vehicle.Placa, vehicle.IdentificacaoVeiculo,
             driver.Nome, request.ChaveRequisicao, request.Status.ToString(), request.SolicitadoPorId,
@@ -166,7 +173,14 @@ public sealed class MileageCorrectionStore(ControleAcessoVeiculosDbContext dbCon
             new(request.Original.Saida, request.Original.Retorno),
             new(request.Proposto.Saida, request.Proposto.Retorno),
             new(usage.QuilometragemSaida, usage.QuilometragemEntrada),
-            request.Justificativa, request.DecididoPorId, request.DecididoEmUtc, request.MotivoDecisao);
+            request.Justificativa, request.DecididoPorId, request.DecididoEmUtc, request.MotivoDecisao,
+            requesterPerson.Nome,
+            showDecider
+                ? (from decider in dbContext.Usuarios
+                   join deciderPerson in dbContext.Pessoas on decider.PessoaId equals deciderPerson.Id
+                   where decider.Id == request.DecididoPorId
+                   select deciderPerson.Nome).FirstOrDefault()
+                : null);
 
     private static QuilometragemViagem Current(UsoVeiculoInstitucional usage) =>
         new(usage.QuilometragemSaida, usage.QuilometragemEntrada);

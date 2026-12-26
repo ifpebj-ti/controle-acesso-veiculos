@@ -24,11 +24,6 @@ public static class VehicleAccessEndpoints
             .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithName("ListOpenVehicleAccesses")
             .WithSummary("Lista acessos de veículos ainda abertos");
-        group.MapGet("/entry-candidates", SearchEntryCandidatesAsync)
-            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
-            .WithName("SearchAccessEntryCandidates")
-            .WithSummary("Pesquisa pessoas e veículos para preencher uma entrada")
-            .WithDescription(VehiclePlateOpenApi.PartialPlateFilter);
         group.MapPost("/{accessRecordId:int}/exit", RegisterExitAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("RegisterVehicleExit")
@@ -103,20 +98,6 @@ public static class VehicleAccessEndpoints
     {
         var records = await vehicleAccessService.ListOpenAsync(cancellationToken);
         return Results.Ok(records);
-    }
-
-    private static async Task<IResult> SearchEntryCandidatesAsync(
-        [AsParameters] SearchAccessEntryCandidatesRequest request,
-        VehicleAccessService vehicleAccessService,
-        CancellationToken cancellationToken)
-    {
-        var result = await vehicleAccessService.SearchEntryCandidatesAsync(
-            new SearchAccessEntryCandidatesCommand(request.Query),
-            cancellationToken);
-
-        return result.Status == SearchAccessEntryCandidatesStatus.Success
-            ? Results.Ok(result.Items)
-            : Results.ValidationProblem(result.Errors);
     }
 
     private static async Task<IResult> RegisterExitAsync(
@@ -275,8 +256,6 @@ public sealed record RegisterVehicleEntryRequest(
     int? EventAuthorizationId = null,
     int? VehicleId = null,
     int? PersonId = null);
-
-public sealed record SearchAccessEntryCandidatesRequest(string Query);
 
 public sealed record SearchVehicleAccessesRequest(
     string? Plate = null,

@@ -167,7 +167,7 @@ public sealed class MileageCorrectionServiceTests
         public Task<MileageCorrectionRecord?> GetAsync(int requestId, int actorId, bool canReview,
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public Task<MileageCorrectionRecord?> GetByKeyAsync(Guid requestKey, int actorId,
+        public Task<MileageCorrectionRecord?> GetByKeyAsync(Guid requestKey, int actorId, bool canReview,
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<MileageCorrectionPage> SearchAsync(int actorId, bool canReview, StatusSolicitacaoCorrecao? status,

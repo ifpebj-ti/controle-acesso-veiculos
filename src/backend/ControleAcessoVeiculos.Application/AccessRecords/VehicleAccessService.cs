@@ -6,11 +6,8 @@ namespace ControleAcessoVeiculos.Application.AccessRecords;
 
 public sealed class VehicleAccessService(
     IVehicleAccessStore vehicleAccessStore,
-    TimeProvider timeProvider,
-    TimeZoneInfo institutionalTimeZone)
+    TimeProvider timeProvider)
 {
-    private const int CandidateSearchLimit = 10;
-
     public async Task<RegisterVehicleEntryResult> RegisterEntryAsync(
         RegisterVehicleEntryCommand command,
         int actorUserId,
@@ -74,37 +71,6 @@ public sealed class VehicleAccessService(
         };
     }
 
-    public async Task<SearchAccessEntryCandidatesResult> SearchEntryCandidatesAsync(
-        SearchAccessEntryCandidatesCommand command,
-        CancellationToken cancellationToken = default)
-    {
-        var query = command.Query?.Trim();
-        if (query is null || query.Length is < 3 or > 80)
-        {
-            return new(
-                SearchAccessEntryCandidatesStatus.Invalid,
-                [],
-                new Dictionary<string, string[]>
-                {
-                    ["query"] = ["A busca deve possuir entre 3 e 80 caracteres."]
-                });
-        }
-
-        var platePrefix = NormalizeCandidatePlatePrefix(query);
-        var items = await vehicleAccessStore.SearchEntryCandidatesAsync(
-            new AccessEntryCandidateSearchCriteria(
-                query,
-                platePrefix,
-                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), institutionalTimeZone).DateTime),
-                CandidateSearchLimit),
-            cancellationToken);
-
-        return new(
-            SearchAccessEntryCandidatesStatus.Success,
-            items,
-            new Dictionary<string, string[]>());
-    }
-
     public Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(
         CancellationToken cancellationToken = default) =>
         vehicleAccessStore.ListOpenAsync(cancellationToken);
@@ -115,7 +81,7 @@ public sealed class VehicleAccessService(
     {
         var now = timeProvider.GetUtcNow();
         var to = command.To?.ToUniversalTime() ?? now;
-        var from = command.From?.ToUniversalTime() ?? to.AddDays(-30);
+        var from = command.From?.ToUniversalTime() ?? SearchPeriod.DefaultStart(to);
         var errors = ValidateSearch(command, from, to);
 
         if (errors.Count > 0)
@@ -162,8 +128,12 @@ public sealed class VehicleAccessService(
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(accessRecordId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return Task.FromResult(new CloseVehicleAccessResult(CloseVehicleAccessStatus.NotFound, null));
+        }
 
         return vehicleAccessStore.TryCloseAsync(
             accessRecordId,
@@ -178,8 +148,12 @@ public sealed class VehicleAccessService(
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(accessRecordId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return new(CloseVehicleAccessStatus.NotFound, null);
+        }
 
         var now = timeProvider.GetUtcNow();
         var errors = ValidateExceptionalClosure(command, now);
@@ -210,8 +184,13 @@ public sealed class VehicleAccessService(
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(accessRecordId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return new(CorrectVehicleAccessStatus.NotFound, null, new Dictionary<string, string[]>());
+        }
+
         var errors = ValidateCorrection(command);
 
         if (errors.Count > 0)
@@ -472,18 +451,6 @@ public sealed class VehicleAccessService(
 
     private static string? NormalizePlate(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : Veiculo.NormalizarFiltroPlaca(value);
-
-    private static string NormalizeCandidatePlatePrefix(string value)
-    {
-        try
-        {
-            return Veiculo.NormalizarFiltroPlaca(value);
-        }
-        catch (ArgumentException)
-        {
-            return string.Empty;
-        }
-    }
 
     private static bool TryParseStatus(
         string value,

@@ -13,9 +13,16 @@ from its first published release.
 - Show Transport, on the home screen, how many mileage requests, access corrections
   and paper lines wait for a decision, with a link that opens each queue. Paper
   records are now in the menu (Refs #1118).
+- Refuse the edition of a fleet vehicle that another person changed meanwhile, when
+  the client sends the version it read. The API returns the last change of each
+  vehicle (Refs #1114).
+- Return the names of who requested and who decided each access or mileage
+  correction. The gatehouse does not receive the name of who decided (Refs #1119).
 
 ### Changed
 
+- Give session renewal its own request limits, one with and another without the
+  session cookie, so it no longer spends the login limit (Refs #1113).
 - Read only the records that can count in the daily summary, with an index on the
   exit time, instead of the whole history (Refs #1110).
 - Stop writing the text of every SQL query to the application log. Failed queries
@@ -32,8 +39,24 @@ from its first published release.
   save (Refs #1119).
 - Use everyday words to register an exit that nobody registered (Refs #1119).
 
+### Removed
+
+- Remove the old search of recurring drivers, `/access-records/entry-candidates`,
+  which no screen used. The entry suggestions replace it (Refs #1115).
+
 ### Fixed
 
+- Store two campus driver registrations sent at the same time. One of them used to
+  fail with an internal error, even for unrelated people. Equal ones keep the first
+  and report a conflict (Refs #1112, #1117).
+- Answer 400 with the field name, instead of an internal error, when a text has the
+  NUL character, a history ends in the first days of the calendar or an event has an
+  empty vehicle rule. Accesses with an identifier below 1 are not found (Refs #1117).
+- Require the mileage of a fleet departure or return and the decision of a paper
+  review. A missing value used to count as zero or as a refusal (Refs #1117).
+- Record the causes, the database code and the stack frames of an internal error,
+  without its message, warn when a report PDF or its audit fails, and stop treating
+  a request cancelled by the client as an error (Refs #1112).
 - Find older plates typed with a hyphen in the reports, the official PDF, the open
   accesses, the fleet and the drivers (Refs #1111).
 - Open the history on the access of a paper line when its vehicle type must be

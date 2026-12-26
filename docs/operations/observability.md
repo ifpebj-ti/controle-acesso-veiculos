@@ -43,6 +43,25 @@ Logs não são exportados pelo OpenTelemetry neste incremento. O logging HTTP
 seguro e correlacionado continua no console da aplicação, sem corpo, query
 string, token ou valores da rota.
 
+### O que o log registra em uma falha
+
+| Situação                                     | Nível       | Conteúdo                                                                                                        |
+| -------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| Erro interno (500)                           | Error       | `Unhandled exception of type <tipos> at <quadros>`, em uma linha                                                |
+| Pedido cancelado pelo cliente                | Information | Só a linha de conclusão, com status 499. O cliente não recebe resposta                                          |
+| PDF ou auditoria do PDF que falhou           | Warning     | Tipo do relatório e tipos das exceções. A pessoa recebe 503                                                     |
+| Comando recusado pelo banco                  | Error       | Texto do comando do EF Core com parâmetros ocultos. Pode aparecer também em um conflito respondido com 409      |
+
+Os tipos vão da exceção externa à causa, separados por ` < `, com o código do
+PostgreSQL entre colchetes: `DbUpdateException < PostgresException[23505]`. Os
+quadros são os métodos percorridos. A mensagem da exceção nunca é gravada, porque
+pode trazer nome, placa ou trecho do relatório. Use o `CorrelationId` da resposta
+para achar o pedido e os quadros para achar a linha do código.
+
+O publicador da OCI lê somente as linhas de conclusão. As linhas de falha não
+casam com o padrão dele e ficam no console do contêiner. O status 499 é publicado
+como os demais e não conta como erro 5xx.
+
 ## Configuração
 
 Para manter desenvolvimento e testes independentes de uma plataforma externa,

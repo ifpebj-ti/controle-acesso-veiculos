@@ -140,11 +140,11 @@ public static class InstitutionalVehicleUsageEndpoints
 public sealed record RegisterInstitutionalVehicleDepartureRequest(
     int VehicleId,
     int DriverId,
-    int DepartureMileage,
+    int? DepartureMileage,
     string? Itinerary);
 
 public sealed record RegisterInstitutionalVehicleReturnRequest(
-    int ReturnMileage,
+    int? ReturnMileage,
     bool DepartureMileageDisputed = false);
 
 public sealed record SearchInstitutionalVehicleUsagesRequest(
