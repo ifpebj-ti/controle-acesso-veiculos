@@ -49,7 +49,19 @@ public sealed class PaperReconciliationStore(
             if (selectedPlate is null) return Conflict("paper_vehicle_unavailable");
             await LockAsync($"paper/vehicle/{selectedPlate}", cancellationToken);
             await accessStore.LockVehicleAsync(data.Entry, cancellationToken);
-            var until = data.ObservedExitAtUtc ?? DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
+            // The sheet had no exit, but the system may have registered it on the refused line. An exit that
+            // came from the paper is not repeated: it may be the reason of the refusal.
+            var refusedAccess = data.ObservedExitAtUtc.HasValue ? null : await (
+                from line in db.ReconciliacoesContingencia.AsNoTracking()
+                join record in db.RegistrosAcesso.AsNoTracking() on line.RegistroAcessoId equals record.Id
+                where line.IncidenteId == data.IncidentId && line.NumeroLinha == data.LineNumber &&
+                    line.Status == StatusConferenciaContingencia.Recusada &&
+                    line.SaidaObservadaNoPapelUtc == null && record.Status == StatusRegistroAcesso.Encerrado
+                orderby line.DigitadoEmUtc descending
+                select record).FirstOrDefaultAsync(cancellationToken);
+            if (refusedAccess?.DataHoraFimPermanencia < data.ObservedEntryAtUtc)
+                return Conflict("paper_exit_before_entry");
+            var until = data.ObservedExitAtUtc ?? refusedAccess?.DataHoraFimPermanencia ?? DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
             if (await (from record in db.RegistrosAcesso
                        join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
                        where vehicle.Placa == selectedPlate && record.DataHoraEntrada < until &&
@@ -70,7 +82,7 @@ public sealed class PaperReconciliationStore(
                 return Conflict("paper_fleet_usage_overlap");
 
             var result = await accessStore.RegisterEntryInTransactionAsync(data.Entry, actorUserId,
-                data.ObservedEntryAtUtc, data.ObservedExitAtUtc, importedAtUtc, cancellationToken);
+                data.ObservedEntryAtUtc, data.ObservedExitAtUtc, importedAtUtc, cancellationToken, refusedAccess);
             if (result.Status != VehicleAccessStoreRegistrationStatus.Success)
                 return Conflict("paper_entry_" + result.Status);
             var row = new ReconciliacaoContingencia(data.IncidentId, data.LineNumber,

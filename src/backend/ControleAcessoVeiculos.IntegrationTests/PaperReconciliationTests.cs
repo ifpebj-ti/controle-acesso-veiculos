@@ -189,6 +189,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
 
         var second = await ImportAsync(client, right);
         Assert.NotEqual(first.AccessRecordId, second.AccessRecordId);
+        await AssertSameClosureAsync(first.AccessRecordId, second.AccessRecordId);
         Assert.Contains("paper_line_already_imported",
             await (await client.PostAsJsonAsync("/paper-reconciliation/imports", right with { RequestKey = Guid.NewGuid() }, Ct))
                 .Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
@@ -198,6 +199,88 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
         Assert.Equal(2, await db.ReconciliacoesContingencia.CountAsync(x => x.IncidenteId == incident.IncidentId, Ct));
+    }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LineTypedAgainKeepsTheRegisteredClosureEvenAfterALaterEntry(bool exceptional)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var wrong = Request(incident.IncidentId, false);
+        var first = await ImportAsync(client, wrong);
+        // The sheet ended an hour ago. The vehicle leaves now, which the sheet can never show.
+        var closure = exceptional
+            ? await client.PostAsJsonAsync($"/access-records/{first.AccessRecordId}/exceptional-closure",
+                new { reason = "RegistroDeSaidaOmitido", observation = "Saída fictícia sem registro no horário." }, Ct)
+            : await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct);
+        Assert.Equal(HttpStatusCode.OK, closure.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/access-records/entries", new
+        {
+            driverName = "Condutor fictício posterior",
+            plate = wrong.Entry.Plate,
+            objective = "Visita fictícia",
+            categoryName = "Visitante"
+        }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = false, reason = Reason }, Ct)).StatusCode);
+
+        var second = await ImportAsync(client, wrong with
+        {
+            RequestKey = Guid.NewGuid(),
+            Entry = wrong.Entry with { DriverName = "Condutor fictício corrigido" },
+        });
+
+        await AssertSameClosureAsync(first.AccessRecordId, second.AccessRecordId);
+    }
+    private async Task AssertSameClosureAsync(int refusedId, int typedAgainId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var refused = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == refusedId, Ct);
+        var typedAgain = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == typedAgainId, Ct);
+        Assert.Equal(StatusRegistroAcesso.Encerrado, typedAgain.Status);
+        Assert.Equal(
+            (refused.DataHoraSaida, refused.DataHoraRegularizacao, refused.TipoEncerramento, refused.MotivoEncerramentoExcepcional,
+                refused.ObservacaoEncerramentoExcepcional, refused.EncerradoPorId),
+            (typedAgain.DataHoraSaida, typedAgain.DataHoraRegularizacao, typedAgain.TipoEncerramento, typedAgain.MotivoEncerramentoExcepcional,
+                typedAgain.ObservacaoEncerramentoExcepcional, typedAgain.EncerradoPorId));
+        Assert.Null((await db.ReconciliacoesContingencia.AsNoTracking()
+            .SingleAsync(x => x.RegistroAcessoId == typedAgainId, Ct)).SaidaObservadaNoPapelUtc);
+    }
+    [Fact]
+    public async Task ExitTypedFromTheRefusedPaperIsNotRepeated()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var wrong = Request(incident.IncidentId, true);
+        var first = await ImportAsync(client, wrong);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = false, reason = Reason }, Ct)).StatusCode);
+        var second = await ImportAsync(client, wrong with { RequestKey = Guid.NewGuid(), ObservedExitAt = null });
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(StatusRegistroAcesso.Aberto, (await db.RegistrosAcesso.SingleAsync(x => x.Id == second.AccessRecordId, Ct)).Status);
+    }
+    [Fact]
+    public async Task RefusedLineFreesItsEventSlot()
+    {
+        var paper = await StartEventPaperAsync(quantity: 1);
+        using var client = paper.Client;
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var first = await ImportAsync(client, paper.Stay(1, -170, -150));
+        var again = paper.Stay(1, -170, -150);
+        await AssertQuotaExceededAsync(client, again with { LineNumber = 2 });
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = false, reason = Reason }, Ct)).StatusCode);
+        await ImportAsync(client, again);
     }
     [Fact]
     public async Task ClosedPaperEntryCanPrecedeCurrentOpenEntryButCannotOverlapIt()

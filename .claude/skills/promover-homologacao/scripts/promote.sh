@@ -9,8 +9,8 @@ W=$1 from=$2 to=$3 url=$4; PG=cav-hml-postgresql-1; T=cav-cutoff-check; stopped=
 exec 9>>"${PROMOTION_LOCK:-/opt/controle-acesso-veiculos/operations/promotion.lock}"; flock -n 9 || { echo "outra promocao em andamento"; exit 1; }
 exec 3>&1; say(){ echo "$(date -u +%T) $*" >&3; } # fd 3: the trap may run inside a redirected function
 fail(){ c=$?; trap - ERR; say "FALHOU na linha $1"; docker rm -f $T >/dev/null 2>&1 || true
-  if [ $stopped = 1 ]; then "$W"/old up -d --no-deps --wait backend frontend >/dev/null 2>&1 && say "voltou para as imagens anteriores" || say "VOLTA FALHOU"; fi; exit $c; }
-trap 'fail $LINENO' ERR
+  if [ $stopped = 1 ]; then "$W"/old up -d --no-deps --wait backend frontend >/dev/null 2>&1 && say "voltou para as imagens anteriores" || say "VOLTA FALHOU"; fi; exit $((c ? c : 1)); }
+trap 'fail $LINENO' ERR; trap 'fail $LINENO' INT TERM # a stop request also restores the previous images
 live(){ docker exec -i $PG sh -c 'psql -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" "$POSTGRES_DB"'; }
 C="select count(*) from dbo.registros_acesso union all select count(*) from dbo.auditorias union all select count(*) from dbo.usuarios union all select count(*) from dbo.usos_veiculos_institucionais union all select count(*) from dbo.pessoas"
 M='select count(*) from "__EFMigrationsHistory"'

@@ -84,9 +84,11 @@ public sealed class NullCharacterMiddleware(RequestDelegate next)
         var charset = MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
             ? mediaType.Encoding
             : null;
-        return charset is null || charset.CodePage == Encoding.UTF8.CodePage
+        var utf8 = charset is null || charset.CodePage == Encoding.UTF8.CodePage
             ? content
             : Encoding.Convert(charset, Encoding.UTF8, content.ToArray());
+        // The binding skips the byte-order mark, but JsonDocument refuses it.
+        return utf8.Span.StartsWith(Encoding.UTF8.Preamble) ? utf8[Encoding.UTF8.Preamble.Length..] : utf8;
     }
 
     private static void FindInElement(JsonElement element, string path, HashSet<string> fields)

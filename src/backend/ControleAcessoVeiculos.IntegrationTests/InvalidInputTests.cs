@@ -57,6 +57,9 @@ public sealed class InvalidInputTests(ApiFactory factory)
         // Another encoding of the same JSON follows the same rule.
         await AssertInvalidAsync(await session.Client.PostAsync(path,
             new StringContent(json, Encoding.Unicode, "application/json"), Ct), field);
+        var marked = new ByteArrayContent([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(json)]);
+        marked.Headers.ContentType = new("application/json");
+        await AssertInvalidAsync(await session.Client.PostAsync(path, marked, Ct), field);
     }
 
     [Fact]

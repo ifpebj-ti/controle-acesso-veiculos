@@ -39,9 +39,10 @@ S_={}
 for prof,(mail,pw) in creds().items():
     s=S(); c,j,_,_=s.r("POST","/api/auth/login",{"email":mail,"password":pw})
     print("login",prof,c,flush=True)
-    if c!=200: continue
+    if c!=200: rep("login "+prof,False,c); continue
     s.t=j["accessToken"]; S_[prof]=s
-    print("  consultas",{k:s.r("GET",p)[0] for k,p in E.items()},flush=True)
+    got={k:s.r("GET",p)[0] for k,p in E.items()}
+    rep("  consultas",all(v==200 or (k=="users" and v==403 and "dmin" not in prof) for k,v in got.items()),got)
     c,j,_,_=s.r("GET","/api/auth/csrf"); tok={"X-CSRF-TOKEN":j["requestToken"]}
     c,j,_,_=s.r("POST","/api/auth/refresh",h=tok); rep("  renovacao de sessao",c==200,c)
     if c==200: s.t=j["accessToken"]

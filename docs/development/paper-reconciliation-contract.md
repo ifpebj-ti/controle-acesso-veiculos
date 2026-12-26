@@ -294,8 +294,13 @@ preserva a recusa e a evidência e não oferece uma edição irrestrita desses f
 A linha recusada não entra no relatório de movimentação nem no PDF. Ela continua
 no histórico, na fila de papel e na auditoria (#1120). O resumo do dia ainda a conta.
 Depois da recusa, e com o acesso encerrado, o número da linha, o horário do veículo e
-a vaga do evento ficam livres para digitar a linha certa. Enquanto o acesso recusado
-estiver aberto, registre a saída primeiro.
+a vaga do evento ficam livres para digitar a linha certa. Se o veículo ainda está no
+campus, registre a saída quando ele sair e só então digite de novo.
+
+Quando a folha não tem saída, a linha digitada de novo repete o encerramento já
+registrado no sistema para a linha recusada: horário, motivo e quem registrou. Uma
+saída que veio do papel recusado não é repetida, porque pode ser o erro. Se o
+encerramento for anterior à entrada digitada, a resposta é paper_exit_before_entry.
 A integração visual segue na #712, separada da hospedagem atual e da release 0.5.0.
 
 ## Entrega técnica e aceite operacional

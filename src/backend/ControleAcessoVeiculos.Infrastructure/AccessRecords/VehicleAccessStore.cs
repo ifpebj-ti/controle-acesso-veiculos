@@ -50,10 +50,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
-        DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken)
+        DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken,
+        RegistroAcesso? closureToRepeat = null)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
+        var closedAtUtc = observedExitAtUtc ?? closureToRepeat?.DataHoraFimPermanencia;
         await LockVehicleAsync(entry, cancellationToken);
         Veiculo? vehicle;
         Pessoa? person = null;
@@ -108,7 +110,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             return Conflict();
         }
 
-        if (!observedExitAtUtc.HasValue && vehicle is not null && await dbContext.RegistrosAcesso.AnyAsync(
+        if (!closedAtUtc.HasValue && vehicle is not null && await dbContext.RegistrosAcesso.AnyAsync(
                 item => item.VeiculoId == vehicle.Id &&
                     item.Status == StatusRegistroAcesso.Aberto,
                 cancellationToken))
@@ -116,7 +118,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             return Conflict();
         }
 
-        if (!observedExitAtUtc.HasValue && vehicle is not null &&
+        if (!closedAtUtc.HasValue && vehicle is not null &&
             await dbContext.UsosVeiculosInstitucionais.AnyAsync(
                 item => item.VeiculoId == vehicle.Id &&
                     item.Status != StatusUsoVeiculoInstitucional.Concluido,
@@ -179,7 +181,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             var occupiedQuantity = await GetMaximumOccupancyAsync(
                 eventVehicleRule.Id,
                 entryAtUtc,
-                observedExitAtUtc,
+                closedAtUtc,
                 cancellationToken);
             if (occupiedQuantity >= eventVehicleRule.Quantidade)
             {
@@ -276,6 +278,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             eventVehicleRule?.Id);
         if (observedExitAtUtc.HasValue)
             accessRecord.RegistrarSaida(observedExitAtUtc.Value, actorUserId);
+        else if (closureToRepeat is not null)
+            accessRecord.RepetirEncerramento(closureToRepeat);
         dbContext.RegistrosAcesso.Add(accessRecord);
 
         await dbContext.SaveChangesAsync(cancellationToken);

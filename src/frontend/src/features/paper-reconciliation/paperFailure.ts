@@ -37,6 +37,8 @@ const conflicts: Record<string, string> = {
     "O evento já usou todas as vagas para este tipo de veículo.",
   paper_entry_EventVehicleNotAuthorized:
     "Este veículo não está na autorização do evento.",
+  paper_exit_before_entry:
+    "A saída já registrada para esta linha é anterior à entrada digitada. Confira os horários na folha e no Histórico.",
   paper_fleet_usage_overlap:
     "Este veículo estava em uma viagem da frota nesse horário. Confira a placa e os horários na folha e em Uso da frota.",
   paper_incident_changed:

@@ -26,6 +26,27 @@ public class RegistroAcessoTests
     }
 
     [Fact]
+    public void RepeatedClosure_ShouldKeepTheFactsAndRefuseAnImpossibleOrder()
+    {
+        var closed = CreateRegistro();
+        Assert.Throws<InvalidOperationException>(() => CreateRegistro().RepetirEncerramento(closed));
+        closed.RegistrarEncerramentoExcepcional(MotivoEncerramentoExcepcional.Outro,
+            "Closure confirmed after the event.", null, Entrada.AddHours(2), 7);
+
+        var repeated = CreateRegistro();
+        repeated.RepetirEncerramento(closed);
+
+        Assert.Equal(StatusRegistroAcesso.Encerrado, repeated.Status);
+        Assert.Null(repeated.DataHoraSaida);
+        Assert.Equal(Entrada.AddHours(2), repeated.DataHoraRegularizacao);
+        Assert.Equal(Entrada.AddHours(2), repeated.DataHoraFimPermanencia);
+        Assert.Equal(7, repeated.EncerradoPorId);
+        Assert.Throws<InvalidOperationException>(() => repeated.RepetirEncerramento(closed));
+        var later = new RegistroAcesso(1, 2, 3, Entrada.AddHours(3), "Later entry", 4);
+        Assert.Throws<ArgumentException>(() => later.RepetirEncerramento(closed));
+    }
+
+    [Fact]
     public void Constructor_ShouldAssociateOptionalEventVehicleRule()
     {
         var record = new RegistroAcesso(

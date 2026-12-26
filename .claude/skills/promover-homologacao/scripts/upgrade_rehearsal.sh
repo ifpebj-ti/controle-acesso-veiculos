@@ -35,6 +35,8 @@ facts="select md5(string_agg(x::text, '|' order by x.id)) from (
 echo "antes:"; run <<<"$counts"; run <<<"$facts" > "$work/before"
 run < "$sql" >/dev/null
 run <<<"$facts" > "$work/after"
-cmp "$work/before" "$work/after" && echo "fatos antigos identicos"
-run < "$sql" >/dev/null && echo "segunda aplicacao sem erro"
+cmp "$work/before" "$work/after"
+echo "fatos antigos identicos"
+run < "$sql" >/dev/null
+echo "segunda aplicacao sem erro"
 echo "depois:"; run <<<"$counts"
