@@ -297,6 +297,28 @@ describe("PaperTranscriptionPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("asks again when the confirmation starts to name a registered type", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await fillSheet(user);
+    await user.type(
+      screen.getByRole("combobox", { name: /Buscar por placa ou nome/ }),
+      "rec1",
+    );
+    await user.click(await screen.findByRole("option"));
+    await user.click(screen.getByRole("radio", { name: "Van" }));
+    await user.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("checkbox")).toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Automóvel" }));
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    await user.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    // The sentence without the type is weaker, so it stays confirmed.
+    await user.click(screen.getByRole("radio", { name: "Van" }));
+    expect(screen.getByRole("checkbox")).toBeChecked();
+  });
+
   it("keeps the type marked by hand when a registered vehicle is chosen later", async () => {
     vi.mocked(api.post).mockResolvedValueOnce(receipt());
     const user = userEvent.setup();
@@ -304,6 +326,16 @@ describe("PaperTranscriptionPage", () => {
     await fillSheet(user);
     await user.type(entryTime(), "0710");
     await user.click(screen.getByRole("radio", { name: "Van" }));
+    await user.type(
+      screen.getByRole("combobox", { name: /Buscar por placa ou nome/ }),
+      "rec1",
+    );
+    await user.click(await screen.findByRole("option"));
+    expect(screen.getByRole("radio", { name: "Van" })).toBeChecked();
+
+    // The wrong vehicle was chosen: clearing it keeps what the sheet says.
+    await user.click(screen.getByRole("button", { name: "Limpar seleção" }));
+    expect(screen.getByRole("radio", { name: "Van" })).toBeChecked();
     await user.type(
       screen.getByRole("combobox", { name: /Buscar por placa ou nome/ }),
       "rec1",

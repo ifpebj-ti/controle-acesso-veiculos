@@ -261,6 +261,7 @@ describe("Google confirmation of the PDF export", () => {
 
   it("releases the window when Google never opens", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const stop = vi.spyOn(window, "stop").mockImplementation(() => undefined);
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       open();
@@ -276,6 +277,7 @@ describe("Google confirmation of the PDF export", () => {
       act(() => vi.advanceTimersByTime(15_000));
 
       expect(dialog).toHaveTextContent("O Google não abriu");
+      expect(stop).toHaveBeenCalledOnce();
       expect(
         within(dialog).getByRole("button", { name: /Continuar/ }),
       ).toHaveFocus();
@@ -285,6 +287,7 @@ describe("Google confirmation of the PDF export", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(window.location.search).toBe("");
     } finally {
+      stop.mockRestore();
       vi.useRealTimers();
     }
   });

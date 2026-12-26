@@ -169,6 +169,9 @@ export function PaperTranscriptionForm({
   );
   // A recovered line had been compared with the sheet before it was sent.
   const [confirmed, setConfirmed] = useState(Boolean(intent.draft));
+  const [confirmedType, setConfirmedType] = useState(
+    intent.draft?.selected?.vehicleType ?? "",
+  );
   // The line keeps the type of the sheet, so a value from the register says so.
   const [registeredType, setRegisteredType] = useState(
     () => intent.draft?.selected?.vehicleType ?? "",
@@ -208,6 +211,9 @@ export function PaperTranscriptionForm({
       : vehicleType;
   const typeFromRegister =
     Boolean(currentType) && currentType === registeredType;
+  // The sentence names a type of the register, so it only holds for that type.
+  const sheetConfirmed =
+    confirmed && (!typeFromRegister || confirmedType === currentType);
   const eventId = useWatch({
     control: entry.control,
     name: "eventAuthorizationId",
@@ -286,8 +292,7 @@ export function PaperTranscriptionForm({
     setEntry({
       driverName: "",
       plate: "",
-      vehicleType: "",
-      vehicleTypeOther: "",
+      ...(typeFromRegister && { vehicleType: "", vehicleTypeOther: "" }),
     });
     window.requestAnimationFrame(() =>
       document.getElementById("entry-search")?.focus(),
@@ -373,7 +378,7 @@ export function PaperTranscriptionForm({
         markLineError(times.field, times.error);
         return;
       }
-      if (selected && !confirmed) {
+      if (selected && !sheetConfirmed) {
         setConfirmationError(true);
         document.getElementById("current-driver-confirmation")?.focus();
         return;
@@ -521,11 +526,12 @@ export function PaperTranscriptionForm({
                       }
                       aria-invalid={confirmationError}
                       aria-required
-                      checked={confirmed}
+                      checked={sheetConfirmed}
                       className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       id="current-driver-confirmation"
                       onChange={(event) => {
                         setConfirmed(event.target.checked);
+                        setConfirmedType(typeFromRegister ? currentType : "");
                         setConfirmationError(false);
                       }}
                       type="checkbox"

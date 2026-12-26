@@ -72,7 +72,6 @@ export function GoogleExportDialog({
 
   function close() {
     if (busyRef.current) return;
-    if (navigationTimerRef.current !== undefined) forgetGooglePass();
     onClose();
   }
 
@@ -87,8 +86,10 @@ export function GoogleExportDialog({
         selection.kind,
       );
       goToGoogle(authorizationUrl);
-      // The address keeps the pending status, because a slow navigation may still finish.
       navigationTimerRef.current = window.setTimeout(() => {
+        // The person was told that it did not open, so it must not open later.
+        window.stop();
+        forgetGooglePass();
         busyRef.current = false;
         setMessage("O Google não abriu. Verifique a internet e tente de novo.");
         setBusy(false);
