@@ -181,14 +181,53 @@ const createVehicle = (body) => {
     );
   return { ...vehicles()[0], ...body, id: 12, createdAtUtc: minutes(0) };
 };
+const plainName = (name) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+/** The second one has the name of an active driver. */
+const inactiveDrivers = () =>
+  ["Condutora Desativada Fictícia", "Motorista Fictício Um"].map(
+    (name, index) => ({
+      ...drivers()[0],
+      id: index + 8,
+      personId: index + 80,
+      name,
+    }),
+  );
+const namesake = () =>
+  refuse(
+    "possibleDuplicate",
+    "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa.",
+  );
 const authorizeDriver = (body) =>
-  drivers().some(({ name }) => name === body.name) &&
+  plainName(body.name) === plainName(inactiveDrivers()[0].name) &&
   !body.confirmPossibleDuplicate
     ? refuse(
         "possibleDuplicate",
-        "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa.",
+        "Já existe um motorista desativado com este nome. Reative o cadastro existente ou confirme se for outra pessoa.",
       )
+    : authorizeUnlessNamesake(body);
+const authorizeUnlessNamesake = (body) =>
+  drivers().some(({ name }) => name === body.name) &&
+  !body.confirmPossibleDuplicate
+    ? namesake()
     : { ...drivers()[0], id: 5, personId: 60, name: body.name };
+/** The next history query shows the type that someone else has saved. */
+let changedByOthers = false;
+/** Each stored vehicle refuses the correction in a different way. */
+const correctType = (vehicleId, body) =>
+  ({
+    34: refuse(
+      "vehicle",
+      "O veículo é da frota. Corrija o tipo no cadastro da frota.",
+    ),
+    35: refuse(
+      "currentVehicleType",
+      "O tipo do veículo mudou depois da consulta. Atualize os dados e confira antes de corrigir.",
+    ),
+  })[vehicleId] ?? { vehicleId, vehicleType: body.vehicleType };
 const pageOf = (items) => ({
   items,
   page: 1,
@@ -275,8 +314,24 @@ const accounts = () =>
       updatedAtUtc: null,
     }),
   );
-const audits = () =>
-  ["Login", "Alteracao", "Exclusao"].map((action, index) => ({
+const audits = () => [
+  {
+    action: "Alteracao",
+    actorType: "Human",
+    actorUserId: 1,
+    details: "Vehicle type corrected.",
+    entity: "Veiculo",
+    id: 4,
+    newState: {
+      source: "vehicle-type-correction",
+      vehicleType: "Automóvel",
+      reason: "Tipo fictício informado errado na entrada",
+    },
+    occurredAtUtc: minutes(-10),
+    previousState: { vehicleType: "Van" },
+    recordId: 33,
+  },
+  ...["Login", "Alteracao", "Exclusao"].map((action, index) => ({
     action,
     actorType: "Human",
     actorUserId: 1,
@@ -287,7 +342,8 @@ const audits = () =>
     occurredAtUtc: minutes(-30 * (index + 1)),
     previousState: index === 1 ? { cor: "Prata" } : null,
     recordId: index + 10,
-  }));
+  })),
+];
 const reportOf = (items) => ({
   ...pageOf(items),
   from: day(-6),
@@ -409,9 +465,24 @@ export function respond(method, url, profileName, body) {
       ...openAccesses()[0],
       ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
     }),
-    "GET /access-records/history": () => pageOf(openAccesses()),
+    "GET /access-records/history": () => {
+      const records = openAccesses();
+      if (changedByOthers) records[2].vehicleType = "Micro-ônibus";
+      changedByOthers = false;
+      return pageOf(records);
+    },
     "GET /institutional-drivers": drivers,
     "POST /institutional-drivers": () => authorizeDriver(body),
+    "GET /institutional-drivers/inactive": inactiveDrivers,
+    "POST /institutional-drivers/8/reactivation": () => null,
+    "POST /institutional-drivers/9/reactivation": () =>
+      body?.confirmPossibleDuplicate ? null : namesake(),
+    "PUT /vehicles/33/type": () => correctType(33, body),
+    "PUT /vehicles/34/type": () => correctType(34, body),
+    "PUT /vehicles/35/type": () => {
+      changedByOthers = true;
+      return correctType(35, body);
+    },
     "GET /institutional-vehicles": vehicles,
     "GET /institutional-vehicles/inactive": () => [inactiveVehicle()],
     "POST /institutional-vehicles": () => createVehicle(body),
