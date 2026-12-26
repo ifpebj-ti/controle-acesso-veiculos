@@ -254,6 +254,24 @@ describe("HistoryPage", () => {
     },
   );
 
+  it("marks only the accesses that came from paper", async () => {
+    vi.mocked(searchAccessHistory).mockResolvedValue(
+      pageResult([
+        { ...record, paperReviewStatus: "Recusada" },
+        { ...record, id: 11, paperReviewStatus: null },
+      ]),
+    );
+    renderPage();
+
+    // Once in the card and once in the table.
+    expect(
+      await screen.findAllByText("Conferência do papel recusada"),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByText("Situação da conferência indisponível"),
+    ).not.toBeInTheDocument();
+  });
+
   it("clears previous results when a new request fails", async () => {
     vi.mocked(searchAccessHistory)
       .mockResolvedValueOnce(pageResult([record], 1, 2))

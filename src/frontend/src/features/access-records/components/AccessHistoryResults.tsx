@@ -13,6 +13,7 @@ import {
   exceptionalClosureReasons,
 } from "../model/exceptionalClosure";
 import type { AccessRecord, PagedAccessRecords } from "../types";
+import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface AccessHistoryResultsProps {
@@ -176,6 +177,7 @@ export function AccessHistoryResults({
                 <p className="mt-3 text-lg font-bold leading-snug text-text [overflow-wrap:anywhere]">
                   {record.driverName}
                 </p>
+                <PaperReviewStatusBadge status={record.paperReviewStatus} />
                 <p className="mt-0.5 text-base text-text-muted [overflow-wrap:anywhere]">
                   {record.objective}
                 </p>
@@ -306,6 +308,9 @@ export function AccessHistoryResults({
                     </td>
                     <td className="px-3 py-4">
                       <StatusBadge {...closureStatus(record)} />
+                      <PaperReviewStatusBadge
+                        status={record.paperReviewStatus}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex min-w-[10.5rem] flex-col items-stretch gap-2">

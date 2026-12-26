@@ -13,6 +13,7 @@ import { formatElapsedTime } from "../model/openAccessTime";
 import type { AccessRecord } from "../types";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { CorrectVehicleTypeButton } from "./CorrectVehicleTypeButton";
+import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface AccessDetailsDialogProps {
@@ -183,6 +184,7 @@ export function AccessDetailsDialog({
               <p className="mt-0.5 text-xs text-ink-soft">
                 Categoria: {getAccessCategoryLabel(record.categoryName)}
               </p>
+              <PaperReviewStatusBadge status={record.paperReviewStatus} />
               {onCorrectType && (
                 <CorrectVehicleTypeButton
                   onClick={onCorrectType}

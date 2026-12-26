@@ -50,6 +50,19 @@ function renderDetails(
 }
 
 describe("AccessDetailsDialog", () => {
+  it.each([
+    ["Recusada", "Conferência do papel recusada"],
+    ["Conferida", "Papel conferido"],
+  ])("shows the paper review state %s", (paperReviewStatus, label) => {
+    const { dialog } = renderDetails({ ...record, paperReviewStatus });
+    expect(dialog.getByText(label)).toBeVisible();
+  });
+
+  it("shows no paper review state when the access did not come from paper", () => {
+    const { dialog } = renderDetails({ ...record, paperReviewStatus: null });
+    expect(dialog.queryByText(/papel/i)).not.toBeInTheDocument();
+  });
+
   it("shows open access without inventing a departure, event or vehicle type", () => {
     vi.useFakeTimers();
     try {

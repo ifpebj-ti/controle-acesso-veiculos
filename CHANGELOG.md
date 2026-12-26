@@ -25,6 +25,8 @@ from its first published release.
   corrected (Refs #712).
 - Read and show the times of accesses, events, fleet trips and audit on the campus
   clock, whatever the time zone of the device is (Refs #1116).
+- Show the paper review status in the access history and in the access details
+  (Refs #1116).
 
 ## [0.8.0] - 2026-12-26
 
