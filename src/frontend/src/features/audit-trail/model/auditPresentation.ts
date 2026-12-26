@@ -61,6 +61,7 @@ const fieldLabels: Record<string, string> = {
   active: "Ativo",
   authenticationMethod: "Forma de entrar",
   changedFields: "Campos alterados",
+  closureRepeatedFrom: "Encerramento repetido do acesso (número)",
   closureType: "Tipo de encerramento",
   correctionRequestId: "Pedido de correção (número)",
   credentialVersion: "Versão da credencial",
