@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
 import { generalAccessCategories } from "../model/accessCategories";
+import type { HistoryTarget } from "../model/historyTarget";
 import {
   countAccessHistoryByCategory,
   searchAccessHistory,
@@ -65,8 +66,23 @@ function toApiFilters(
   };
 }
 
-export function useAccessHistory() {
-  const [draft, setDraft] = useState(createInitialDraft);
+function createTargetDraft({
+  date,
+  plate,
+}: HistoryTarget): AccessHistoryFilterDraft {
+  return {
+    ...createInitialDraft(),
+    fromDate: date,
+    period: "custom",
+    plate,
+    toDate: date,
+  };
+}
+
+export function useAccessHistory(target?: HistoryTarget) {
+  const [draft, setDraft] = useState(() =>
+    target ? createTargetDraft(target) : createInitialDraft(),
+  );
   const [filters, setFilters] = useState(() => toApiFilters(draft, 1));
   const [result, setResult] = useState<PagedAccessRecords | null>(null);
   const [requestStatus, setRequestStatus] =

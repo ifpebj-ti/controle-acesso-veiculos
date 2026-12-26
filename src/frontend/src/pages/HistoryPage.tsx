@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -11,6 +11,7 @@ import { AccessHistoryFilters } from "../features/access-records/components/Acce
 import { AccessHistoryResults } from "../features/access-records/components/AccessHistoryResults";
 import { VehicleTypeCorrectionDialog } from "../features/access-records/components/VehicleTypeCorrectionDialog";
 import { useAccessHistory } from "../features/access-records/hooks/useAccessHistory";
+import { readHistoryTarget } from "../features/access-records/model/historyTarget";
 import type { AccessRecord } from "../features/access-records";
 import { useAuthenticatedSession } from "../features/authentication";
 import { profileHasCapability } from "../routes/routeMetadata";
@@ -31,7 +32,8 @@ interface ActiveDetails {
 
 function HistoryContent() {
   const { user } = useAuthenticatedSession();
-  const history = useAccessHistory();
+  const location = useLocation();
+  const history = useAccessHistory(readHistoryTarget(location.state));
   const store = useCorrectionStore();
   const [activeCorrection, setActiveCorrection] =
     useState<ActiveCorrection | null>(null);

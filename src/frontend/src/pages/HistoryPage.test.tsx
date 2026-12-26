@@ -24,6 +24,7 @@ import {
   generalAccessCategories,
   getAccessCategoryLabel,
 } from "../features/access-records/model/accessCategories";
+import { historyTargetState } from "../features/access-records/model/historyTarget";
 import { HistoryPage } from "./HistoryPage";
 import {
   correctionKey,
@@ -94,7 +95,7 @@ function pageResult(
   };
 }
 
-function renderPage(profileName: ProfileName = "Porteiro") {
+function renderPage(profileName: ProfileName = "Porteiro", state?: unknown) {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
     completePasswordChange: vi.fn(),
     expiresAtUtc: "2099-01-01T00:00:00Z",
@@ -112,7 +113,7 @@ function renderPage(profileName: ProfileName = "Porteiro") {
   });
 
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: "/acessos/historico", state }]}>
       <HistoryPage />
     </MemoryRouter>,
   );
@@ -215,6 +216,43 @@ describe("HistoryPage", () => {
       message: "Não foi possível consultar o histórico.",
     });
   });
+
+  it("opens on the access another screen asked for", async () => {
+    vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
+    renderPage(
+      "SetorTransporte",
+      historyTargetState(
+        "ABC1D23",
+        new Date(2026, 11, 20, 23, 30).toISOString(),
+      ),
+    );
+
+    await waitFor(() =>
+      expect(searchAccessHistory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: new Date("2026-12-20T00:00:00").toISOString(),
+          plate: "ABC1D23",
+          to: new Date("2026-12-20T23:59:59.999").toISOString(),
+        }),
+      ),
+    );
+    expect(
+      screen.getByRole("button", { name: "Personalizado" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it.each([null, "x", { historyTarget: { date: "ontem", plate: "ABC1D23" } }])(
+    "ignores a navigation state it does not know",
+    async (state) => {
+      vi.mocked(searchAccessHistory).mockResolvedValue(pageResult([]));
+      renderPage("SetorTransporte", state);
+
+      await waitFor(() => expect(searchAccessHistory).toHaveBeenCalled());
+      expect(
+        vi.mocked(searchAccessHistory).mock.lastCall?.[0]?.plate,
+      ).toBeUndefined();
+    },
+  );
 
   it("clears previous results when a new request fails", async () => {
     vi.mocked(searchAccessHistory)

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
+import { historyTargetState } from "../access-records/model/historyTarget";
 import { PlateBadge } from "../vehicle-plates/PlateBadge";
 import type {
   CorrectableField,
@@ -151,6 +152,7 @@ export function PaperImportCard({
           acesso no{" "}
           <Link
             className="font-semibold underline underline-offset-4"
+            state={historyTargetState(item.plate, item.observedEntryAtUtc)}
             to="/acessos/historico"
           >
             Histórico de acessos
