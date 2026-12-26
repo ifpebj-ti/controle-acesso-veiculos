@@ -15,6 +15,9 @@ import {
   goToGoogle,
 } from "../utils/googleAuthorization";
 
+// Long enough for a slow connection. The window is released if the browser never leaves the page.
+const navigationTimeoutMs = 15_000;
+
 function describeStartError(error: unknown) {
   if (error instanceof UnsafeAuthorizationUrlError) {
     return "O endereço recebido não é do Google. Por segurança, ele não foi aberto. Avise o Administrador.";
@@ -42,6 +45,7 @@ export function GoogleExportDialog({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const navigationTimerRef = useRef<number | undefined>(undefined);
   const continueRef = useRef<HTMLButtonElement>(null);
   const report = describeReportSelection(selection);
 
@@ -49,13 +53,17 @@ export function GoogleExportDialog({
     // Back from Google with this same page kept by the browser.
     function resume(event: PageTransitionEvent) {
       if (!event.persisted || !busyRef.current) return;
+      window.clearTimeout(navigationTimerRef.current);
       busyRef.current = false;
       forgetGooglePass();
       setBusy(false);
       setMessage("A confirmação no Google não foi concluída.");
     }
     window.addEventListener("pageshow", resume);
-    return () => window.removeEventListener("pageshow", resume);
+    return () => {
+      window.removeEventListener("pageshow", resume);
+      window.clearTimeout(navigationTimerRef.current);
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -63,7 +71,9 @@ export function GoogleExportDialog({
   }, [busy, message]);
 
   function close() {
-    if (!busyRef.current) onClose();
+    if (busyRef.current) return;
+    if (navigationTimerRef.current !== undefined) forgetGooglePass();
+    onClose();
   }
 
   async function start() {
@@ -76,8 +86,13 @@ export function GoogleExportDialog({
         selection.filters,
         selection.kind,
       );
-      // The window stays busy until the browser leaves this page.
       goToGoogle(authorizationUrl);
+      // The address keeps the pending status, because a slow navigation may still finish.
+      navigationTimerRef.current = window.setTimeout(() => {
+        busyRef.current = false;
+        setMessage("O Google não abriu. Verifique a internet e tente de novo.");
+        setBusy(false);
+      }, navigationTimeoutMs);
     } catch (error) {
       busyRef.current = false;
       setMessage(describeStartError(error));

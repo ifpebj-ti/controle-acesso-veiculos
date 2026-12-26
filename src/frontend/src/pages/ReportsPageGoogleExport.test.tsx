@@ -259,6 +259,36 @@ describe("Google confirmation of the PDF export", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("releases the window when Google never opens", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      open();
+      const dialog = await openDialog(user);
+      await user.click(
+        within(dialog).getByRole("button", { name: /Continuar/ }),
+      );
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      expect(
+        within(dialog).getByRole("button", { name: "Cancelar" }),
+      ).toBeDisabled();
+
+      act(() => vi.advanceTimersByTime(15_000));
+
+      expect(dialog).toHaveTextContent("O Google não abriu");
+      expect(
+        within(dialog).getByRole("button", { name: /Continuar/ }),
+      ).toHaveFocus();
+      await user.click(
+        within(dialog).getByRole("button", { name: "Cancelar" }),
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(window.location.search).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("closes with Escape and returns the focus", async () => {
     const user = userEvent.setup();
     open();
@@ -282,6 +312,16 @@ describe("Google confirmation of the PDF export", () => {
           },
         }),
       /não é do Google/,
+    ],
+    [
+      "too many records",
+      () =>
+        vi.mocked(api.post).mockRejectedValue(
+          httpError(400, {
+            errors: { report: ["Reduza o período ou aplique filtros."] },
+          }),
+        ),
+      /Reduza o período/,
     ],
     [
       "409",

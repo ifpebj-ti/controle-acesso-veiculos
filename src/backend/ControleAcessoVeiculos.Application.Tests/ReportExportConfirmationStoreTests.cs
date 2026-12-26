@@ -43,8 +43,10 @@ public sealed class ReportExportConfirmationStoreTests
     {
         var store = new ReportExportConfirmationStore(clock);
         var confirmation = store.Begin(Session(1), Request());
+        Assert.True(store.TryClaimAnswer(confirmation.Id));
         store.Resolve(confirmation.Id, ReportExportConfirmationState.WrongAccount);
 
+        Assert.False(store.TryClaimAnswer(confirmation.Id));
         Assert.Equal(
             ReportExportConfirmationState.Expired,
             store.Resolve(confirmation.Id, ReportExportConfirmationState.Confirmed));
@@ -53,6 +55,36 @@ public sealed class ReportExportConfirmationStoreTests
         clock.Now += TimeSpan.FromMinutes(30);
         store.Begin(Session(2), Request());
         Assert.Null(store.Find(Session(1)));
+    }
+
+    [Fact]
+    public void AnswerClaimedInTimeIsKeptWhenTheDeadlinePassesDuringTheAudit()
+    {
+        var store = new ReportExportConfirmationStore(clock);
+        var confirmation = store.Begin(Session(1), Request());
+        Assert.True(store.TryClaimAnswer(confirmation.Id));
+        Assert.False(store.TryClaimAnswer(confirmation.Id));
+
+        clock.Now += ReportExportConfirmationStore.PassLifetime;
+
+        Assert.Equal(
+            ReportExportConfirmationState.Confirmed,
+            store.Resolve(confirmation.Id, ReportExportConfirmationState.Confirmed));
+        Assert.Equal(ReportExportConfirmationState.Confirmed, store.Consume(Session(1), Request()));
+    }
+
+    [Fact]
+    public void LateAnswerIsNotClaimed()
+    {
+        var store = new ReportExportConfirmationStore(clock);
+        var confirmation = store.Begin(Session(1), Request());
+
+        clock.Now += ReportExportConfirmationStore.PassLifetime;
+
+        Assert.False(store.TryClaimAnswer(confirmation.Id));
+        Assert.Equal(
+            ReportExportConfirmationState.Expired,
+            store.Resolve(confirmation.Id, ReportExportConfirmationState.Confirmed));
     }
 
     private static ReportExportSession Session(int userId) => new(userId, 1, Guid.Empty);

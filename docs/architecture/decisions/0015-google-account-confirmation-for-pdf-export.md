@@ -1,6 +1,6 @@
 # ADR 0015 — Confirmação da exportação PDF pela conta Google
 
-- **Estado:** implementada no backend; validação HTTPS com titular consentido pendente
+- **Estado:** implementada na API e na interface; validação HTTPS com titular consentido pendente
 - **Data:** 26/12/2026
 - **Rastreabilidade:** Issue #699, com dependências #441, #693 e #727
 - **Relacionada:** o rascunho do PR #940 propõe chave de acesso (WebAuthn) e usa o

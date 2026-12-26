@@ -52,6 +52,11 @@ public sealed class ReportExportConfirmationService(
         ReportExportConfirmationState outcome,
         CancellationToken cancellationToken)
     {
+        if (!confirmations.TryClaimAnswer(pending.Id))
+        {
+            return ReportExportConfirmationState.Expired;
+        }
+
         var audited = await reportStore.TryRecordExportConfirmationAsync(
             pending.Session.UserId,
             pending.Request.ReportType,

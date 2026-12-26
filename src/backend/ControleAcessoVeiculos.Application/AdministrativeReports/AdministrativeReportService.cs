@@ -1,4 +1,3 @@
-using System.Data.Common;
 using ControleAcessoVeiculos.Domain.Enums;
 
 namespace ControleAcessoVeiculos.Application.AdministrativeReports;
@@ -99,6 +98,20 @@ public sealed class AdministrativeReportService(
         PrepareInstitutionalFleetExport(InstitutionalFleetReportQuery query) =>
         PrepareExport("InstitutionalFleet", query.From, query.To, query.Plate, query.DriverName,
             null, query.VehicleIdentification, query.Status);
+
+    // Lets the person correct the period before leaving for Google. The export checks it again.
+    public async Task<IReadOnlyDictionary<string, string[]>> CheckExportSizeAsync(
+        ReportExportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var criteria = request.Criteria with { PageSize = 1 };
+        var totalCount = request.ReportType == "VehicleMovements"
+            ? (await store.SearchVehicleMovementsAsync(
+                criteria, institutionalTimeZone.Id, cancellationToken)).TotalCount
+            : (await store.SearchInstitutionalFleetAsync(
+                criteria, institutionalTimeZone.Id, cancellationToken)).TotalCount;
+        return totalCount > MaximumExportRecords ? TooLargeErrors() : new Dictionary<string, string[]>();
+    }
 
     public Task<AdministrativeReportExportResult> ExportVehicleMovementsAsync(
         VehicleMovementReportQuery query,
@@ -286,7 +299,7 @@ public sealed class AdministrativeReportService(
             {
                 (totalCount, items) = await load(criteria);
             }
-            catch (Exception exception) when (exception is DbException or TimeoutException)
+            catch (Exception exception) when (DatabaseFailure.IsCauseOf(exception))
             {
                 return AdministrativeReportExportResult.Failure(
                     AdministrativeReportExportStatus.GenerationFailed);
@@ -296,11 +309,7 @@ public sealed class AdministrativeReportService(
             {
                 return AdministrativeReportExportResult.Failure(
                     AdministrativeReportExportStatus.TooLarge,
-                    new Dictionary<string, string[]>
-                    {
-                        ["report"] =
-                        [$"A exportação deve conter no máximo {MaximumExportRecords} registros. Reduza o período ou aplique filtros."]
-                    });
+                    TooLargeErrors());
             }
 
             var filters = new Dictionary<string, string?>
@@ -332,6 +341,12 @@ public sealed class AdministrativeReportService(
             {
                 ["currentPassword"] = ["A confirmação da senha atual é obrigatória."]
             });
+
+    private static Dictionary<string, string[]> TooLargeErrors() => new()
+    {
+        ["report"] =
+        [$"A exportação deve conter no máximo {MaximumExportRecords} registros. Reduza o período ou aplique filtros."]
+    };
 
     private (ReportExportRequest? Request, IReadOnlyDictionary<string, string[]> Errors) PrepareExport(
         string reportType,
