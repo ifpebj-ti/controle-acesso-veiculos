@@ -37,6 +37,8 @@ export function CorrectionDialog({
       branch = branch.parentElement;
     }
     const keyboard = (event: KeyboardEvent) => {
+      // An open list inside the dialog has already used this key.
+      if (event.defaultPrevented) return;
       if (event.key === "Escape") {
         event.preventDefault();
         close.current();
