@@ -54,10 +54,10 @@ const conflicts: Record<string, string> = {
 };
 
 const denied: Record<PaperAction, string> = {
-  incident: "Só Transporte ou Administrador cadastra a folha.",
+  incident: "Só o Setor de Transporte cadastra a folha.",
   line: "Seu perfil não pode digitar registros em papel.",
   review:
-    "Seu perfil não pode decidir esta linha. Só Transporte ou Administrador decide.",
+    "Seu perfil não pode decidir esta linha. Só o Setor de Transporte decide.",
 };
 
 const notFound: Record<PaperAction, string> = {

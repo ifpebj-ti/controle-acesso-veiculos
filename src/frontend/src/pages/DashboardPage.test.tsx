@@ -134,6 +134,9 @@ describe("DashboardPage", () => {
     });
     renderPage("Administrador");
     expect(await screen.findByText("Servidor federal")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Usuários e permissões" }),
+    ).toHaveAttribute("href", "/administracao");
     expect(screen.getByText("Aluno")).toBeInTheDocument();
     expect(screen.getByText("Terceirizado")).toBeInTheDocument();
   });

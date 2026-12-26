@@ -835,4 +835,16 @@ describe("InstitutionalUsagesPage", () => {
     await screen.findAllByText(openUsage.driverName);
     await expectNoSeriousAccessibilityViolations(container);
   });
+
+  it("lets Administrador follow open trips and the history without moving the fleet", async () => {
+    renderPage("Administrador");
+    await screen.findAllByText(openUsage.driverName);
+    expect(screen.getByText("Veículos em uso")).toBeVisible();
+    expect(searchInstitutionalUsageHistory).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("button", {
+        name: /Registrar|Corrigir quilometragem/,
+      }),
+    ).not.toBeInTheDocument();
+  });
 });

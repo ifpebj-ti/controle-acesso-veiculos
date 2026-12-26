@@ -8,9 +8,18 @@ import { PreregistrationView } from "../features/person-preregistration/componen
 import { AddCampusVehicleForm } from "../features/person-preregistration/components/AddCampusVehicleForm";
 import { useCampusDriverRegistry } from "../features/person-preregistration/hooks/useCampusDriverRegistry";
 import type { CampusDriver } from "../features/person-preregistration/schemas/campusDriverSchemas";
-import { canProfileAccessRoute } from "../routes/routeMetadata";
+import {
+  canProfileAccessRoute,
+  profileHasCapability,
+} from "../routes/routeMetadata";
 
-function CampusDriversWorkspace({ scope }: { scope: string }) {
+function CampusDriversWorkspace({
+  canManage,
+  scope,
+}: {
+  canManage: boolean;
+  scope: string;
+}) {
   const registry = useCampusDriverRegistry(scope),
     confirm = useConfirmation();
   const [target, setTarget] = useState<{
@@ -78,18 +87,23 @@ function CampusDriversWorkspace({ scope }: { scope: string }) {
         items={registry.result?.items ?? []}
         mutationError={target ? null : registry.mutationError}
         notice={registry.notice}
-        onAddVehicle={(person) => {
-          registry.clearFormErrors();
-          setTarget({ person, trigger: document.activeElement as HTMLElement });
-        }}
-        onCorrectType={(person, trigger) => {
-          setTypeNotice(null);
-          setTypeCorrection({ person, trigger });
-        }}
-        onCreate={registry.register}
-        onDeactivate={(person) => {
-          void deactivate(person);
-        }}
+        {...(canManage && {
+          onAddVehicle: (person: CampusDriver) => {
+            registry.clearFormErrors();
+            setTarget({
+              person,
+              trigger: document.activeElement as HTMLElement,
+            });
+          },
+          onCorrectType: (person: CampusDriver, trigger: HTMLButtonElement) => {
+            setTypeNotice(null);
+            setTypeCorrection({ person, trigger });
+          },
+          onCreate: registry.register,
+          onDeactivate: (person: CampusDriver) => {
+            void deactivate(person);
+          },
+        })}
         onEdit={registry.clearFormErrors}
         onPageChange={registry.goToPage}
         onRetry={registry.refresh}
@@ -113,6 +127,10 @@ export function CampusDriversPage() {
     return <AccessDeniedState />;
   return (
     <CampusDriversWorkspace
+      canManage={profileHasCapability(
+        user.profileName,
+        "manage-institutional-catalogs",
+      )}
       key={`${user.id}:${user.profileName}`}
       scope={`${user.id}:${user.profileName}`}
     />

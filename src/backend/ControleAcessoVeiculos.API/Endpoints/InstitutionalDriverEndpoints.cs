@@ -26,7 +26,7 @@ public static class InstitutionalDriverEndpoints
             .WithSummary("Desativa uma autorização de motorista institucional");
 
         group.MapGet("/inactive", ListInactiveAsync)
-            .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
+            .RequireAuthorization(AuthorizationPolicies.ReadTransportationRegistry)
             .WithName("ListInactiveInstitutionalDrivers")
             .WithSummary("Lista motoristas institucionais desativados");
         group.MapPost("/{id:int}/reactivation", ReactivateAsync)

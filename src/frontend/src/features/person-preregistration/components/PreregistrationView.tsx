@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { TextField } from "../../../components/ui/TextField";
+import { consultOnlyDescription } from "../../../routes/routeMetadata";
 import type {
   PreregistrationCatalogStatus,
   PreregistrationDraft,
@@ -15,7 +16,8 @@ import { PreregistrationForm } from "./PreregistrationForm";
 interface Props {
   items: readonly PreregistrationListItem[];
   notice?: string | null;
-  onCreate: (draft: PreregistrationDraft) => Promise<boolean>;
+  /** Absent when the profile only consults the list. */
+  onCreate?: (draft: PreregistrationDraft) => Promise<boolean>;
   onSearch: (filters: PreregistrationSearchDraft) => void;
   onRetry: () => void;
   status: PreregistrationCatalogStatus;
@@ -79,7 +81,7 @@ export function PreregistrationView({
       <PageHeader
         icon="car"
         action={
-          status !== "denied" ? (
+          onCreate && status !== "denied" ? (
             <Button
               disabled={formOpen || pending || uncertain}
               onClick={() => {
@@ -93,7 +95,11 @@ export function PreregistrationView({
             </Button>
           ) : undefined
         }
-        description="Cadastre condutores vinculados ao campus e associe seus veículos para agilizar o atendimento."
+        description={
+          onCreate
+            ? "Cadastre condutores vinculados ao campus e associe seus veículos para agilizar o atendimento."
+            : consultOnlyDescription
+        }
         title="Pré-cadastro de condutores"
       />
       {status === "denied" ? (
@@ -106,7 +112,7 @@ export function PreregistrationView({
         </div>
       ) : (
         <>
-          {formOpen && (
+          {onCreate && formOpen && (
             <PreregistrationForm
               onCancel={() => setFormOpen(false)}
               onEdit={onEdit}
@@ -229,6 +235,7 @@ export function PreregistrationView({
                 onCorrectType={onCorrectType}
                 onDeactivate={onDeactivate}
                 onRetry={onRetry}
+                readOnly={!onCreate}
                 status={status}
               />
             </div>

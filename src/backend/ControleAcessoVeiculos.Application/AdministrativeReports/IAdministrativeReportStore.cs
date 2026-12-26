@@ -7,6 +7,11 @@ public interface IAdministrativeReportStore
         string timeZoneId,
         CancellationToken cancellationToken);
 
+    Task<PagedAdministrativeReport<VehicleMovementExportItem>> LoadVehicleMovementExportAsync(
+        AdministrativeReportCriteria criteria,
+        string timeZoneId,
+        CancellationToken cancellationToken);
+
     Task<PagedAdministrativeReport<InstitutionalFleetReportItem>> SearchInstitutionalFleetAsync(
         AdministrativeReportCriteria criteria,
         string timeZoneId,
@@ -18,6 +23,12 @@ public interface IAdministrativeReportStore
         DateOnly from,
         DateOnly to,
         bool succeeded,
+        CancellationToken cancellationToken);
+
+    Task<bool> TryRecordExportConfirmationAsync(
+        int actorUserId,
+        string reportType,
+        ReportExportConfirmationState outcome,
         CancellationToken cancellationToken);
 
     Task<bool> TryRecordExportAsync(

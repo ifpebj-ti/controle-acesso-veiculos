@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { SelectField } from "../../components/ui/SelectField";
 import { useAuthenticatedSession } from "../authentication";
 import type { AccessRecord } from "../access-records/types";
+import { profileHasCapability } from "../../routes/routeMetadata";
 import { useCorrectionIntentStore } from "./correctionIntentContext";
 import { CorrectionRequestDialog } from "./CorrectionRequestDialog";
 import {
@@ -23,6 +24,10 @@ export function CorrectionQueue({
   onApproved: (request: CorrectionRequest) => void;
 }) {
   const { user } = useAuthenticatedSession();
+  const canAct = profileHasCapability(
+    user.profileName,
+    "correct-general-access",
+  );
   const { snapshot } = useCorrectionIntentStore();
   const [open, setOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<CorrectionStatus | "">("");
@@ -89,8 +94,8 @@ export function CorrectionQueue({
               Pedidos de correção
             </h2>
             <p className="text-sm text-text-muted">
-              Transporte e Administrador conferem os pedidos. Ninguém aprova o
-              próprio pedido.
+              O Setor de Transporte confere os pedidos. Ninguém aprova o próprio
+              pedido.
             </p>
           </div>
           <Button
@@ -225,7 +230,8 @@ export function CorrectionQueue({
                             setActive({ request, trigger: event.currentTarget })
                           }
                         >
-                          Conferir solicitação #{request.id}
+                          {canAct ? "Conferir" : "Ver"} solicitação #
+                          {request.id}
                         </Button>
                       </li>
                     ))}

@@ -622,4 +622,28 @@ describe("PaperImportsPage for who checks the sheets", () => {
     await user.click(screen.getByRole("button", { name: "Ver todas (3)" }));
     expect(screen.getByText("Folha fictícia 3")).toBeVisible();
   });
+
+  it("lets Administrador follow the queue and the sheets without changing them", async () => {
+    vi.mocked(useAuthenticatedSession).mockReturnValue(
+      paperSession("Administrador"),
+    );
+    await renderManager();
+    expect(
+      await screen.findByRole("heading", { name: "Folhas cadastradas" }),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole("list", { name: "Registros encontrados" }),
+    ).toBeVisible();
+    expect(searchPaperImports).toHaveBeenCalledWith(
+      1,
+      { incidentId: undefined, status: "Pendente" },
+      expect.anything(),
+    );
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: /Cadastrar folha|Confere|Não confere|Recusar|Conferir/,
+      }),
+    ).not.toBeInTheDocument();
+  });
 });

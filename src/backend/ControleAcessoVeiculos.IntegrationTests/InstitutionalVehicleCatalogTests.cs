@@ -174,7 +174,7 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
     public async Task ConcurrentDuplicateRegistrationsCreateVehicleOnlyOnce()
     {
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -285,7 +285,7 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
     public async Task UpdateRejectsDuplicateVehicleIdentity()
     {
         const string password = "Test-only-password-123!";
-        var (_, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email, password);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();

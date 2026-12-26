@@ -16,7 +16,7 @@ public static class InstitutionalVehicleCatalogEndpoints
             .WithName("ListActiveInstitutionalVehicles")
             .WithSummary("Lista veículos institucionais ativos");
         group.MapGet("/inactive", ListInactiveAsync)
-            .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
+            .RequireAuthorization(AuthorizationPolicies.ReadTransportationRegistry)
             .WithName("ListInactiveInstitutionalVehicles")
             .WithSummary("Lista veículos institucionais desativados");
         group.MapPost(string.Empty, CreateAsync)

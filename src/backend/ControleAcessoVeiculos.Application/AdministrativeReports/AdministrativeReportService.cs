@@ -90,10 +90,19 @@ public sealed class AdministrativeReportService(
         return new(AdministrativeReportStatus.Success, report, errors);
     }
 
+    public (ReportExportRequest? Request, IReadOnlyDictionary<string, string[]> Errors)
+        PrepareVehicleMovementExport(VehicleMovementReportQuery query) =>
+        PrepareExport("VehicleMovements", query.From, query.To, query.Plate, query.DriverName,
+            query.CategoryName, null, query.Status);
+
+    public (ReportExportRequest? Request, IReadOnlyDictionary<string, string[]> Errors)
+        PrepareInstitutionalFleetExport(InstitutionalFleetReportQuery query) =>
+        PrepareExport("InstitutionalFleet", query.From, query.To, query.Plate, query.DriverName,
+            null, query.VehicleIdentification, query.Status);
+
     public Task<AdministrativeReportExportResult> ExportVehicleMovementsAsync(
         VehicleMovementReportQuery query,
-        int actorUserId,
-        int credentialVersion,
+        ReportExportSession session,
         string? currentPassword,
         CancellationToken cancellationToken) =>
         ExportAsync(
@@ -104,21 +113,20 @@ public sealed class AdministrativeReportService(
             query.CategoryName,
             null,
             query.Status,
-            actorUserId,
-            credentialVersion,
+            session,
             currentPassword,
             "VehicleMovements",
             async criteria =>
             {
-                var page = await store.SearchVehicleMovementsAsync(
+                var page = await store.LoadVehicleMovementExportAsync(
                     criteria,
                     institutionalTimeZone.Id,
                     cancellationToken);
-                return (page.TotalCount, (IReadOnlyList<VehicleMovementReportItem>)page.Items);
+                return (page.TotalCount, (IReadOnlyList<VehicleMovementExportItem>)page.Items);
             },
             (items, totalCount, actorName, filters) =>
             {
-                var export = new AdministrativeReportExport<VehicleMovementReportItem>(
+                var export = new AdministrativeReportExport<VehicleMovementExportItem>(
                     items,
                     totalCount,
                     query.From,
@@ -135,8 +143,7 @@ public sealed class AdministrativeReportService(
 
     public Task<AdministrativeReportExportResult> ExportInstitutionalFleetAsync(
         InstitutionalFleetReportQuery query,
-        int actorUserId,
-        int credentialVersion,
+        ReportExportSession session,
         string? currentPassword,
         CancellationToken cancellationToken) =>
         ExportAsync(
@@ -147,8 +154,7 @@ public sealed class AdministrativeReportService(
             null,
             query.VehicleIdentification,
             query.Status,
-            actorUserId,
-            credentialVersion,
+            session,
             currentPassword,
             "InstitutionalFleet",
             async criteria =>
@@ -184,8 +190,7 @@ public sealed class AdministrativeReportService(
         string? categoryName,
         string? vehicleIdentification,
         string? status,
-        int actorUserId,
-        int credentialVersion,
+        ReportExportSession session,
         string? currentPassword,
         string reportType,
         Func<AdministrativeReportCriteria,
@@ -194,44 +199,41 @@ public sealed class AdministrativeReportService(
             GeneratedAdministrativeReport> render,
         CancellationToken cancellationToken)
     {
-        var (criteria, errors) = Validate(
+        var (request, errors) = PrepareExport(
+            reportType,
             from,
             to,
             plate,
             driverName,
             categoryName,
             vehicleIdentification,
-            status,
-            1,
-            MaximumExportRecords,
-            MaximumExportRecords);
-
-        errors = reportType == "VehicleMovements"
-            ? ValidateStatus<StatusRegistroAcesso>(status, errors)
-            : ValidateStatus<StatusUsoVeiculoInstitucional>(status, errors);
-
-        if (criteria is null || errors.Count > 0)
+            status);
+        if (request is null)
         {
             return AdministrativeReportExportResult.Failure(
                 AdministrativeReportExportStatus.Invalid,
                 errors);
         }
 
-        if (string.IsNullOrWhiteSpace(currentPassword) || currentPassword.Length > 1024)
+        if (currentPassword?.Length > 1024)
         {
-            return AdministrativeReportExportResult.Failure(
-                AdministrativeReportExportStatus.Invalid,
-                new Dictionary<string, string[]>
-                {
-                    ["currentPassword"] = ["A confirmação da senha atual é obrigatória."]
-                });
+            return PasswordRequired();
         }
 
-        var confirmation = await exportSecurity.ConfirmLocalPasswordAsync(
-            actorUserId,
-            credentialVersion,
-            currentPassword,
-            cancellationToken);
+        var criteria = request.Criteria;
+        var actorUserId = session.UserId;
+        var confirmation = string.IsNullOrWhiteSpace(currentPassword)
+            ? await exportSecurity.ConsumeGoogleConfirmationAsync(session, request, cancellationToken)
+            : await exportSecurity.ConfirmLocalPasswordAsync(
+                actorUserId,
+                session.CredentialVersion,
+                currentPassword,
+                cancellationToken);
+        if (confirmation.Status == AdministrativeReportExportConfirmationStatus.PasswordRequired)
+        {
+            return PasswordRequired();
+        }
+
         if (confirmation.Status != AdministrativeReportExportConfirmationStatus.Success ||
             string.IsNullOrWhiteSpace(confirmation.ActorName))
         {
@@ -245,7 +247,10 @@ public sealed class AdministrativeReportService(
             return confirmation.RetryAfter is { } retryAfter
                 ? AdministrativeReportExportResult.Throttled(retryAfter)
                 : AdministrativeReportExportResult.Failure(
-                    AdministrativeReportExportStatus.Unauthorized);
+                    AdministrativeReportExportStatus.Unauthorized) with
+                {
+                    GoogleState = confirmation.GoogleState
+                };
         }
 
         var result = AdministrativeReportExportResult.Failure(
@@ -318,6 +323,44 @@ public sealed class AdministrativeReportService(
                     AdministrativeReportExportStatus.GenerationFailed);
             }
         }
+    }
+
+    private static AdministrativeReportExportResult PasswordRequired() =>
+        AdministrativeReportExportResult.Failure(
+            AdministrativeReportExportStatus.Invalid,
+            new Dictionary<string, string[]>
+            {
+                ["currentPassword"] = ["A confirmação da senha atual é obrigatória."]
+            });
+
+    private (ReportExportRequest? Request, IReadOnlyDictionary<string, string[]> Errors) PrepareExport(
+        string reportType,
+        DateOnly from,
+        DateOnly to,
+        string? plate,
+        string? driverName,
+        string? categoryName,
+        string? vehicleIdentification,
+        string? status)
+    {
+        var (criteria, errors) = Validate(
+            from,
+            to,
+            plate,
+            driverName,
+            categoryName,
+            vehicleIdentification,
+            status,
+            1,
+            MaximumExportRecords,
+            MaximumExportRecords);
+        errors = reportType == "VehicleMovements"
+            ? ValidateStatus<StatusRegistroAcesso>(status, errors)
+            : ValidateStatus<StatusUsoVeiculoInstitucional>(status, errors);
+
+        return criteria is null || errors.Count > 0
+            ? (null, errors)
+            : (new ReportExportRequest(reportType, criteria), errors);
     }
 
     private (AdministrativeReportCriteria? Criteria,

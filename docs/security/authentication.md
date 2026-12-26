@@ -277,28 +277,39 @@ Administradores autenticados podem criar outras contas pelo endpoint `POST /user
 
 ## Políticas preliminares
 
-| Política                             | Perfis preliminares                                      |
+| Política                             | Perfis                                                   |
 | ------------------------------------ | -------------------------------------------------------- |
-| `access:operate`                     | Porteiro, Vigilante e Administrador                      |
+| `operations:read`                    | Porteiro, Vigilante, Setor de Transporte e Administrador |
+| `transportation-registry:read`       | Setor de Transporte e Administrador                      |
+| `access:operate`                     | Porteiro, Vigilante e Setor de Transporte                |
+| `access-records:register-entry`      | Porteiro e Vigilante                                     |
 | `access-records:review`              | Porteiro, Vigilante, Setor de Transporte e Administrador |
-| `access-records:correct`             | Porteiro, Vigilante, Setor de Transporte e Administrador |
-| `access-records:exceptionally-close` | Porteiro, Vigilante e Administrador                      |
+| `access-records:correct`             | Porteiro, Vigilante e Setor de Transporte                |
+| `access-corrections:review`          | Setor de Transporte                                      |
+| `access-records:exceptionally-close` | Porteiro, Vigilante e Setor de Transporte                |
 | `transportation:review`              | Setor de Transporte e Administrador                      |
 | `operations:summary:read`            | Porteiro, Vigilante, Setor de Transporte e Administrador |
 | `event-authorizations:read`          | Porteiro, Vigilante, Setor de Transporte e Administrador |
-| `event-authorizations:manage`        | Administrador                                            |
+| `event-authorizations:manage`        | Setor de Transporte                                      |
+| `institutional-vehicles:read`        | Porteiro, Vigilante, Setor de Transporte e Administrador |
+| `institutional-vehicles:manage`      | Setor de Transporte                                      |
+| `vehicles:correct-type`              | Setor de Transporte                                      |
+| `institutional-drivers:read`         | Porteiro, Vigilante, Setor de Transporte e Administrador |
+| `institutional-drivers:manage`       | Setor de Transporte                                      |
+| `campus-drivers:manage`              | Setor de Transporte                                      |
+| `paper-reconciliation:manage`        | Setor de Transporte                                      |
+| `audits:read`                        | Setor de Transporte e Administrador                      |
+| `reports:read`                       | Setor de Transporte e Administrador                      |
 | `users:manage`                       | Administrador                                            |
 
 Esses nomes estão centralizados e não pertencem ao Domain. A matriz do MVP foi
 registrada na Issue #75 e continua revisável durante a homologação. O Setor de
-Transporte possui leitura do histórico geral e correção descritiva supervisionada,
-sem herdar a política de operação ou encerramento excepcional. A correção exige
-justificativa, preserva os fatos imutáveis e produz auditoria transacional. Porteiro
-e Vigilante possuem as mesmas permissões operacionais porque o Vigilante apenas
-substitui o Porteiro quando necessário. A decisão institucional registrada em
-setembro de 2026 reservou criação, alteração e cancelamento de autorizações de
-eventos ao Administrador; os quatro perfis preservam a consulta necessária ao
-fluxo operacional.
+Transporte mantém os cadastros e decide as correções; a entrada geral fica com Porteiro
+e Vigilante. O Vigilante possui as mesmas permissões do Porteiro porque apenas o
+substitui quando necessário. Desde 26/12/2026 (#1104) o Administrador gerencia contas
+e perfis e consulta a operação, sem alterá-la. As políticas de leitura são separadas
+das de escrita para que a consulta não conceda uma mudança. A lista completa por
+função está na [matriz de autorização](../architecture/transport-authorization-matrix.md).
 
 ## Evoluções após a Issue #29
 

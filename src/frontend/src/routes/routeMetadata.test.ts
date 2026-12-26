@@ -6,6 +6,7 @@ import {
   getMobileShortcuts,
   getProfileNavigation,
   profileHasCapability,
+  type ProfileCapability,
   type ProfileNavigationSection,
 } from "./routeMetadata";
 
@@ -118,7 +119,7 @@ describe("profile route and navigation metadata", () => {
     ]);
   });
 
-  it("keeps Administrator queries and technical management discoverable", () => {
+  it("puts accounts first and consultation after them for Administrador", () => {
     expect(navigationSnapshot("Administrador")).toEqual([
       {
         items: [{ label: "Visão geral", to: "/visao-geral" }],
@@ -126,11 +127,20 @@ describe("profile route and navigation metadata", () => {
       },
       {
         items: [
+          { label: "Usuários e permissões", to: "/administracao" },
+          { label: "Trilha de auditoria", to: "/auditoria" },
+        ],
+        label: "Gestão técnica",
+      },
+      {
+        items: [
+          { label: "Acessos em aberto", to: "/acessos/abertos" },
           { label: "Histórico de acessos", to: "/acessos/historico" },
           {
             label: "Utilizações da frota",
             to: "/utilizacoes-institucionais",
           },
+          { label: "Relatórios", to: "/relatorios" },
         ],
         label: "Supervisão",
       },
@@ -145,14 +155,6 @@ describe("profile route and navigation metadata", () => {
           { label: "Eventos e autorizações", to: "/eventos" },
         ],
         label: "Consultas de apoio",
-      },
-      {
-        items: [
-          { label: "Usuários e permissões", to: "/administracao" },
-          { label: "Trilha de auditoria", to: "/auditoria" },
-          { label: "Relatórios", to: "/relatorios" },
-        ],
-        label: "Gestão técnica",
       },
     ]);
   });
@@ -170,11 +172,11 @@ describe("profile route and navigation metadata", () => {
       Administrador: {
         "/acessos/abertos": true,
         "/acessos/historico": true,
-        "/acessos/novo": true,
+        "/acessos/novo": false,
         "/administracao": true,
         "/conta/senha": true,
         "/contingencia/transcricoes": true,
-        "/contingencia/transcricoes/nova": true,
+        "/contingencia/transcricoes/nova": false,
         "/eventos": true,
         "/frota": true,
         "/motoristas-institucionais": true,
@@ -252,18 +254,134 @@ describe("profile route and navigation metadata", () => {
     ).not.toContain("/acessos/novo");
   });
 
-  it("preserves exceptional Administrator access without promoting it in navigation", () => {
-    const administratorPaths = navigationPaths(
-      getProfileNavigation("Administrador"),
-    );
-
-    expect(canProfileAccessRoute("Administrador", "/acessos/novo")).toBe(true);
-    expect(canProfileAccessRoute("Administrador", "/acessos/abertos")).toBe(
-      true,
-    );
-    expect(administratorPaths).not.toContain("/acessos/novo");
-    expect(administratorPaths).not.toContain("/acessos/abertos");
+  it("denies Administrador the screens that only register something", () => {
+    for (const pathname of [
+      "/acessos/novo",
+      "/contingencia/transcricoes/nova",
+    ]) {
+      expect(canProfileAccessRoute("Administrador", pathname)).toBe(false);
+      expect(canProfileAccessRoute("Porteiro", pathname)).toBe(true);
+    }
   });
+
+  // The same sets of ProfilePermissionMatrixTests, on the server.
+  const gatehouse: ProfileName[] = ["Porteiro", "Vigilante"];
+  const operation: ProfileName[] = [...gatehouse, "SetorTransporte"];
+  const transportation: ProfileName[] = ["SetorTransporte"];
+  const supervision: ProfileName[] = ["SetorTransporte", "Administrador"];
+
+  const serverMatrix: Record<
+    ProfileCapability,
+    { endpoints: string[]; profiles: ProfileName[] }
+  > = {
+    "correct-general-access": {
+      endpoints: [
+        "PUT /access-records/{id}/correction",
+        "POST /access-records/{id}/correction-requests",
+        "POST /access-correction-requests/{id}/cancellation",
+      ],
+      profiles: operation,
+    },
+    "decide-corrections": {
+      endpoints: [
+        "POST /access-correction-requests/{id}/decision",
+        "POST /mileage-correction-requests/{id}/decision",
+      ],
+      profiles: transportation,
+    },
+    "exceptionally-close-general-access": {
+      endpoints: ["POST /access-records/{id}/exceptional-closure"],
+      profiles: operation,
+    },
+    "manage-administration": {
+      endpoints: ["GET, POST and PUT /users"],
+      profiles: ["Administrador"],
+    },
+    "manage-event-authorizations": {
+      endpoints: ["POST, PUT and DELETE /event-authorizations"],
+      profiles: transportation,
+    },
+    "manage-institutional-catalogs": {
+      endpoints: [
+        "POST, PUT, DELETE and reactivation of /institutional-vehicles",
+        "POST, DELETE and reactivation of /institutional-drivers",
+        "POST /campus-drivers, /vehicles and /deactivate",
+        "PUT /vehicles/{id}/type",
+      ],
+      profiles: transportation,
+    },
+    "manage-paper-records": {
+      endpoints: [
+        "POST /paper-reconciliation/incidents",
+        "POST /paper-reconciliation/imports/{id}/review",
+      ],
+      profiles: transportation,
+    },
+    "operate-general-access": {
+      endpoints: ["POST /access-records/{id}/exit"],
+      profiles: operation,
+    },
+    "operate-institutional-fleet": {
+      endpoints: [
+        "POST /institutional-vehicle-usages/departures",
+        "POST /institutional-vehicle-usages/{id}/returns",
+        "POST /institutional-vehicle-usages/{id}/mileage-correction-requests",
+        "POST /mileage-correction-requests/{id}/cancellation",
+      ],
+      profiles: operation,
+    },
+    "review-administrative-reports": {
+      endpoints: ["GET /reports"],
+      profiles: supervision,
+    },
+    "view-supervision-records": {
+      endpoints: [
+        "GET /institutional-vehicle-usages/history",
+        "GET /institutional-vehicles/inactive",
+        "GET /institutional-drivers/inactive",
+        "GET /campus-drivers",
+        "GET /audits",
+      ],
+      profiles: supervision,
+    },
+  };
+
+  it.each(Object.entries(serverMatrix))(
+    "gives %s only to who the server allows",
+    (capability, { profiles: allowed }) => {
+      expect(
+        profiles.filter((profileName) =>
+          profileHasCapability(profileName, capability as ProfileCapability),
+        ),
+      ).toEqual(
+        profiles.filter((profileName) => allowed.includes(profileName)),
+      );
+    },
+  );
+
+  it.each([
+    ["/acessos/novo", "POST /access-records/entries", gatehouse],
+    [
+      "/contingencia/transcricoes/nova",
+      "POST /paper-reconciliation/imports",
+      operation,
+    ],
+    ["/condutores-vinculados", "GET /campus-drivers", supervision],
+    ["/auditoria", "GET /audits", supervision],
+    ["/relatorios", "GET /reports", supervision],
+    ["/administracao", "GET /users", ["Administrador"]],
+  ] as [string, string, ProfileName[]][])(
+    "opens %s only to who may call %s",
+    (pathname, _endpoint, allowed) => {
+      expect(
+        profiles.filter((profileName) =>
+          canProfileAccessRoute(profileName, pathname),
+        ),
+      ).toEqual(
+        profiles.filter((profileName) => allowed.includes(profileName)),
+      );
+    },
+  );
 
   it("keeps page capabilities distinct from route visibility", () => {
     expect(
@@ -280,15 +398,17 @@ describe("profile route and navigation metadata", () => {
     );
     expect(
       profileHasCapability("Administrador", "manage-event-authorizations"),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       profileHasCapability("Administrador", "review-administrative-reports"),
     ).toBe(true);
-    for (const profileName of [
-      "Porteiro",
-      "Vigilante",
-      "Administrador",
-    ] as const) {
+    expect(
+      profileHasCapability(
+        "Administrador",
+        "exceptionally-close-general-access",
+      ),
+    ).toBe(false);
+    for (const profileName of ["Porteiro", "Vigilante"] as const) {
       expect(
         profileHasCapability(profileName, "exceptionally-close-general-access"),
       ).toBe(true);

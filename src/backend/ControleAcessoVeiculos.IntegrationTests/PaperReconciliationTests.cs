@@ -25,12 +25,11 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     [Theory]
     [InlineData(ProfileNames.Doorman, false)]
     [InlineData(ProfileNames.SecurityGuard, true)]
-    [InlineData(ProfileNames.Administrator, false)]
     [InlineData(ProfileNames.TransportationDepartment, true)]
     public async Task ImportPreservesTimesAndReturnsOriginalReceiptOnReplay(string profile, bool closed)
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         var actor = await LoginAsync(client, profile);
@@ -121,7 +120,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task ClosedPaperEntryCanPrecedeCurrentOpenEntryButCannotOverlapIt()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
@@ -144,7 +143,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         int? exitMinutesAgo, int? regularizedMinutesAgo, bool overlaps)
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         var actor = await LoginAsync(client, ProfileNames.Doorman);
@@ -178,7 +177,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task QueueIsPaginatedAndOperatorScoped()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var first = factory.CreateClient();
         var firstId = await LoginAsync(first, ProfileNames.Doorman);
@@ -199,7 +198,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task ConcurrentExactImportsCreateOneAccessAndOneAudit()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
@@ -214,7 +213,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task ConcurrentDifferentIntentionsForOneLineHaveOneWinner()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
@@ -228,7 +227,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task IncidentIntentIsIdempotentAndCannotChangePeriod()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var now = DateTimeOffset.UtcNow;
         var command = new PaperIncidentRequest(Guid.NewGuid(), "Folha fictícia " + Guid.NewGuid().ToString("N"),
             now.AddHours(-3).ToString("O"), now.AddHours(-1).ToString("O"));
@@ -250,7 +249,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/paper-reconciliation/imports", request with { ObservedEntryAt = time }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/paper-reconciliation/imports", request with { PaperAuthorReference = "Bad\0Author" }, Ct)).StatusCode);
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/paper-reconciliation/imports", request with { IncidentId = incident.IncidentId, ObservedEntryAt = DateTimeOffset.UtcNow.AddDays(-3).ToString("O") }, Ct)).StatusCode);
     }
@@ -268,7 +267,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task FailedPaperAuditRollsBackAccessProvenanceAndNewPerson()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         var actor = await LoginAsync(client, ProfileNames.Doorman);
@@ -319,7 +318,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task PostgreSqlConstraintRejectsSelfApprovalOutsideTheDomain()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         var actor = await LoginAsync(client, ProfileNames.Doorman);
@@ -336,7 +335,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task EventQuotaUsesObservedTimeAndExactReplayDoesNotConsumeAgain()
     {
         using var manager = factory.CreateClient();
-        var owner = await LoginAsync(manager, ProfileNames.Administrator);
+        var owner = await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
@@ -442,7 +441,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     private async Task<EventPaper> StartEventPaperAsync(int quantity)
     {
         using var manager = factory.CreateClient();
-        var owner = await LoginAsync(manager, ProfileNames.Administrator);
+        var owner = await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         var now = DateTimeOffset.UtcNow;
         using var scope = factory.Services.CreateScope();
@@ -476,13 +475,11 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         }
     }
 
-    [Theory]
-    [InlineData(ProfileNames.Administrator)]
-    [InlineData(ProfileNames.TransportationDepartment)]
-    public async Task ManagerCannotApproveTheirOwnImportedRow(string role)
+    [Fact]
+    public async Task ManagerCannotApproveTheirOwnImportedRow()
     {
         using var client = factory.CreateClient();
-        await LoginAsync(client, role);
+        await LoginAsync(client, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(client);
         var receipt = await ImportAsync(client, Request(incident.IncidentId, true));
         var response = await client.PostAsJsonAsync($"/paper-reconciliation/imports/{receipt.AccessRecordId}/review",
@@ -503,10 +500,10 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task QueueShowsTheWholeTypedLineAndNamesByProfile(string profile, bool seesReviewer)
     {
         using var manager = factory.CreateClient();
-        var reviewerId = await LoginAsync(manager, ProfileNames.Administrator);
+        var reviewerId = await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
-        var typistId = await LoginAsync(client, profile);
+        var typistId = await LoginAsync(client, TypistOf(profile));
         var request = Request(incident.IncidentId, true);
         int eventId;
         string typist, reviewer;
@@ -542,6 +539,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
             $"/paper-reconciliation/imports/{receipt.AccessRecordId}/review", new { accept = true, reason = Reason }, Ct)).StatusCode);
 
+        if (profile == ProfileNames.Administrator) await LoginAsync(client, profile);
         var body = await client.GetStringAsync($"/paper-reconciliation/imports?incidentId={incident.IncidentId}", Ct);
         Assert.DoesNotContain(document, body);
         Assert.DoesNotContain("document", body, StringComparison.OrdinalIgnoreCase);
@@ -565,16 +563,17 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task SheetFilterFollowsTheLinesAndNeverWidensTheProfile(string profile, int expected)
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         var untouched = await IncidentAsync(manager);
         using var other = factory.CreateClient();
         await LoginAsync(other, ProfileNames.Doorman);
         using var reader = factory.CreateClient();
-        await LoginAsync(reader, profile);
+        await LoginAsync(reader, TypistOf(profile));
         await ImportAsync(other, Request(incident.IncidentId, true) with { LineNumber = 7 });
         await ImportAsync(reader, Request(incident.IncidentId, true) with { LineNumber = 4 });
         await ImportAsync(other, Request(incident.IncidentId, true) with { LineNumber = 2 });
+        if (profile == ProfileNames.Administrator) await LoginAsync(reader, profile);
 
         var page = await QueueAsync(reader, $"?incidentId={incident.IncidentId}&status=Pendente");
         Assert.Equal(expected, page.TotalCount);
@@ -643,7 +642,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task QueueShowsTheStoredVehicleTypeWhenTheTypedOneIsDifferent()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
@@ -661,6 +660,10 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             Assert.Single((await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items).VehicleType);
     }
 
+    // Administrador only reads the queue, so the gatehouse types the line for that case.
+    private static string TypistOf(string profile) =>
+        profile == ProfileNames.Administrator ? ProfileNames.Doorman : profile;
+
     private static Task<string> PersonNameAsync(ControleAcessoVeiculosDbContext db, int userId) =>
         (from user in db.Usuarios
          join person in db.Pessoas on user.PessoaId equals person.Id
@@ -674,7 +677,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task ConcurrentOppositeReviewsPreserveOneDecision()
     {
         using var manager = factory.CreateClient();
-        await LoginAsync(manager, ProfileNames.Administrator);
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
@@ -692,7 +695,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     public async Task FailedReviewAuditPreservesPendingState()
     {
         using var manager = factory.CreateClient();
-        var reviewer = await LoginAsync(manager, ProfileNames.Administrator);
+        var reviewer = await LoginAsync(manager, ProfileNames.TransportationDepartment);
         var incident = await IncidentAsync(manager);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
