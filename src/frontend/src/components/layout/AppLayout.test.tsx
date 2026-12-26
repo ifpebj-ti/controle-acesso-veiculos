@@ -239,11 +239,13 @@ describe("AppLayout", () => {
     unmount();
 
     // Phones hide the marked bar. Tablets keep it inside the top bar.
-    renderLayout("Porteiro", null, false, "/acessos/novo");
-    expect(screen.getByRole("navigation", { name: "Atalhos" })).toHaveAttribute(
-      "data-pinned-action",
-      "true",
-    );
+    for (const route of ["/acessos/novo", "/contingencia/transcricoes/nova"]) {
+      const { unmount: leave } = renderLayout("Porteiro", null, false, route);
+      expect(
+        screen.getByRole("navigation", { name: "Atalhos" }),
+      ).toHaveAttribute("data-pinned-action", "true");
+      leave();
+    }
   });
 
   it("keeps long account identifiers compact without breaking the sidebar", () => {

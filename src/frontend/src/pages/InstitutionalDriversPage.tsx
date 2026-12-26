@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
+import { Button } from "../components/ui/Button";
 import { useConfirmation } from "../components/ui/confirmationContext";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
@@ -10,12 +18,16 @@ import { useAuthenticatedSession } from "../features/authentication";
 import {
   authorizeInstitutionalDriver,
   deactivateInstitutionalDriver,
+  filterDriversByName,
   InstitutionalDriverCatalog,
   InstitutionalDriverForm,
+  listInactiveInstitutionalDrivers,
   listInstitutionalDrivers,
+  reactivateInstitutionalDriver,
   type InstitutionalDriver,
   type InstitutionalDriverField,
   type InstitutionalDriverInput,
+  type InstitutionalDriverView,
 } from "../features/institutional-drivers";
 import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
 import {
@@ -29,6 +41,11 @@ const driverFieldNames: Record<string, InstitutionalDriverField> = {
   documentType: "documentType",
   name: "name",
 };
+
+interface InactiveDrivers {
+  drivers: InstitutionalDriver[];
+  status: "loading" | "ready" | "error";
+}
 
 /** The button was disabled during the check, so the dialog lost track of it. */
 function restoreFocus(element: Element | null) {
@@ -48,11 +65,19 @@ export function InstitutionalDriversPage() {
   const [status, setStatus] = useState<
     "loading" | "ready" | "error" | "denied"
   >("loading");
+  const [view, setView] = useState<InstitutionalDriverView>("active");
+  const [inactive, setInactive] = useState<InactiveDrivers>({
+    drivers: [],
+    status: "loading",
+  });
+  const inactiveRequest = useRef(0);
+  const [catalogFocusRequest, setCatalogFocusRequest] = useState(0);
   const [query, setQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorAction, setFormErrorAction] = useState<ReactNode>(null);
   const [serverErrors, setServerErrors] = useState<
     Partial<Record<InstitutionalDriverField, string>>
   >({});
@@ -96,21 +121,56 @@ export function InstitutionalDriversPage() {
     };
   }, []);
 
-  const filteredDrivers = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
-    if (!normalizedQuery) return drivers;
-    return drivers.filter((driver) =>
-      driver.name.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
-    );
-  }, [drivers, query]);
+  const shownDrivers = view === "active" ? drivers : inactive.drivers;
+  const filteredDrivers = useMemo(
+    () => filterDriversByName(shownDrivers, query),
+    [query, shownDrivers],
+  );
+
+  async function loadInactiveDrivers() {
+    const request = ++inactiveRequest.current;
+    setInactive({ drivers: [], status: "loading" });
+    try {
+      const response = await listInactiveInstitutionalDrivers();
+      if (request !== inactiveRequest.current) return;
+      setInactive({ drivers: response, status: "ready" });
+    } catch (error) {
+      if (request !== inactiveRequest.current) return;
+      const description = describeApiError(error);
+      setInactive({ drivers: [], status: "error" });
+      if (description.kind === "access-denied") {
+        setStatus("denied");
+        setErrorMessage(description.message);
+      }
+    }
+  }
+
+  function changeView(nextView: InstitutionalDriverView, nextQuery = "") {
+    setErrorMessage(null);
+    setNotice(null);
+    setQuery(nextQuery);
+    setView(nextView);
+    if (nextView === "inactive") void loadInactiveDrivers();
+  }
+
+  function clearFormError() {
+    setFormError(null);
+    setFormErrorAction(null);
+  }
 
   function openForm() {
     if (pendingAction) return;
     setErrorMessage(null);
     setNotice(null);
-    setFormError(null);
+    clearFormError();
     setServerErrors({});
     setFormOpen(true);
+  }
+
+  function showInactiveNamesake(name: string) {
+    setFormOpen(false);
+    changeView("inactive", name);
+    setCatalogFocusRequest((current) => current + 1);
   }
 
   /** Returns null when the person goes back to the form. */
@@ -119,7 +179,8 @@ export function InstitutionalDriversPage() {
       return await authorizeInstitutionalDriver(input);
     } catch (error) {
       const duplicate = getApiValidationErrors(error).possibleDuplicate;
-      if (!duplicate) throw error;
+      // A deactivated driver has a better way out than a second registration.
+      if (!duplicate || /desativado/i.test(duplicate)) throw error;
       const confirmed = await confirmAction({
         cancelLabel: "Voltar ao formulário",
         confirmLabel: "É outra pessoa, autorizar",
@@ -142,10 +203,12 @@ export function InstitutionalDriversPage() {
     setPendingAction("authorize");
     setErrorMessage(null);
     setNotice(null);
-    setFormError(null);
+    clearFormError();
     setServerErrors({});
     try {
-      const created = await authorizeOnceConfirmed(input);
+      const created = input.confirmPossibleDuplicate
+        ? await authorizeInstitutionalDriver(input)
+        : await authorizeOnceConfirmed(input);
       if (!created) {
         window.requestAnimationFrame(() =>
           document.getElementById("driver-name")?.focus(),
@@ -153,6 +216,7 @@ export function InstitutionalDriversPage() {
         return;
       }
       setDrivers((current) => [created, ...current]);
+      if (view === "inactive") changeView("active");
       setNotice("Motorista institucional autorizado com sucesso.");
       setFormOpen(false);
     } catch (error) {
@@ -175,10 +239,37 @@ export function InstitutionalDriversPage() {
         setErrorMessage(description.message);
       } else {
         setServerErrors(nextServerErrors);
+        const namesake = validationErrors.possibleDuplicate;
+        if (namesake) {
+          setFormErrorAction(
+            <div className="flex flex-wrap gap-3">
+              <Button
+                onClick={() => showInactiveNamesake(input.name)}
+                type="button"
+                variant="secondary"
+              >
+                Ver motorista desativado
+              </Button>
+              <Button
+                className="border-transparent! bg-transparent! underline underline-offset-4"
+                onClick={() =>
+                  void authorizeDriver({
+                    ...input,
+                    confirmPossibleDuplicate: true,
+                  })
+                }
+                type="button"
+                variant="secondary"
+              >
+                É outra pessoa, autorizar
+              </Button>
+            </div>,
+          );
+        }
         setFormError(
           Object.keys(nextServerErrors).length > 0
             ? "Revise os campos destacados e tente novamente."
-            : (validationErrors.driver ?? description.message),
+            : (namesake ?? validationErrors.driver ?? description.message),
         );
       }
     } finally {
@@ -224,6 +315,68 @@ export function InstitutionalDriversPage() {
     }
   }
 
+  /** Returns false when the person decides to keep the driver deactivated. */
+  async function reactivateOnceConfirmed(driver: InstitutionalDriver) {
+    try {
+      await reactivateInstitutionalDriver(driver.id);
+    } catch (error) {
+      const duplicate = getApiValidationErrors(error).possibleDuplicate;
+      if (!duplicate) throw error;
+      const confirmed = await confirmAction({
+        cancelLabel: "Manter desativado",
+        confirmLabel: "É outra pessoa, reativar",
+        description: `${duplicate} Os dois passarão a aparecer na escolha de motorista da viagem.`,
+        title: `Reativar ${driver.name}?`,
+        tone: "positive",
+      });
+      if (!confirmed) return false;
+      await reactivateInstitutionalDriver(driver.id, {
+        confirmPossibleDuplicate: true,
+      });
+    }
+    return true;
+  }
+
+  async function reactivateDriver(driver: InstitutionalDriver) {
+    if (pendingAction) return;
+    const trigger = document.activeElement;
+    setPendingAction(`reactivate-${driver.id}`);
+    setNotice(null);
+    setErrorMessage(null);
+    try {
+      if (!(await reactivateOnceConfirmed(driver))) {
+        restoreFocus(trigger);
+        return;
+      }
+      setInactive((current) => ({
+        ...current,
+        drivers: current.drivers.filter((item) => item.id !== driver.id),
+      }));
+      setDrivers((current) => [
+        driver,
+        ...current.filter((item) => item.id !== driver.id),
+      ]);
+      setQuery("");
+      setNotice(
+        `Autorização de ${driver.name} reativada. As viagens anteriores continuam no mesmo cadastro.`,
+      );
+    } catch (error) {
+      const description = describeApiError(error);
+      if (description.kind === "access-denied") setStatus("denied");
+      setErrorMessage(
+        getApiValidationErrors(error).driver ??
+          (description.status === 404
+            ? "Este cadastro não foi encontrado. Volte aos ativos e abra os desativados de novo."
+            : description.message),
+      );
+      // Someone else may have reactivated this driver first.
+      if (description.status === 409)
+        void listInstitutionalDrivers().then(setDrivers, () => undefined);
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
   if (status === "denied")
     return <AccessDeniedState message={errorMessage ?? undefined} />;
 
@@ -262,18 +415,16 @@ export function InstitutionalDriversPage() {
         />
       )}
 
-      {errorMessage && status !== "loading" && (
+      {errorMessage && status === "error" && (
         <ContentState
           action={
-            status === "error" ? (
-              <button
-                className="ui-button ui-button--secondary"
-                onClick={() => void loadDrivers()}
-                type="button"
-              >
-                Tentar novamente
-              </button>
-            ) : undefined
+            <button
+              className="ui-button ui-button--secondary"
+              onClick={() => void loadDrivers()}
+              type="button"
+            >
+              Tentar novamente
+            </button>
           }
           className="mt-6"
           title={errorMessage}
@@ -281,11 +432,23 @@ export function InstitutionalDriversPage() {
         />
       )}
 
+      {errorMessage && status === "ready" && (
+        <ActionFeedback
+          floating
+          focusOnChange
+          message={errorMessage}
+          onDismiss={() => setErrorMessage(null)}
+          tone="error"
+        />
+      )}
+
       {formOpen && status === "ready" && (
         <InstitutionalDriverForm
           busy={pendingAction !== null}
           formError={formError}
+          formErrorAction={formErrorAction}
           onCancel={() => setFormOpen(false)}
+          onEdit={clearFormError}
           onSubmit={authorizeDriver}
           serverErrors={serverErrors}
         />
@@ -293,13 +456,18 @@ export function InstitutionalDriversPage() {
 
       <InstitutionalDriverCatalog
         canManage={canManage}
-        drivers={drivers}
+        drivers={shownDrivers}
         filteredDrivers={filteredDrivers}
+        focusRequest={catalogFocusRequest}
         onDeactivate={(driver) => void deactivateDriver(driver)}
         onQueryChange={setQuery}
+        onReactivate={(driver) => void reactivateDriver(driver)}
+        onRetryInactive={() => void loadInactiveDrivers()}
+        onViewChange={changeView}
         pendingAction={pendingAction}
         query={query}
-        status={status}
+        status={view === "active" ? status : inactive.status}
+        view={view}
       />
     </div>
   );

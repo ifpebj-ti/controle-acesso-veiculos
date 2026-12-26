@@ -1,4 +1,7 @@
-export { InstitutionalDriverCatalog } from "./components/InstitutionalDriverCatalog";
+export {
+  InstitutionalDriverCatalog,
+  type InstitutionalDriverView,
+} from "./components/InstitutionalDriverCatalog";
 export {
   InstitutionalDriverForm,
   type InstitutionalDriverField,
@@ -6,6 +9,9 @@ export {
 export {
   authorizeInstitutionalDriver,
   deactivateInstitutionalDriver,
+  listInactiveInstitutionalDrivers,
   listInstitutionalDrivers,
+  reactivateInstitutionalDriver,
 } from "./services/institutionalDriversService";
+export { filterDriversByName } from "./model/driverSearch";
 export type { InstitutionalDriver, InstitutionalDriverInput } from "./types";

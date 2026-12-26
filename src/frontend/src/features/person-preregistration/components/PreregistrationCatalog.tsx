@@ -1,4 +1,5 @@
 import { Icon } from "../../../components/ui/Icon";
+import { CorrectVehicleTypeButton } from "../../access-records/components/CorrectVehicleTypeButton";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Button } from "../../../components/ui/Button";
@@ -14,6 +15,10 @@ interface Props {
   status: PreregistrationCatalogStatus;
   errorMessage?: string | null;
   onAddVehicle?: (person: PreregistrationListItem) => void;
+  onCorrectType?: (
+    person: PreregistrationListItem,
+    trigger: HTMLButtonElement,
+  ) => void;
   onDeactivate?: (person: PreregistrationListItem) => void;
   locked?: boolean;
 }
@@ -23,6 +28,7 @@ export function PreregistrationCatalog({
   status,
   errorMessage,
   onAddVehicle,
+  onCorrectType,
   onDeactivate,
   locked,
 }: Props) {
@@ -86,10 +92,19 @@ export function PreregistrationCatalog({
                 {affiliationLabel(person.affiliation)} ·{" "}
                 {person.active ? "Ativo" : "Inativo"}
               </p>
-              <p className="mt-2 flex flex-wrap items-center gap-3 text-text-muted">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-text-muted">
                 <PlateBadge plate={person.plate} />
-                {person.vehicleType ?? "Tipo não informado"}
-              </p>
+                <span>{person.vehicleType ?? "Tipo não informado"}</span>
+                {onCorrectType && (
+                  <CorrectVehicleTypeButton
+                    disabled={locked}
+                    driverName={person.name}
+                    onClick={(trigger) => onCorrectType(person, trigger)}
+                    plate={person.plate}
+                    vehicleType={person.vehicleType}
+                  />
+                )}
+              </div>
             </div>
             {person.active && (
               <div className="flex flex-wrap gap-2">

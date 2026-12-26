@@ -547,7 +547,10 @@ Acesso, proveniência e auditoria são gravados na mesma transação. Eventos e 
 são revalidados no horário observado, com o lock existente do evento. A quota
 considera a ocupação simultânea máxima no intervalo observado.
 
-As consultas são paginadas e operadores veem somente suas transcrições. Dados de
+As consultas são paginadas e operadores veem somente suas transcrições. A fila
+não devolve o documento do condutor, e o nome de quem conferiu só aparece para
+Transporte/Administrador (#1096). Operadores recebem de cada folha apenas o maior
+número de linha já digitado. Dados de
 identidade/justificativa não são copiados integralmente para logs ou auditoria.
 FKs Restrict preservam referências. Datas HTTP exigem offset e recebem validação;
 instantes de digitação/conferência vêm do servidor. Migração e downgrade foram
@@ -619,6 +622,16 @@ Risco residual: as métricas OTLP excederam a franquia (`PAYLOAD_THROTTLED`)
 com exportação a cada 60 s. O intervalo passou a 300 s no override. Há um
 único destinatário humano para os alertas, e a tenancy tem um único titular
 (ver #311). Produção exige destinatários institucionais e revisão de retenção.
+
+## Confirmação da senha atual — #727, 26/12/2026
+
+Uma sessão roubada (`TM-01`) poderia testar a senha atual pela troca de senha ou
+pela exportação PDF (`TM-08`), limitada apenas por minuto e em memória. As duas
+operações passam a compartilhar um contador persistido na conta, com pausa de cinco
+minutos após cinco falhas em 15 minutos. Permanece o risco de quem controla a sessão
+repetir a pausa e adiar a troca do titular; a recuperação é a redefinição por outro
+administrador. A borda e o ensaio acompanhado ainda dependem do ambiente hospedado.
+Detalhes em [limites e recuperação](local-auth-throttling.md).
 
 ## Leitor local de placas — contrato experimental #1032
 

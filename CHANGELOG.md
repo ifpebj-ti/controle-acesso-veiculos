@@ -13,6 +13,11 @@ from its first published release.
 - Offer an optional first-access guide on the dashboard with existing tasks for each profile (Refs #819).
 - Add a read-only queue of paper transcriptions and show the paper review status
   on open accesses (Refs #712).
+- Register the sheet of a system outage, type its lines with the times written
+  on paper and record the decision of a second person (Refs #712).
+- Show the reviewer every field of a paper line, who typed it and what was
+  corrected later, filter by sheet and continue from the last typed line
+  (Refs #1096).
 - Review fleet mileage corrections before applying them. The gatehouse requests
   with a justification and Transport or an administrator decides. The vehicle
   catalogue also reports the last return mileage (Refs #1076).
@@ -27,9 +32,22 @@ from its first published release.
 - Accept a return below a departure reported as mistyped, so the vehicle and the
   driver are released at once. The trip stays under review, without a distance,
   until a mileage correction is approved (Refs #1076).
+- List deactivated fleet drivers and reactivate the same registration, with or
+  without a document, for Transport and administrators (Refs #1098).
+- List and reactivate deactivated drivers on the driver screen, and lead a
+  repeated name to the deactivated registration (Refs #1098).
+- Let Transport and administrators correct the stored type of a vehicle outside
+  the fleet, with a reason and an audit of both values. An access occupying an
+  event slot of another type blocks the change (Refs #1079).
+- Correct the type from the access details and from the linked drivers screen,
+  compare it when someone else changed it first, and name the change in the
+  audit trail (Refs #1079).
 
 ### Changed
 
+- Pause password change and PDF export for five minutes after five wrong current
+  passwords in 15 minutes, counted together, without affecting login. The screens
+  show how long to wait (Refs #727).
 - Limit event quotas to vehicles present at the same time, so an authorized
   vehicle can leave and return until the event ends (Refs #1080).
 - Store the event organizer e-mail and phone separately and allow vehicle rules to
@@ -44,6 +62,9 @@ from its first published release.
 
 ### Fixed
 
+- Validate access correction reasons and exceptional closure observations with the
+  same character count as the database, and refuse the NUL character with 400
+  instead of 500 (Refs #1086).
 - Fill an empty vehicle type with the value informed on a new entry or campus
   driver registration. A stored type is never replaced (Refs #1079).
 - Move a plate already known by the gatehouse to the fleet after an explicit

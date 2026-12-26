@@ -79,7 +79,44 @@ Vale para o pré-cadastro, para o vínculo de outro veículo e para
 - **Cota de evento por tipo:** usa o tipo gravado. Sem tipo gravado, usa o tipo
   informado, que passa a valer nas próximas viagens.
 
-Quem pode corrigir um tipo gravado errado, e em que tela, ainda depende de decisão.
+### Correção de um tipo gravado errado (proposta)
+
+> **Proposta da equipe (#1079).** Falta a confirmação do responsável pelo produto e
+> do Transporte. A portaria mantém o comportamento descrito acima.
+
+`PUT /vehicles/{vehicleId}/type`, exclusivo de Transporte e Administrador:
+
+```json
+{
+  "currentVehicleType": "Van",
+  "vehicleType": "Automóvel",
+  "reason": "Tipo informado errado na entrada"
+}
+```
+
+`currentVehicleType` é o tipo exibido na tela, ou `null` se estiver vazio. O motivo
+é obrigatório, de 10 a 500 caracteres, e não deve trazer dados pessoais.
+
+| Resposta | Chave em `errors`       | Situação                                                              |
+| -------- | ----------------------- | --------------------------------------------------------------------- |
+| 200      | —                       | Devolve `vehicleId` e `vehicleType`                                   |
+| 400      | `vehicleType`, `reason` | Tipo inválido ou igual ao atual; motivo inválido                      |
+| 404      | —                       | Veículo inexistente                                                   |
+| 409      | `currentVehicleType`    | O tipo mudou depois da consulta                                       |
+| 409      | `vehicle`               | Veículo da frota, que tem edição própria                              |
+| 409      | `vehicle`               | Acesso aberto ocupa a vaga de evento de outro tipo; registrar a saída |
+
+- **Vaga de evento:** o acesso fica ligado à regra escolhida na entrada. Por isso a
+  correção é recusada enquanto o veículo ocupa uma vaga por tipo que não combina
+  com o tipo novo. Acesso sem evento ou por placa autorizada não impede a correção.
+- **Próximas viagens:** usam a vaga do tipo corrigido e podem ser recusadas se o
+  evento não o autorizar. Entradas anteriores não mudam de regra.
+- **Telas e relatórios:** o tipo não é copiado para cada acesso. Acessos antigos
+  passam a mostrar o tipo corrigido.
+- **Auditoria:** registra o tipo anterior, o novo e o motivo, sem placa ou nome.
+- **Identificador:** `vehicleId` vem em `GET /access-records/open`,
+  `GET /access-records/history` e `GET /campus-drivers`. O histórico sem datas
+  cobre apenas os últimos 30 dias.
 
 ### Gestão do cadastro
 

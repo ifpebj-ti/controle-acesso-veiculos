@@ -90,6 +90,48 @@ describe("audit presentation", () => {
     },
   );
 
+  it.each(["Van", null])("explains the correction of the type %s", (type) => {
+    const correction = {
+      ...entry,
+      entity: "Veiculo",
+      previousState: { vehicleType: type },
+      newState: {
+        source: "vehicle-type-correction",
+        vehicleType: "Automóvel",
+        reason: "Motivo fictício da correção",
+      },
+    };
+    expect(auditSummary(correction)).toBe("Tipo do veículo corrigido.");
+    expect(auditStateFields("Veiculo", correction.previousState)).toEqual([
+      {
+        key: "vehicleType",
+        label: "Tipo do veículo",
+        value: type ?? "Não informado",
+      },
+    ]);
+    expect(auditStateFields("Veiculo", correction.newState)).toEqual([
+      { key: "vehicleType", label: "Tipo do veículo", value: "Automóvel" },
+      {
+        key: "reason",
+        label: "Justificativa",
+        value: "Motivo fictício da correção",
+      },
+    ]);
+  });
+
+  it("keeps the generic text for the other changes of a vehicle", () => {
+    const change = { ...entry, entity: "Veiculo" };
+    expect(auditSummary(change)).toBe("Alteração registrada.");
+    expect(
+      auditSummary({
+        ...change,
+        previousState: { vehicleType: "Van" },
+        newState: { vehicleType: "Van" },
+      }),
+    ).toBe("Alteração registrada.");
+    expect(auditStateFields("Veiculo", { active: true })).toEqual([]);
+  });
+
   it("does not parse free JSON details as a new structured contract", () => {
     expect(
       auditSummary({

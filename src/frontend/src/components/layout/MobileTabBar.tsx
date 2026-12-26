@@ -6,9 +6,13 @@ import { Icon } from "../ui/Icon";
 
 /**
  * Below the thumbs on a phone, inside the top bar on a tablet. The entry form
- * pins its own action to the bottom of the phone, so the bar gives way there.
+ * and the paper sheet pin their action to the bottom of the phone, so the bar
+ * gives way there.
  */
-const routesWithPinnedAction = ["/acessos/novo"];
+const routesWithPinnedAction = [
+  "/acessos/novo",
+  "/contingencia/transcricoes/nova",
+];
 
 export function MobileTabBar() {
   const { user } = useAuthenticatedSession();

@@ -17,6 +17,7 @@ using ControleAcessoVeiculos.Application.Auditing;
 using ControleAcessoVeiculos.Application.InstitutionalVehicleUsages;
 using ControleAcessoVeiculos.Application.InstitutionalVehicles;
 using ControleAcessoVeiculos.Application.InstitutionalDrivers;
+using ControleAcessoVeiculos.Application.VehicleTypes;
 using ControleAcessoVeiculos.Application.EventAuthorizations;
 using ControleAcessoVeiculos.Application.OperationalSummaries;
 using ControleAcessoVeiculos.Application.AdministrativeReports;
@@ -27,6 +28,7 @@ using ControleAcessoVeiculos.Infrastructure.Data;
 using ControleAcessoVeiculos.Infrastructure.InstitutionalVehicleUsages;
 using ControleAcessoVeiculos.Infrastructure.InstitutionalVehicles;
 using ControleAcessoVeiculos.Infrastructure.InstitutionalDrivers;
+using ControleAcessoVeiculos.Infrastructure.VehicleTypes;
 using ControleAcessoVeiculos.Infrastructure.EventAuthorizations;
 using ControleAcessoVeiculos.Infrastructure.OperationalSummaries;
 using ControleAcessoVeiculos.Infrastructure.AdministrativeReports;
@@ -184,14 +186,7 @@ var authenticationBuilder = builder.Services
                     return;
                 }
 
-                var credentialVersionClaim = context.Principal.FindFirst(
-                    AuthenticationClaimTypes.CredentialVersion)?.Value;
-                if (!int.TryParse(
-                        credentialVersionClaim,
-                        System.Globalization.NumberStyles.None,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out var credentialVersion) ||
-                    credentialVersion <= 0)
+                if (!AuthenticatedUser.TryGetCredentialVersion(context.Principal, out var credentialVersion))
                 {
                     context.Fail("Invalid credential version.");
                     return;
@@ -343,6 +338,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthorizationPolicies.ManageInstitutionalVehicleCatalog, policy => policy.RequireRole(
         ProfileNames.TransportationDepartment,
         ProfileNames.Administrator))
+    .AddPolicy(AuthorizationPolicies.CorrectVehicleTypes, policy => policy.RequireRole(
+        ProfileNames.TransportationDepartment,
+        ProfileNames.Administrator))
     .AddPolicy(AuthorizationPolicies.ReadInstitutionalDrivers, policy => policy.RequireRole(
         ProfileNames.Doorman,
         ProfileNames.SecurityGuard,
@@ -405,6 +403,7 @@ builder.Services.AddOptions<AccessCorrectionReviewOptions>()
 builder.Services.AddScoped<IInstitutionalVehicleUsageStore, InstitutionalVehicleUsageStore>();
 builder.Services.AddScoped<IInstitutionalVehicleCatalogStore, InstitutionalVehicleCatalogStore>();
 builder.Services.AddScoped<IInstitutionalDriverStore, InstitutionalDriverStore>();
+builder.Services.AddScoped<IVehicleTypeCorrectionStore, VehicleTypeCorrectionStore>();
 builder.Services.AddScoped<IEventAuthorizationStore, EventAuthorizationStore>();
 builder.Services.AddScoped<IAuditTrailStore, AuditTrailStore>();
 builder.Services.AddScoped<IOperationalSummaryStore, OperationalSummaryStore>();
@@ -435,6 +434,7 @@ builder.Services.AddScoped<IMileageCorrectionStore, MileageCorrectionStore>();
 builder.Services.AddScoped<MileageCorrectionService>();
 builder.Services.AddScoped<InstitutionalVehicleCatalogService>();
 builder.Services.AddScoped<InstitutionalDriverService>();
+builder.Services.AddScoped<VehicleTypeCorrectionService>();
 builder.Services.AddScoped<EventAuthorizationService>();
 builder.Services.AddScoped<AuditTrailService>();
 builder.Services.AddScoped<OperationalSummaryService>();
@@ -538,6 +538,7 @@ app.MapCampusDriverEndpoints();
 app.MapInstitutionalVehicleUsageEndpoints();
 app.MapInstitutionalVehicleCatalogEndpoints();
 app.MapInstitutionalDriverEndpoints();
+app.MapVehicleTypeEndpoints();
 app.MapEventAuthorizationEndpoints();
 app.MapUserAccountEndpoints();
 app.MapAuditTrailEndpoints();
@@ -834,13 +835,15 @@ app.MapPost("/auth/password", async (
 {
     SetAuthenticationResponseHeaders(httpContext.Response);
 
-    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId))
+    if (!AuthenticatedUser.TryGetId(httpContext.User, out var userId) ||
+        !AuthenticatedUser.TryGetCredentialVersion(httpContext.User, out var credentialVersion))
     {
         return Results.Unauthorized();
     }
 
     var result = await passwordChangeService.ChangeAsync(
         userId,
+        credentialVersion,
         request.CurrentPassword,
         request.NewPassword,
         cancellationToken);
@@ -849,6 +852,11 @@ app.MapPost("/auth/password", async (
     {
         sessionCookie.Delete(httpContext.Response);
         return Results.NoContent();
+    }
+
+    if (result.RetryAfter is { } retryAfter)
+    {
+        return PasswordConfirmationThrottling.ToResult(httpContext, retryAfter);
     }
 
     return result.Status switch

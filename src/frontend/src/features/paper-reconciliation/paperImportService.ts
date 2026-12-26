@@ -12,10 +12,20 @@ export type PaperReviewStatus = (typeof paperReviewStatuses)[number];
 const timestamp = z.iso.datetime({ offset: true });
 const positiveInteger = z.number().int().positive();
 
+/** Access fields that a later correction can change. */
+export const correctableFields = [
+  "categoryName",
+  "objective",
+  "observation",
+] as const;
+export type CorrectableField = (typeof correctableFields)[number];
+
 const paperImportPageSchema = z.object({
   items: z.array(
     z.object({
       accessRecordId: positiveInteger,
+      incidentId: z.uuid(),
+      importedById: positiveInteger,
       lineNumber: positiveInteger,
       paperAuthorReference: z.string(),
       observedEntryAtUtc: timestamp,
@@ -24,9 +34,21 @@ const paperImportPageSchema = z.object({
       justification: z.string(),
       reviewStatus: z.enum(paperReviewStatuses),
       reviewedAtUtc: timestamp.nullable(),
+      reviewedById: positiveInteger.nullable(),
       reviewReason: z.string().nullable(),
       plate: z.string().nullable(),
       driverName: z.string(),
+      paperReference: z.string().min(1),
+      categoryName: z.string(),
+      objective: z.string(),
+      /** The type stored for the vehicle, which may not be the typed one. */
+      vehicleType: z.string().nullable(),
+      observation: z.string().nullable(),
+      eventAuthorizationName: z.string().nullable(),
+      importedByName: z.string(),
+      /** Null for Porteiro and Vigilante, also after the decision. */
+      reviewedByName: z.string().nullable(),
+      correctedFields: z.array(z.enum(correctableFields)),
     }),
   ),
   page: positiveInteger.max(100_000),
@@ -34,6 +56,9 @@ const paperImportPageSchema = z.object({
   totalCount: z.number().int().nonnegative(),
 });
 
+export type PaperImport = z.infer<
+  typeof paperImportPageSchema
+>["items"][number];
 export type PaperImportPage = z.infer<typeof paperImportPageSchema>;
 
 export class PaperImportContractError extends Error {
@@ -43,14 +68,19 @@ export class PaperImportContractError extends Error {
   }
 }
 
+export interface PaperImportFilters {
+  incidentId?: string;
+  status?: PaperReviewStatus;
+}
+
 export async function searchPaperImports(
   page: number,
-  status: PaperReviewStatus | undefined,
+  { incidentId, status }: PaperImportFilters,
   signal: AbortSignal,
 ): Promise<PaperImportPage> {
   const pageSize = 25;
   const { data } = await api.get<unknown>("/paper-reconciliation/imports", {
-    params: { page, pageSize, status },
+    params: { incidentId, page, pageSize, status },
     signal,
   });
   const result = paperImportPageSchema.safeParse(data);

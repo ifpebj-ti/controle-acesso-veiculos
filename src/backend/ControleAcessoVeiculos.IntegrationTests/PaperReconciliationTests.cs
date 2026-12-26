@@ -488,7 +488,187 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         var response = await client.PostAsJsonAsync($"/paper-reconciliation/imports/{receipt.AccessRecordId}/review",
             new { accept = true, reason = Reason }, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("\"code\":\"paper_self_review\"", await response.Content.ReadAsStringAsync(Ct));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(StatusConferenciaContingencia.Pendente,
+            (await db.ReconciliacoesContingencia.SingleAsync(x => x.RegistroAcessoId == receipt.AccessRecordId, Ct)).Status);
     }
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman, false)]
+    [InlineData(ProfileNames.SecurityGuard, false)]
+    [InlineData(ProfileNames.TransportationDepartment, true)]
+    [InlineData(ProfileNames.Administrator, true)]
+    public async Task QueueShowsTheWholeTypedLineAndNamesByProfile(string profile, bool seesReviewer)
+    {
+        using var manager = factory.CreateClient();
+        var reviewerId = await LoginAsync(manager, ProfileNames.Administrator);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        var typistId = await LoginAsync(client, profile);
+        var request = Request(incident.IncidentId, true);
+        int eventId;
+        string typist, reviewer;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var entry = DateTimeOffset.Parse(request.ObservedEntryAt).UtcDateTime;
+            var authorization = new EventoAcesso("Feira fictícia", "Responsável fictício", null,
+                entry.AddHours(-1), entry.AddHours(1), "Área fictícia", false,
+                LocalEstacionamentoEvento.Interno, null, reviewerId, DateTime.UtcNow);
+            db.EventosAcesso.Add(authorization);
+            await db.SaveChangesAsync(Ct);
+            db.AutorizacoesVeiculosEventos.Add(new AutorizacaoVeiculoEvento(authorization.Id, "AUTOMÓVEL", 1));
+            await db.SaveChangesAsync(Ct);
+            eventId = authorization.Id;
+            typist = await PersonNameAsync(db, typistId);
+            reviewer = await PersonNameAsync(db, reviewerId);
+        }
+        const string document = "FICT-1096-";
+        var number = document + Guid.NewGuid().ToString("N")[..6];
+        request = request with
+        {
+            Entry = request.Entry with
+            {
+                Objective = "Entrega fictícia",
+                Observation = "Carga fictícia no porta-malas.",
+                EventAuthorizationId = eventId,
+                DocumentType = "RG",
+                DocumentNumber = number
+            }
+        };
+        var receipt = await ImportAsync(client, request);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+            $"/paper-reconciliation/imports/{receipt.AccessRecordId}/review", new { accept = true, reason = Reason }, Ct)).StatusCode);
+
+        var body = await client.GetStringAsync($"/paper-reconciliation/imports?incidentId={incident.IncidentId}", Ct);
+        Assert.DoesNotContain(document, body);
+        Assert.DoesNotContain("document", body, StringComparison.OrdinalIgnoreCase);
+        var item = Assert.Single((await QueueAsync(client, $"?incidentId={incident.IncidentId}")).Items);
+        Assert.Equal(incident.PaperReference, item.PaperReference);
+        Assert.Equal("Visitante", item.CategoryName);
+        Assert.Equal("Entrega fictícia", item.Objective);
+        Assert.Equal("Automóvel", item.VehicleType);
+        Assert.Equal("Carga fictícia no porta-malas.", item.Observation);
+        Assert.Equal("Feira fictícia", item.EventAuthorizationName);
+        Assert.Equal(typist, item.ImportedByName);
+        Assert.Equal(seesReviewer ? reviewer : null, item.ReviewedByName);
+        Assert.Empty(item.CorrectedFields);
+    }
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman, 1)]
+    [InlineData(ProfileNames.SecurityGuard, 1)]
+    [InlineData(ProfileNames.TransportationDepartment, 3)]
+    [InlineData(ProfileNames.Administrator, 3)]
+    public async Task SheetFilterFollowsTheLinesAndNeverWidensTheProfile(string profile, int expected)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.Administrator);
+        var incident = await IncidentAsync(manager);
+        var untouched = await IncidentAsync(manager);
+        using var other = factory.CreateClient();
+        await LoginAsync(other, ProfileNames.Doorman);
+        using var reader = factory.CreateClient();
+        await LoginAsync(reader, profile);
+        await ImportAsync(other, Request(incident.IncidentId, true) with { LineNumber = 7 });
+        await ImportAsync(reader, Request(incident.IncidentId, true) with { LineNumber = 4 });
+        await ImportAsync(other, Request(incident.IncidentId, true) with { LineNumber = 2 });
+
+        var page = await QueueAsync(reader, $"?incidentId={incident.IncidentId}&status=Pendente");
+        Assert.Equal(expected, page.TotalCount);
+        Assert.Equal(expected == 1 ? [4] : [2, 4, 7], page.Items.Select(x => x.LineNumber));
+        if (expected == 3)
+        {
+            var second = await QueueAsync(reader, $"?incidentId={incident.IncidentId}&page=2&pageSize=2");
+            Assert.Equal(7, Assert.Single(second.Items).LineNumber);
+        }
+        Assert.Empty((await QueueAsync(reader, $"?incidentId={untouched.IncidentId}")).Items);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await reader.GetAsync("/paper-reconciliation/imports?incidentId=invalid", Ct)).StatusCode);
+
+        // The next number depends on the whole sheet, also for who sees only the own lines.
+        var sheets = await reader.GetFromJsonAsync<List<PaperIncidentRecord>>("/paper-reconciliation/incidents?pageSize=100", Ct);
+        Assert.Equal(7, sheets!.Single(x => x.IncidentId == incident.IncidentId).LastLineNumber);
+        Assert.Null(sheets!.Single(x => x.IncidentId == untouched.IncidentId).LastLineNumber);
+        var replay = await manager.PostAsJsonAsync("/paper-reconciliation/incidents", new PaperIncidentRequest(
+            incident.IncidentId, incident.PaperReference, incident.StartedAtUtc.ToString("O"), incident.EndedAtUtc.ToString("O")), Ct);
+        Assert.Equal(7, (await replay.Content.ReadFromJsonAsync<PaperIncidentRecord>(Ct))!.LastLineNumber);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task QueueNamesTheFieldsCorrectedAfterTyping(bool byRequest)
+    {
+        using var manager = factory.CreateClient();
+        var approver = await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        var typist = await LoginAsync(client, ProfileNames.Doorman);
+        var receipt = await ImportAsync(client, Request(incident.IncidentId, true));
+        await ImportAsync(client, Request(incident.IncidentId, true) with { LineNumber = 2 });
+        using (var scope = factory.Services.CreateScope())
+        {
+            if (byRequest)
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+                var access = await db.RegistrosAcesso.SingleAsync(x => x.Id == receipt.AccessRecordId, Ct);
+                var original = new ValoresDescritivosAcesso(access.CategoriaAcessoId, access.Objetivo, access.Observacao);
+                var proposed = new ValoresDescritivosAcesso(access.CategoriaAcessoId, "Objetivo fictício corrigido", "Nota fictícia nova");
+                var correction = new SolicitacaoCorrecaoAcesso(Guid.NewGuid(), access.Id, typist, original, proposed,
+                    "Correção fictícia do objetivo.", DateTime.UtcNow);
+                correction.Aprovar(approver, "Correção fictícia confirmada.", DateTime.UtcNow, original);
+                access.CorrigirDados(access.CategoriaAcessoId, proposed.Objetivo, proposed.Observacao, approver, DateTime.UtcNow);
+                db.SolicitacoesCorrecaoAcesso.Add(correction);
+                await db.SaveChangesAsync(Ct);
+            }
+            else
+            {
+                var store = scope.ServiceProvider.GetRequiredService<IVehicleAccessStore>();
+                var result = await store.TryCorrectAsync(receipt.AccessRecordId, new("Objetivo fictício corrigido",
+                    "Visitante", "Nota fictícia nova", "Correção fictícia do objetivo."), approver, DateTime.UtcNow, Ct);
+                Assert.Equal(VehicleAccessCorrectionStoreStatus.Success, result.Status);
+            }
+        }
+
+        var items = (await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items;
+        Assert.Equal("Objetivo fictício corrigido", items[0].Objective);
+        Assert.Equal(["objective", "observation"], items[0].CorrectedFields);
+        Assert.Empty(items[1].CorrectedFields);
+    }
+
+    [Fact]
+    public async Task QueueShowsTheStoredVehicleTypeWhenTheTypedOneIsDifferent()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.Administrator);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var request = Request(incident.IncidentId, true);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            db.Veiculos.Add(new Veiculo(request.Entry.Plate, "Caminhonete", null, false));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await ImportAsync(client, request);
+
+        Assert.Equal("Caminhonete",
+            Assert.Single((await QueueAsync(manager, $"?incidentId={incident.IncidentId}")).Items).VehicleType);
+    }
+
+    private static Task<string> PersonNameAsync(ControleAcessoVeiculosDbContext db, int userId) =>
+        (from user in db.Usuarios
+         join person in db.Pessoas on user.PessoaId equals person.Id
+         where user.Id == userId
+         select person.Nome).SingleAsync(Ct);
+
+    private static async Task<PaperReconciliationPage> QueueAsync(HttpClient client, string query) =>
+        (await client.GetFromJsonAsync<PaperReconciliationPage>("/paper-reconciliation/imports" + query, Ct))!;
 
     [Fact]
     public async Task ConcurrentOppositeReviewsPreserveOneDecision()

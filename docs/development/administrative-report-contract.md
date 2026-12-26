@@ -65,6 +65,11 @@ Uma falha nessa confirmação devolve `403` com o código estável
 o frontend não deve encerrar a sessão nem repetir automaticamente a exportação.
 Ausência ou invalidez da sessão continua sendo representada por `401`.
 
+Senhas incorretas na exportação e na troca de senha usam o mesmo contador. Cinco
+falhas em 15 minutos pausam as duas operações por cinco minutos, com `429` e
+`Retry-After` em segundos. A sessão e as consultas continuam disponíveis. Consulte
+[limites e recuperação](../security/local-auth-throttling.md).
+
 O servidor:
 
 - aplica novamente autorização e estado da conta, mesmo após o JWT;

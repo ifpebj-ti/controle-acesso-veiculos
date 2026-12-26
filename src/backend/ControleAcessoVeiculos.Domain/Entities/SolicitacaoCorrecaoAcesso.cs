@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.Domain.Enums;
+using ControleAcessoVeiculos.Domain.Policies;
 
 namespace ControleAcessoVeiculos.Domain.Entities;
 
@@ -54,6 +55,8 @@ public sealed class SolicitacaoCorrecaoAcesso
     public int? DecididoPorId { get; private set; }
     public DateTime? DecididoEmUtc { get; private set; }
     public string? MotivoDecisao { get; private set; }
+
+    public static bool MotivoValido(string? motivo) => StoredTextPolicy.Fits(motivo, 10, 500);
 
     public void Aprovar(
         int revisorId,
@@ -128,13 +131,14 @@ public sealed class SolicitacaoCorrecaoAcesso
     private static string NormalizeReason(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
-        value = value.Trim();
-        if (value.Length is < 10 or > 500)
+        if (!MotivoValido(value))
         {
-            throw new ArgumentException("O motivo deve possuir entre 10 e 500 caracteres.", nameof(value));
+            throw new ArgumentException(
+                "O motivo deve possuir entre 10 e 500 caracteres, sem caracteres nulos.",
+                nameof(value));
         }
 
-        return value;
+        return value.Trim();
     }
 
     private void RecordDecision(

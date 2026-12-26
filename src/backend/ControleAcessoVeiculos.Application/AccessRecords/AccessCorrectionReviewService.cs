@@ -1,3 +1,4 @@
+using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 
 namespace ControleAcessoVeiculos.Application.AccessRecords;
@@ -46,16 +47,27 @@ public sealed class AccessCorrectionReviewService(IAccessCorrectionReviewStore s
         int requestId, StatusSolicitacaoCorrecao decision, string reason,
         int actorId, CancellationToken cancellationToken)
     {
-        if (requestId <= 0 || actorId <= 0 ||
-            decision is not (StatusSolicitacaoCorrecao.Aprovada or
-                StatusSolicitacaoCorrecao.Rejeitada or StatusSolicitacaoCorrecao.Cancelada) ||
-            string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 10 or > 500)
+        var errors = new Dictionary<string, string[]>();
+        if (requestId <= 0 || actorId <= 0)
+        {
+            errors["request"] = ["Identificação de solicitação ou ator inválida."];
+        }
+
+        if (decision is not (StatusSolicitacaoCorrecao.Aprovada or
+            StatusSolicitacaoCorrecao.Rejeitada or StatusSolicitacaoCorrecao.Cancelada))
+        {
+            errors["decision"] = ["Informe Approve ou Reject."];
+        }
+
+        if (!SolicitacaoCorrecaoAcesso.MotivoValido(reason))
+        {
+            errors["justification"] = ["O motivo deve possuir entre 10 e 500 caracteres, sem caracteres nulos."];
+        }
+
+        if (errors.Count > 0)
         {
             return Task.FromResult(new AccessCorrectionOperationResult(
-                AccessCorrectionOperationStatus.Invalid, Errors: new Dictionary<string, string[]>
-                {
-                    ["decision"] = ["Informe decisão e justificativa válidas, com motivo de 10 a 500 caracteres."]
-                }));
+                AccessCorrectionOperationStatus.Invalid, Errors: errors));
         }
 
         return store.DecideAsync(requestId, decision, reason.Trim(), actorId,

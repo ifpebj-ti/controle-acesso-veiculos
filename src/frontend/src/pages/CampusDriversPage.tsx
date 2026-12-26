@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
+import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { useConfirmation } from "../components/ui/confirmationContext";
+import { VehicleTypeCorrectionDialog } from "../features/access-records/components/VehicleTypeCorrectionDialog";
 import { useAuthenticatedSession } from "../features/authentication";
 import { PreregistrationView } from "../features/person-preregistration/components/PreregistrationView";
 import { AddCampusVehicleForm } from "../features/person-preregistration/components/AddCampusVehicleForm";
@@ -15,6 +17,11 @@ function CampusDriversWorkspace({ scope }: { scope: string }) {
     person: CampusDriver;
     trigger: HTMLElement | null;
   } | null>(null);
+  const [typeCorrection, setTypeCorrection] = useState<{
+    person: CampusDriver;
+    trigger: HTMLButtonElement;
+  } | null>(null);
+  const [typeNotice, setTypeNotice] = useState<string | null>(null);
   async function deactivate(person: CampusDriver) {
     if (registry.pending || registry.uncertain) return;
     const accepted = await confirm({
@@ -42,6 +49,30 @@ function CampusDriversWorkspace({ scope }: { scope: string }) {
           uncertain={registry.uncertain}
         />
       )}
+      {typeCorrection && (
+        <VehicleTypeCorrectionDialog
+          onClose={() => setTypeCorrection(null)}
+          onCorrected={(vehicleType) => {
+            const { plate, vehicleId } = typeCorrection.person;
+            registry.applyVehicleType(vehicleId, vehicleType);
+            setTypeCorrection(null);
+            setTypeNotice(
+              `Tipo do veículo ${plate} corrigido para ${vehicleType}.`,
+            );
+          }}
+          onReload={() =>
+            registry.readVehicleType(typeCorrection.person.vehicleId)
+          }
+          returnFocusTo={typeCorrection.trigger}
+          vehicle={typeCorrection.person}
+        />
+      )}
+      <ActionFeedback
+        floating
+        message={typeNotice}
+        onDismiss={() => setTypeNotice(null)}
+        tone="success"
+      />
       <PreregistrationView
         fieldErrors={registry.fieldErrors}
         items={registry.result?.items ?? []}
@@ -50,6 +81,10 @@ function CampusDriversWorkspace({ scope }: { scope: string }) {
         onAddVehicle={(person) => {
           registry.clearFormErrors();
           setTarget({ person, trigger: document.activeElement as HTMLElement });
+        }}
+        onCorrectType={(person, trigger) => {
+          setTypeNotice(null);
+          setTypeCorrection({ person, trigger });
         }}
         onCreate={registry.register}
         onDeactivate={(person) => {

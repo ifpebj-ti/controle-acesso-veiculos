@@ -175,6 +175,10 @@ async function main() {
       body: Buffer.from(JSON.stringify(body ?? {})).toString("base64"),
     });
   });
+  // A page that warns before leaving would stop the next size.
+  on("Page.javascriptDialogOpening", () => {
+    void send("Page.handleJavaScriptDialog", { accept: true });
+  });
   await send("Page.enable");
   await send("Fetch.enable", { patterns: [{ urlPattern: `${base}/api/*` }] });
 

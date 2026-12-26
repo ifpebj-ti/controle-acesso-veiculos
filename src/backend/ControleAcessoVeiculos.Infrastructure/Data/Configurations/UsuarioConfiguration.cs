@@ -73,6 +73,19 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
             .HasColumnName("bloqueado_ate")
             .HasColumnType("timestamp with time zone");
 
+        builder.Property(usuario => usuario.FalhasConfirmacaoSenha)
+            .HasColumnName("falhas_confirmacao_senha")
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        builder.Property(usuario => usuario.PrimeiraFalhaConfirmacaoSenhaEm)
+            .HasColumnName("primeira_falha_confirmacao_senha_em")
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(usuario => usuario.PausaConfirmacaoSenhaAte)
+            .HasColumnName("pausa_confirmacao_senha_ate")
+            .HasColumnType("timestamp with time zone");
+
         builder.Property(usuario => usuario.VersaoCredencial)
             .HasColumnName("versao_credencial")
             .HasColumnType("integer")

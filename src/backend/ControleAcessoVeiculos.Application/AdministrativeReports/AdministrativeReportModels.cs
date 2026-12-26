@@ -110,18 +110,23 @@ public sealed record GeneratedAdministrativeReport(
 public enum AdministrativeReportExportConfirmationStatus
 {
     Success = 1,
-    Unauthorized = 2
+    Unauthorized = 2,
+    Throttled = 3
 }
 
 public sealed record AdministrativeReportExportConfirmation(
     AdministrativeReportExportConfirmationStatus Status,
-    string? ActorName)
+    string? ActorName,
+    TimeSpan? RetryAfter = null)
 {
     public static AdministrativeReportExportConfirmation Success(string actorName) =>
         new(AdministrativeReportExportConfirmationStatus.Success, actorName);
 
     public static AdministrativeReportExportConfirmation Unauthorized() =>
         new(AdministrativeReportExportConfirmationStatus.Unauthorized, null);
+
+    public static AdministrativeReportExportConfirmation Throttled(TimeSpan retryAfter) =>
+        new(AdministrativeReportExportConfirmationStatus.Throttled, null, retryAfter);
 }
 
 public enum AdministrativeReportExportStatus
@@ -130,13 +135,15 @@ public enum AdministrativeReportExportStatus
     Invalid = 2,
     Unauthorized = 3,
     TooLarge = 4,
-    GenerationFailed = 5
+    GenerationFailed = 5,
+    Throttled = 6
 }
 
 public sealed record AdministrativeReportExportResult(
     AdministrativeReportExportStatus Status,
     GeneratedAdministrativeReport? Report,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    TimeSpan? RetryAfter = null)
 {
     public static AdministrativeReportExportResult Success(
         GeneratedAdministrativeReport report) =>
@@ -146,6 +153,9 @@ public sealed record AdministrativeReportExportResult(
         AdministrativeReportExportStatus status,
         IReadOnlyDictionary<string, string[]>? errors = null) =>
         new(status, null, errors ?? EmptyErrors);
+
+    public static AdministrativeReportExportResult Throttled(TimeSpan retryAfter) =>
+        new(AdministrativeReportExportStatus.Throttled, null, EmptyErrors, retryAfter);
 
     private static readonly IReadOnlyDictionary<string, string[]> EmptyErrors =
         new Dictionary<string, string[]>();

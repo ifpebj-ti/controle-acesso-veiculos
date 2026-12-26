@@ -1,24 +1,31 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
+import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
 import { ContentState } from "../components/ui/ContentState";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
-  PaperImportContractError,
   paperReviewStatuses,
   searchPaperImports,
+  type PaperImport,
   type PaperImportPage,
   type PaperReviewStatus,
 } from "../features/paper-reconciliation/paperImportService";
-import { describeApiError } from "../services/api-errors";
+import { PaperImportCard } from "../features/paper-reconciliation/PaperImportCard";
+import { PaperIncidentsSection } from "../features/paper-reconciliation/PaperIncidentsSection";
+import type { PaperReceipt } from "../features/paper-reconciliation/paperReconciliationService";
+import { describePeriod } from "../features/paper-reconciliation/paperTime";
+import { PaperReview } from "../features/paper-reconciliation/PaperReviewForm";
+import {
+  describePaperReadError,
+  usePaperIncidents,
+} from "../features/paper-reconciliation/usePaperIncidents";
+import { profileHasCapability } from "../routes/routeMetadata";
 
-const dateTime = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "America/Recife",
-});
+const filterClass =
+  "mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface px-3 text-text";
 
 type Result = { data: PaperImportPage } | { message: string };
 
@@ -28,70 +35,164 @@ export function PaperImportsPage() {
 }
 
 function PaperImports() {
-  const [status, setStatus] = useState<PaperReviewStatus | undefined>();
+  const { user } = useAuthenticatedSession();
+  const manager = profileHasCapability(
+    user.profileName,
+    "manage-paper-records",
+  );
+  // Who decides starts with what is waiting for a decision.
+  const [status, setStatus] = useState<PaperReviewStatus | undefined>(
+    manager ? "Pendente" : undefined,
+  );
+  const [incidentId, setIncidentId] = useState<string>();
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const [decided, setDecided] = useState<string | null>(null);
+  const incidents = usePaperIncidents();
 
   useEffect(() => {
     const controller = new AbortController();
-    void searchPaperImports(page, status, controller.signal).then(
+    void searchPaperImports(
+      page,
+      { incidentId, status },
+      controller.signal,
+    ).then(
       (data) => {
-        if (!controller.signal.aborted) setResult({ data });
+        if (controller.signal.aborted) return;
+        // The last line of a page may have left it with the decision.
+        if (data.items.length === 0 && data.totalCount > 0 && page > 1)
+          setPage(Math.ceil(data.totalCount / data.pageSize));
+        else setResult({ data });
       },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
-        const description = describeApiError(error);
-        const unavailable =
-          error instanceof PaperImportContractError ||
-          description.status === 404;
-        setResult({
-          message: unavailable
-            ? "A consulta de transcrições está indisponível nesta versão."
-            : description.message,
-        });
+        if (!controller.signal.aborted)
+          setResult({
+            message: describePaperReadError(
+              error,
+              "A consulta de registros em papel está indisponível nesta versão.",
+            ),
+          });
       },
     );
     return () => controller.abort();
-  }, [page, status, attempt]);
+  }, [page, status, incidentId, attempt]);
 
   function changePage(nextPage: number) {
     setResult(null);
+    setDecided(null);
     setPage(nextPage);
   }
+
+  function filter(apply: () => void) {
+    changePage(1);
+    apply();
+  }
+
+  function refresh() {
+    setDecided(null);
+    setAttempt((current) => current + 1);
+  }
+
+  function finishDecision(item: PaperImport, receipt: PaperReceipt) {
+    // Shown from the receipt at once. The list is read again right after.
+    setResult((current) =>
+      current && "data" in current
+        ? {
+            data: {
+              ...current.data,
+              items: current.data.items.map((line) =>
+                line.accessRecordId === receipt.accessRecordId
+                  ? { ...line, reviewStatus: receipt.reviewStatus }
+                  : line,
+              ),
+            },
+          }
+        : current,
+    );
+    refresh();
+    setDecided(
+      receipt.reviewStatus === "Conferida"
+        ? `Linha ${item.lineNumber}, ${item.driverName}: conferida.`
+        : `Linha ${item.lineNumber}, ${item.driverName}: recusada. O registro continua no sistema.`,
+    );
+  }
+
+  const sheets =
+    incidents.result.status === "ready" ? incidents.result.incidents : [];
 
   return (
     <div className="space-y-6">
       <PageHeader
         icon="clipboard"
-        title="Transcrições de contingência"
-        description="Consulte os horários anotados na folha e a situação da conferência."
+        title="Registros em papel"
+        description={
+          manager
+            ? "Compare cada linha com a folha e diga se confere."
+            : "Linhas que você copiou da folha e a situação da conferência."
+        }
+        action={
+          <Link
+            className={`ui-button ${manager ? "ui-button--secondary" : "ui-button--primary"}`}
+            to="/contingencia/transcricoes/nova"
+          >
+            Digitar folha
+          </Link>
+        }
       />
 
-      <label className="block max-w-xs font-semibold">
-        Situação da conferência
-        <select
-          className="mt-2 block min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-text"
-          onChange={({ currentTarget }) => {
-            const next = paperReviewStatuses.find(
-              (item) => item === currentTarget.value,
-            );
-            if (next === status) return;
-            setResult(null);
-            setStatus(next);
-            setPage(1);
-          }}
-          value={status ?? ""}
-        >
-          <option value="">Todas</option>
-          {paperReviewStatuses.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </label>
+      {manager && (
+        <PaperIncidentsSection
+          onRegistered={incidents.add}
+          onRetry={incidents.reload}
+          result={incidents.result}
+          userId={user.id}
+        />
+      )}
+
+      <div className="grid gap-4 sm:max-w-2xl sm:grid-cols-2">
+        <label className="block min-w-0 font-semibold">
+          Folha
+          <select
+            className={filterClass}
+            onChange={({ currentTarget }) => {
+              const next = currentTarget.value || undefined;
+              filter(() => setIncidentId(next));
+            }}
+            value={incidentId ?? ""}
+          >
+            <option value="">Todas</option>
+            {sheets.map((sheet) => (
+              <option key={sheet.incidentId} value={sheet.incidentId}>
+                {sheet.paperReference} · {describePeriod(sheet)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-0 font-semibold">
+          Situação da conferência
+          <select
+            className={filterClass}
+            onChange={({ currentTarget }) => {
+              const next = paperReviewStatuses.find(
+                (item) => item === currentTarget.value,
+              );
+              if (next !== status) filter(() => setStatus(next));
+            }}
+            value={status ?? ""}
+          >
+            <option value="">Todas</option>
+            {paperReviewStatuses.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <ActionFeedback focusOnChange message={decided} tone="success" />
 
       {!result ? (
-        <ContentState title="Carregando transcrições" variant="loading" />
+        <ContentState title="Buscando os registros" variant="loading" />
       ) : "message" in result ? (
         <ContentState
           title={result.message}
@@ -101,7 +202,7 @@ function PaperImports() {
               variant="secondary"
               onClick={() => {
                 setResult(null);
-                setAttempt(attempt + 1);
+                refresh();
               }}
             >
               Tentar novamente
@@ -112,53 +213,46 @@ function PaperImports() {
         <>
           {result.data.items.length === 0 ? (
             <ContentState
-              title="Nenhuma transcrição nesta página"
+              title={
+                status === "Pendente"
+                  ? "Nada aguardando conferência"
+                  : "Nenhum registro em papel aqui"
+              }
               variant="empty"
             />
           ) : (
-            <ul className="space-y-3" aria-label="Transcrições encontradas">
-              {result.data.items.map((item) => (
-                <li key={item.accessRecordId}>
-                  <Card>
-                    <h2 className="break-words font-bold">
-                      {item.driverName}, {item.plate || "sem placa"}
-                    </h2>
-                    <p>
-                      {item.reviewStatus} · Linha {item.lineNumber}
-                    </p>
-                    <p>
-                      Entrada observada:{" "}
-                      {dateTime.format(new Date(item.observedEntryAtUtc))}
-                    </p>
-                    <p>
-                      Saída observada:{" "}
-                      {item.observedExitAtUtc
-                        ? dateTime.format(new Date(item.observedExitAtUtc))
-                        : "Não anotada"}
-                    </p>
-                    <details className="mt-3 break-words">
-                      <summary className="cursor-pointer font-semibold">
-                        Detalhes da transcrição
-                      </summary>
-                      <p>Autor na folha: {item.paperAuthorReference}</p>
-                      <p>
-                        Digitada em:{" "}
-                        {dateTime.format(new Date(item.importedAtUtc))}
-                      </p>
-                      <p>Justificativa: {item.justification}</p>
-                      {item.reviewedAtUtc && (
-                        <p>
-                          Decisão em:{" "}
-                          {dateTime.format(new Date(item.reviewedAtUtc))}
-                        </p>
-                      )}
-                      {item.reviewReason && (
-                        <p>Motivo da decisão: {item.reviewReason}</p>
-                      )}
-                    </details>
-                  </Card>
-                </li>
-              ))}
+            <ul className="space-y-3" aria-label="Registros encontrados">
+              {result.data.items.map((item) => {
+                const pending = item.reviewStatus === "Pendente";
+                const own = item.importedById === user.id;
+                return (
+                  <li key={item.accessRecordId}>
+                    <PaperImportCard
+                      comparing={manager && pending && !own}
+                      item={item}
+                      userId={user.id}
+                    >
+                      {manager &&
+                        pending &&
+                        (own ? (
+                          <p className="mt-4 text-sm font-semibold">
+                            Você digitou esta linha. Outra pessoa precisa
+                            conferir.
+                          </p>
+                        ) : (
+                          <PaperReview
+                            item={item}
+                            onDecided={(receipt) =>
+                              finishDecision(item, receipt)
+                            }
+                            onOutdated={refresh}
+                            userId={user.id}
+                          />
+                        ))}
+                    </PaperImportCard>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <div className="flex flex-wrap items-center gap-3">

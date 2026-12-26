@@ -96,9 +96,7 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
         var person = new Pessoa("Pessoa fictícia de migration");
         db.AddRange(profile, person);
         await db.SaveChangesAsync(ct);
-        var user = new Usuario("migration@example.test", "hash-ficticio", person.Id, profile.Id);
-        db.Usuarios.Add(user);
-        await db.SaveChangesAsync(ct);
+        var userId = await LegacyUserSeed.InsertAsync(db, person.Id, profile.Id, ct);
         db.ChangeTracker.Clear();
 
         var ids = new int[Rows.Length];
@@ -109,7 +107,7 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
                 INSERT INTO dbo.eventos_acesso
                     (nome, responsavel, contato_responsavel, inicio, fim, local_area, permite_pernoite, criado_por_id, data_criacao)
                 VALUES ('Evento fictício', 'Responsável fictício', {Rows[row].Contact}, now(), now() + interval '1 day',
-                    'Área fictícia', false, {user.Id}, now())
+                    'Área fictícia', false, {userId}, now())
                 RETURNING id AS "Value"
                 """).ToListAsync(ct)).Single();
         }

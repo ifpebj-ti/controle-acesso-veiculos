@@ -9,6 +9,7 @@ import { AccessDetailsDialog } from "../features/access-records/components/Acces
 import { AccessHistoryCategoryTabs } from "../features/access-records/components/AccessHistoryCategoryTabs";
 import { AccessHistoryFilters } from "../features/access-records/components/AccessHistoryFilters";
 import { AccessHistoryResults } from "../features/access-records/components/AccessHistoryResults";
+import { VehicleTypeCorrectionDialog } from "../features/access-records/components/VehicleTypeCorrectionDialog";
 import { useAccessHistory } from "../features/access-records/hooks/useAccessHistory";
 import type { AccessRecord } from "../features/access-records";
 import { useAuthenticatedSession } from "../features/authentication";
@@ -37,11 +38,17 @@ function HistoryContent() {
   const [activeDetails, setActiveDetails] = useState<ActiveDetails | null>(
     null,
   );
+  const [activeTypeCorrection, setActiveTypeCorrection] =
+    useState<ActiveDetails | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [successNeedsFocus, setSuccessNeedsFocus] = useState(false);
   const canCorrect = profileHasCapability(
     user.profileName,
     "correct-general-access",
+  );
+  const canCorrectType = profileHasCapability(
+    user.profileName,
+    "manage-institutional-catalogs",
   );
 
   function openCorrection(record: AccessRecord, trigger: HTMLButtonElement) {
@@ -62,6 +69,21 @@ function HistoryContent() {
     setSuccessNeedsFocus(false);
     setActiveCorrection(activeDetails);
     setActiveDetails(null);
+  }
+
+  function correctTypeFromDetails() {
+    setSuccessNotice(null);
+    setSuccessNeedsFocus(false);
+    setActiveTypeCorrection(activeDetails);
+    setActiveDetails(null);
+  }
+
+  function finishTypeCorrection(record: AccessRecord, vehicleType: string) {
+    history.applyVehicleType(record.vehicleId, vehicleType);
+    setActiveTypeCorrection(null);
+    setSuccessNotice(
+      `Tipo do veículo ${record.plate} corrigido para ${vehicleType}.`,
+    );
   }
 
   function finishRequest(request: CorrectionRequest) {
@@ -108,7 +130,7 @@ function HistoryContent() {
             className="ui-button ui-button--secondary"
             to="/contingencia/transcricoes"
           >
-            Consultar transcrições de contingência
+            Registros em papel
           </Link>
         }
         description="Consulte entradas e saídas, filtre e abra os detalhes."
@@ -164,8 +186,23 @@ function HistoryContent() {
         <AccessDetailsDialog
           onClose={() => setActiveDetails(null)}
           onCorrect={canCorrect ? correctFromDetails : undefined}
+          onCorrectType={canCorrectType ? correctTypeFromDetails : undefined}
           record={activeDetails.record}
           returnFocusTo={activeDetails.trigger}
+        />
+      )}
+
+      {activeTypeCorrection && (
+        <VehicleTypeCorrectionDialog
+          onClose={() => setActiveTypeCorrection(null)}
+          onCorrected={(vehicleType) =>
+            finishTypeCorrection(activeTypeCorrection.record, vehicleType)
+          }
+          onReload={() =>
+            history.readVehicleType(activeTypeCorrection.record.vehicleId)
+          }
+          returnFocusTo={activeTypeCorrection.trigger}
+          vehicle={activeTypeCorrection.record}
         />
       )}
 

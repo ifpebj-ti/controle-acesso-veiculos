@@ -8,7 +8,15 @@ public interface IInstitutionalDriverStore
         DateTime occurredAtUtc,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<InstitutionalDriverRecord>> ListActiveAsync(
+    Task<IReadOnlyList<InstitutionalDriverRecord>> ListAsync(
+        bool active,
+        CancellationToken cancellationToken);
+
+    Task<InstitutionalDriverStoreReactivationStatus> TryReactivateAsync(
+        int driverId,
+        bool confirmPossibleDuplicate,
+        int actorUserId,
+        DateTime occurredAtUtc,
         CancellationToken cancellationToken);
 
     Task<DeactivateInstitutionalDriverResult> TryDeactivateAsync(

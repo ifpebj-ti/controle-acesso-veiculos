@@ -168,6 +168,21 @@ public class Veiculo
         return true;
     }
 
+    /// <summary>Replaces the type of a vehicle outside the fleet, which has its own edit.</summary>
+    public void CorrigirTipo(string tipo, DateTime dataAlteracao)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tipo);
+        ValidateChangeDate(dataAlteracao);
+
+        if (EhInstitucional)
+        {
+            throw new InvalidOperationException("O tipo de um veículo da frota é alterado no cadastro da frota.");
+        }
+
+        Tipo = tipo.Trim();
+        DataAlteracao = dataAlteracao;
+    }
+
     /// <summary>Keeps the same record, so earlier accesses stay linked to the vehicle.</summary>
     public void TransferirParaFrota(DateTime dataAlteracao)
     {

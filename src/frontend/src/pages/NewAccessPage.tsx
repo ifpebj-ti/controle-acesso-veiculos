@@ -14,13 +14,14 @@ import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
 import { SelectField } from "../components/ui/SelectField";
-import { TextField } from "../components/ui/TextField";
 import {
   accessEntryFormSchema,
   customEntryOption,
   EntryAdditionalDetails,
   EntryCandidateSearch,
+  EntryDriverField,
   EntryObjectiveFieldset,
+  EntryPlateField,
   EntryVehicleTypeField,
   GateScene,
   generalAccessCategories,
@@ -39,7 +40,6 @@ import {
 import {
   formatVehiclePlateInput,
   normalizeVehiclePlate,
-  vehiclePlateFormatHint,
 } from "../features/vehicle-plates/vehiclePlate";
 import {
   describeApiError,
@@ -574,46 +574,13 @@ function NewAccessWorkspace() {
               obrigatório
             </p>
             {selectedCandidate && objectiveField}
-            <div className="entry-fields__plate" key="plate">
-              <label className="field-label" htmlFor="plate">
-                Placa do veículo <span className="text-danger-text">*</span>
-              </label>
-              <div
-                className="plate-field"
-                data-format={
-                  /^[A-Z]{3}-?\d{2}/.test(currentPlate)
-                    ? "previous"
-                    : "mercosur"
-                }
-              >
-                <TextField
-                  aria-describedby={
-                    errors.plate
-                      ? "plate-format-hint plate-error"
-                      : "plate-format-hint"
-                  }
-                  aria-invalid={Boolean(errors.plate)}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  id="plate"
-                  placeholder="Ex.: ABC1D23"
-                  spellCheck={false}
-                  onInput={(event) => {
-                    event.currentTarget.value = formatVehiclePlateInput(
-                      event.currentTarget.value,
-                    );
-                  }}
-                  {...register("plate", {
-                    onChange: () => clearSelectedCandidateAfterEdit("plate"),
-                  })}
-                />
-              </div>
-              <p
-                className="mt-1.5 text-sm text-text-muted"
-                id="plate-format-hint"
-              >
-                {vehiclePlateFormatHint}
-              </p>
+            <EntryPlateField
+              key="plate"
+              currentPlate={currentPlate}
+              error={errors.plate?.message}
+              onEdit={() => clearSelectedCandidateAfterEdit("plate")}
+              register={register}
+            >
               {keptVehicle && (
                 <p
                   className="mt-1.5 text-sm font-semibold text-warning-text"
@@ -623,32 +590,13 @@ function NewAccessWorkspace() {
                   mesmo veículo.
                 </p>
               )}
-              <FieldError id="plate-error" message={errors.plate?.message} />
-            </div>
+            </EntryPlateField>
 
-            <div>
-              <label className="field-label" htmlFor="driverName">
-                Nome do condutor <span className="text-danger-text">*</span>
-              </label>
-              <TextField
-                aria-describedby={
-                  errors.driverName ? "driverName-error" : undefined
-                }
-                aria-invalid={Boolean(errors.driverName)}
-                autoCapitalize="words"
-                autoComplete="off"
-                className="mt-2"
-                id="driverName"
-                maxLength={200}
-                {...register("driverName", {
-                  onChange: () => clearSelectedCandidateAfterEdit("driverName"),
-                })}
-              />
-              <FieldError
-                id="driverName-error"
-                message={errors.driverName?.message}
-              />
-            </div>
+            <EntryDriverField
+              error={errors.driverName?.message}
+              onEdit={() => clearSelectedCandidateAfterEdit("driverName")}
+              register={register}
+            />
 
             <div>
               <label className="field-label" htmlFor="categoryName">

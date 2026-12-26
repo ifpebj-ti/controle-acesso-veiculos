@@ -43,7 +43,44 @@ public sealed class InstitutionalDriverService(
 
     public Task<IReadOnlyList<InstitutionalDriverRecord>> ListActiveAsync(
         CancellationToken cancellationToken = default) =>
-        store.ListActiveAsync(cancellationToken);
+        store.ListAsync(active: true, cancellationToken);
+
+    public Task<IReadOnlyList<InstitutionalDriverRecord>> ListInactiveAsync(
+        CancellationToken cancellationToken = default) =>
+        store.ListAsync(active: false, cancellationToken);
+
+    public async Task<ReactivateInstitutionalDriverResult> ReactivateAsync(
+        int driverId,
+        bool confirmPossibleDuplicate,
+        int actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(driverId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        var status = await store.TryReactivateAsync(
+            driverId,
+            confirmPossibleDuplicate,
+            actorUserId,
+            timeProvider.GetUtcNow().UtcDateTime,
+            cancellationToken);
+
+        return status switch
+        {
+            InstitutionalDriverStoreReactivationStatus.Success =>
+                new(ReactivateInstitutionalDriverStatus.Success, new Dictionary<string, string[]>()),
+            InstitutionalDriverStoreReactivationStatus.NotFound =>
+                new(ReactivateInstitutionalDriverStatus.NotFound, new Dictionary<string, string[]>()),
+            InstitutionalDriverStoreReactivationStatus.NameMatchesActiveDriver =>
+                ReactivateInstitutionalDriverResult.Conflict("possibleDuplicate",
+                    "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa."),
+            InstitutionalDriverStoreReactivationStatus.PersonInactive =>
+                ReactivateInstitutionalDriverResult.Conflict("driver",
+                    "A pessoa está inativa e não pode ser reativada como motorista."),
+            _ => ReactivateInstitutionalDriverResult.Conflict("driver",
+                "O motorista já está ativo.")
+        };
+    }
 
     public Task<DeactivateInstitutionalDriverResult> DeactivateAsync(
         int driverId,

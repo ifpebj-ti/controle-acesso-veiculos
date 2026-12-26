@@ -67,14 +67,14 @@ public sealed class AccessCorrectionReviewServiceTests
     }
 
     [Theory]
-    [InlineData(0, 7, StatusSolicitacaoCorrecao.Aprovada, 10)]
-    [InlineData(42, 0, StatusSolicitacaoCorrecao.Aprovada, 10)]
-    [InlineData(42, 7, StatusSolicitacaoCorrecao.Pendente, 10)]
-    [InlineData(42, 7, StatusSolicitacaoCorrecao.Aprovada, 0)]
-    [InlineData(42, 7, StatusSolicitacaoCorrecao.Aprovada, 9)]
-    [InlineData(42, 7, StatusSolicitacaoCorrecao.Aprovada, 501)]
+    [InlineData(0, 7, StatusSolicitacaoCorrecao.Aprovada, 10, "request")]
+    [InlineData(42, 0, StatusSolicitacaoCorrecao.Aprovada, 10, "request")]
+    [InlineData(42, 7, StatusSolicitacaoCorrecao.Pendente, 10, "decision")]
+    [InlineData(42, 7, StatusSolicitacaoCorrecao.Aprovada, 0, "justification")]
+    [InlineData(42, 7, StatusSolicitacaoCorrecao.Aprovada, 9, "justification")]
+    [InlineData(42, 7, StatusSolicitacaoCorrecao.Aprovada, 501, "justification")]
     public async Task DecideRejectsInvalidRequestsBeforePersistence(
-        int requestId, int actorId, StatusSolicitacaoCorrecao decision, int reasonLength)
+        int requestId, int actorId, StatusSolicitacaoCorrecao decision, int reasonLength, string expectedKey)
     {
         var store = new RecordingStore();
         var service = new AccessCorrectionReviewService(store, new FixedTimeProvider());
@@ -82,7 +82,7 @@ public sealed class AccessCorrectionReviewServiceTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(AccessCorrectionOperationStatus.Invalid, result.Status);
-        Assert.Equal("decision", Assert.Single(result.Errors!).Key);
+        Assert.Equal(expectedKey, Assert.Single(result.Errors!).Key);
         Assert.Null(store.Decision);
     }
 

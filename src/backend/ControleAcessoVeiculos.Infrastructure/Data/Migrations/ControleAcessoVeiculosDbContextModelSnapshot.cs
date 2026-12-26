@@ -1224,6 +1224,12 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<int>("FalhasConfirmacaoSenha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("falhas_confirmacao_senha");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
@@ -1239,6 +1245,10 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("metodo_autenticacao");
 
+                    b.Property<DateTime?>("PausaConfirmacaoSenhaAte")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pausa_confirmacao_senha_ate");
+
                     b.Property<int>("PerfilId")
                         .HasColumnType("integer")
                         .HasColumnName("perfil_id");
@@ -1246,6 +1256,10 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.Property<int>("PessoaId")
                         .HasColumnType("integer")
                         .HasColumnName("pessoa_id");
+
+                    b.Property<DateTime?>("PrimeiraFalhaConfirmacaoSenhaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("primeira_falha_confirmacao_senha_em");
 
                     b.Property<string>("SenhaHash")
                         .HasMaxLength(255)

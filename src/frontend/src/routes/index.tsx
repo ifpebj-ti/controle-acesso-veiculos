@@ -60,6 +60,10 @@ const loadPaperImportsPage = () =>
   import("../pages/PaperImportsPage").then(({ PaperImportsPage }) => ({
     Component: PaperImportsPage,
   }));
+const loadPaperTranscriptionPage = () =>
+  import("../pages/PaperTranscriptionPage").then(
+    ({ PaperTranscriptionPage }) => ({ Component: PaperTranscriptionPage }),
+  );
 const loadPasswordChangePage = () =>
   import("../pages/PasswordChangePage").then(({ PasswordChangePage }) => ({
     Component: PasswordChangePage,
@@ -102,6 +106,10 @@ export const router = createBrowserRouter([
                   {
                     path: "/contingencia/transcricoes",
                     lazy: loadPaperImportsPage,
+                  },
+                  {
+                    path: "/contingencia/transcricoes/nova",
+                    lazy: loadPaperTranscriptionPage,
                   },
                   { path: "/frota", lazy: loadFleetPage },
                   {

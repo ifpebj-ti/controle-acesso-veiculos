@@ -4,7 +4,9 @@ import { api } from "../../../services/api";
 import {
   authorizeInstitutionalDriver,
   deactivateInstitutionalDriver,
+  listInactiveInstitutionalDrivers,
   listInstitutionalDrivers,
+  reactivateInstitutionalDriver,
 } from "./institutionalDriversService";
 
 vi.mock("../../../services/api", () => ({
@@ -44,11 +46,34 @@ describe("institutionalDriversService", () => {
     expect(api.delete).toHaveBeenCalledWith("/institutional-drivers/4");
   });
 
+  it("lists deactivated drivers and reactivates by the authorization id", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [driver] });
+    vi.mocked(api.post).mockResolvedValue({ data: undefined });
+
+    await expect(listInactiveInstitutionalDrivers()).resolves.toEqual([driver]);
+    await reactivateInstitutionalDriver(driver.id);
+    await reactivateInstitutionalDriver(driver.id, {
+      confirmPossibleDuplicate: true,
+    });
+
+    expect(api.get).toHaveBeenCalledWith("/institutional-drivers/inactive");
+    expect(vi.mocked(api.post).mock.calls).toEqual([
+      ["/institutional-drivers/4/reactivation", undefined],
+      [
+        "/institutional-drivers/4/reactivation",
+        { confirmPossibleDuplicate: true },
+      ],
+    ]);
+  });
+
   it("rejects invalid list and mutation responses", async () => {
     vi.mocked(api.get).mockResolvedValue({ data: [{ id: "invalid" }] });
     vi.mocked(api.post).mockResolvedValue({ data: { id: 4 } });
 
     await expect(listInstitutionalDrivers()).rejects.toMatchObject({
+      name: "InstitutionalDriversContractError",
+    });
+    await expect(listInactiveInstitutionalDrivers()).rejects.toMatchObject({
       name: "InstitutionalDriversContractError",
     });
     await expect(authorizeInstitutionalDriver(input)).rejects.toMatchObject({

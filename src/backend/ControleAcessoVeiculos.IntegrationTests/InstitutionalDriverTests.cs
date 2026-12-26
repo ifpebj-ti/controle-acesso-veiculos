@@ -213,6 +213,192 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData(ProfileNames.Administrator, true)]
+    [InlineData(ProfileNames.TransportationDepartment, false)]
+    public async Task ManagersListAndReactivateTheSameDriver(string profileName, bool hasDocument)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string password = "Test-only-password-123!";
+        var (managerId, email) = await CreateUserAsync(profileName, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var documentNumber = hasDocument ? $"REA{suffix}" : null;
+        var driver = await AuthorizeAsync(client, $"Motorista {suffix}", documentNumber);
+        var usageId = await SeedReturnedTripAsync(driver.PersonId, managerId);
+
+        Assert.DoesNotContain(suffix, await client.GetStringAsync("/institutional-drivers/inactive", ct));
+        await DeactivateAsync(client, driver.Id);
+
+        var text = await client.GetStringAsync("/institutional-drivers/inactive", ct);
+        Assert.DoesNotContain("document", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain($"REA{suffix}", text, StringComparison.OrdinalIgnoreCase);
+        var inactive = (await client.GetFromJsonAsync<List<DriverResponse>>("/institutional-drivers/inactive", ct))!;
+        Assert.Equal(driver.PersonId, Assert.Single(inactive, item => item.Id == driver.Id).PersonId);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
+            client.PostAsync($"/institutional-drivers/{driver.Id}/reactivation", null, ct)));
+
+        Assert.Single(responses, item => item.StatusCode == HttpStatusCode.NoContent);
+        var refused = responses.Where(item => item.StatusCode == HttpStatusCode.Conflict).ToList();
+        Assert.Equal(4, refused.Count);
+        Assert.Contains("já está ativ", await ReadErrorAsync(refused[0], "driver"));
+        var active = (await client.GetFromJsonAsync<List<DriverResponse>>("/institutional-drivers", ct))!;
+        Assert.Equal(driver.PersonId, Assert.Single(active, item => item.Id == driver.Id).PersonId);
+        Assert.DoesNotContain(suffix, await client.GetStringAsync("/institutional-drivers/inactive", ct));
+
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(driver.PersonId, (await dbContext.UsosVeiculosInstitucionais
+            .SingleAsync(item => item.Id == usageId, ct)).MotoristaId);
+        Assert.Equal(1, await dbContext.Pessoas.CountAsync(item => item.Nome == driver.Name, ct));
+        // Authorization, deactivation and one reactivation.
+        var audits = await dbContext.Auditorias.AsNoTracking()
+            .Where(item => item.Entidade == nameof(MotoristaInstitucional) && item.RegistroId == driver.Id)
+            .OrderBy(item => item.Id).ToListAsync(ct);
+        Assert.Equal(3, audits.Count);
+        Assert.Equal(managerId, audits[2].UsuarioId);
+        Assert.Contains("false", audits[2].DadosAnteriores);
+        Assert.Contains("true", audits[2].DadosNovos);
+        Assert.DoesNotContain(suffix, audits[2].DadosNovos, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ReactivationAsksForConfirmationWhenAnActiveDriverHasTheSameName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string password = "Test-only-password-123!";
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var name = $"José {Guid.NewGuid():N}";
+        var driver = await AuthorizeAsync(client, name);
+        await DeactivateAsync(client, driver.Id);
+        var homonym = await AuthorizeAsync(client, name.ToUpperInvariant(), confirm: true);
+
+        var warned = await client.PostAsync($"/institutional-drivers/{driver.Id}/reactivation", null, ct);
+        Assert.Equal(HttpStatusCode.Conflict, warned.StatusCode);
+        Assert.Contains("Confirme", await ReadErrorAsync(warned, "possibleDuplicate"));
+
+        var confirmed = await client.PostAsJsonAsync(
+            $"/institutional-drivers/{driver.Id}/reactivation", new { confirmPossibleDuplicate = true }, ct);
+        Assert.Equal(HttpStatusCode.NoContent, confirmed.StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var audit = await dbContext.Auditorias.AsNoTracking()
+                .Where(item => item.Entidade == nameof(MotoristaInstitucional) && item.RegistroId == driver.Id)
+                .OrderByDescending(item => item.Id).FirstAsync(ct);
+            Assert.Contains("possibleDuplicateConfirmed", audit.DadosNovos);
+        }
+
+        // Only an active driver with the same name asks for confirmation.
+        await DeactivateAsync(client, driver.Id);
+        await DeactivateAsync(client, homonym.Id);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.PostAsync($"/institutional-drivers/{driver.Id}/reactivation", null, ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReactivationRefusesInactivePersonAndUnknownDriver()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string password = "Test-only-password-123!";
+        var (managerId, email) = await CreateUserAsync(ProfileNames.Administrator, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        var driver = await AuthorizeAsync(client, $"Motorista {Guid.NewGuid():N}");
+        await DeactivateAsync(client, driver.Id);
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await dbContext.Database.ExecuteSqlAsync(
+            $"UPDATE dbo.pessoas SET ativo = FALSE WHERE id = {driver.PersonId}", ct);
+
+        var refused = await client.PostAsync($"/institutional-drivers/{driver.Id}/reactivation", null, ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("pessoa está inativa", await ReadErrorAsync(refused, "driver"));
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PostAsync($"/institutional-drivers/{int.MaxValue}/reactivation", null, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PostAsync("/institutional-drivers/0/reactivation", null, ct)).StatusCode);
+
+        // One authorization per person: a second one cannot exist beside the inactive one.
+        dbContext.MotoristasInstitucionais.Add(
+            new MotoristaInstitucional(driver.PersonId, managerId, DateTime.UtcNow));
+        await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync(ct));
+    }
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    public async Task OperatorsCannotListOrReactivateInactiveDrivers(string profileName)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string password = "Test-only-password-123!";
+        var (_, managerEmail) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
+        using var manager = factory.CreateClient();
+        await AuthenticateClientAsync(manager, managerEmail, password);
+        var driver = await AuthorizeAsync(manager, $"Motorista {Guid.NewGuid():N}");
+        await DeactivateAsync(manager, driver.Id);
+        var (_, email) = await CreateUserAsync(profileName, password);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email, password);
+        using var anonymous = factory.CreateClient();
+        var reactivation = $"/institutional-drivers/{driver.Id}/reactivation";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/institutional-drivers/inactive", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(reactivation, null, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/institutional-drivers/inactive", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync(reactivation, null, ct)).StatusCode);
+        Assert.Contains((await manager.GetFromJsonAsync<List<DriverResponse>>("/institutional-drivers/inactive", ct))!,
+            item => item.Id == driver.Id);
+    }
+
+    private static async Task<DriverResponse> AuthorizeAsync(
+        HttpClient client, string name, string? documentNumber = null, bool confirm = false)
+    {
+        var response = await client.PostAsJsonAsync("/institutional-drivers", new
+        {
+            name,
+            documentType = documentNumber is null ? null : "ID",
+            documentNumber,
+            confirmPossibleDuplicate = confirm
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<DriverResponse>(TestContext.Current.CancellationToken))!;
+    }
+
+    private static async Task DeactivateAsync(HttpClient client, int driverId) =>
+        (await client.DeleteAsync($"/institutional-drivers/{driverId}", TestContext.Current.CancellationToken))
+            .EnsureSuccessStatusCode();
+
+    private static async Task<string> ReadErrorAsync(HttpResponseMessage response, string key)
+    {
+        using var body = System.Text.Json.JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
+        Assert.Equal(key, error.Name);
+        return error.Value[0].GetString()!;
+    }
+
+    private async Task<int> SeedReturnedTripAsync(int personId, int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var vehicle = new Veiculo(TestPlate.From(Guid.NewGuid().ToString("N")), "Van", null, true);
+        dbContext.Veiculos.Add(vehicle);
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var departure = DateTime.UtcNow.AddHours(-2);
+        var usage = new UsoVeiculoInstitucional(
+            vehicle.Id, personId, departure, 1000, "Itinerário fictício", userId);
+        usage.RegistrarRetorno(departure.AddHours(1), 1010, userId);
+        dbContext.UsosVeiculosInstitucionais.Add(usage);
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return usage.Id;
+    }
+
     [Fact]
     public async Task AuditFailureRollsBackDriverAuthorization()
     {
