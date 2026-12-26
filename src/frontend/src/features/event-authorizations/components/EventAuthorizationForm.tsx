@@ -87,8 +87,6 @@ export function EventAuthorizationForm({
     setValue,
   } = useForm<EventAuthorizationFormValues>({
     defaultValues: eventFormValues(event),
-    mode: "onBlur",
-    reValidateMode: "onChange",
     resolver: zodResolver(eventAuthorizationFormSchema),
   });
   const disabled = busy || isSubmitting;

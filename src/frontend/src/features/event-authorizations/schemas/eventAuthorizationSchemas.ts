@@ -65,9 +65,9 @@ const eventVehicleRuleFormSchema = z.object({
     .max(50, "O tipo deve possuir até 50 caracteres."),
   quantity: z.coerce
     .number<number>()
-    .int("A quantidade deve ser inteira.")
-    .min(1, "A quantidade mínima é 1.")
-    .max(1000, "A quantidade máxima é 1000."),
+    .int("O número de vagas deve ser inteiro.")
+    .min(1, "Reserve pelo menos 1 vaga.")
+    .max(1000, "Reserve no máximo 1000 vagas."),
   plate: z.string().trim(),
 });
 
@@ -120,7 +120,6 @@ export const eventAuthorizationFormSchema = z
       .max(100, "Um evento pode possuir no máximo 100 itens de veículos."),
   })
   .superRefine((values, context) => {
-    // On the second field, so that leaving the first one empty is not an error.
     if (!values.responsibleEmail && !values.responsiblePhone) {
       context.addIssue({
         code: "custom",
@@ -181,14 +180,15 @@ export const eventAuthorizationFormSchema = z
         if (rule.quantity >= 1 && rule.quantity < rule.minimumQuantity) {
           context.addIssue({
             code: "custom",
-            message: `A quantidade não pode ser menor que os veículos no campus agora (${rule.minimumQuantity}).`,
+            message: `O número de vagas não pode ser menor que os veículos no campus agora (${rule.minimumQuantity}).`,
             path: ["vehicleRules", index, "quantity"],
           });
         }
         if (quotaTypes.has(normalizedType)) {
           context.addIssue({
             code: "custom",
-            message: "Este tipo já está na lista. Aumente a quantidade dele.",
+            message:
+              "Este tipo já está na lista. Aumente o número de vagas dele.",
             path: ["vehicleRules", index, "vehicleType"],
           });
         }

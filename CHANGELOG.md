@@ -22,6 +22,8 @@ from its first published release.
   beside its box (Refs #1119).
 - Show the name of who asked for and who decided a correction, when the API
   sends it (Refs #1119).
+- Say reserved spaces in the event form and mark its fields only after trying to
+  save (Refs #1119).
 
 ### Fixed
 
