@@ -8,8 +8,13 @@ namespace ControleAcessoVeiculos.IntegrationTests;
 
 public sealed class AdministrativeReportPdfRendererTests
 {
-    private const string LastMovementColumn = "Responsávelpelasaídaouencerramento";
-    private const string LastFleetColumn = "Responsávelpeloretorno";
+    private const string MovementColumns =
+        "NOMECOMPLETODOCONDUTORNÚMERODERGOUCPFVEÍCULOPLACAHORÁRIODEENTRADA" +
+        "HORÁRIODESAÍDAOBJETIVOREGISTRONOSISTEMA";
+    private const string FleetColumns =
+        "VEÍCULOPLACAKMDESAÍDAHORÁRIODESAÍDAKMDEENTRADAHORÁRIODEENTRADA" +
+        "MOTORISTAITINERÁRIOREGISTRONOSISTEMA";
+    private const string SignatureLine = "Porteiro:Assinatura:";
 
     private static readonly DateTime Start = new(2026, 10, 15, 11, 5, 0, DateTimeKind.Utc);
     private static readonly ReportActor Doorman = new(1, "Porteiro Fictício", "Porteiro");
@@ -24,7 +29,7 @@ public sealed class AdministrativeReportPdfRendererTests
     }
 
     [Fact]
-    public void EmptyReportsAreValidLandscapePagesWithoutATable()
+    public void EmptyReportsAreValidLandscapeSheetsWithoutRows()
     {
         foreach (var content in new[]
         {
@@ -35,8 +40,9 @@ public sealed class AdministrativeReportPdfRendererTests
             var page = Assert.Single(ReadLandscapePages(content));
             Assert.Contains("Nenhumregistroencontradoparaosfiltrosinformados.", page, StringComparison.Ordinal);
             Assert.Contains("Totalderegistros:0", page, StringComparison.Ordinal);
-            Assert.Contains("Filtrosadicionais:nenhum", page, StringComparison.Ordinal);
-            Assert.DoesNotContain("Reg.", page, StringComparison.Ordinal);
+            Assert.Contains("Filtros:nenhum", page, StringComparison.Ordinal);
+            Assert.Contains(SignatureLine, page, StringComparison.Ordinal);
+            Assert.DoesNotContain("Nº1:", page, StringComparison.Ordinal);
             Assert.DoesNotContain("Nãoinformado", page, StringComparison.Ordinal);
         }
     }
@@ -53,9 +59,11 @@ public sealed class AdministrativeReportPdfRendererTests
 
         // 11:05 UTC is 08:05 in Recife.
         Assert.Contains(
-            "4115/10/202608:05Placa:TST1A23Ident.:INT-41Tipo:AutomóvelCondutorFictício41" +
-            "CPF****1234VisitanteEntregadematerial15/10/202610:05SemanaFictícia" +
-            "EncerradoEncerramento:RegularPorteiroFictício(Porteiro)VigilanteFictícia(Vigilante)",
+            MovementColumns +
+            "CondutorFictício41CPF****1234AutomóvelIdent.:INT-41TST1A23" +
+            "15/10/202608:0515/10/202610:05Entregadematerial" +
+            "Nº41:Encerrado·Encerramento:RegularCategoria:VisitanteEvento:SemanaFictícia" +
+            "Entradapor:PorteiroFictício(Porteiro)Saídapor:VigilanteFictícia(Vigilante)",
             page, StringComparison.Ordinal);
     }
 
@@ -81,9 +89,10 @@ public sealed class AdministrativeReportPdfRendererTests
         var page = Assert.Single(ReadLandscapePages(_renderer.RenderVehicleMovements(Export([item]))));
 
         Assert.Contains(
-            "Placa:NãoinformadoIdent.:INT-42Tipo:NãoinformadoCondutorFictício42Nãoinformado" +
-            "VisitanteEntregadematerialNãoinformadoNãoinformadoAbertoEncerramento:Nãoinformado" +
-            "PorteiroFictício(Porteiro)Nãoinformado",
+            "CondutorFictício42NãoinformadoNãoinformadoIdent.:INT-42Nãoinformado" +
+            "15/10/202608:05NãoinformadoEntregadematerial" +
+            "Nº42:Aberto·Encerramento:NãoinformadoCategoria:Visitante" +
+            "Entradapor:PorteiroFictício(Porteiro)Saídapor:Nãoinformado",
             page, StringComparison.Ordinal);
     }
 
@@ -93,9 +102,10 @@ public sealed class AdministrativeReportPdfRendererTests
         var page = Assert.Single(ReadLandscapePages(_renderer.RenderInstitutionalFleet(Export([Usage(51)]))));
 
         Assert.Contains(
-            "51Placa:TST1B23Ident.:FROTA-51MotoristaFictício5115/10/202608:051.000km" +
-            "15/10/202611:051.030km30kmBeloJardim—PesqueiraConcluído" +
-            "PorteiroFictício(Porteiro)VigilanteFictícia(Vigilante)",
+            FleetColumns +
+            "FROTA-51TST1B231.00015/10/202608:051.03015/10/202611:05" +
+            "MotoristaFictício51BeloJardim—PesqueiraNº51:Concluído·Distância:30km" +
+            "Saídapor:PorteiroFictício(Porteiro)Entradapor:VigilanteFictícia(Vigilante)",
             page, StringComparison.Ordinal);
     }
 
@@ -106,9 +116,8 @@ public sealed class AdministrativeReportPdfRendererTests
 
         var page = Assert.Single(ReadLandscapePages(_renderer.RenderInstitutionalFleet(Export([item]))));
 
-        Assert.Contains("52Placa:NãoinformadoIdent.:FROTA-52", page, StringComparison.Ordinal);
-        Assert.Contains("1.030kmNãoinformadoBeloJardim", page, StringComparison.Ordinal);
-        Assert.Contains("Pendentederetorno", page, StringComparison.Ordinal);
+        Assert.Contains("FROTA-52Nãoinformado1.000", page, StringComparison.Ordinal);
+        Assert.Contains("Nº52:Pendentederetorno·Distância:Nãoinformado", page, StringComparison.Ordinal);
         Assert.DoesNotContain("PendenteRetorno", page, StringComparison.Ordinal);
     }
 
@@ -120,8 +129,8 @@ public sealed class AdministrativeReportPdfRendererTests
         var page = Assert.Single(ReadLandscapePages(_renderer.RenderInstitutionalFleet(Export([item]))));
 
         Assert.Contains(
-            "125.000km15/10/202611:051.030kmEmrevisão:retornomenorqueasaídaBeloJardim",
-            page, StringComparison.Ordinal);
+            "Distância:emrevisão(KMdeentradamenorqueodesaída)", page, StringComparison.Ordinal);
+        Assert.Contains("FROTA-53TST1B23125.000", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -138,11 +147,19 @@ public sealed class AdministrativeReportPdfRendererTests
         var usages = ReadLandscapePages(_renderer.RenderInstitutionalFleet(
             Export(Enumerable.Range(1001, 40).Select(Usage).ToList(), filters)));
 
-        AssertPages(movements, "Relatóriodemovimentaçõesdeveículos", LastMovementColumn, "TST1A23");
-        AssertPages(usages, "Relatóriodeutilizaçõesdafrotainstitucional", LastFleetColumn, "TST1B23");
+        AssertPages(
+            movements,
+            "PLANILHANº02Planilha:Entradaesaídageraldeveículos",
+            "CONTROLEGERALDEENTRADAESAÍDADEVEÍCULOSNOCAMPUSBELOJARDIM",
+            MovementColumns);
+        AssertPages(
+            usages,
+            "PLANILHANº01Planilha:SaídaeentradadeveículosdoCampus",
+            "CONTROLEDESAÍDAEENTRADADEVEÍCULOSDOCAMPUSBELOJARDIM",
+            FleetColumns);
 
         static void AssertPages(
-            IReadOnlyList<string> pages, string title, string lastColumn, string plate)
+            IReadOnlyList<string> pages, string sheet, string title, string columns)
         {
             Assert.True(pages.Count > 1);
             for (var index = 0; index < pages.Count; index++)
@@ -150,18 +167,28 @@ public sealed class AdministrativeReportPdfRendererTests
                 Assert.All(
                     new[]
                     {
-                        "IFPE—CampusBeloJardim", title,
-                        "Período:01/10/2026a31/10/2026", "Fuso:America/Recife",
-                        "Totalderegistros:40",
-                        "Geradoem:04/11/202608:05:00", "Exportadopor:AdministradoraFictícia",
-                        "Filtrosadicionais:Placa:TST·Situação:Emuso",
-                        "Reg.", lastColumn, $"Página{index + 1}de{pages.Count}"
+                        sheet +
+                        "MINISTÉRIODAEDUCAÇÃO" +
+                        "SECRETARIADEEDUCAÇÃOPROFISSIONALETECNOLÓGICA" +
+                        "INSTITUTOFEDERALDEEDUCAÇÃO,CIÊNCIAETECNOLOGIADEPERNAMBUCO" +
+                        "CAMPUSBELOJARDIM/SETORDETRANSPORTEEVIGILÂNCIA–STV",
+                        title,
+                        "Período:01/10/2026a31/10/2026", "Totalderegistros:40",
+                        "Geradoem:04/11/202608:05:00(America/Recife)",
+                        "Exportadopor:AdministradoraFictícia",
+                        "Filtros:Placa:TST,Situação:Emuso",
+                        columns, $"Página{index + 1}de{pages.Count}"
                     },
                     expected => Assert.Contains(expected, pages[index], StringComparison.Ordinal));
             }
 
             // Every record is printed once, so none was lost at a page break.
-            Assert.Equal(40, Regex.Count(string.Concat(pages), $"Placa:{plate}"));
+            Assert.Equal(40, Regex.Count(string.Concat(pages), @"Nº1\d{3}:"));
+
+            // The blank signature line is signed once, on the first page.
+            Assert.Contains(SignatureLine + title, pages[0], StringComparison.Ordinal);
+            Assert.All(pages.Skip(1), page =>
+                Assert.DoesNotContain("Assinatura", page, StringComparison.Ordinal));
         }
     }
 
@@ -173,7 +200,10 @@ public sealed class AdministrativeReportPdfRendererTests
         var pages = ReadLandscapePages(_renderer.RenderInstitutionalFleet(Export(items)));
 
         Assert.All(items, item => Assert.Single(pages, page =>
-            page.Contains($"{item.Id}Placa:TST1B23Ident.:FROTA-{item.Id}MotoristaFictício{item.Id}",
+            page.Contains($"FROTA-{item.Id}TST1B23", StringComparison.Ordinal) &&
+            page.Contains(
+                $"Nº{item.Id}:Concluído·Distância:30kmSaídapor:PorteiroFictício(Porteiro)" +
+                "Entradapor:VigilanteFictícia(Vigilante)",
                 StringComparison.Ordinal)));
     }
 
@@ -214,18 +244,30 @@ public sealed class AdministrativeReportPdfRendererTests
     [Fact]
     public void ARecordTallerThanAPageContinuesOnTheNextOne()
     {
-        // 500 wide letters without a space are the tallest objective the database accepts.
+        // Longer than the database accepts, to force a record taller than a page.
         var movement = Movement(71);
         movement = movement with
         {
-            Movement = movement.Movement with { Objective = new string('W', 500) }
+            Movement = movement.Movement with { Objective = new string('W', 2000) }
         };
 
         var pages = ReadLandscapePages(_renderer.RenderVehicleMovements(Export([movement])));
 
         Assert.True(pages.Count > 1);
-        Assert.Equal(500, string.Concat(pages).Count(character => character == 'W'));
-        Assert.All(pages, page => Assert.Contains(LastMovementColumn, page, StringComparison.Ordinal));
+        Assert.Equal(2000, string.Concat(pages).Count(character => character == 'W'));
+        Assert.All(pages, page => Assert.Contains(MovementColumns, page, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheIfSymbolIsEmbeddedInTheDocument()
+    {
+        var content = Encoding.Latin1.GetString(
+            _renderer.RenderInstitutionalFleet(Export([Usage(81)])));
+
+        // Original pixels of the crop: no downsampling and no external file.
+        Assert.Contains("/Width 159", content, StringComparison.Ordinal);
+        Assert.Contains("/Height 208", content, StringComparison.Ordinal);
+        Assert.Contains("/SMask", content, StringComparison.Ordinal);
     }
 
     private static IReadOnlyList<string> ReadLandscapePages(byte[] content)
