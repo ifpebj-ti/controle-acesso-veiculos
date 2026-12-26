@@ -21,6 +21,9 @@ from its first published release.
 - Start the fleet return from the departure mileage, and register a return below
   the departure at once, leaving the trip marked for Transport to review
   (Refs #1076).
+- List deactivated fleet vehicles and reactivate them on the fleet screen, ask
+  before moving a plate known by the gatehouse to the fleet, and warn about an
+  open trip before deactivating a vehicle or a driver (Refs #1078).
 - Accept a return below a departure reported as mistyped, so the vehicle and the
   driver are released at once. The trip stays under review, without a distance,
   until a mileage correction is approved (Refs #1076).
@@ -41,6 +44,16 @@ from its first published release.
 
 ### Fixed
 
+- Fill an empty vehicle type with the value informed on a new entry or campus
+  driver registration. A stored type is never replaced (Refs #1079).
+- Move a plate already known by the gatehouse to the fleet after an explicit
+  confirmation, unless it has an open access, and list inactive fleet vehicles
+  for their managers (Refs #1078).
+- Ask for confirmation before authorizing a fleet driver whose name matches an
+  active or inactive driver (Refs #1077).
+- Show the stored vehicle type at the refused field of a campus driver
+  registration and in the success message of an entry when it differs from the
+  informed one (Refs #1079).
 - Refuse a general entry while the vehicle is on a fleet trip and a fleet
   departure while it has an open access, including concurrent requests. Paper
   imports report `paper_fleet_usage_overlap` when the observed stay contradicts

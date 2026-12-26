@@ -29,9 +29,10 @@ export function ActionFeedback({
 
   useEffect(() => {
     if (message && focusOnChange) {
-      feedbackRef.current?.focus({ preventScroll: true });
+      // A floating message is always in view. Any other may be off screen.
+      feedbackRef.current?.focus({ preventScroll: floating });
     }
-  }, [focusOnChange, message]);
+  }, [floating, focusOnChange, message]);
 
   if (!message) return null;
 

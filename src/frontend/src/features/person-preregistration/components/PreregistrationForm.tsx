@@ -116,6 +116,11 @@ export function PreregistrationForm({
     } finally {
       sending.current = false;
       setBusy(false);
+      window.requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus(),
+      );
     }
   }
   return (

@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { StrictMode } from "react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -188,12 +188,22 @@ function apiError(status: number, data: unknown) {
   return { isAxiosError: true, response: { data, status } };
 }
 
+function OpenAccessStub() {
+  const { state } = useLocation();
+  return (
+    <>
+      <h1>Acessos carregados</h1>
+      <p>{state?.notice}</p>
+    </>
+  );
+}
+
 function renderPage({ strictMode = false } = {}) {
   const page = (
     <MemoryRouter initialEntries={["/acessos/novo"]}>
       <Routes>
         <Route path="/acessos/novo" element={<NewAccessPage />} />
-        <Route path="/acessos/abertos" element={<h1>Acessos carregados</h1>} />
+        <Route path="/acessos/abertos" element={<OpenAccessStub />} />
       </Routes>
     </MemoryRouter>
   );
@@ -2197,5 +2207,54 @@ describe("NewAccessPage", () => {
     await screen.findByRole("radio", { name: /Evento por Placa Fictício/ });
 
     await expectNoSeriousAccessibilityViolations(container);
+  });
+
+  it.each([
+    ["Van", "Registrar e continuar", true],
+    ["Van", "Registrar e ver acessos", true],
+    ["AUTOMÓVEL", "Registrar e continuar", false],
+    [null, "Registrar e continuar", false],
+  ])(
+    "tells when the stored type %s was kept after %s",
+    async (vehicleType, action, warns) => {
+      vi.mocked(registerAccessEntry).mockResolvedValue({
+        ...createdRecord,
+        vehicleType,
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await chooseVehicleType(user, "Automóvel");
+      await user.click(screen.getByRole("button", { name: action }));
+
+      const success = await screen.findByText(/registrada/);
+      const warning =
+        "O cadastro desta placa diz Van, não Automóvel, e continua assim.";
+      if (warns) expect(success).toHaveTextContent(warning);
+      else expect(success).not.toHaveTextContent("O cadastro desta placa");
+      expect(registerAccessEntry).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ vehicleType: "Automóvel" }),
+      );
+      if (action === "Registrar e continuar")
+        await waitFor(() => expect(candidateSearch()).toHaveFocus());
+    },
+  );
+
+  it("does not mention the stored type when none was typed", async () => {
+    vi.mocked(registerAccessEntry).mockResolvedValue({
+      ...createdRecord,
+      vehicleType: "Van",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await fillRequiredFields(user);
+    await user.click(
+      screen.getByRole("button", { name: "Registrar e continuar" }),
+    );
+    expect(
+      await screen.findByText(
+        "Entrada de DEM1A23 registrada. Pronto para o próximo veículo.",
+      ),
+    ).toBeVisible();
   });
 });

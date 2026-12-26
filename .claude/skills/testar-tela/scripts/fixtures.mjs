@@ -152,6 +152,43 @@ const mileageRequests = (profileName) => {
   };
   return own ? [request] : [request, outdated, returned];
 };
+const refuse = (field, text) => ({
+  httpStatus: 409,
+  body: { message: "Conflito fictício.", errors: { [field]: [text] } },
+});
+const inactiveVehicle = () => ({
+  ...vehicles()[2],
+  id: 9,
+  plate: "INA1C23",
+  identification: "Frota 9",
+});
+/** VIS… came as a visitor, INA… was deactivated and ABE… is on the campus. */
+const createVehicle = (body) => {
+  if (body.plate?.startsWith("INA"))
+    return refuse(
+      "vehicle",
+      "O veículo já está na frota, mas foi desativado. Reative o cadastro existente.",
+    );
+  if (body.plate?.startsWith("ABE"))
+    return refuse(
+      "vehicle",
+      "O veículo tem um acesso aberto no campus. Registre a saída antes de passar o veículo para a frota.",
+    );
+  if (body.plate?.startsWith("VIS") && !body.confirmFleetTransfer)
+    return refuse(
+      "fleetTransfer",
+      "A placa já é conhecida pela portaria. Confirme para passar o veículo para a frota.",
+    );
+  return { ...vehicles()[0], ...body, id: 12, createdAtUtc: minutes(0) };
+};
+const authorizeDriver = (body) =>
+  drivers().some(({ name }) => name === body.name) &&
+  !body.confirmPossibleDuplicate
+    ? refuse(
+        "possibleDuplicate",
+        "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa.",
+      )
+    : { ...drivers()[0], id: 5, personId: 60, name: body.name };
 const pageOf = (items) => ({
   items,
   page: 1,
@@ -367,10 +404,23 @@ export function respond(method, url, profileName, body) {
         }));
     },
     "GET /access-records/open": openAccesses,
-    "POST /access-records/entries": () => openAccesses()[0],
+    // The stored type of a plate that starts with TIP is always "Van".
+    "POST /access-records/entries": () => ({
+      ...openAccesses()[0],
+      ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
+    }),
     "GET /access-records/history": () => pageOf(openAccesses()),
     "GET /institutional-drivers": drivers,
+    "POST /institutional-drivers": () => authorizeDriver(body),
     "GET /institutional-vehicles": vehicles,
+    "GET /institutional-vehicles/inactive": () => [inactiveVehicle()],
+    "POST /institutional-vehicles": () => createVehicle(body),
+    "POST /institutional-vehicles/9/reactivation": () => null,
+    "POST /campus-drivers/22/vehicles": () =>
+      refuse(
+        "vehicle",
+        "A placa já está cadastrada com o tipo Van. Confira o tipo antes de tentar novamente.",
+      ),
     "GET /institutional-vehicle-usages/open": () => [usage(false)],
     "GET /institutional-vehicle-usages/history": () =>
       pageOf(

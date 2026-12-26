@@ -154,6 +154,35 @@ public class Veiculo
         return true;
     }
 
+    /// <summary>Fills an empty type. A stored type is kept, even when it differs.</summary>
+    public bool PreencherTipo(string? tipo, DateTime dataAlteracao)
+    {
+        if (!string.IsNullOrWhiteSpace(Tipo) || string.IsNullOrWhiteSpace(tipo))
+        {
+            return false;
+        }
+
+        ValidateChangeDate(dataAlteracao);
+        Tipo = tipo.Trim();
+        DataAlteracao = dataAlteracao;
+        return true;
+    }
+
+    /// <summary>Keeps the same record, so earlier accesses stay linked to the vehicle.</summary>
+    public void TransferirParaFrota(DateTime dataAlteracao)
+    {
+        ValidateChangeDate(dataAlteracao);
+
+        if (EhInstitucional || !Ativo)
+        {
+            throw new InvalidOperationException(
+                "Somente um veículo ativo e fora da frota pode ser transferido.");
+        }
+
+        EhInstitucional = true;
+        DataAlteracao = dataAlteracao;
+    }
+
     public void Desativar(DateTime dataAlteracao)
     {
         ValidateChangeDate(dataAlteracao);
