@@ -113,6 +113,14 @@ function receiptMessage(receipt: PaperReceipt, draft: PaperLineDraft) {
   return `Linha ${draft.line.lineNumber} salva, ${formatVehiclePlateInput(draft.entry.plate)}. ${review}${exit}`;
 }
 
+/** The choice that stands for a registered type. */
+function typeOption(vehicleType: string | null | undefined) {
+  const known = vehicleTypeOptions.find(
+    (option) => option !== customEntryOption && option === vehicleType,
+  );
+  return known ?? (vehicleType ? customEntryOption : "");
+}
+
 function startingLine(incidents: PaperIncident[], requested: string | null) {
   const incident =
     incidents.find(({ incidentId }) => incidentId === requested) ??
@@ -161,6 +169,10 @@ export function PaperTranscriptionForm({
   );
   // A recovered line had been compared with the sheet before it was sent.
   const [confirmed, setConfirmed] = useState(Boolean(intent.draft));
+  // The line keeps the type of the sheet, so a value from the register says so.
+  const [registeredType, setRegisteredType] = useState(() =>
+    typeOption(intent.draft?.selected?.vehicleType),
+  );
   const [confirmationError, setConfirmationError] = useState(false);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [manualCategory, setManualCategory] = useState(Boolean(intent.draft));
@@ -237,17 +249,16 @@ export function PaperTranscriptionForm({
 
   // The register only fills fields. The sheet says who was driving.
   function select(candidate: EntrySuggestion) {
-    const known = vehicleTypeOptions.find(
-      (option) =>
-        option !== customEntryOption && option === candidate.vehicleType,
-    );
+    const type = typeOption(candidate.vehicleType);
     suggestCategory(candidate.affiliation);
     setEntry({
       driverName: candidate.driverName,
       plate: candidate.plate,
-      vehicleType: known ?? (candidate.vehicleType ? customEntryOption : ""),
-      vehicleTypeOther: known ? "" : (candidate.vehicleType ?? ""),
+      vehicleType: type,
+      vehicleTypeOther:
+        type === customEntryOption ? (candidate.vehicleType ?? "") : "",
     });
+    setRegisteredType(type);
     setSelected(candidate);
     setConfirmed(false);
     setConfirmationError(false);
@@ -257,6 +268,7 @@ export function PaperTranscriptionForm({
   function clearSelection() {
     suggestCategory(null);
     setSelected(null);
+    setRegisteredType("");
     setEntry({
       driverName: "",
       plate: "",
@@ -274,7 +286,10 @@ export function PaperTranscriptionForm({
     suggestCategory(null);
     setSelected(null);
     if (field === "driverName") setKeptVehicle(true);
-    else setEntry({ driverName: "", vehicleType: "", vehicleTypeOther: "" });
+    else {
+      setRegisteredType("");
+      setEntry({ driverName: "", vehicleType: "", vehicleTypeOther: "" });
+    }
   }
 
   function reuseSearchText(field: "driverName" | "plate", value: string) {
@@ -368,6 +383,7 @@ export function PaperTranscriptionForm({
     line.reset(nextPaperLine(draft.line));
     entry.reset(emptyEntry);
     setSelected(null);
+    setRegisteredType("");
     setKeptVehicle(false);
     setManualCategory(false);
     setSheetOpen(false);
@@ -615,6 +631,11 @@ export function PaperTranscriptionForm({
                 clearErrors={entry.clearErrors}
                 control={entry.control}
                 errors={entryErrors}
+                origin={
+                  vehicleType && vehicleType === registeredType
+                    ? "Preenchido pelo cadastro. Mude se a folha mostra outro tipo."
+                    : undefined
+                }
                 register={entry.register}
                 selectedVehicleType={vehicleType}
                 setFocus={entry.setFocus}
