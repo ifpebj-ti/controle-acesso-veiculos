@@ -295,6 +295,245 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
         Assert.Equal(StatusRegistroAcesso.Aberto, (await db.RegistrosAcesso.SingleAsync(x => x.Id == second.AccessRecordId, Ct)).Status);
     }
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    [InlineData(ProfileNames.TransportationDepartment)]
+    public async Task ExitNobodyRecordedClosesTheLineWithoutInventingATime(string profile)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        var typist = await LoginAsync(client, profile);
+        var request = Request(incident.IncidentId, false);
+        using var gate = factory.CreateClient();
+        await LoginAsync(gate, ProfileNames.Doorman);
+        var entered = await gate.PostAsJsonAsync("/access-records/entries",
+            request.Entry with { DriverName = "Condutor fictício posterior" }, Ct);
+        Assert.Equal(HttpStatusCode.Created, entered.StatusCode);
+        var laterId = (await entered.Content.ReadFromJsonAsync<VehicleAccessRecord>(Ct))!.Id;
+
+        await AssertRefusedAsync(client, request, "paper_exit_not_recorded");
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.False(await db.Pessoas.AnyAsync(x => x.Nome == request.Entry.DriverName, Ct));
+        Assert.False(await db.ReconciliacoesContingencia.AnyAsync(x => x.IncidenteId == incident.IncidentId, Ct));
+
+        var confirmed = request with { RequestKey = Guid.NewGuid(), ExitNotRecorded = true };
+        var receipt = await ImportAsync(client, confirmed);
+        Assert.Equal(receipt, await ImportAsync(client, confirmed));
+        await AssertRefusedAsync(client, confirmed with { ExitNotRecorded = false }, "paper_request_changed");
+
+        var later = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == laterId, Ct);
+        Assert.Equal(StatusRegistroAcesso.Aberto, later.Status);
+        var access = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == receipt.AccessRecordId, Ct);
+        Assert.Equal((StatusRegistroAcesso.Encerrado, TipoEncerramentoAcesso.Excepcional,
+                MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido, typist),
+            (access.Status, access.TipoEncerramento, access.MotivoEncerramentoExcepcional, access.EncerradoPorId));
+        Assert.Null(access.DataHoraSaida);
+        Assert.Equal(later.DataHoraEntrada, access.DataHoraRegularizacao);
+        Assert.Contains("não anotada", access.ObservacaoEncerramentoExcepcional, StringComparison.Ordinal);
+        var line = await db.ReconciliacoesContingencia.AsNoTracking().SingleAsync(x => x.RegistroAcessoId == access.Id, Ct);
+        Assert.Null(line.SaidaObservadaNoPapelUtc);
+        Assert.True(line.DigitadoEmUtc > later.DataHoraEntrada);
+        using var audit = JsonDocument.Parse((await db.Auditorias.AsNoTracking().SingleAsync(
+            x => x.RegistroId == access.Id && x.Detalhes == "paper_imported", Ct)).DadosNovos!);
+        Assert.True(audit.RootElement.GetProperty("exitNotRecorded").GetBoolean());
+        Assert.Equal(later.DataHoraEntrada, audit.RootElement.GetProperty("leftBeforeUtc").GetDateTime());
+        Assert.False(audit.RootElement.TryGetProperty("closureRepeatedFrom", out _));
+
+        // The history says when it was typed, not when the vehicle came back.
+        var history = await manager.GetFromJsonAsync<PagedVehicleAccessResult>(
+            $"/access-records/history?plate={request.Entry.Plate}", Ct);
+        Assert.Equal(line.DigitadoEmUtc, history!.Items.Single(x => x.Id == access.Id).RegularizedAtUtc);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var report = await manager.GetFromJsonAsync<JsonElement>(
+            $"/reports/vehicle-movements?from={today.AddDays(-1):yyyy-MM-dd}&to={today:yyyy-MM-dd}&plate={request.Entry.Plate}", Ct);
+        var item = report.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == access.Id);
+        Assert.Equal(("Encerrado", "Excepcional", JsonValueKind.Null), (item.GetProperty("status").GetString(),
+            item.GetProperty("closureType").GetString(), item.GetProperty("exitAtUtc").ValueKind));
+    }
+    [Fact]
+    public async Task ExitNobodyRecordedIsAskedAgainAfterARefusal()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        // The refused line had an exit that the sheet does not show.
+        var wrong = Request(incident.IncidentId, true);
+        var refused = await ImportAsync(client, wrong);
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/access-records/entries", wrong.Entry, Ct)).StatusCode);
+        await RefuseAsync(manager, refused.AccessRecordId);
+        var right = wrong with { RequestKey = Guid.NewGuid(), ObservedExitAt = null };
+        await AssertRefusedAsync(client, right, "paper_exit_not_recorded");
+        var first = await ImportAsync(client, right with { ExitNotRecorded = true });
+
+        // A closure without time came with the paper, so it is not repeated either.
+        await RefuseAsync(manager, first.AccessRecordId);
+        var again = right with { RequestKey = Guid.NewGuid(), ObservedEntryAt = MinutesAgo(100) };
+        await AssertRefusedAsync(client, again, "paper_exit_not_recorded");
+        await ImportAsync(client, again with { ExitNotRecorded = true });
+    }
+    [Fact]
+    public async Task LineTypedAgainAsksWhenTheRegisteredClosureCoversALaterStay()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var wrong = Request(incident.IncidentId, false);
+        var first = await ImportAsync(client, wrong);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/access-records/{first.AccessRecordId}/exceptional-closure",
+            new { reason = "RegistroDeSaidaOmitido", observation = "Saída fictícia sem registro no horário." }, Ct)).StatusCode);
+        await RefuseAsync(manager, first.AccessRecordId);
+        var later = await ImportAsync(client, wrong with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 2,
+            ObservedEntryAt = MinutesAgo(90),
+            ObservedExitAt = MinutesAgo(80)
+        });
+
+        var right = wrong with { RequestKey = Guid.NewGuid() };
+        await AssertRefusedAsync(client, right, "paper_exit_not_recorded");
+        var second = await ImportAsync(client, right with { ExitNotRecorded = true });
+
+        await AssertLeftWhenTheNextStayStartsAsync(second.AccessRecordId, later.AccessRecordId);
+    }
+    [Fact]
+    public async Task LineBetweenTwoStaysIsTypedAfterTheEarlierOneIsRefused()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var earlier = Request(incident.IncidentId, false) with { ExitNotRecorded = true };
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/access-records/entries", earlier.Entry, Ct)).StatusCode);
+        var first = await ImportAsync(client, earlier);
+        var between = earlier with { RequestKey = Guid.NewGuid(), LineNumber = 2, ObservedEntryAt = MinutesAgo(90) };
+        // The first line holds the vehicle until its next known entry.
+        await AssertRefusedAsync(client, between, "paper_access_overlap");
+
+        await RefuseAsync(manager, first.AccessRecordId);
+        var second = await ImportAsync(client, between);
+        var typedAgain = await ImportAsync(client, earlier with { RequestKey = Guid.NewGuid() });
+
+        await AssertLeftWhenTheNextStayStartsAsync(typedAgain.AccessRecordId, second.AccessRecordId);
+    }
+    [Fact]
+    public async Task StayInProgressAtTheObservedEntryIsStillAnOverlap()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false);
+        await ImportAsync(client, request with { ObservedEntryAt = MinutesAgo(130), ObservedExitAt = MinutesAgo(110) });
+        // A later stay does not turn the contradiction into a missing exit.
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/access-records/entries", request.Entry, Ct)).StatusCode);
+        foreach (var confirmed in new[] { false, true })
+            await AssertRefusedAsync(client, request with
+            {
+                RequestKey = Guid.NewGuid(),
+                LineNumber = 2,
+                ExitNotRecorded = confirmed
+            }, "paper_access_overlap");
+    }
+    [Fact]
+    public async Task MissingExitCannotBeConfirmedWithoutALaterStayOrWithATypedExit()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false) with { ExitNotRecorded = true };
+        await AssertRefusedAsync(client, request, "paper_exit_confirmation_not_needed");
+        var withExit = await client.PostAsJsonAsync("/paper-reconciliation/imports",
+            request with { ObservedExitAt = MinutesAgo(90) }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, withExit.StatusCode);
+        Assert.Contains("exitNotRecorded", await withExit.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        var open = await ImportAsync(client, request with { ExitNotRecorded = false });
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(StatusRegistroAcesso.Aberto, (await db.RegistrosAcesso.SingleAsync(x => x.Id == open.AccessRecordId, Ct)).Status);
+    }
+    [Fact]
+    public async Task ExitNobodyRecordedOccupiesTheEventSlotUntilTheVehicleReturns()
+    {
+        var paper = await StartEventPaperAsync(quantity: 1);
+        using var client = paper.Client;
+        var plate = TestPlate.From(Guid.NewGuid().ToString("N"));
+        await ImportAsync(client, paper.Stay(1, -130, -120, plate));
+        await ImportAsync(client, paper.Stay(2, -170, null, plate) with { ExitNotRecorded = true });
+
+        await AssertQuotaExceededAsync(client, paper.Stay(3, -150, -140));
+        await ImportAsync(client, paper.Stay(3, -120, -110));
+        // A full event is another impediment, so nobody is asked about the exit.
+        var other = TestPlate.From(Guid.NewGuid().ToString("N"));
+        await ImportAsync(client, paper.Stay(4, -100, -90, other));
+        await AssertQuotaExceededAsync(client, paper.Stay(5, -160, null, other));
+    }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConcurrentConfirmationsCreateOneAccess(bool sameKey)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false) with { ExitNotRecorded = true };
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/access-records/entries", request.Entry, Ct)).StatusCode);
+
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/paper-reconciliation/imports", request, Ct),
+            client.PostAsJsonAsync("/paper-reconciliation/imports",
+                sameKey ? request : request with { RequestKey = Guid.NewGuid() }, Ct));
+
+        Assert.Equal(sameKey ? 2 : 1, responses.Count(x => x.StatusCode == HttpStatusCode.OK));
+        if (!sameKey)
+            Assert.Contains("paper_line_already_imported", await responses.Single(x => x.StatusCode == HttpStatusCode.Conflict)
+                .Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.Equal(1, await db.ReconciliacoesContingencia.CountAsync(x => x.IncidenteId == incident.IncidentId, Ct));
+        Assert.Equal(2, await (from access in db.RegistrosAcesso
+                               join vehicle in db.Veiculos on access.VeiculoId equals vehicle.Id
+                               where vehicle.Placa == request.Entry.Plate
+                               select access.Id).CountAsync(Ct));
+    }
+    private static string MinutesAgo(int minutes) => DateTimeOffset.UtcNow.AddMinutes(-minutes).ToString("O");
+    private static async Task RefuseAsync(HttpClient manager, int accessRecordId) => Assert.Equal(HttpStatusCode.OK,
+        (await manager.PostAsJsonAsync($"/paper-reconciliation/imports/{accessRecordId}/review",
+            new { accept = false, reason = Reason }, Ct)).StatusCode);
+    private static async Task AssertRefusedAsync(HttpClient client, PaperImportRequest request, string code)
+    {
+        var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", request, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains($"\"{code}\"", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+    private async Task AssertLeftWhenTheNextStayStartsAsync(int accessRecordId, int nextId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var access = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == accessRecordId, Ct);
+        var next = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == nextId, Ct);
+        Assert.Null(access.DataHoraSaida);
+        Assert.Equal(next.DataHoraEntrada, access.DataHoraRegularizacao);
+    }
     [Fact]
     public async Task RefusedLineFreesItsEventSlot()
     {
@@ -992,6 +1231,45 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
 
     private static async Task<PaperReconciliationPage> QueueAsync(HttpClient client, string query) =>
         (await client.GetFromJsonAsync<PaperReconciliationPage>("/paper-reconciliation/imports" + query, Ct))!;
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    [InlineData(ProfileNames.TransportationDepartment)]
+    public async Task AuthorsAreTheActiveGatehousePeopleWithoutAccountData(string profile)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        async Task AddAsync(string name, string role, bool activeAccount = true, bool activePerson = true)
+        {
+            using var account = factory.CreateClient();
+            var id = await LoginAsync(account, role);
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE dbo.pessoas SET nome = {name + " " + suffix}, ativo = {activePerson} WHERE id = (SELECT pessoa_id FROM dbo.usuarios WHERE id = {id})", Ct);
+            await db.Database.ExecuteSqlAsync($"UPDATE dbo.usuarios SET ativo = {activeAccount} WHERE id = {id}", Ct);
+        }
+
+        await AddAsync("Bruno Fictício", ProfileNames.Doorman);
+        await AddAsync("Álvaro Fictício", ProfileNames.SecurityGuard);
+        await AddAsync("Desligado Fictício", ProfileNames.Doorman, activeAccount: false);
+        await AddAsync("Inativo Fictício", ProfileNames.Doorman, activePerson: false);
+        await AddAsync("Transporte Fictício", ProfileNames.TransportationDepartment);
+        await AddAsync("Administrador Fictício", ProfileNames.Administrator);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, profile);
+
+        var response = await client.GetAsync("/paper-reconciliation/authors", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+        var authors = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().ToList();
+        Assert.All(authors, author => Assert.Equal(["name", "profile"], author.EnumerateObject().Select(x => x.Name)));
+        Assert.Equal(
+            [("Álvaro Fictício " + suffix, ProfileNames.SecurityGuard), ("Bruno Fictício " + suffix, ProfileNames.Doorman)],
+            authors.Select(x => (Name: x.GetProperty("name").GetString()!, Profile: x.GetProperty("profile").GetString()!))
+                .Where(x => x.Name.EndsWith(suffix, StringComparison.Ordinal)));
+    }
 
     [Fact]
     public async Task ConcurrentOppositeReviewsPreserveOneDecision()

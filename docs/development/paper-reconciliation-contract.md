@@ -34,6 +34,7 @@ Todos exigem autenticação e respondem com Cache-Control no-store.
 | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
 | POST /paper-reconciliation/incidents                       | Transporte, 200 com incidente canônico                                     |
 | GET /paper-reconciliation/incidents                        | Quatro perfis, lista paginada, ordem por início descendente e ID           |
+| GET /paper-reconciliation/authors                          | Porteiro, Vigilante e Transporte, 200 com nomes e perfis da portaria       |
 | POST /paper-reconciliation/imports                         | Porteiro, Vigilante e Transporte, 200 com recibo canônico                  |
 | GET /paper-reconciliation/imports                          | Operador vê as próprias linhas; Transporte/Admin vê a fila, página e total |
 | POST /paper-reconciliation/imports/{accessRecordId}/review | Transporte diferente do digitador, 200 com recibo                          |
@@ -60,6 +61,21 @@ A listagem aceita page de 1 a 100000 e pageSize de 1 a 100, com padrão 1/25.
 O incidente traz `lastLineNumber`, a maior linha já digitada na folha por qualquer
 pessoa, ou null (#1096). Os quatro perfis recebem só esse número, que não mostra
 quem digitou nem o conteúdo das linhas dos outros.
+
+### Quem anotou (#1128)
+
+```json
+[{ "name": "Bruna Fictícia", "profile": "Porteiro" }]
+```
+
+`GET /paper-reconciliation/authors` devolve as pessoas ativas com conta ativa de Porteiro
+ou Vigilante, em ordem alfabética. Só nome e perfil: sem e-mail, identificador ou estado
+da conta. O Administrador não digita papel e recebe 403.
+
+A lista só ajuda a preencher. `paperAuthorReference` continua sendo texto de 1 a 120
+caracteres, sem vínculo com a conta, e a API aceita qualquer nome. A tela grava o nome.
+Quando há nomes iguais, acrescenta o perfil, como em `Bruna Fictícia (Porteiro)`. As
+linhas já gravadas não mudam.
 
 ### Importação
 
@@ -110,6 +126,42 @@ a mesma linha recebe paper_line_already_imported, salvo se a anterior foi recusa
 (#1120). Conflitos de veículo, período,
 evento ou quota também recebem 409 com código sanitizado.
 
+### Saída que ninguém anotou (#1123)
+
+Regra decidida por José Ernandes em 26/12/2026. A confirmação com o Transporte segue
+na #1123. Se o veículo aparece de novo depois da entrada anotada, ele saiu, mesmo que
+a folha não mostre a hora. A linha pode entrar encerrada, sem horário inventado.
+
+| Situação da linha sem saída                                               | Resposta sem `exitNotRecorded`                  | Com `exitNotRecorded: true`              |
+| ------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
+| Nenhuma presença posterior                                                | Acesso aberto                                   | 409 `paper_exit_confirmation_not_needed` |
+| Estada ou viagem da frota começa depois da entrada, sem outro impedimento | 409 `paper_exit_not_recorded`, e nada é gravado | Acesso encerrado sem hora de saída       |
+| Estada em curso no instante da entrada                                    | 409 `paper_access_overlap`                      | 409 `paper_access_overlap`               |
+| Viagem da frota em curso no instante da entrada                           | 409 `paper_fleet_usage_overlap`                 | 409 `paper_fleet_usage_overlap`          |
+| Outro impedimento, como vaga do evento                                    | Código do impedimento                           | Código do impedimento                    |
+
+`exitNotRecorded` é opcional e vale false quando ausente. Com `observedExitAt`
+preenchido, a resposta é 400 em `exitNotRecorded`. O campo só entra na assinatura da
+intenção quando é true, então as linhas antigas mantêm a assinatura. A confirmação é
+outro conteúdo e usa outra `requestKey`.
+
+O acesso fica `Encerrado`, com tipo `Excepcional`, motivo `RegistroDeSaidaOmitido` e
+sem `data_hora_saida`. `data_hora_regularizacao` recebe o início da próxima presença
+conhecida, o último momento em que o veículo certamente já tinha saído. Efeitos:
+
+- a estada não se sobrepõe à seguinte, e a vaga do evento fica ocupada até esse momento;
+- o resumo do dia conta o veículo no campus até esse momento, e conta o encerramento
+  excepcional nesse dia, não no dia da digitação;
+- o histórico devolve em `regularizedAtUtc` o instante da digitação, para a tela não
+  dizer que o encerramento foi registrado quando o veículo voltou;
+- a auditoria `paper_imported` guarda `exitNotRecorded` e `leftBeforeUtc`. O instante
+  da digitação está na própria auditoria e em `digitado_em_utc`.
+
+Limite: até a próxima presença conhecida, o veículo conta como presente. Se a folha
+tiver duas entradas seguidas da mesma placa sem saída, digite primeiro a mais recente.
+Se a mais antiga já entrou, a outra recebe `paper_access_overlap`: o Transporte recusa
+a antiga e as duas são digitadas, começando pela mais recente.
+
 Um acesso fechado de papel pode anteceder um acesso atual já aberto. Intervalos
 sobrepostos são recusados. Autorização e quota do evento são revalidadas sob lock,
 com o horário de entrada observado. Replay exato não consome outra quota.
@@ -123,8 +175,8 @@ A permanência observada também é comparada com as viagens da frota do mesmo
 veículo. Se os intervalos se sobrepõem, a importação recebe
 paper_fleet_usage_overlap e nada é gravado. A decisão usa os horários, não a
 situação atual: uma linha encerrada antes da saída da frota é aceita mesmo com a
-viagem ainda aberta. Sem saída observada, a permanência não tem fim, e qualquer
-viagem que termine depois da entrada anotada é tratada como contradição.
+viagem ainda aberta. Sem saída observada, uma viagem em curso no instante da entrada
+é contradição, e uma viagem que começa depois segue a regra da saída não anotada.
 Intervalos que apenas se encostam são aceitos. Em caso de recusa, confira a folha
 e o histórico da frota; o sistema não ajusta horários por conta própria.
 
@@ -211,20 +263,29 @@ simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
 - Escolher um cadastro na digitação preenche o tipo. A tela diz que ele veio do
   cadastro e pede para mudar se a folha mostra outro. Se ninguém mudar, esse valor
   fica guardado como o da folha.
-- A folha, o autor do papel e o motivo ficam de uma linha para a outra. O número
-  avança. Horários, placa, condutor e objetivo começam vazios.
+- "Quem anotou" filtra a lista da portaria. "Outra pessoa" abre o campo de texto. Se a
+  lista não abrir, o campo de texto aparece direto.
+- "Motivo" oferece "Sistema fora do ar", "Sem internet", "Falta de energia" e "Outro",
+  com texto de 3 a 300 letras. O texto gravado sempre termina com a referência da folha.
+- A folha, o autor do papel e o motivo ficam de uma linha para a outra, em um resumo com
+  "Alterar". O número avança. Horários, placa, condutor e objetivo começam vazios.
+  Trocar de folha pede o autor de novo.
 - Os horários saem com `-03:00`. O dia só é pedido quando o período da folha
   passa de um dia. Sem hora de saída, `observedExitAt` vai `null`.
 - A busca da entrada preenche campos. A pessoa ainda confirma que a folha mostra
   aquele condutor e aquela placa.
   Um tipo marcado à mão antes da busca é mantido. Quando o tipo vem do cadastro, a
   confirmação cita o tipo.
-- O motivo da linha e a observação de quem confere chegam sugeridos e editáveis.
+- A observação de quem confere chega sugerida e editável.
   A recusa exige texto próprio.
 - Cada linha ou folha tem uma chave. Sem resposta, com 5xx ou recibo ilegível, os
   campos travam e "Tentar de novo" repete a mesma chave e o mesmo conteúdo.
-- 400, 403, 404, 409 e 429 mantêm os campos editáveis e a chave. Só
-  `paper_request_changed` e `paper_incident_changed` trocam a chave.
+- 400, 403, 404, 409 e 429 mantêm os campos editáveis e a chave. Trocam a chave só
+  `paper_request_changed`, `paper_incident_changed`, `paper_exit_not_recorded` e
+  `paper_exit_confirmation_not_needed`.
+- Com `paper_exit_not_recorded`, a tela pergunta se ninguém anotou a saída e mostra
+  "Salvar sem hora de saída". Se algum campo mudar depois da pergunta, o botão envia a
+  linha sem a confirmação, e o servidor pergunta de novo se for o caso.
 - 401 não é repetido. O texto fica na memória da aba, para a mesma pessoa, até
   ela entrar de novo. Recarregar a página apaga. Nada é gravado no
   armazenamento do navegador.
@@ -304,9 +365,9 @@ registrou. A auditoria da linha nova guarda o acesso de origem em
 saída que veio do papel recusado não é repetida, porque pode ser o erro. Se o
 encerramento for anterior à entrada digitada, a resposta é paper_exit_before_entry.
 
-Limite conhecido: sem saída na folha nem no sistema, a linha não entra se a mesma
-placa já voltou depois. O horário de saída não pode ser inventado, e a regra depende
-do Transporte (#1123).
+O encerramento confirmado com `exitNotRecorded` também veio do papel e não é repetido:
+a pergunta é feita de novo, porque a entrada ou a próxima presença pode ter mudado. A
+pergunta também aparece quando outra estada começou antes do encerramento registrado.
 A integração visual segue na #712, separada da hospedagem atual e da release 0.5.0.
 
 ## Entrega técnica e aceite operacional

@@ -32,7 +32,7 @@ import {
   nextPaperLine,
   paperLineSchema,
   readObservedTimes,
-  suggestedJustification,
+  reasonOf,
   toPaperLineInput,
   type PaperLineValues,
 } from "./paperLine";
@@ -44,6 +44,7 @@ import {
 } from "./paperReconciliationService";
 import { PaperLineFields, PaperSheetFields } from "./PaperSheetFields";
 import { describePeriod, onlyDayOf, paperInstant } from "./paperTime";
+import { usePaperAuthors } from "./usePaperAuthors";
 import { usePaperEvents } from "./usePaperEvents";
 import { usePaperIntent } from "./usePaperIntent";
 
@@ -67,7 +68,7 @@ interface PaperLineDraft {
 
 const lineFieldOf: Record<string, Path<PaperLineValues>> = {
   incidentId: "incidentId",
-  justification: "justification",
+  justification: "reason",
   lineNumber: "lineNumber",
   observedEntryAt: "entryTime",
   observedExitAt: "exitTime",
@@ -90,27 +91,36 @@ const entryFieldOf: Record<string, Path<AccessEntryFormValues>> = {
 const sheetFields: Path<PaperLineValues>[] = [
   "incidentId",
   "author",
-  "justification",
+  "reason",
+  "reasonOther",
 ];
 const lineFieldIds: Record<Path<PaperLineValues>, string> = {
   author: "paper-author",
+  authorIsOther: "paper-author",
   entryDay: "paper-entry-day",
   entryTime: "paper-entry-time",
   exitDay: "paper-exit-day",
   exitTime: "paper-exit-time",
   incidentId: "paper-sheet",
-  justification: "paper-justification",
   lineNumber: "paper-line",
+  reason: "paper-reason",
+  reasonOther: "paper-reason-other",
 };
 
-function receiptMessage(receipt: PaperReceipt, draft: PaperLineDraft) {
+function receiptMessage(
+  receipt: PaperReceipt,
+  draft: PaperLineDraft,
+  exitNotRecorded?: boolean,
+) {
   const review =
     receipt.reviewStatus === "Pendente"
       ? "Outra pessoa vai conferir."
       : `Conferência: ${receipt.reviewStatus}.`;
   const exit = draft.line.exitTime.trim()
     ? ""
-    : " Sem saída na folha: o acesso ficou em aberto.";
+    : exitNotRecorded
+      ? " Saída não anotada: o acesso foi encerrado sem hora."
+      : " Sem saída na folha: o acesso ficou em aberto.";
   return `Linha ${draft.line.lineNumber} salva, ${formatVehiclePlateInput(draft.entry.plate)}. ${review}${exit}`;
 }
 
@@ -130,7 +140,6 @@ function startingLine(incidents: PaperIncident[], requested: string | null) {
     ? {
         ...emptyPaperLine,
         incidentId: incident.incidentId,
-        justification: suggestedJustification(incident),
         lineNumber: nextLineOf(incident),
       }
     : emptyPaperLine;
@@ -165,6 +174,7 @@ export function PaperTranscriptionForm({
     reValidateMode: "onChange",
     resolver: zodResolver(accessEntryFormSchema),
   });
+  const authors = usePaperAuthors();
   const [selected, setSelected] = useState<EntrySuggestion | null>(
     intent.draft?.selected ?? null,
   );
@@ -358,7 +368,8 @@ export function PaperTranscriptionForm({
     if (conflict) markLineError(conflict, failure.message);
   }
 
-  async function save() {
+  /** @param confirmsMissingExit Only counts for the line the server refused. */
+  async function save(confirmsMissingExit = false) {
     if (sending) return;
     setSaved((current) => ({ ...current, message: "" }));
     let input = intent.body;
@@ -373,6 +384,14 @@ export function PaperTranscriptionForm({
       if (missing) goToLineField(missing);
       else if (incident && !onlyDayOf(incident) && !line.getValues("entryDay"))
         markLineError("entryDay", missingDay);
+      else if (
+        !line.getValues("authorIsOther") &&
+        authors.options.length > 0 &&
+        !authors.options.some(({ value }) => value === line.getValues("author"))
+      ) {
+        markLineError("author", "Escolha um nome da lista ou “Outra pessoa”.");
+        return;
+      }
       if (!lineValid || !entryValid || !incident) return;
       const times = readObservedTimes(line.getValues(), incident);
       if ("error" in times) {
@@ -387,9 +406,16 @@ export function PaperTranscriptionForm({
       input = toPaperLineInput(
         paperLineSchema.parse(line.getValues()),
         accessEntryFormSchema.parse(entry.getValues()),
+        incident,
         times,
         selected,
       );
+      // Something changed after the question, so the server has to ask again.
+      if (
+        confirmsMissingExit &&
+        JSON.stringify(input) === JSON.stringify(intent.body)
+      )
+        input = { ...input, exitNotRecorded: true };
     }
     const draft = {
       entry: entry.getValues(),
@@ -414,7 +440,7 @@ export function PaperTranscriptionForm({
     setEventsOpen(false);
     setSaved((current) => ({
       lines: [...current.lines, draft.line.lineNumber],
-      message: receiptMessage(result.receipt, draft),
+      message: receiptMessage(result.receipt, draft, input.exitNotRecorded),
     }));
     setGeneration((current) => current + 1);
     setFocusRequest({ id: "paper-entry-time", startAt: "paper-saved" });
@@ -458,33 +484,38 @@ export function PaperTranscriptionForm({
           >
             {sheetOpen || !incident ? (
               <PaperSheetFields
+                authors={authors}
                 errors={lineErrors}
-                getValues={line.getValues}
-                incidentId={sheet.incidentId ?? ""}
                 incidents={incidents}
-                justification={sheet.justification ?? ""}
                 onSheetChange={() => {
                   setEntry({ eventAuthorizationId: "" });
                   setSaved({ lines: [], message: "" });
                 }}
                 register={line.register}
                 setValue={line.setValue}
+                values={{ ...emptyPaperLine, ...sheet }}
               />
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
-                  <p className="font-bold text-text">
-                    {incident.paperReference}
+                  <p className="text-text">
+                    <strong>{incident.paperReference}</strong> · Anotada por{" "}
+                    {sheet.author} · {reasonOf({ ...emptyPaperLine, ...sheet })}
                   </p>
                   <p className="text-sm text-text-muted">
-                    {describePeriod(incident)} · Anotada por {sheet.author}
-                  </p>
-                  <p className="text-sm text-text-muted">
-                    Linhas salvas agora: {saved.lines.join(", ")}
+                    {describePeriod(incident)} · Linhas salvas agora:{" "}
+                    {saved.lines.join(", ")}
                   </p>
                 </div>
-                <Button onClick={() => setSheetOpen(true)} variant="secondary">
-                  Mudar folha ou autor
+                <Button
+                  onClick={() => {
+                    setSheetOpen(true);
+                    setFocusRequest({ id: "paper-sheet" });
+                  }}
+                  variant="secondary"
+                >
+                  Alterar{" "}
+                  <span className="sr-only">folha, quem anotou ou motivo</span>
                 </Button>
               </div>
             )}
@@ -742,6 +773,15 @@ export function PaperTranscriptionForm({
                 ? "Tentar de novo"
                 : "Salvar e ir para a próxima linha"}
           </Button>
+          {intent.failure?.code === "paper_exit_not_recorded" && (
+            <Button
+              className="ui-button--large w-full sm:w-auto"
+              onClick={() => void save(true)}
+              variant="secondary"
+            >
+              Salvar sem hora de saída
+            </Button>
+          )}
         </div>
       </form>
       <Link

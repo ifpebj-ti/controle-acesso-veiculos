@@ -1,5 +1,3 @@
-import type { InstitutionalDriver } from "../types";
-
 /** Like the server, ignores letter case, accents and repeated spaces. */
 function comparableName(value: string) {
   return value
@@ -10,8 +8,8 @@ function comparableName(value: string) {
     .toLocaleLowerCase("pt-BR");
 }
 
-export function filterDriversByName(
-  drivers: InstitutionalDriver[],
+export function filterDriversByName<T extends { name: string }>(
+  drivers: T[],
   query: string,
 ) {
   const name = comparableName(query);

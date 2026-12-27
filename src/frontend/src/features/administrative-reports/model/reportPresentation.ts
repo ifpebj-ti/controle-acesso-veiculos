@@ -3,6 +3,7 @@ import type {
   AdministrativeReportFilters,
   InstitutionalFleetStatus,
   ReportActor,
+  VehicleMovementReportItem,
   VehicleMovementStatus,
 } from "../types";
 
@@ -66,6 +67,19 @@ export function formatReportDateTime(value: string | null, timeZone: string) {
     timeStyle: "short",
     timeZone,
   }).format(new Date(value));
+}
+
+/** A closed movement without a time: the vehicle left and nobody wrote when. */
+export function formatReportExit(
+  {
+    exitAtUtc,
+    status,
+  }: Pick<VehicleMovementReportItem, "exitAtUtc" | "status">,
+  timeZone: string,
+) {
+  return !exitAtUtc && status === "Encerrado"
+    ? "Não anotada"
+    : formatReportDateTime(exitAtUtc, timeZone);
 }
 
 export function formatReportActor(actor: ReportActor | null) {

@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AccessRecords;
+using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Application.Contingency;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
@@ -57,7 +59,10 @@ public sealed class PaperReconciliationStore(
                 join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
                 where line.IncidenteId == data.IncidentId && line.NumeroLinha == data.LineNumber &&
                     line.Status == StatusConferenciaContingencia.Recusada &&
-                    line.SaidaObservadaNoPapelUtc == null && vehicle.Placa == selectedPlate
+                    line.SaidaObservadaNoPapelUtc == null && vehicle.Placa == selectedPlate &&
+                    // Closed before being typed: that closure came with the refused line, not from the system.
+                    (record.DataHoraSaida != null || record.DataHoraRegularizacao == null ||
+                        record.DataHoraRegularizacao >= line.DigitadoEmUtc)
                 orderby line.DigitadoEmUtc descending
                 select record.Id).FirstOrDefaultAsync(cancellationToken);
             // The row lock waits for an exit being registered now, so the overlap below sees the same state.
@@ -68,35 +73,47 @@ public sealed class PaperReconciliationStore(
             if (refusedAccess?.DataHoraFimPermanencia < data.ObservedEntryAtUtc)
                 return Conflict("paper_exit_before_entry");
             var until = data.ObservedExitAtUtc ?? refusedAccess?.DataHoraFimPermanencia ?? DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
-            if (await (from record in db.RegistrosAcesso
-                       join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
-                       where vehicle.Placa == selectedPlate && record.DataHoraEntrada < until &&
-                           ((record.DataHoraSaida ?? record.DataHoraRegularizacao) == null ||
-                               (record.DataHoraSaida ?? record.DataHoraRegularizacao) > data.ObservedEntryAtUtc) &&
-                           // A closed refused line gives its place to the line typed again.
-                           (record.Status == StatusRegistroAcesso.Aberto ||
-                               !db.ReconciliacoesContingencia.Any(paper => paper.RegistroAcessoId == record.Id &&
-                                   paper.Status == StatusConferenciaContingencia.Recusada))
-                       select record.Id).AnyAsync(cancellationToken))
+            // The first stay that overlaps the line. One that starts after the entry shows that the vehicle left.
+            var firstStay = await (
+                from record in db.RegistrosAcesso
+                join vehicle in db.Veiculos on record.VeiculoId equals vehicle.Id
+                where vehicle.Placa == selectedPlate && record.DataHoraEntrada < until &&
+                    ((record.DataHoraSaida ?? record.DataHoraRegularizacao) == null ||
+                        (record.DataHoraSaida ?? record.DataHoraRegularizacao) > data.ObservedEntryAtUtc) &&
+                    // A closed refused line gives its place to the line typed again.
+                    (record.Status == StatusRegistroAcesso.Aberto ||
+                        !db.ReconciliacoesContingencia.Any(paper => paper.RegistroAcessoId == record.Id &&
+                            paper.Status == StatusConferenciaContingencia.Recusada))
+                select (DateTime?)record.DataHoraEntrada).MinAsync(cancellationToken);
+            if (firstStay is not null && (data.ObservedExitAtUtc.HasValue || firstStay <= data.ObservedEntryAtUtc))
                 return Conflict("paper_access_overlap");
             // The paper may describe the past, so compare intervals instead of the current state.
-            if (await (from usage in db.UsosVeiculosInstitucionais
-                       join vehicle in db.Veiculos on usage.VeiculoId equals vehicle.Id
-                       where vehicle.Placa == selectedPlate && usage.DataHoraSaida < until &&
-                           (usage.DataHoraEntrada == null || usage.DataHoraEntrada > data.ObservedEntryAtUtc)
-                       select usage.Id).AnyAsync(cancellationToken))
+            var firstTrip = await (
+                from usage in db.UsosVeiculosInstitucionais
+                join vehicle in db.Veiculos on usage.VeiculoId equals vehicle.Id
+                where vehicle.Placa == selectedPlate && usage.DataHoraSaida < until &&
+                    (usage.DataHoraEntrada == null || usage.DataHoraEntrada > data.ObservedEntryAtUtc)
+                select (DateTime?)usage.DataHoraSaida).MinAsync(cancellationToken);
+            if (firstTrip is not null && (data.ObservedExitAtUtc.HasValue || firstTrip <= data.ObservedEntryAtUtc))
                 return Conflict("paper_fleet_usage_overlap");
+            // The last moment when the vehicle had certainly left. The exit itself stays unknown.
+            var leftBefore = firstStay is null || firstTrip < firstStay ? firstTrip : firstStay;
+            if (data.ExitNotRecorded && leftBefore is null)
+                return Conflict("paper_exit_confirmation_not_needed");
+            var closureToRepeat = leftBefore is null ? refusedAccess : null;
 
             var result = await accessStore.RegisterEntryInTransactionAsync(data.Entry, actorUserId,
-                data.ObservedEntryAtUtc, data.ObservedExitAtUtc, importedAtUtc, cancellationToken, refusedAccess);
+                data.ObservedEntryAtUtc, data.ObservedExitAtUtc, importedAtUtc, cancellationToken, closureToRepeat, leftBefore);
             if (result.Status != VehicleAccessStoreRegistrationStatus.Success)
                 return Conflict("paper_entry_" + result.Status);
+            // Nothing else prevents the line, so only the person's confirmation is missing. Nothing is kept.
+            if (leftBefore is not null && !data.ExitNotRecorded) return Conflict("paper_exit_not_recorded");
             var row = new ReconciliacaoContingencia(data.IncidentId, data.LineNumber,
                 result.AccessRecord!.Id, data.PaperAuthorReference, actorUserId,
                 data.ObservedEntryAtUtc, data.ObservedExitAtUtc, Microseconds(importedAtUtc),
                 data.Justification, data.RequestKey, fingerprint, data.Entry.VehicleType);
             db.ReconciliacoesContingencia.Add(row);
-            db.Auditorias.Add(Audit(row, actorUserId, importedAtUtc, "paper_imported", refusedAccess?.Id));
+            db.Auditorias.Add(Audit(row, actorUserId, importedAtUtc, "paper_imported", closureToRepeat?.Id, leftBefore));
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
             committed = true;
@@ -188,6 +205,19 @@ public sealed class PaperReconciliationStore(
                 db.ReconciliacoesContingencia.Where(line => line.IncidenteId == x.ChaveIncidente)
                     .Max(line => (int?)line.NumeroLinha))).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<PaperAuthor>> ListAuthorsAsync(CancellationToken ct)
+    {
+        var authors = await (
+            from user in db.Usuarios.AsNoTracking()
+            join person in db.Pessoas on user.PessoaId equals person.Id
+            join profile in db.Perfis on user.PerfilId equals profile.Id
+            where user.Ativo && person.Ativo &&
+                (profile.Nome == ProfileNames.Doorman || profile.Nome == ProfileNames.SecurityGuard)
+            select new PaperAuthor(person.Nome, profile.Nome)).ToListAsync(ct);
+        // Sorted here because the order of accented letters depends on the collation of the database.
+        return [.. authors.OrderBy(x => x.Name, NameOrder).ThenBy(x => x.Profile, StringComparer.Ordinal)];
+    }
+
     public async Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById, Guid? incidentId,
         int page, int pageSize, CancellationToken ct)
     {
@@ -270,6 +300,9 @@ public sealed class PaperReconciliationStore(
             .ToLookup(x => x.Id, x => x.Field);
     }
 
+    private static readonly StringComparer NameOrder =
+        StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+
     private sealed record CorrectionAudit(IReadOnlyList<string> ChangedFields);
 
     private Task<int> LockAsync(string key, CancellationToken ct) =>
@@ -283,10 +316,20 @@ public sealed class PaperReconciliationStore(
     private static PaperIncidentRecord MapIncident(IncidenteContingencia row, int? lastLineNumber = null) => new(
         row.ChaveIncidente, row.ReferenciaPapel, row.InicioUtc, row.FimUtc, row.CriadoPorId, row.CriadoEmUtc, lastLineNumber);
     private static Auditoria Audit(ReconciliacaoContingencia row, int actor, DateTime at, string operation,
-        int? closureRepeatedFrom = null) => new(
-        at, TipoAcaoAuditoria.Alteracao, nameof(ReconciliacaoContingencia), row.RegistroAcessoId, actor,
-        dadosNovos: closureRepeatedFrom is null
-            ? JsonSerializer.Serialize(new { accessRecordId = row.RegistroAcessoId, status = row.Status.ToString() })
-            : JsonSerializer.Serialize(new { accessRecordId = row.RegistroAcessoId, status = row.Status.ToString(), closureRepeatedFrom }),
-        detalhes: operation);
+        int? closureRepeatedFrom = null, DateTime? leftBeforeUtc = null)
+    {
+        var facts = new Dictionary<string, object>
+        {
+            ["accessRecordId"] = row.RegistroAcessoId,
+            ["status"] = row.Status.ToString()
+        };
+        if (closureRepeatedFrom is { } source) facts["closureRepeatedFrom"] = source;
+        if (leftBeforeUtc is { } leftBefore)
+        {
+            facts["exitNotRecorded"] = true;
+            facts["leftBeforeUtc"] = leftBefore;
+        }
+        return new(at, TipoAcaoAuditoria.Alteracao, nameof(ReconciliacaoContingencia), row.RegistroAcessoId, actor,
+            dadosNovos: JsonSerializer.Serialize(facts), detalhes: operation);
+    }
 }

@@ -5,6 +5,7 @@ import { StatusBadge } from "../../../components/ui/StatusBadge";
 import {
   formatReportActor,
   formatReportDateTime,
+  formatReportExit,
 } from "../model/reportPresentation";
 import type { VehicleMovementReportItem } from "../types";
 import { ReportTrip } from "./ReportTrip";
@@ -77,7 +78,7 @@ export function MovementReportResults({
                 actorLabel: "Saída registrada por",
                 icon: "gate-exit",
                 label: "Saída",
-                time: formatReportDateTime(item.exitAtUtc, timeZone),
+                time: formatReportExit(item, timeZone),
               }}
               start={{
                 actor: formatReportActor(item.entryRecordedBy),
@@ -144,7 +145,7 @@ export function MovementReportResults({
                   )}
                 </ReportCell>
                 <ReportCell>
-                  {formatReportDateTime(item.exitAtUtc, timeZone)}
+                  {formatReportExit(item, timeZone)}
                   {item.closureType && (
                     <span className="mt-1 block text-text-muted">
                       {item.closureType}

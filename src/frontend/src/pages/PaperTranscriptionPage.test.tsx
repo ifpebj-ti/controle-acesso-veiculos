@@ -82,6 +82,7 @@ const receipt = (accessRecordId = 901, reviewStatus = "Pendente") => ({
   },
 });
 
+let authors: unknown;
 let incidents: unknown;
 let events: () => Promise<unknown>;
 
@@ -125,6 +126,7 @@ async function fillLine(user: UserEvent, line = "3") {
 describe("PaperTranscriptionPage", () => {
   beforeEach(() => {
     forgetPaperIntents();
+    authors = [];
     incidents = [paperIncident];
     events = async () => ({
       data: {
@@ -146,6 +148,10 @@ describe("PaperTranscriptionPage", () => {
           if (incidents instanceof Error) throw incidents;
           return { data: incidents };
         }
+        if (url === "/paper-reconciliation/authors") {
+          if (authors instanceof Error) throw authors;
+          return { data: await authors };
+        }
         if (url === "/access-records/entry-suggestions")
           return { data: [candidate] };
         if (url === "/event-authorizations") return events();
@@ -161,9 +167,7 @@ describe("PaperTranscriptionPage", () => {
     renderPage();
 
     expect(await screen.findByLabelText(/Quem anotou/)).toHaveFocus();
-    expect(field(/Motivo/)).toHaveValue(
-      "Sistema fora do ar. Copiado do papel: Folha fictícia 12.",
-    );
+    expect(field(/Motivo/)).toHaveTextContent("Sistema fora do ar");
     await fillLine(user);
     await user.click(save());
 
@@ -208,7 +212,7 @@ describe("PaperTranscriptionPage", () => {
         "Linha 4 salva, ABC-1234. Outra pessoa vai conferir.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("Linhas salvas agora: 3, 4")).toBeVisible();
+    expect(screen.getByText(/Linhas salvas agora: 3, 4$/)).toBeVisible();
     expect(bodyOf(1)).toMatchObject({
       lineNumber: 4,
       observedExitAt: "2026-12-24T08:00:00-03:00",
@@ -555,6 +559,71 @@ describe("PaperTranscriptionPage", () => {
     expect(bodyOf(1).requestKey).not.toBe(bodyOf(0).requestKey);
   });
 
+  it("saves without the exit only after the person confirms it", async () => {
+    vi.mocked(api.post)
+      .mockRejectedValueOnce(
+        apiFailure(409, { code: "paper_exit_not_recorded" }),
+      )
+      .mockRejectedValueOnce(networkFailure())
+      .mockResolvedValueOnce(receipt());
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await fillLine(user);
+    expect(
+      screen.queryByRole("button", { name: "Salvar sem hora de saída" }),
+    ).not.toBeInTheDocument();
+    await user.click(save());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /voltou depois e ninguém anotou a saída/,
+    );
+    expect(field(/Nome do condutor/)).toHaveValue("Pessoa Fictícia");
+    expect(entryTime()).toHaveValue("07:10");
+    await expectNoSeriousAccessibilityViolations(container);
+    const confirm = screen.getByRole("button", {
+      name: "Salvar sem hora de saída",
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await user.click(
+      await screen.findByRole("button", { name: "Tentar de novo" }),
+    );
+
+    expect(
+      await screen.findByText(/Saída não anotada: o acesso foi encerrado/),
+    ).toBeVisible();
+    expect(api.post).toHaveBeenCalledTimes(3);
+    const { requestKey: asked, ...line } = bodyOf(0);
+    const { requestKey: confirmed, ...sent } = bodyOf(1);
+    expect(line).not.toHaveProperty("exitNotRecorded");
+    expect(sent).toEqual({ ...line, exitNotRecorded: true });
+    expect(confirmed).not.toBe(asked);
+    expect(bodyOf(2)).toEqual(bodyOf(1));
+  });
+
+  it("does not carry the confirmation to a line changed after the question", async () => {
+    vi.mocked(api.post)
+      .mockRejectedValueOnce(
+        apiFailure(409, { code: "paper_exit_not_recorded" }),
+      )
+      .mockResolvedValueOnce(receipt());
+    const user = userEvent.setup();
+    renderPage();
+    await fillLine(user);
+    await user.click(save());
+    const confirm = await screen.findByRole("button", {
+      name: "Salvar sem hora de saída",
+    });
+    await user.type(field(/^Saída/), "0730");
+    await user.click(confirm);
+
+    expect(await screen.findByText(/Linha 3 salva/)).toBeVisible();
+    expect(bodyOf(1)).toMatchObject({
+      observedExitAt: "2026-12-24T07:30:00-03:00",
+    });
+    expect(bodyOf(1)).not.toHaveProperty("exitNotRecorded");
+  });
+
   it("marks the fields refused by the server and opens the hidden ones", async () => {
     vi.mocked(api.post)
       .mockResolvedValueOnce(receipt())
@@ -630,28 +699,170 @@ describe("PaperTranscriptionPage", () => {
       observedExitAt: "2026-12-21T01:00:00-03:00",
     });
 
-    // Another sheet starts over, with its own reason.
-    await user.click(
-      screen.getByRole("button", { name: "Mudar folha ou autor" }),
-    );
+    // Another sheet asks who wrote it. The reason stays.
+    await user.click(screen.getByRole("button", { name: /^Alterar folha/ }));
+    await waitFor(() => expect(field(/^Folha/)).toHaveFocus());
+    expect(field(/Quem anotou/)).toHaveValue("Plantão B");
     await selectFieldOption(user, field(/^Folha/), paperIncident.incidentId);
     expect(field(/Linha da folha/)).toHaveValue("3");
-    expect(field(/Quem anotou/)).toHaveValue("Plantão B");
-    expect(field(/Motivo/)).toHaveValue(
-      "Sistema fora do ar. Copiado do papel: Folha fictícia 12.",
-    );
+    expect(field(/Quem anotou/)).toHaveValue("");
+    expect(field(/Motivo/)).toHaveTextContent("Sistema fora do ar");
   });
 
-  it("starts with the sheet of the link and keeps a reason typed by hand", async () => {
+  it("sends another reason with the reference of the sheet", async () => {
     incidents = [nightIncident, paperIncident];
+    vi.mocked(api.post).mockResolvedValueOnce(receipt());
     const user = userEvent.setup();
     renderPage(`?folha=${paperIncident.incidentId}`);
-    const reason = await screen.findByLabelText(/Motivo/);
+    await fillLine(user);
     expect(field(/^Folha/)).toHaveTextContent("Folha fictícia 12");
-    await user.clear(reason);
-    await user.type(reason, "Internet cortada na portaria.");
-    await selectFieldOption(user, field(/^Folha/), nightIncident.incidentId);
-    expect(reason).toHaveValue("Internet cortada na portaria.");
+    await selectFieldOption(user, field(/Motivo \*/), "Outro");
+    await user.click(save());
+    expect(await screen.findByText(/pelo menos 3 letras/)).toBeVisible();
+    await waitFor(() => expect(field(/Qual motivo/)).toHaveFocus());
+    expect(api.post).not.toHaveBeenCalled();
+
+    await paste(user, field(/Qual motivo/), "Internet cortada na portaria.");
+    await user.click(save());
+    await screen.findByText(/Linha 3 salva/);
+    expect(bodyOf(0)).toMatchObject({
+      justification:
+        "Internet cortada na portaria. Copiado do papel: Folha fictícia 12.",
+    });
+    expect(
+      screen.getByText(/Anotada por Plantão B · Internet cortada na portaria/),
+    ).toBeVisible();
+  });
+
+  describe("with the people of the gatehouse", () => {
+    const author = () => field(/Quem anotou/);
+    beforeEach(() => {
+      authors = [
+        { name: "Álvaro Fictício", profile: "Vigilante" },
+        { name: "Bruna Fictícia", profile: "Porteiro" },
+      ];
+    });
+    async function openPage() {
+      const view = renderPage();
+      await screen.findByRole("combobox", { name: /Quem anotou/ });
+      return view;
+    }
+
+    it("filters by name and saves who was chosen with the keyboard", async () => {
+      vi.mocked(api.post)
+        .mockResolvedValueOnce(receipt())
+        .mockResolvedValueOnce(receipt(902));
+      const user = userEvent.setup();
+      const { container } = await openPage();
+      await waitFor(() => expect(author()).toHaveFocus());
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      await user.click(author());
+      expect(screen.getAllByRole("option")).toHaveLength(3);
+      await expectNoSeriousAccessibilityViolations(container);
+
+      await user.type(author(), "alvaro");
+      expect(
+        screen.getAllByRole("option").map(({ textContent }) => textContent),
+      ).toEqual([
+        "Álvaro Fictício · Vigilante",
+        "Outra pessoa: escrever o nome",
+      ]);
+      await user.keyboard("{Enter}");
+      expect(author()).toHaveValue("Álvaro Fictício");
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      expect(api.post).not.toHaveBeenCalled();
+
+      await user.type(entryTime(), "0710");
+      await fillVehicle(user);
+      await user.click(save());
+      await screen.findByText(/Linha 3 salva/);
+      expect(bodyOf(0)).toMatchObject({
+        paperAuthorReference: "Álvaro Fictício",
+      });
+
+      // The next line starts at the times, with the same person.
+      await waitFor(() => expect(entryTime()).toHaveFocus());
+      await user.keyboard("0720");
+      await fillVehicle(user, "abc1234");
+      await user.click(save());
+      await screen.findByText(/Linha 4 salva/);
+      expect(bodyOf(1)).toMatchObject({
+        paperAuthorReference: "Álvaro Fictício",
+      });
+    });
+
+    it("keeps the focus and the text when the list arrives late", async () => {
+      const list = authors;
+      let arrive = () => {};
+      authors = new Promise((resolve) => {
+        arrive = () => resolve(list);
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByLabelText(/Quem anotou/);
+      expect(author()).toHaveFocus();
+      await user.keyboard("bru");
+      arrive();
+      await screen.findByRole("combobox", { name: /Quem anotou/ });
+      expect(author()).toHaveFocus();
+      await user.keyboard("n");
+      expect(author()).toHaveValue("brun");
+      await user.keyboard("{Enter}");
+      expect(author()).toHaveValue("Bruna Fictícia");
+    });
+
+    it("does not save a name that is neither chosen nor confirmed", async () => {
+      vi.mocked(api.post).mockResolvedValueOnce(receipt());
+      const user = userEvent.setup();
+      await openPage();
+      await user.type(author(), "Carla");
+      await user.type(entryTime(), "0710");
+      await fillVehicle(user);
+      await user.click(save());
+      expect(await screen.findByText(/Escolha um nome da lista/)).toBeVisible();
+      await waitFor(() => expect(author()).toHaveFocus());
+      expect(api.post).not.toHaveBeenCalled();
+
+      await user.click(author());
+      await user.click(screen.getByRole("option", { name: /Outra pessoa/ }));
+      await waitFor(() => expect(author()).toHaveFocus());
+      expect(author()).toHaveValue("Carla");
+      expect(author()).not.toHaveAttribute("role", "combobox");
+      await user.type(author(), " Fictícia");
+      await user.click(save());
+      await screen.findByText(/Linha 3 salva/);
+      expect(bodyOf(0)).toMatchObject({
+        paperAuthorReference: "Carla Fictícia",
+      });
+    });
+
+    it("goes back to the list and accepts a whole name typed by hand", async () => {
+      const user = userEvent.setup();
+      await openPage();
+      await user.click(author());
+      await user.keyboard("{ArrowUp}{Enter}");
+      await user.click(
+        await screen.findByRole("button", { name: "Escolher da lista" }),
+      );
+      await waitFor(() => expect(author()).toHaveFocus());
+      await user.type(author(), "bruna fictícia");
+      await user.keyboard("{Escape}{Tab}");
+      expect(author()).toHaveValue("Bruna Fictícia");
+    });
+
+    it("keeps the text field when the list does not open", async () => {
+      authors = networkFailure();
+      vi.mocked(api.post).mockResolvedValueOnce(receipt());
+      const user = userEvent.setup();
+      renderPage();
+      expect(
+        await screen.findByText(/A lista de nomes não abriu/),
+      ).toBeVisible();
+      await fillLine(user);
+      await user.click(save());
+      await screen.findByText(/Linha 3 salva/);
+      expect(bodyOf(0)).toMatchObject({ paperAuthorReference: "Plantão B" });
+    });
   });
 
   it("continues each sheet after its last typed line", async () => {
@@ -669,9 +880,7 @@ describe("PaperTranscriptionPage", () => {
     expect(bodyOf(0)).toMatchObject({ lineNumber: 3 });
     expect(screen.getByText("Última digitada: 3.")).toBeVisible();
 
-    await user.click(
-      screen.getByRole("button", { name: "Mudar folha ou autor" }),
-    );
+    await user.click(screen.getByRole("button", { name: /^Alterar folha/ }));
     await selectFieldOption(user, field(/^Folha/), nightIncident.incidentId);
     expect(field(/Linha da folha/)).toHaveValue("1");
     expect(screen.getByText("Nenhuma digitada ainda.")).toBeVisible();

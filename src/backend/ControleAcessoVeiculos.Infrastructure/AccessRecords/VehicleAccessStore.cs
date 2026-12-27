@@ -12,6 +12,9 @@ namespace ControleAcessoVeiculos.Infrastructure.AccessRecords;
 public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext, TimeZoneInfo institutionalTimeZone)
     : IVehicleAccessStore
 {
+    private const string UnrecordedExitObservation =
+        "Saída não anotada na folha. O veículo já tinha saído quando foi registrado de novo.";
+
     public async Task<VehicleAccessStoreRegistration> TryRegisterEntryAsync(
         VehicleEntryData entry,
         int actorUserId,
@@ -51,11 +54,11 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
         DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken,
-        RegistroAcesso? closureToRepeat = null)
+        RegistroAcesso? closureToRepeat = null, DateTime? leftBeforeUtc = null)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
-        var closedAtUtc = observedExitAtUtc ?? closureToRepeat?.DataHoraFimPermanencia;
+        var closedAtUtc = observedExitAtUtc ?? closureToRepeat?.DataHoraFimPermanencia ?? leftBeforeUtc;
         await LockVehicleAsync(entry, cancellationToken);
         Veiculo? vehicle;
         Pessoa? person = null;
@@ -280,6 +283,9 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             accessRecord.RegistrarSaida(observedExitAtUtc.Value, actorUserId);
         else if (closureToRepeat is not null)
             accessRecord.RepetirEncerramento(closureToRepeat);
+        else if (leftBeforeUtc.HasValue)
+            accessRecord.RegistrarEncerramentoExcepcional(MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+                UnrecordedExitObservation, null, leftBeforeUtc.Value, actorUserId, auditAtUtc);
         dbContext.RegistrosAcesso.Add(accessRecord);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -736,7 +742,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 ? null
                 : accessRecord.MotivoEncerramentoExcepcional.ToString(),
             accessRecord.ObservacaoEncerramentoExcepcional,
-            accessRecord.DataHoraRegularizacao,
+            // An exit nobody recorded frees the vehicle before the line is typed. Readers get the typing time.
+            reconciliation != null && accessRecord.DataHoraSaida == null &&
+                accessRecord.EncerradoPorId == reconciliation.DigitadoPorId &&
+                accessRecord.DataHoraRegularizacao < reconciliation.DigitadoEmUtc
+                ? reconciliation.DigitadoEmUtc
+                : accessRecord.DataHoraRegularizacao,
             vehicle.Tipo,
             reconciliation == null ? null : reconciliation.Status.ToString());
 

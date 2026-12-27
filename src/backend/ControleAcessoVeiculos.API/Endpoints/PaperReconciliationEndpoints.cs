@@ -25,10 +25,16 @@ public static class PaperReconciliationEndpoints
         group.MapGet("/incidents", ListIncidentsAsync)
             .WithName("ListPaperIncidents").WithSummary("Lista incidentes para transcrição de papel")
             .WithDescription("LastLineNumber é a maior linha já digitada na folha, por qualquer pessoa, ou null.");
+        group.MapGet("/authors", async (IPaperReconciliationCatalog catalog, CancellationToken ct) =>
+                Results.Ok(await catalog.ListAuthorsAsync(ct)))
+            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
+            .WithName("ListPaperAuthors").WithSummary("Lista quem pode ter anotado a folha")
+            .WithDescription("Porteiro, Vigilante e Transporte. Nome e perfil das contas ativas de Porteiro e Vigilante, em ordem alfabética.")
+            .Produces<IReadOnlyList<PaperAuthor>>();
         group.MapPost("/imports", ImportAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("ImportPaperAccess").WithSummary("Transcreve uma linha do papel sem substituir seus horários")
-            .WithDescription("Porteiro, Vigilante e Transporte. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409.");
+            .WithDescription("Porteiro, Vigilante e Transporte. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409. Linha sem saída de um veículo registrado de novo depois recebe 409 com paper_exit_not_recorded; ExitNotRecorded confirma que ninguém anotou a saída e encerra o acesso sem horário.");
         group.MapGet("/imports", SearchAsync)
             .WithName("SearchPaperImports").WithSummary("Consulta a fila de conferência e as próprias transcrições")
             .WithDescription("Operadores consultam suas próprias transcrições; Transporte/Administrador consultam a fila. Status Pendente, Conferida ou Recusada. IncidentId restringe a uma folha, na ordem das linhas. O documento do condutor não é devolvido; o nome de quem conferiu só aparece para Transporte/Administrador.");
@@ -65,7 +71,7 @@ public static class PaperReconciliationEndpoints
             exit = parsed;
         }
         return Mutation(await service.ImportAsync(new(request.RequestKey, request.IncidentId, request.LineNumber,
-            request.PaperAuthorReference, entry, exit, request.Justification, request.Entry),
+            request.PaperAuthorReference, entry, exit, request.Justification, request.Entry, request.ExitNotRecorded),
             actor, context.User.FindFirstValue(ClaimTypes.Role) ?? "", ct));
     }
 
@@ -124,4 +130,4 @@ public static class PaperReconciliationEndpoints
 public sealed record PaperIncidentRequest(Guid IncidentId, string PaperReference, string StartedAt, string EndedAt);
 public sealed record PaperImportRequest(Guid RequestKey, Guid IncidentId, int LineNumber,
     string PaperAuthorReference, string ObservedEntryAt, string? ObservedExitAt,
-    string Justification, RegisterVehicleEntryCommand Entry);
+    string Justification, RegisterVehicleEntryCommand Entry, bool ExitNotRecorded = false);

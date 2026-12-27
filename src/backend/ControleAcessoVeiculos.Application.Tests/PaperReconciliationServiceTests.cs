@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Application.Contingency;
@@ -51,6 +52,30 @@ public sealed class PaperReconciliationServiceTests
             10, ProfileNames.Doorman, TestContext.Current.CancellationToken);
         Assert.Equal(Now.AddHours(-1).UtcDateTime, store.Imported!.ObservedExitAtUtc);
         Assert.Equal(Now.UtcDateTime, store.ServerTime);
+    }
+
+    [Fact]
+    public async Task ConfirmedMissingExitIsSignedOnlyWhenTrue()
+    {
+        await Service.ImportAsync(Valid, 10, ProfileNames.Doorman, TestContext.Current.CancellationToken);
+        Assert.False(store.Imported!.ExitNotRecorded);
+        Assert.DoesNotContain("ExitNotRecorded", JsonSerializer.Serialize(store.Imported), StringComparison.Ordinal);
+
+        await Service.ImportAsync(Valid with { ExitNotRecorded = true }, 10, ProfileNames.Doorman,
+            TestContext.Current.CancellationToken);
+        Assert.True(store.Imported!.ExitNotRecorded);
+        Assert.Contains("\"ExitNotRecorded\":true", JsonSerializer.Serialize(store.Imported), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MissingExitCannotBeConfirmedWhenTheSheetHasIt()
+    {
+        var result = await Service.ImportAsync(
+            Valid with { ObservedExitAt = Now.AddHours(-1), ExitNotRecorded = true },
+            10, ProfileNames.Doorman, TestContext.Current.CancellationToken);
+        Assert.Equal(PaperReconciliationStatus.Invalid, result.Status);
+        Assert.Equal("exitNotRecorded", Assert.Single(result.Errors!).Key);
+        Assert.Equal(0, store.ImportCalls);
     }
 
     [Theory]
