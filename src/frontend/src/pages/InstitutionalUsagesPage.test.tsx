@@ -363,6 +363,11 @@ describe("InstitutionalUsagesPage", () => {
     vi.mocked(registerInstitutionalDeparture).mockRejectedValue(
       new Error("validation"),
     );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "validation",
+      message: "Dados fictícios inválidos.",
+      status: 400,
+    });
     vi.mocked(getApiValidationErrors).mockReturnValue({
       itinerary: "O itinerário fictício não é válido.",
     });
@@ -476,6 +481,11 @@ describe("InstitutionalUsagesPage", () => {
     vi.mocked(registerInstitutionalReturn).mockRejectedValue(
       new Error("validation"),
     );
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "validation",
+      message: "Dados fictícios inválidos.",
+      status: 400,
+    });
     vi.mocked(getApiValidationErrors).mockReturnValue({
       returnMileage: "A quilometragem informada não é válida.",
     });

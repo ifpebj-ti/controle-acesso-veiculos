@@ -100,7 +100,12 @@ export function AccessExitDialog({
           por <strong>{record.driverName}</strong>.
         </p>
 
-        <ActionFeedback className="mt-4" message={errorMessage} tone="error" />
+        <ActionFeedback
+          className="mt-4"
+          focusOnChange
+          message={errorMessage}
+          tone="error"
+        />
 
         <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
           <Button

@@ -179,7 +179,8 @@ public sealed class EventAuthorizationService(
                 _ => EventAuthorizationOperationStatus.Conflict
             },
             stored.Event,
-            stored.Errors ?? EmptyErrors());
+            stored.Errors ?? EmptyErrors(),
+            stored.ConflictCode);
     }
 
     private static Dictionary<string, string[]> Validate(

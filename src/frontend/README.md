@@ -23,14 +23,33 @@ substitui o da #820.
 - **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
   consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
   próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
-  Gravações não têm limite: enquanto uma saída ou um pedido de mais tempo espera
-  resposta, a releitura fica parada.
+  Enquanto uma saída ou um pedido de mais tempo espera resposta, a releitura fica
+  parada. A saída e o pedido de mais tempo desistem em 30 segundos.
 - **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
   de não haver veículo com prazo vencido.
 - **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a
   tela consulta de novo e conta o que encontrou. Ela nunca reenvia sozinha.
 
 Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
+
+## Gravação sem resposta (Refs #1135)
+
+Na saída geral, na saída esquecida e na saída e no retorno da frota, a falta de
+resposta, um erro 5xx ou uma resposta ilegível deixam o resultado desconhecido. A
+tela consulta de novo os registros em aberto, conta o que encontrou e nunca
+reenvia sozinha. Essas gravações desistem em 30 segundos, o que também deixa o
+resultado desconhecido: o servidor ainda pode concluí-las. Enquanto confere, os botões da operação continuam bloqueados.
+
+- **Já registrado:** o formulário fecha. A mensagem não diz quem registrou, porque
+  a consulta não prova isso.
+- **Ainda em aberto, ou saída da frota ausente:** o formulário fica preenchido e a
+  pessoa decide se tenta de novo.
+- **Consulta sem resposta:** a tela diz que não conseguiu conferir e mantém o que
+  foi digitado. A consulta desiste em 20 segundos.
+
+O 409 da saída geral, da saída esquecida e do retorno da frota também atualiza a
+lista. A regra que separa recusa de resultado desconhecido está em
+`src/services/writeOutcome.ts`.
 
 ## Guia rápido na Visão geral
 
@@ -909,6 +928,12 @@ src/
 - Use PascalCase para componentes React.
 - Use branches específicas para cada alteração.
 - Não adicione bibliotecas sem justificar sua necessidade.
+
+## Validade da credencial temporária (#1135)
+
+Em Usuários e permissões, "Expira em" ou "Expirou em" compara com o cabeçalho
+`X-Server-Time` da lista de contas, nunca com o relógio do aparelho. Sem o
+cabeçalho, a tela mostra só "Validade:" e a data, sem dizer se já expirou.
 
 ## Limites atuais
 

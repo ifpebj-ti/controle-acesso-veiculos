@@ -19,6 +19,7 @@ e `confirmPossibleDuplicate` não for `true`, nada é gravado e a resposta é 40
 
 ```json
 {
+  "code": "institutional_driver_name_matches_active",
   "message": "Não foi possível autorizar o motorista institucional.",
   "errors": {
     "possibleDuplicate": [
@@ -53,6 +54,9 @@ de Transporte e Administrador. A reativação é exclusiva de Transporte (#1104)
 | 404      | —                   | Autorização inexistente                                       |
 | 409      | `possibleDuplicate` | Há outro motorista **ativo** com nome igual; pede confirmação |
 | 409      | `driver`            | O motorista já está ativo ou a pessoa está inativa            |
+
+O campo `code` do 409 separa essas causas: veja os
+[códigos de conflito](conflict-codes.md#motoristas).
 
 A reativação mantém a autorização, a pessoa e o histórico de viagens. Pedidos
 simultâneos geram uma única mudança auditada. Uma pessoa tem no máximo uma

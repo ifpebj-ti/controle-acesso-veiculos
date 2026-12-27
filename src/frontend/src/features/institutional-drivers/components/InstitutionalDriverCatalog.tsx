@@ -3,9 +3,8 @@ import { useEffect, useRef } from "react";
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
+import { formatCampusDate } from "../../../lib/campusTime";
 import type { InstitutionalDriver } from "../types";
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
 
 export type InstitutionalDriverView = "active" | "inactive";
 
@@ -233,7 +232,7 @@ function InstitutionalDriverCard({
           <Icon name="calendar" size={18} />
           <dt>Autorizado em</dt>
           <dd className="font-semibold tabular-nums text-text">
-            {dateFormatter.format(new Date(driver.authorizedAtUtc))}
+            {formatCampusDate(driver.authorizedAtUtc)}
           </dd>
         </div>
       </dl>

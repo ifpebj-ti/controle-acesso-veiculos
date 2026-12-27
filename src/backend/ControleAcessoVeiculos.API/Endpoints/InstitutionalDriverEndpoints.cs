@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.API.Security;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.InstitutionalDrivers;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
@@ -19,7 +20,7 @@ public static class InstitutionalDriverEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("AuthorizeInstitutionalDriver")
             .WithSummary("Autoriza um motorista institucional")
-            .WithDescription("Nome semelhante ao de outro motorista, ativo ou desativado, devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate.");
+            .WithDescription("Nome semelhante ao de outro motorista, ativo ou desativado, devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate. O 409 informa a causa em code.");
         group.MapDelete("/{id:int}", DeactivateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("DeactivateInstitutionalDriver")
@@ -33,7 +34,7 @@ public static class InstitutionalDriverEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("ReactivateInstitutionalDriver")
             .WithSummary("Reativa a autorização existente de um motorista institucional")
-            .WithDescription("Corpo opcional. Nome semelhante ao de um motorista ativo devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate.");
+            .WithDescription("Corpo opcional. Nome semelhante ao de um motorista ativo devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate. O 409 informa a causa em code.");
 
         return endpoints;
     }
@@ -75,6 +76,7 @@ public static class InstitutionalDriverEndpoints
                 result.Driver),
             AuthorizeInstitutionalDriverStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível autorizar o motorista institucional.",
                 Errors = result.Errors
             }),
@@ -117,6 +119,7 @@ public static class InstitutionalDriverEndpoints
             }),
             _ => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível reativar o motorista institucional.",
                 Errors = result.Errors
             })
@@ -156,6 +159,7 @@ public static class InstitutionalDriverEndpoints
             }),
             _ => Results.Conflict(new
             {
+                Code = ConflictCodes.DriverAlreadyInactive,
                 Message = "A autorização de motorista institucional já está inativa."
             })
         };

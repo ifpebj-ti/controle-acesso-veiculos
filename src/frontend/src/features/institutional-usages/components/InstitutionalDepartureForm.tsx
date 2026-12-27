@@ -51,6 +51,7 @@ interface InstitutionalDepartureFormProps {
   busy: boolean;
   drivers: InstitutionalDriver[];
   formError?: string | null;
+  formErrorTakesFocus: boolean;
   onCancel: () => void;
   onSubmit: (input: InstitutionalDepartureInput) => Promise<void>;
   /** Empty while unknown: nothing is blocked and the server decides. */
@@ -131,6 +132,7 @@ export function InstitutionalDepartureForm({
   busy,
   drivers,
   formError,
+  formErrorTakesFocus,
   onCancel,
   onSubmit,
   openUsages,
@@ -452,7 +454,7 @@ export function InstitutionalDepartureForm({
         </fieldset>
         <ActionFeedback
           className="col-span-full"
-          focusOnChange
+          focusOnChange={formErrorTakesFocus}
           message={formError}
           tone="error"
         />

@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.API.Security;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.EventAuthorizations;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
@@ -35,7 +36,7 @@ public static class EventAuthorizationEndpoints
             .WithName("UpdateEventAuthorization")
             .WithSummary("Atualiza uma autorização de evento")
             .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
-                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa errors por regra. Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada.")
+                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa a causa em code e errors por regra. Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada.")
             .Produces<EventAuthorizationRecord>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -166,6 +167,7 @@ public static class EventAuthorizationEndpoints
             }),
             _ => Results.Conflict(new
             {
+                Code = ConflictCodes.EventAuthorizationCancelled,
                 Message = "A autorização de evento já está cancelada."
             })
         };
@@ -187,6 +189,7 @@ public static class EventAuthorizationEndpoints
             }),
             _ => Results.Conflict(new
             {
+                result.Code,
                 Message = result.Errors.Count > 0
                     ? string.Join(' ', result.Errors.Values.SelectMany(messages => messages).Distinct())
                     : "Não foi possível salvar a autorização de evento.",

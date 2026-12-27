@@ -63,22 +63,35 @@ public sealed class VehicleAccessService(
                 RegisterVehicleEntryResult.Success(stored.AccessRecord!),
             VehicleAccessStoreRegistrationStatus.VehicleInFleetUsage =>
                 RegisterVehicleEntryResult.Conflict(
-                    "O veículo está em viagem da frota. Registre o retorno em Utilizações da frota."),
+                    "O veículo está em viagem da frota. Registre o retorno em Utilizações da frota.",
+                    ConflictCodes.VehicleInFleetTrip),
             VehicleAccessStoreRegistrationStatus.EventNotFound =>
-                RegisterVehicleEntryResult.Conflict("A autorização de evento não foi encontrada."),
+                RegisterVehicleEntryResult.Conflict(
+                    "A autorização de evento não foi encontrada.",
+                    ConflictCodes.EventAuthorizationNotFound),
             VehicleAccessStoreRegistrationStatus.EventInactive =>
-                RegisterVehicleEntryResult.Conflict("A autorização de evento está cancelada."),
+                RegisterVehicleEntryResult.Conflict(
+                    "A autorização de evento está cancelada.",
+                    ConflictCodes.EventAuthorizationCancelled),
             VehicleAccessStoreRegistrationStatus.EventOutsideWindow =>
-                RegisterVehicleEntryResult.Conflict("A entrada está fora da janela autorizada do evento."),
+                RegisterVehicleEntryResult.Conflict(
+                    "A entrada está fora da janela autorizada do evento.",
+                    ConflictCodes.EventOutsideWindow),
             VehicleAccessStoreRegistrationStatus.EventVehicleNotAuthorized =>
-                RegisterVehicleEntryResult.Conflict("A placa ou o tipo do veículo não está autorizado para o evento."),
+                RegisterVehicleEntryResult.Conflict(
+                    "A placa ou o tipo do veículo não está autorizado para o evento.",
+                    ConflictCodes.EventVehicleNotAuthorized),
             VehicleAccessStoreRegistrationStatus.EventQuotaExceeded =>
-                RegisterVehicleEntryResult.Conflict("A cota de veículos do evento foi atingida."),
+                RegisterVehicleEntryResult.Conflict(
+                    "A cota de veículos do evento foi atingida.",
+                    ConflictCodes.EventQuotaExceeded),
             VehicleAccessStoreRegistrationStatus.CandidateUnavailable =>
                 RegisterVehicleEntryResult.Conflict(
-                    "O veículo ou condutor selecionado não está mais disponível."),
+                    "O veículo ou condutor selecionado não está mais disponível.",
+                    ConflictCodes.EntrySelectionUnavailable),
             _ => RegisterVehicleEntryResult.Conflict(
-                "O veículo já possui um acesso aberto ou os dados informados estão inativos.")
+                "O veículo já possui um acesso aberto ou os dados informados estão inativos.",
+                stored.ConflictCode)
         };
     }
 
@@ -281,7 +294,8 @@ public sealed class VehicleAccessService(
                 new Dictionary<string, string[]>
                 {
                     ["accessRecord"] = ["A correção não altera os dados do registro."]
-                })
+                },
+                stored.ConflictCode)
         };
     }
 

@@ -37,7 +37,7 @@ public sealed class InstitutionalDriverService(
                 AuthorizeInstitutionalDriverResult.PossibleDuplicate(hasActiveDriver: true),
             InstitutionalDriverStoreAuthorizationStatus.NameMatchesInactiveDriver =>
                 AuthorizeInstitutionalDriverResult.PossibleDuplicate(hasActiveDriver: false),
-            _ => AuthorizeInstitutionalDriverResult.Conflict()
+            _ => AuthorizeInstitutionalDriverResult.Conflict(stored.ConflictCode)
         };
     }
 
@@ -72,12 +72,15 @@ public sealed class InstitutionalDriverService(
             InstitutionalDriverStoreReactivationStatus.NotFound =>
                 new(ReactivateInstitutionalDriverStatus.NotFound, new Dictionary<string, string[]>()),
             InstitutionalDriverStoreReactivationStatus.NameMatchesActiveDriver =>
-                ReactivateInstitutionalDriverResult.Conflict("possibleDuplicate",
+                ReactivateInstitutionalDriverResult.Conflict(
+                    ConflictCodes.DriverNameMatchesActive, "possibleDuplicate",
                     "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa."),
             InstitutionalDriverStoreReactivationStatus.PersonInactive =>
-                ReactivateInstitutionalDriverResult.Conflict("driver",
+                ReactivateInstitutionalDriverResult.Conflict(
+                    ConflictCodes.DriverPersonInactive, "driver",
                     "A pessoa está inativa e não pode ser reativada como motorista."),
-            _ => ReactivateInstitutionalDriverResult.Conflict("driver",
+            _ => ReactivateInstitutionalDriverResult.Conflict(
+                ConflictCodes.DriverAlreadyActive, "driver",
                 "O motorista já está ativo.")
         };
     }

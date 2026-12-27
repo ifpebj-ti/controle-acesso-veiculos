@@ -43,16 +43,20 @@ public sealed class InstitutionalVehicleCatalogService(
                 CreateInstitutionalVehicleResult.Success(stored.Vehicle!),
             InstitutionalVehicleStoreRegistrationStatus.InactiveFleetVehicle =>
                 CreateInstitutionalVehicleResult.Conflict("vehicle",
-                    "O veículo já está na frota, mas foi desativado. Reative o cadastro existente."),
+                    "O veículo já está na frota, mas foi desativado. Reative o cadastro existente.",
+                    ConflictCodes.FleetVehicleInactive),
             InstitutionalVehicleStoreRegistrationStatus.TransferNotConfirmed =>
                 CreateInstitutionalVehicleResult.Conflict("fleetTransfer",
-                    "A placa já é conhecida pela portaria. Confirme para passar o veículo para a frota."),
+                    "A placa já é conhecida pela portaria. Confirme para passar o veículo para a frota.",
+                    ConflictCodes.FleetTransferNotConfirmed),
             InstitutionalVehicleStoreRegistrationStatus.OpenAccess =>
                 CreateInstitutionalVehicleResult.Conflict("vehicle",
-                    "O veículo tem um acesso aberto no campus. Registre a saída antes de passar o veículo para a frota."),
+                    "O veículo tem um acesso aberto no campus. Registre a saída antes de passar o veículo para a frota.",
+                    ConflictCodes.VehicleHasOpenAccess),
             InstitutionalVehicleStoreRegistrationStatus.LinkedToCampusDriver =>
                 CreateInstitutionalVehicleResult.Conflict("vehicle",
-                    "O veículo está em um pré-cadastro ativo de condutor. Desative o pré-cadastro antes de passar o veículo para a frota."),
+                    "O veículo está em um pré-cadastro ativo de condutor. Desative o pré-cadastro antes de passar o veículo para a frota.",
+                    ConflictCodes.VehicleLinkedToCampusDriver),
             _ => CreateInstitutionalVehicleResult.Conflict()
         };
     }
@@ -122,20 +126,23 @@ public sealed class InstitutionalVehicleCatalogService(
                     {
                         ["vehicle"] =
                             ["A placa e a identificação não podem ser alteradas porque o veículo possui registros vinculados. Os demais dados podem ser atualizados."]
-                    }),
+                    },
+                    ConflictCodes.FleetVehicleIdentityInUse),
             InstitutionalVehicleStoreUpdateStatus.OutdatedVersion =>
                 new(UpdateInstitutionalVehicleStatus.Conflict, null,
                     new Dictionary<string, string[]>
                     {
                         ["version"] =
                             ["Outra pessoa alterou este veículo. Recarregue para ver a versão atual antes de salvar."]
-                    }),
+                    },
+                    ConflictCodes.FleetVehicleVersionChanged),
             _ => new(UpdateInstitutionalVehicleStatus.Conflict, null,
                 new Dictionary<string, string[]>
                 {
                     ["vehicle"] =
                         ["Já existe um veículo com a placa ou identificação informada."]
-                })
+                },
+                ConflictCodes.VehicleIdentityAlreadyExists)
         };
     }
 

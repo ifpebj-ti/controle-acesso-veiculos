@@ -19,6 +19,7 @@ requisitos e o projeto acadêmico. Em caso de diferença, vale o código da `mai
 - [Placas](architecture/vehicle-plate-policy.md) e [categorias de acesso](development/access-category-catalog.md)
 - [Prazo de saída da entrada rápida](development/exit-deadline-contract.md)
 - [Eventos](development/event-authorization-query.md)
+- [Códigos de conflito (409)](development/conflict-codes.md)
 - Frota: [veículos](development/fleet-catalog-contract.md), [motoristas](development/fleet-driver-contract.md) e [tempo de uso](development/fleet-duration-metric.md)
 - [Pré-cadastro de condutores](development/campus-driver-registry-contract.md)
 - [Registros em papel](development/paper-reconciliation-contract.md)

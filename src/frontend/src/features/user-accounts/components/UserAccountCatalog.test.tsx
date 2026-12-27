@@ -22,6 +22,7 @@ const page: UserAccountPage = {
     },
   ],
   page: 1,
+  serverTime: Date.parse("2030-06-10T11:29:00Z"),
   pageSize: 25,
   totalCount: 1,
   totalPages: 1,
@@ -57,7 +58,8 @@ describe("UserAccountCatalog", () => {
 
   it("updates an expiring credential without reloading the catalog", () => {
     vi.useFakeTimers();
-    vi.setSystemTime("2030-06-10T11:29:00Z");
+    // A device clock ten years ahead changes nothing.
+    vi.setSystemTime("2040-06-10T11:29:00Z");
     const onPageChange = vi.fn();
     const onResetCredential = vi.fn();
     const onToggle = vi.fn();
@@ -90,5 +92,33 @@ describe("UserAccountCatalog", () => {
 
     view.unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not say that a credential expired without the server time", () => {
+    render(
+      <UserAccountCatalog
+        onChangeProfile={vi.fn()}
+        currentUserId={1}
+        onPageChange={vi.fn()}
+        onResetCredential={vi.fn()}
+        onToggle={vi.fn()}
+        page={{
+          ...page,
+          items: [
+            {
+              ...page.items[0],
+              temporaryCredentialExpiresAtUtc: "2020-06-10T11:30:00Z",
+            },
+          ],
+          serverTime: null,
+        }}
+        pendingAction={null}
+        status="ready"
+      />,
+    );
+
+    expect(screen.getAllByText("Troca obrigatória pendente")).toHaveLength(2);
+    expect(screen.getAllByText(/Validade:/)).toHaveLength(2);
+    expect(screen.queryByText(/Expir(a|ou) em/)).not.toBeInTheDocument();
   });
 });

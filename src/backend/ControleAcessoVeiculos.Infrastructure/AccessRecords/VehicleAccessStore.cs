@@ -1,3 +1,4 @@
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
@@ -37,7 +38,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Conflict();
+            return Conflict(ConflictCodes.EntryConcurrentConflict);
         }
     }
 
@@ -111,7 +112,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
         if (vehicle is not null && !vehicle.Ativo)
         {
-            return Conflict();
+            return Conflict(ConflictCodes.EntryDataInactive);
         }
 
         if (!closedAtUtc.HasValue && vehicle is not null && await dbContext.RegistrosAcesso.AnyAsync(
@@ -119,7 +120,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                     item.Status == StatusRegistroAcesso.Aberto,
                 cancellationToken))
         {
-            return Conflict();
+            return Conflict(ConflictCodes.VehicleHasOpenAccess);
         }
 
         if (!closedAtUtc.HasValue && vehicle is not null &&
@@ -225,7 +226,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         if (person is not null && (!person.Ativo ||
             (person.CadastroCampusConferidoEm != null && !person.CadastroCampusAtivo)))
         {
-            return Conflict();
+            return Conflict(ConflictCodes.EntryDataInactive);
         }
 
         if (person is null)
@@ -243,7 +244,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
         if (category is not null && !category.Ativo)
         {
-            return Conflict();
+            return Conflict(ConflictCodes.EntryDataInactive);
         }
 
         if (category is null)
@@ -436,7 +437,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             {
                 return new(
                     VehicleAccessCorrectionStoreStatus.Conflict,
-                    null);
+                    null,
+                    ConflictCodes.AccessCategoryInactive);
             }
 
             if (category is null)
@@ -462,7 +464,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             {
                 return new(
                     VehicleAccessCorrectionStoreStatus.Conflict,
-                    null);
+                    null,
+                    ConflictCodes.AccessCorrectionUnchanged);
             }
 
             var changedFields = new List<string>(3);
@@ -508,7 +511,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             await transaction.RollbackAsync(cancellationToken);
             return new(
                 VehicleAccessCorrectionStoreStatus.Conflict,
-                null);
+                null,
+                ConflictCodes.AccessCorrectionConcurrentConflict);
         }
     }
 
@@ -856,10 +860,11 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             vehicle.Tipo,
             ExitDeadlineAtUtc: accessRecord.PrazoSaida);
 
-    private static VehicleAccessStoreRegistration Conflict(
-        VehicleAccessStoreRegistrationStatus status =
-            VehicleAccessStoreRegistrationStatus.Conflict) =>
+    private static VehicleAccessStoreRegistration Conflict(VehicleAccessStoreRegistrationStatus status) =>
         new(status, null);
+
+    private static VehicleAccessStoreRegistration Conflict(string code) =>
+        new(VehicleAccessStoreRegistrationStatus.Conflict, null, code);
 
     private static string EscapeLikePattern(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

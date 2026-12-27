@@ -27,4 +27,5 @@ public enum VehicleTypeCorrectionStatus
 public sealed record VehicleTypeCorrectionResult(
     VehicleTypeCorrectionStatus Status,
     VehicleTypeRecord? Vehicle,
-    IReadOnlyDictionary<string, string[]> Errors);
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null);

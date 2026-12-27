@@ -396,6 +396,7 @@ describe("ExceptionalClosureDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível conectar ao sistema",
     );
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.getByLabelText("Observação *")).toHaveValue(
       "Saída confirmada posteriormente.",
     );
