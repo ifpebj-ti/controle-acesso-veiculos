@@ -33,6 +33,17 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
     }
 
     [Theory]
+    [InlineData("/health")]
+    [InlineData("/access-records/open")]
+    [InlineData("/missing")]
+    public async Task EveryResponseForbidsContentTypeGuessing(string endpoint)
+    {
+        var response = await _client.GetAsync(endpoint, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["nosniff"], response.Headers.GetValues("X-Content-Type-Options"));
+    }
+
+    [Theory]
     [InlineData("/auth/google/start")]
     [InlineData("/auth/google/complete")]
     public async Task DisabledGoogleAuthenticationIsNotExposed(string endpoint)

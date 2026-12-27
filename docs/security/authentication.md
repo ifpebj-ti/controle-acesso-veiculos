@@ -11,7 +11,11 @@ usa o esquema da conexão como fallback. Outros valores de
 Na implantação versionada, o TLS termina no proxy reverso e o backend permanece
 sem porta publicada, acessível apenas pelo proxy na rede privada `edge`. O
 contêiner da API processa um salto dos cabeçalhos encaminhados pelo proxy, que
-sobrescreve `X-Forwarded-For` e `X-Forwarded-Proto`. Assim, o ASP.NET Core
+sobrescreve `X-Forwarded-For` e `X-Forwarded-Proto`. O endereço enviado é o último
+endereço público informado pela borda, e o limite de login vale por origem. O proxy
+confia nesse cabeçalho somente quando a conexão vem de rede privada. Por isso, não
+publique o frontend direto em uma rede interna sem um balanceador à frente: um
+cliente dessa rede poderia inventar a própria origem. Assim, o ASP.NET Core
 reconhece a origem HTTPS antes de emitir cookies `Secure`; essa confiança não
 deve ser habilitada se o backend for exposto diretamente.
 
