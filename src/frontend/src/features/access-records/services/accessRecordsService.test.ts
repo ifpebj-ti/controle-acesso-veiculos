@@ -315,6 +315,7 @@ describe("accessRecordsService", () => {
     expect(api.post).toHaveBeenLastCalledWith(
       "/access-records/10/exit-deadline/extension",
       input,
+      { timeout: 30_000 },
     );
   });
 

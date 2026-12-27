@@ -62,6 +62,7 @@ export async function extendExitDeadline(
   const response = await api.post<unknown>(
     `/access-records/${id}/exit-deadline/extension`,
     input,
+    { timeout: writeTimeoutMs },
   );
   return parseContract(extendedAccessRecordSchema.safeParse(response.data));
 }

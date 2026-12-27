@@ -24,7 +24,7 @@ substitui o da #820.
   consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
   próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
   Enquanto uma saída ou um pedido de mais tempo espera resposta, a releitura fica
-  parada. A saída desiste em 30 segundos; o pedido de mais tempo não tem limite.
+  parada. A saída e o pedido de mais tempo desistem em 30 segundos.
 - **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
   de não haver veículo com prazo vencido.
 - **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a
