@@ -236,6 +236,13 @@ export const auditEvents: readonly AuditEvent[] = [
   {
     entity: "ReconciliacaoContingencia",
     action: "Alteracao",
+    after: { operation: "shorten-exit-limit" },
+    icon: "clipboard",
+    sentence: "Outra linha mostrou que o veículo saiu antes",
+  },
+  {
+    entity: "ReconciliacaoContingencia",
+    action: "Alteracao",
     after: { status: "Pendente" },
     icon: "clipboard",
     sentence: "Linha da folha de papel digitada",

@@ -153,6 +153,32 @@ public class RegistroAcessoTests
     }
 
     [Fact]
+    public void AnteciparLimiteDaSaida_ShouldOnlyShortenAStayWithoutExit()
+    {
+        var registro = CreateRegistro();
+        Assert.Throws<InvalidOperationException>(() =>
+            registro.AnteciparLimiteDaSaida(Entrada.AddHours(1), 5, Entrada.AddDays(3)));
+        registro.RegistrarEncerramentoExcepcional(MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+            "Saída não anotada na folha.", null, Entrada.AddHours(4), atualizadoPorId: 2, registradoEm: Entrada.AddDays(2));
+
+        foreach (var limite in new[] { Entrada, Entrada.AddHours(4), Entrada.AddHours(5) })
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                registro.AnteciparLimiteDaSaida(limite, 5, Entrada.AddDays(3)));
+        registro.AnteciparLimiteDaSaida(Entrada.AddHours(1), 5, Entrada.AddDays(3));
+
+        Assert.Null(registro.DataHoraSaida);
+        Assert.Equal(Entrada.AddHours(1), registro.DataHoraRegularizacao);
+        Assert.Equal((2, 5), (registro.EncerradoPorId, registro.AtualizadoPorId));
+        Assert.Equal(Entrada.AddDays(3), registro.DataAlteracao);
+
+        var observada = CreateRegistro();
+        observada.RegistrarEncerramentoExcepcional(MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+            "Saída vista depois.", Entrada.AddHours(2), Entrada.AddHours(4), atualizadoPorId: 2);
+        Assert.Throws<InvalidOperationException>(() =>
+            observada.AnteciparLimiteDaSaida(Entrada.AddHours(1), 5, Entrada.AddDays(3)));
+    }
+
+    [Fact]
     public void RegistrarEncerramentoExcepcional_ShouldValidateObservedTimeAndState()
     {
         var registro = CreateRegistro();

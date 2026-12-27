@@ -135,6 +135,29 @@ public class RegistroAcesso
     public DateTime? DataHoraFimPermanencia => DataHoraSaida ?? DataHoraRegularizacao;
 
     /// <summary>
+    /// Another presence shows that the vehicle had left even earlier. The exit itself stays unknown.
+    /// </summary>
+    public void AnteciparLimiteDaSaida(DateTime limite, int atualizadoPorId, DateTime registradoEm)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);
+
+        if (Status != StatusRegistroAcesso.Encerrado || DataHoraSaida.HasValue ||
+            MotivoEncerramentoExcepcional != Enums.MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido)
+        {
+            throw new InvalidOperationException("Só um acesso encerrado sem hora de saída tem limite para antecipar.");
+        }
+
+        if (limite <= DataHoraEntrada || limite >= DataHoraRegularizacao)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limite));
+        }
+
+        DataHoraRegularizacao = limite;
+        AtualizadoPorId = atualizadoPorId;
+        DataAlteracao = registradoEm;
+    }
+
+    /// <summary>
     /// The same stay typed again after its paper line was refused. The closure already happened, so it
     /// keeps its time, its reason and who registered it.
     /// </summary>

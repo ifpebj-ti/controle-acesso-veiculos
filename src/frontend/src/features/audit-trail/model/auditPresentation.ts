@@ -83,8 +83,9 @@ const fieldLabels: Record<string, string> = {
   identityLinked: "Vínculo com o Google feito nesta entrada",
   incidentId: "Folha (código)",
   institutional: "Veículo da frota",
-  leftBeforeUtc: "Já tinha saído em",
+  leftBeforeUtc: "Já tinha saído antes de",
   lockedUntilUtc: "Bloqueio até",
+  nextAccessRecordId: "Registro seguinte do veículo (número)",
   observationRecorded: "Observação informada",
   operation: "Operação",
   origin: "Origem",
@@ -124,6 +125,7 @@ const valueLabels: Record<string, Record<string, string>> = {
     "associate-vehicle": "Vínculo de veículo",
     deactivate: "Desativação",
     register: "Cadastro",
+    "shorten-exit-limit": "Limite da saída antecipado",
   },
   origin: {
     Administration: "Administração de contas",

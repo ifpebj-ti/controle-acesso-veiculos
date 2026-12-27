@@ -147,7 +147,7 @@ outro conteúdo e usa outra `requestKey`.
 
 O acesso fica `Encerrado`, com tipo `Excepcional`, motivo `RegistroDeSaidaOmitido` e
 sem `data_hora_saida`. `data_hora_regularizacao` recebe o início da próxima presença
-conhecida, o último momento em que o veículo certamente já tinha saído. Efeitos:
+conhecida, que é só o limite máximo da saída. Efeitos:
 
 - a estada não se sobrepõe à seguinte, e a vaga do evento fica ocupada até esse momento;
 - o resumo do dia conta o veículo no campus até esse momento, e conta o encerramento
@@ -157,10 +157,21 @@ conhecida, o último momento em que o veículo certamente já tinha saído. Efei
 - a auditoria `paper_imported` guarda `exitNotRecorded` e `leftBeforeUtc`. O instante
   da digitação está na própria auditoria e em `digitado_em_utc`.
 
-Limite: até a próxima presença conhecida, o veículo conta como presente. Se a folha
-tiver duas entradas seguidas da mesma placa sem saída, digite primeiro a mais recente.
-Se a mais antiga já entrou, a outra recebe `paper_access_overlap`: o Transporte recusa
-a antiga e as duas são digitadas, começando pela mais recente.
+As linhas podem ser digitadas na ordem da folha. Quando uma linha nova da mesma placa
+começa dentro do intervalo de uma saída não anotada, esse limite é antecipado para a
+nova entrada, na mesma transação. Isso só vale se a linha anterior ainda está
+`Pendente` e foi encerrada por esta regra, sob o lock do veículo e das linhas. A hora de
+saída continua vazia. A auditoria `paper_exit_limit_shortened` guarda o limite anterior,
+o novo e o acesso que o mostrou. Se a linha nova não for salva, nada muda. Linha já
+conferida, saída registrada no sistema e entrada no mesmo instante continuam com
+`paper_access_overlap`. Se a linha nova também não tem saída, vale a mesma pergunta.
+
+Um acesso ainda aberto de linha recusada segura o veículo, mas não prova que ele voltou.
+Se ele for a próxima presença, a resposta é `paper_access_overlap`: encerre-o antes.
+
+Limite: até a próxima presença conhecida, o veículo conta como presente. O limite
+antecipado não volta atrás se a linha que o mostrou for recusada depois. A linha anterior
+continua na fila para conferência.
 
 Um acesso fechado de papel pode anteceder um acesso atual já aberto. Intervalos
 sobrepostos são recusados. Autorização e quota do evento são revalidadas sob lock,
@@ -266,10 +277,10 @@ simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
 - "Quem anotou" filtra a lista da portaria. "Outra pessoa" abre o campo de texto. Se a
   lista não abrir, o campo de texto aparece direto.
 - "Motivo" oferece "Sistema fora do ar", "Sem internet", "Falta de energia" e "Outro",
-  com texto de 3 a 300 letras. O texto gravado sempre termina com a referência da folha.
+  com texto de até 300 caracteres e pelo menos 3 letras. O texto gravado sempre termina com a referência da folha.
 - A folha, o autor do papel e o motivo ficam de uma linha para a outra, em um resumo com
   "Alterar". O número avança. Horários, placa, condutor e objetivo começam vazios.
-  Trocar de folha pede o autor de novo.
+  Trocar de folha pede o autor de novo e volta o motivo para a primeira opção.
 - Os horários saem com `-03:00`. O dia só é pedido quando o período da folha
   passa de um dia. Sem hora de saída, `observedExitAt` vai `null`.
 - A busca da entrada preenche campos. A pessoa ainda confirma que a folha mostra

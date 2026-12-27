@@ -235,6 +235,11 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         });
 
         await AssertSameClosureAsync(first.AccessRecordId, second.AccessRecordId);
+        // The same person closed and typed, but the history keeps the time of the closure.
+        var history = await manager.GetFromJsonAsync<PagedVehicleAccessResult>(
+            $"/access-records/history?plate={wrong.Entry.Plate}", Ct);
+        Assert.Equal(await LimitAsync(first.AccessRecordId),
+            history!.Items.Single(x => x.Id == second.AccessRecordId).RegularizedAtUtc);
     }
     private async Task AssertSameClosureAsync(int refusedId, int typedAgainId)
     {
@@ -405,27 +410,179 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
 
         await AssertLeftWhenTheNextStayStartsAsync(second.AccessRecordId, later.AccessRecordId);
     }
-    [Fact]
-    public async Task LineBetweenTwoStaysIsTypedAfterTheEarlierOneIsRefused()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinesTypedInTheOrderOfTheSheetShortenTheUnrecordedExit(bool withExit)
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        var firstTypist = await LoginAsync(client, ProfileNames.Doorman);
+        using var other = factory.CreateClient();
+        var secondTypist = await LoginAsync(other, ProfileNames.SecurityGuard);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false) with { ExitNotRecorded = true };
+        var entered = await client.PostAsJsonAsync("/access-records/entries", request.Entry, Ct);
+        Assert.Equal(HttpStatusCode.Created, entered.StatusCode);
+        var laterId = (await entered.Content.ReadFromJsonAsync<VehicleAccessRecord>(Ct))!.Id;
+        var first = await ImportAsync(client, request);
+        await AssertLeftWhenTheNextStayStartsAsync(first.AccessRecordId, laterId);
+
+        var next = request with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 2,
+            ObservedEntryAt = MinutesAgo(90),
+            ObservedExitAt = withExit ? MinutesAgo(80) : null,
+            ExitNotRecorded = false
+        };
+        if (!withExit)
+        {
+            await AssertRefusedAsync(other, next, "paper_exit_not_recorded");
+            // Only a question: the first line keeps its limit.
+            await AssertLeftWhenTheNextStayStartsAsync(first.AccessRecordId, laterId);
+            next = next with { RequestKey = Guid.NewGuid(), ExitNotRecorded = true };
+        }
+        var second = await ImportAsync(other, next);
+
+        await AssertLeftWhenTheNextStayStartsAsync(first.AccessRecordId, second.AccessRecordId);
+        if (!withExit) await AssertLeftWhenTheNextStayStartsAsync(second.AccessRecordId, laterId);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var access = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == first.AccessRecordId, Ct);
+        Assert.Equal((firstTypist, secondTypist), (access.EncerradoPorId, access.AtualizadoPorId));
+        var audit = await db.Auditorias.AsNoTracking().SingleAsync(
+            x => x.RegistroId == access.Id && x.Detalhes == "paper_exit_limit_shortened", Ct);
+        Assert.Equal(secondTypist, audit.UsuarioId);
+        using var before = JsonDocument.Parse(audit.DadosAnteriores!);
+        using var after = JsonDocument.Parse(audit.DadosNovos!);
+        Assert.Equal((await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == laterId, Ct)).DataHoraEntrada,
+            before.RootElement.GetProperty("leftBeforeUtc").GetDateTime());
+        Assert.Equal(access.DataHoraRegularizacao, after.RootElement.GetProperty("leftBeforeUtc").GetDateTime());
+        Assert.Equal(second.AccessRecordId, after.RootElement.GetProperty("nextAccessRecordId").GetInt32());
+        // The history still says when the first line was typed.
+        var history = await manager.GetFromJsonAsync<PagedVehicleAccessResult>(
+            $"/access-records/history?plate={request.Entry.Plate}", Ct);
+        Assert.Equal(first.ImportedAtUtc, history!.Items.Single(x => x.Id == access.Id).RegularizedAtUtc);
+
+        // A third line may still show an earlier limit.
+        var third = await ImportAsync(client, next with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 3,
+            ObservedEntryAt = MinutesAgo(110),
+            ObservedExitAt = MinutesAgo(100),
+            ExitNotRecorded = false
+        });
+        await AssertLeftWhenTheNextStayStartsAsync(first.AccessRecordId, third.AccessRecordId);
+    }
+    [Theory]
+    [InlineData("accepted")]
+    [InlineData("registered")]
+    [InlineData("sameInstant")]
+    public async Task OnlyAnUnreviewedUnrecordedExitIsShortened(string limit)
     {
         using var manager = factory.CreateClient();
         await LoginAsync(manager, ProfileNames.TransportationDepartment);
         using var client = factory.CreateClient();
         await LoginAsync(client, ProfileNames.Doorman);
         var incident = await IncidentAsync(manager);
-        var earlier = Request(incident.IncidentId, false) with { ExitNotRecorded = true };
+        var request = Request(incident.IncidentId, false);
+        PaperReconciliationReceipt first;
+        if (limit == "registered")
+        {
+            first = await ImportAsync(client, request);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/access-records/{first.AccessRecordId}/exceptional-closure",
+                new { reason = "RegistroDeSaidaOmitido", observation = "Saída fictícia sem registro no horário." }, Ct)).StatusCode);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Created,
+                (await client.PostAsJsonAsync("/access-records/entries", request.Entry, Ct)).StatusCode);
+            first = await ImportAsync(client, request with { ExitNotRecorded = true });
+        }
+        if (limit == "accepted")
+            Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
+                $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = true, reason = Reason }, Ct)).StatusCode);
+        var before = await LimitAsync(first.AccessRecordId);
+
+        await AssertRefusedAsync(client, request with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 2,
+            ObservedEntryAt = limit == "sameInstant" ? request.ObservedEntryAt : MinutesAgo(90),
+            ObservedExitAt = MinutesAgo(80)
+        }, "paper_access_overlap");
+
+        Assert.Equal(before, await LimitAsync(first.AccessRecordId));
+    }
+    [Fact]
+    public async Task ReviewDecidedDuringTheImportNeverChangesAnAcceptedLimit()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false) with { ExitNotRecorded = true };
         Assert.Equal(HttpStatusCode.Created,
-            (await client.PostAsJsonAsync("/access-records/entries", earlier.Entry, Ct)).StatusCode);
-        var first = await ImportAsync(client, earlier);
-        var between = earlier with { RequestKey = Guid.NewGuid(), LineNumber = 2, ObservedEntryAt = MinutesAgo(90) };
-        // The first line holds the vehicle until its next known entry.
-        await AssertRefusedAsync(client, between, "paper_access_overlap");
+            (await client.PostAsJsonAsync("/access-records/entries", request.Entry, Ct)).StatusCode);
+        var first = await ImportAsync(client, request);
+        var before = await LimitAsync(first.AccessRecordId);
 
-        await RefuseAsync(manager, first.AccessRecordId);
-        var second = await ImportAsync(client, between);
-        var typedAgain = await ImportAsync(client, earlier with { RequestKey = Guid.NewGuid() });
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await using var review = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM dbo.reconciliacoes_contingencia WHERE registro_acesso_id = {first.AccessRecordId} FOR UPDATE", Ct);
+        var import = client.PostAsJsonAsync("/paper-reconciliation/imports", request with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 2,
+            ObservedEntryAt = MinutesAgo(90),
+            ObservedExitAt = MinutesAgo(80),
+            ExitNotRecorded = false
+        }, Ct);
+        // The import only answers after the review commits.
+        Assert.NotSame(import, await Task.WhenAny(import, Task.Delay(TimeSpan.FromSeconds(1), Ct)));
+        var line = await db.ReconciliacoesContingencia.SingleAsync(x => x.RegistroAcessoId == first.AccessRecordId, Ct);
+        var reviewerId = await db.IncidentesContingencia.Where(x => x.ChaveIncidente == incident.IncidentId)
+            .Select(x => x.CriadoPorId).SingleAsync(Ct);
+        line.Conferir(true, reviewerId, Reason, DateTime.UtcNow);
+        await db.SaveChangesAsync(Ct);
+        await review.CommitAsync(Ct);
 
-        await AssertLeftWhenTheNextStayStartsAsync(typedAgain.AccessRecordId, second.AccessRecordId);
+        var response = await import;
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("\"paper_access_overlap\"", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(before, await LimitAsync(first.AccessRecordId));
+    }
+    [Fact]
+    public async Task OpenStayOfARefusedLineDoesNotProveThatTheVehicleCameBack()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false);
+        var refused = await ImportAsync(client, request with { LineNumber = 2, ObservedEntryAt = MinutesAgo(90) });
+        await RefuseAsync(manager, refused.AccessRecordId);
+
+        foreach (var confirmed in new[] { false, true })
+            await AssertRefusedAsync(client, request with { RequestKey = Guid.NewGuid(), ExitNotRecorded = confirmed },
+                "paper_access_overlap");
+
+        // A stay that was not refused still proves it, when it comes first.
+        var proof = await ImportAsync(client, request with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 3,
+            ObservedEntryAt = MinutesAgo(110),
+            ObservedExitAt = MinutesAgo(100)
+        });
+        var first = await ImportAsync(client, request with { RequestKey = Guid.NewGuid(), ExitNotRecorded = true });
+        await AssertLeftWhenTheNextStayStartsAsync(first.AccessRecordId, proof.AccessRecordId);
     }
     [Fact]
     public async Task StayInProgressAtTheObservedEntryIsStillAnOverlap()
@@ -524,6 +681,12 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", request, Ct);
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains($"\"{code}\"", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+    private async Task<DateTime?> LimitAsync(int accessRecordId)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>().RegistrosAcesso
+            .Where(x => x.Id == accessRecordId).Select(x => x.DataHoraRegularizacao).SingleAsync(Ct);
     }
     private async Task AssertLeftWhenTheNextStayStartsAsync(int accessRecordId, int nextId)
     {
