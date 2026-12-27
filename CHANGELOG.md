@@ -10,6 +10,17 @@ from its first published release.
 
 ### Added
 
+- Warn, while registering an entry, that the vehicle still counts as on campus, and
+  register the forgotten exit with a justification without losing what was typed. An
+  entry saved without an answer is recognised and never offered for closure
+  (Refs #1124).
+- Save a paper line of a vehicle that came back later without the exit time, after a
+  confirmation. Reports and the PDF show that nobody recorded the exit
+  (Refs #1123).
+- Choose who wrote the paper sheet from the active gatehouse accounts and the reason
+  from a list, with free text for other cases (Refs #1128).
+- Add an attacker agent that runs only against an isolated local stack, with the
+  sanitized record of its first run (Refs #1125).
 - Show Transport, on the home screen, how many mileage requests, access corrections
   and paper lines wait for a decision, with a link that opens each queue. Paper
   records are now in the menu (Refs #1118).
@@ -73,6 +84,14 @@ from its first published release.
   (Refs #1116).
 - Warn when another person changed the same fleet vehicle, keep what was typed
   and offer the current data (Refs #1114).
+
+### Security
+
+- Send the API the address of the client instead of the address of the proxy, so one
+  person can no longer spend the login limit of everyone. The containers workflow
+  checks it (Refs #1125).
+- Send `X-Content-Type-Options` from the API and stop naming its server
+  (Refs #1125).
 
 ## [0.8.0] - 2026-12-26
 
