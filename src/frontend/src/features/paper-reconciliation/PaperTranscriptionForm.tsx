@@ -103,14 +103,20 @@ const lineFieldIds: Record<Path<PaperLineValues>, string> = {
   lineNumber: "paper-line",
 };
 
-function receiptMessage(receipt: PaperReceipt, draft: PaperLineDraft) {
+function receiptMessage(
+  receipt: PaperReceipt,
+  draft: PaperLineDraft,
+  exitNotRecorded?: boolean,
+) {
   const review =
     receipt.reviewStatus === "Pendente"
       ? "Outra pessoa vai conferir."
       : `Conferência: ${receipt.reviewStatus}.`;
   const exit = draft.line.exitTime.trim()
     ? ""
-    : " Sem saída na folha: o acesso ficou em aberto.";
+    : exitNotRecorded
+      ? " Saída não anotada: o acesso foi encerrado sem hora."
+      : " Sem saída na folha: o acesso ficou em aberto.";
   return `Linha ${draft.line.lineNumber} salva, ${formatVehiclePlateInput(draft.entry.plate)}. ${review}${exit}`;
 }
 
@@ -358,7 +364,8 @@ export function PaperTranscriptionForm({
     if (conflict) markLineError(conflict, failure.message);
   }
 
-  async function save() {
+  /** @param confirmsMissingExit Only counts for the line the server refused. */
+  async function save(confirmsMissingExit = false) {
     if (sending) return;
     setSaved((current) => ({ ...current, message: "" }));
     let input = intent.body;
@@ -390,6 +397,12 @@ export function PaperTranscriptionForm({
         times,
         selected,
       );
+      // Something changed after the question, so the server has to ask again.
+      if (
+        confirmsMissingExit &&
+        JSON.stringify(input) === JSON.stringify(intent.body)
+      )
+        input = { ...input, exitNotRecorded: true };
     }
     const draft = {
       entry: entry.getValues(),
@@ -414,7 +427,7 @@ export function PaperTranscriptionForm({
     setEventsOpen(false);
     setSaved((current) => ({
       lines: [...current.lines, draft.line.lineNumber],
-      message: receiptMessage(result.receipt, draft),
+      message: receiptMessage(result.receipt, draft, input.exitNotRecorded),
     }));
     setGeneration((current) => current + 1);
     setFocusRequest({ id: "paper-entry-time", startAt: "paper-saved" });
@@ -742,6 +755,15 @@ export function PaperTranscriptionForm({
                 ? "Tentar de novo"
                 : "Salvar e ir para a próxima linha"}
           </Button>
+          {intent.failure?.code === "paper_exit_not_recorded" && (
+            <Button
+              className="ui-button--large w-full sm:w-auto"
+              onClick={() => void save(true)}
+              variant="secondary"
+            >
+              Salvar sem hora de saída
+            </Button>
+          )}
         </div>
       </form>
       <Link

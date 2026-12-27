@@ -35,6 +35,8 @@ export interface PaperIncidentInput {
 }
 
 export interface PaperLineInput {
+  /** The person confirmed that nobody wrote the exit. Never sent with one. */
+  exitNotRecorded?: true;
   entry: {
     categoryName: string;
     driverName: string;

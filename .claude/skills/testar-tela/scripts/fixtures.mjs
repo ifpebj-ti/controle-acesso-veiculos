@@ -786,9 +786,11 @@ export function respond(method, url, profileName, body) {
       );
       return { items, page: 1, pageSize: 25, totalCount: items.length };
     },
-    // Line 88 is taken and line 99 loses its answer, to see both messages.
+    // Line 77 asks about the exit, 88 is taken and 99 loses its answer, to see the messages.
     "POST /paper-reconciliation/imports": () => {
-      const { lineNumber } = body;
+      const { exitNotRecorded, lineNumber, observedExitAt } = body;
+      if (lineNumber === 77 && !observedExitAt && !exitNotRecorded)
+        return { httpStatus: 409, body: { code: "paper_exit_not_recorded" } };
       if (lineNumber === 88)
         return {
           httpStatus: 409,

@@ -555,6 +555,71 @@ describe("PaperTranscriptionPage", () => {
     expect(bodyOf(1).requestKey).not.toBe(bodyOf(0).requestKey);
   });
 
+  it("saves without the exit only after the person confirms it", async () => {
+    vi.mocked(api.post)
+      .mockRejectedValueOnce(
+        apiFailure(409, { code: "paper_exit_not_recorded" }),
+      )
+      .mockRejectedValueOnce(networkFailure())
+      .mockResolvedValueOnce(receipt());
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await fillLine(user);
+    expect(
+      screen.queryByRole("button", { name: "Salvar sem hora de saída" }),
+    ).not.toBeInTheDocument();
+    await user.click(save());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /voltou depois e ninguém anotou a saída/,
+    );
+    expect(field(/Nome do condutor/)).toHaveValue("Pessoa Fictícia");
+    expect(entryTime()).toHaveValue("07:10");
+    await expectNoSeriousAccessibilityViolations(container);
+    const confirm = screen.getByRole("button", {
+      name: "Salvar sem hora de saída",
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await user.click(
+      await screen.findByRole("button", { name: "Tentar de novo" }),
+    );
+
+    expect(
+      await screen.findByText(/Saída não anotada: o acesso foi encerrado/),
+    ).toBeVisible();
+    expect(api.post).toHaveBeenCalledTimes(3);
+    const { requestKey: asked, ...line } = bodyOf(0);
+    const { requestKey: confirmed, ...sent } = bodyOf(1);
+    expect(line).not.toHaveProperty("exitNotRecorded");
+    expect(sent).toEqual({ ...line, exitNotRecorded: true });
+    expect(confirmed).not.toBe(asked);
+    expect(bodyOf(2)).toEqual(bodyOf(1));
+  });
+
+  it("does not carry the confirmation to a line changed after the question", async () => {
+    vi.mocked(api.post)
+      .mockRejectedValueOnce(
+        apiFailure(409, { code: "paper_exit_not_recorded" }),
+      )
+      .mockResolvedValueOnce(receipt());
+    const user = userEvent.setup();
+    renderPage();
+    await fillLine(user);
+    await user.click(save());
+    const confirm = await screen.findByRole("button", {
+      name: "Salvar sem hora de saída",
+    });
+    await user.type(field(/^Saída/), "0730");
+    await user.click(confirm);
+
+    expect(await screen.findByText(/Linha 3 salva/)).toBeVisible();
+    expect(bodyOf(1)).toMatchObject({
+      observedExitAt: "2026-12-24T07:30:00-03:00",
+    });
+    expect(bodyOf(1)).not.toHaveProperty("exitNotRecorded");
+  });
+
   it("marks the fields refused by the server and opens the hidden ones", async () => {
     vi.mocked(api.post)
       .mockResolvedValueOnce(receipt())
