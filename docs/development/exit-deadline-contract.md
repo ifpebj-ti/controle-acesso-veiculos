@@ -4,8 +4,8 @@ Quem só vai deixar ou buscar alguém pode entrar com um prazo curto. O prazo se
 para avisar a portaria. Ele nunca registra a saída, bloqueia o veículo ou classifica
 o acesso como irregular.
 
-O backend está implementado. A tela ainda não usa o prazo: o aviso atual de Mototáxi
-continua calculado no navegador. Os tempos sugeridos são **hipótese a validar** com
+O backend e a tela estão implementados. O aviso substitui o de Mototáxi, que era
+calculado no navegador, e está descrito em `src/frontend/README.md`. Os tempos sugeridos são **hipótese a validar** com
 porteiros e vigilantes.
 
 ## Entrada

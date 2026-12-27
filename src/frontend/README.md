@@ -2,21 +2,32 @@
 
 Frontend do sistema Controle de Acesso de Veículos do IFPE – Campus Belo Jardim.
 
-## Aviso de permanência de mototáxi
+## Prazo da entrada rápida e aviso de saída
 
-Para Porteiro e Vigilante, o aviso da #820 aparece no topo da área autenticada
-quando a consulta de acessos em aberto confirma um Mototáxi com pelo menos
-dez minutos desde a entrada oficial. O cálculo usa o relógio do dispositivo
-para comparar esse horário e a lista é revalidada na aba visível a cada
-30 segundos ou ao atingir um prazo conhecido, o que acontecer primeiro.
-Ao retornar à aba, uma nova consulta confirma os dados. Em Acessos em aberto,
-o aviso reaproveita a leitura da página. Saídas confirmadas nessa página
-retiram o aviso correspondente e saídas de outra sessão aparecem na consulta
-seguinte. Falha na consulta sinaliza que os avisos não puderam ser confirmados.
+Em Registrar entrada, "Só vai deixar ou buscar alguém?" oferece sem prazo, 5, 10,
+15 ou 30 minutos. Mototáxi e "Embarque ou desembarque" sugerem 10 minutos até a
+pessoa escolher. O campo é sempre enviado, com `null` para sem prazo. A digitação
+de folha de papel não tem esse campo. O contrato está em
+[exit-deadline-contract.md](../../docs/development/exit-deadline-contract.md).
 
-O aviso orienta a conferência da portaria. A saída continua sendo registrada
-pela operação normal. A regra de dez minutos aguarda validação com a portaria
-no ensaio da #162.
+Quando o prazo passa, Porteiro e Vigilante veem o aviso no topo de qualquer tela,
+com placa, condutor, hora da entrada e há quanto tempo o prazo passou. Ele mostra
+três veículos, ou um no celular, com os prazos mais antigos primeiro, e leva aos
+demais em Acessos em aberto. Dali é possível registrar a saída, com a confirmação
+de sempre, ou dar mais 5, 10 ou 15 minutos. É o único aviso para Mototáxi e
+substitui o da #820.
+
+- **Hora:** a comparação usa o cabeçalho `X-Server-Time`, nunca o relógio do
+  aparelho. Sem o cabeçalho, ou com valor inválido, nenhum veículo é apontado: a
+  lista mostra a hora do prazo e o aviso diz que não foi possível conferir.
+- **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
+  consulta por vez. A aba oculta não consulta, e a volta a ela consulta na hora.
+- **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
+  de não haver veículo com prazo vencido.
+- **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a
+  tela consulta de novo e conta o que encontrou. Ela nunca reenvia sozinha.
+
+Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
 
 ## Guia rápido na Visão geral
 
