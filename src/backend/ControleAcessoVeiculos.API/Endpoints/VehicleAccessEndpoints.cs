@@ -9,7 +9,7 @@ namespace ControleAcessoVeiculos.API.Endpoints;
 
 public static class VehicleAccessEndpoints
 {
-    private const string ServerTimeHeader = "X-Server-Time";
+    internal const string ServerTimeHeader = "X-Server-Time";
 
     public static IEndpointRouteBuilder MapVehicleAccessEndpoints(
         this IEndpointRouteBuilder endpoints)

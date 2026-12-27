@@ -102,6 +102,25 @@ public sealed class UserAccountLifecycleTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task AccountListCarriesTheServerTime()
+    {
+        var administrator = await CreateUserAsync(ProfileNames.Administrator);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, administrator.Email);
+        var before = DateTime.UtcNow;
+
+        var response = await client.GetAsync("/users", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var serverTime = DateTime.Parse(
+            Assert.Single(response.Headers.GetValues("X-Server-Time")),
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind);
+        Assert.Equal(DateTimeKind.Utc, serverTime.Kind);
+        Assert.InRange(serverTime, before.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
+    }
+
+    [Fact]
     public async Task DeactivationAndSecureReactivationNeverRestoreThePreviousPassword()
     {
         var administrator = await CreateUserAsync(ProfileNames.Administrator);

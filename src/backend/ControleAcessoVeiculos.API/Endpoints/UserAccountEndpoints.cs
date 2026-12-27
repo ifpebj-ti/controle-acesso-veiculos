@@ -1,3 +1,4 @@
+using System.Globalization;
 using ControleAcessoVeiculos.API.Security;
 using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.Accounts;
@@ -16,6 +17,7 @@ public static class UserAccountEndpoints
         group.MapGet(string.Empty, SearchAsync)
             .WithName("SearchUsers")
             .WithSummary("Consulta contas de usuário")
+            .WithDescription("O cabeçalho " + VehicleAccessEndpoints.ServerTimeHeader + " traz a hora do servidor, para a tela conferir a validade da credencial temporária.")
             .Produces<UserAccountPageResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
         group.MapPost(string.Empty, CreateAsync)
@@ -70,6 +72,8 @@ public static class UserAccountEndpoints
     private static async Task<IResult> SearchAsync(
         [AsParameters] SearchUserAccountsRequest request,
         UserAccountLifecycleService service,
+        TimeProvider timeProvider,
+        HttpResponse response,
         CancellationToken cancellationToken)
     {
         var result = await service.SearchAsync(
@@ -85,6 +89,8 @@ public static class UserAccountEndpoints
             return Results.ValidationProblem(result.Errors);
         }
 
+        response.Headers[VehicleAccessEndpoints.ServerTimeHeader] =
+            timeProvider.GetUtcNow().UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
         var page = result.Result!;
         return Results.Ok(new UserAccountPageResponse(
             page.Items.Select(account => new UserAccountResponse(
