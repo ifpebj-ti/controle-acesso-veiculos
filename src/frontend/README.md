@@ -23,6 +23,8 @@ substitui o da #820.
 - **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
   consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
   próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
+  Gravações não têm limite: enquanto uma saída ou um pedido de mais tempo espera
+  resposta, a releitura fica parada.
 - **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
   de não haver veículo com prazo vencido.
 - **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a
