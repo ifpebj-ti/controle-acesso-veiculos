@@ -162,7 +162,8 @@ public enum CorrectVehicleAccessStatus
 public sealed record CorrectVehicleAccessResult(
     CorrectVehicleAccessStatus Status,
     VehicleAccessRecord? AccessRecord,
-    IReadOnlyDictionary<string, string[]> Errors);
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null);
 
 public enum VehicleAccessCorrectionStoreStatus
 {
@@ -173,7 +174,8 @@ public enum VehicleAccessCorrectionStoreStatus
 
 public sealed record VehicleAccessCorrectionStoreResult(
     VehicleAccessCorrectionStoreStatus Status,
-    VehicleAccessRecord? AccessRecord);
+    VehicleAccessRecord? AccessRecord,
+    string? ConflictCode = null);
 
 public enum RegisterVehicleEntryStatus
 {
@@ -185,7 +187,8 @@ public enum RegisterVehicleEntryStatus
 public sealed record RegisterVehicleEntryResult(
     RegisterVehicleEntryStatus Status,
     VehicleAccessRecord? AccessRecord,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null)
 {
     public static RegisterVehicleEntryResult Success(VehicleAccessRecord accessRecord) =>
         new(RegisterVehicleEntryStatus.Success, accessRecord,
@@ -195,9 +198,9 @@ public sealed record RegisterVehicleEntryResult(
         IReadOnlyDictionary<string, string[]> errors) =>
         new(RegisterVehicleEntryStatus.Invalid, null, errors);
 
-    public static RegisterVehicleEntryResult Conflict(string message) =>
+    public static RegisterVehicleEntryResult Conflict(string message, string? code = null) =>
         new(RegisterVehicleEntryStatus.Conflict, null,
-            new Dictionary<string, string[]> { ["accessRecord"] = [message] });
+            new Dictionary<string, string[]> { ["accessRecord"] = [message] }, code);
 }
 
 public enum CloseVehicleAccessStatus
@@ -226,6 +229,8 @@ public enum VehicleAccessStoreRegistrationStatus
     EventQuotaExceeded
 }
 
+/// <param name="ConflictCode">Cause of a plain Conflict. The status alone stays part of the paper import codes.</param>
 public sealed record VehicleAccessStoreRegistration(
     VehicleAccessStoreRegistrationStatus Status,
-    VehicleAccessRecord? AccessRecord);
+    VehicleAccessRecord? AccessRecord,
+    string? ConflictCode = null);

@@ -38,11 +38,12 @@ public sealed class VehicleTypeCorrectionService(
             VehicleTypeCorrectionStoreStatus.NotFound =>
                 new(VehicleTypeCorrectionStatus.NotFound, null, NoErrors()),
             VehicleTypeCorrectionStoreStatus.FleetVehicle =>
-                Conflict("vehicle", "O veículo é da frota. Corrija o tipo no cadastro da frota."),
+                Conflict(ConflictCodes.VehicleBelongsToFleet, "vehicle",
+                    "O veículo é da frota. Corrija o tipo no cadastro da frota."),
             VehicleTypeCorrectionStoreStatus.OccupiesTypeQuota =>
-                Conflict("vehicle",
+                Conflict(ConflictCodes.VehicleOccupiesEventQuota, "vehicle",
                     "O veículo está em um acesso aberto que ocupa uma vaga de evento por tipo. Registre a saída antes de corrigir o tipo."),
-            _ => Conflict("currentVehicleType",
+            _ => Conflict(ConflictCodes.VehicleTypeChanged, "currentVehicleType",
                 "O tipo do veículo mudou depois da consulta. Atualize os dados e confira antes de corrigir.")
         };
     }
@@ -73,11 +74,12 @@ public sealed class VehicleTypeCorrectionService(
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static VehicleTypeCorrectionResult Conflict(string field, string message) =>
+    private static VehicleTypeCorrectionResult Conflict(string code, string field, string message) =>
         new(
             VehicleTypeCorrectionStatus.Conflict,
             null,
-            new Dictionary<string, string[]> { [field] = [message] });
+            new Dictionary<string, string[]> { [field] = [message] },
+            code);
 
     private static Dictionary<string, string[]> NoErrors() => [];
 }

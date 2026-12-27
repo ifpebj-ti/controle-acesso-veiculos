@@ -73,7 +73,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             totalEntries: 0);
         await AssertConflictAsync(
             await RegisterEntryAsync(gate, plate, "Automóvel", eventAuthorization.Id),
-            "acesso aberto");
+            "acesso aberto",
+            "vehicle_has_open_access");
 
         var history = await client.GetFromJsonAsync<AccessHistoryResponse>($"/access-records/history?plate={plate}", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(history!.Items, item =>
@@ -97,7 +98,9 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             RegisterEntryAsync(gate, TestPlate.From($"B{suffix}"), "Van", eventAuthorization.Id));
 
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Created);
-        Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict),
+            "event_quota_exceeded");
         var current = await FindEventAsync(client, eventAuthorization.Name);
         var rule = Assert.Single(current.VehicleRules);
         AssertUsage(rule, present: 1, remaining: 0, totalEntries: 1);
@@ -121,7 +124,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             TestPlate.From($"M{suffix}"),
             "Van",
             int.MaxValue);
-        Assert.Equal(HttpStatusCode.Conflict, missing.StatusCode);
+        await ConflictAssert.HasCodeAsync(missing, "event_authorization_not_found");
 
         var future = await CreateEventAsync(
             client,
@@ -133,7 +136,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             TestPlate.From($"F{suffix}"),
             "Van",
             future.Id);
-        Assert.Equal(HttpStatusCode.Conflict, outside.StatusCode);
+        await ConflictAssert.HasCodeAsync(outside, "event_outside_window");
 
         var active = await CreateEventAsync(
             client,
@@ -143,7 +146,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             TestPlate.From($"U{suffix}"),
             "Motocicleta",
             active.Id);
-        Assert.Equal(HttpStatusCode.Conflict, unauthorized.StatusCode);
+        await ConflictAssert.HasCodeAsync(unauthorized, "event_vehicle_not_authorized");
 
         (await client.DeleteAsync($"/event-authorizations/{active.Id}", TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
@@ -152,7 +155,7 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             TestPlate.From($"I{suffix}"),
             "Ônibus",
             active.Id);
-        Assert.Equal(HttpStatusCode.Conflict, inactive.StatusCode);
+        await ConflictAssert.HasCodeAsync(inactive, "event_authorization_cancelled");
     }
 
     [Fact]
@@ -170,7 +173,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         await EnterAsync(gate, TestPlate.From($"B{suffix}"), "Van", eventAuthorization.Id);
         await AssertConflictAsync(
             await RegisterEntryAsync(gate, thirdPlate, "Van", eventAuthorization.Id),
-            "cota");
+            "cota",
+            "event_quota_exceeded");
 
         await ExitAsync(gate, first.Id);
         AssertUsage(await FindRuleAsync(client, eventAuthorization.Name, null), present: 1, remaining: 1, totalEntries: 2);
@@ -179,7 +183,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         await EnterAsync(gate, thirdPlate, "Van", eventAuthorization.Id);
         await AssertConflictAsync(
             await RegisterEntryAsync(gate, first.Plate, "Van", eventAuthorization.Id),
-            "cota");
+            "cota",
+            "event_quota_exceeded");
         AssertUsage(await FindRuleAsync(client, eventAuthorization.Name, null), present: 2, remaining: 0, totalEntries: 3);
     }
 
@@ -249,7 +254,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
 
         await AssertConflictAsync(
             await RegisterEntryAsync(gate, left.Plate, "Van", eventAuthorization.Id),
-            "janela");
+            "janela",
+            "event_outside_window");
         await ExitAsync(gate, present.Id);
     }
 
@@ -269,7 +275,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
             .EnsureSuccessStatusCode();
         await AssertConflictAsync(
             await RegisterEntryAsync(gate, plate, "Van", eventAuthorization.Id),
-            "cancelada");
+            "cancelada",
+            "event_authorization_cancelled");
     }
 
     [Fact]
@@ -300,7 +307,8 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         Assert.Equal(first.EventVehicleRuleId, second.EventVehicleRuleId);
         await AssertConflictAsync(
             await RegisterEntryAsync(gate, NewPlate(), "Van", eventAuthorization.Id),
-            "cota");
+            "cota",
+            "event_quota_exceeded");
     }
 
     private static string NewPlate() => TestPlate.From(Guid.NewGuid().ToString("N"));
@@ -317,9 +325,10 @@ public sealed class EventAccessAssociationTests(ApiFactory factory)
         Assert.Equal(totalEntries, rule.ConsumedQuantity);
     }
 
-    private static async Task AssertConflictAsync(HttpResponseMessage response, string expectedText)
+    private static async Task AssertConflictAsync(
+        HttpResponseMessage response, string expectedText, string code)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, code);
         using var body = System.Text.Json.JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Contains(expectedText, body.RootElement.ToString());

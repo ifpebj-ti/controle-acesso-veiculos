@@ -73,7 +73,7 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
         var incompatibleBody = await incompatibleResponse.Content
             .ReadFromJsonAsync<ConflictResponse>(cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Conflict, incompatibleResponse.StatusCode);
+        await ConflictAssert.HasCodeAsync(incompatibleResponse, "entry_selection_unavailable");
         Assert.NotNull(incompatibleBody);
         Assert.Equal(
             "O veículo ou condutor selecionado não está mais disponível.",
@@ -146,7 +146,9 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
                 TestContext.Current.CancellationToken));
 
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Created);
-        Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict),
+            "vehicle_has_open_access");
 
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
