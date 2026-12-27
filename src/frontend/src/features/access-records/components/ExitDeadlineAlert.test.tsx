@@ -175,8 +175,9 @@ describe("ExitDeadlineAlert", () => {
       expect(screen.getByRole("status")).toHaveTextContent(
         "4 veículos passaram do prazo",
       );
+      expect(screen.getByText("E mais 1.")).toBeInTheDocument();
       expect(
-        screen.getByRole("link", { name: "Ver mais 1 em Acessos em aberto" }),
+        screen.getByRole("link", { name: "Resolver em Acessos em aberto" }),
       ).toHaveAttribute("href", "/acessos/abertos");
     });
 
@@ -184,9 +185,7 @@ describe("ExitDeadlineAlert", () => {
       setScreen(false);
       renderAlert({ records, serverTime });
       expect(plates()).toEqual(["ABC1D23"]);
-      expect(
-        screen.getByRole("link", { name: "Ver mais 3 em Acessos em aberto" }),
-      ).toBeInTheDocument();
+      expect(screen.getByText("E mais 3.")).toBeInTheDocument();
     });
 
     it("does not link to the page where the person already is", () => {
@@ -194,7 +193,7 @@ describe("ExitDeadlineAlert", () => {
       renderAlert({ records, serverTime }, true);
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
       expect(
-        screen.getByText("Mais 3 na lista.", { exact: false }),
+        screen.getByText(/Já saiu e ninguém registrou\? Marque isso na lista/),
       ).toBeInTheDocument();
     });
   });

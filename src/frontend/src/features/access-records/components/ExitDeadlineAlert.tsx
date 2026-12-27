@@ -201,25 +201,23 @@ export function ExitDeadlineAlert({
             ))}
           </ul>
         )}
-        {overdue.length > 0 &&
-          (onOpenAccessPage ? (
-            <p className="text-sm">
-              {hidden > 0 && <strong>Mais {hidden} na lista. </strong>}
-              Já saiu e ninguém registrou? Marque isso na lista abaixo.
-            </p>
-          ) : (
-            <p className="flex flex-wrap items-center gap-x-3 text-sm">
+        {overdue.length > 0 && (
+          <p className="flex flex-wrap items-center gap-x-3 text-sm">
+            <span>
+              {hidden > 0 && <strong>E mais {hidden}. </strong>}
               Já saiu e ninguém registrou?
+              {onOpenAccessPage && " Marque isso na lista abaixo."}
+            </span>
+            {!onOpenAccessPage && (
               <Link
                 className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
                 to="/acessos/abertos"
               >
-                {hidden > 0
-                  ? `Ver mais ${hidden} em Acessos em aberto`
-                  : "Resolver em Acessos em aberto"}
+                Resolver em Acessos em aberto
               </Link>
-            </p>
-          ))}
+            )}
+          </p>
+        )}
       </div>
     </>
   );
