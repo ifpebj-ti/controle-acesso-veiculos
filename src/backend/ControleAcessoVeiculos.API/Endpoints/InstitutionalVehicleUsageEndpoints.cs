@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.API.Security;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.InstitutionalVehicleUsages;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
@@ -14,7 +15,8 @@ public static class InstitutionalVehicleUsageEndpoints
         group.MapPost("/departures", RegisterDepartureAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("RegisterInstitutionalVehicleDeparture")
-            .WithSummary("Registra a saída de um veículo institucional");
+            .WithSummary("Registra a saída de um veículo institucional")
+            .WithDescription("O 409 informa a causa em code.");
         group.MapGet("/open", ListOpenAsync)
             .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithName("ListOpenInstitutionalVehicleUsages")
@@ -22,7 +24,9 @@ public static class InstitutionalVehicleUsageEndpoints
         group.MapPost("/{usageId:int}/returns", RegisterReturnAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("RegisterInstitutionalVehicleReturn")
-            .WithSummary("Registra o retorno de um veículo institucional");
+            .WithSummary("Registra o retorno de um veículo institucional")
+            .WithDescription("Viagem já concluída devolve 409 com code " +
+                ConflictCodes.FleetTripAlreadyReturned + ".");
         group.MapGet("/history", SearchHistoryAsync)
             .RequireAuthorization(AuthorizationPolicies.ReviewTransportationRecords)
             .WithName("SearchInstitutionalVehicleUsageHistory")
@@ -63,6 +67,7 @@ public static class InstitutionalVehicleUsageEndpoints
             }),
             RegisterInstitutionalVehicleDepartureStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível registrar a saída institucional.",
                 Errors = result.Errors
             }),
@@ -130,6 +135,7 @@ public static class InstitutionalVehicleUsageEndpoints
             }),
             RegisterInstitutionalVehicleReturnStatus.Conflict => Results.Conflict(new
             {
+                Code = ConflictCodes.FleetTripAlreadyReturned,
                 Message = "O uso institucional já foi concluído."
             }),
             _ => Results.ValidationProblem(result.Errors)

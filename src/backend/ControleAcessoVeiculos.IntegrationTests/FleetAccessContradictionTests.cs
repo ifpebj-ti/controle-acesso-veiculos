@@ -39,7 +39,7 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
 
         var refused = await PostEntryAsync(client, fleet.Plate);
 
-        await AssertConflictAsync(refused, "accessRecord", FleetUsageMessage);
+        await AssertConflictAsync(refused, "accessRecord", FleetUsageMessage, "vehicle_in_fleet_trip");
         Assert.Equal((1, 0), await CountOpenAsync(fleet.VehicleId));
 
         var returned = await client.PostAsJsonAsync(
@@ -61,7 +61,7 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
 
         var refused = await PostDepartureAsync(client, fleet.VehicleId, fleet.DriverId);
 
-        await AssertConflictAsync(refused, "vehicle", OpenAccessMessage);
+        await AssertConflictAsync(refused, "vehicle", OpenAccessMessage, "vehicle_has_open_access");
         Assert.Equal((0, 1), await CountOpenAsync(fleet.VehicleId));
 
         Assert.Equal(
@@ -96,11 +96,12 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
         }
 
         await AssertConflictAsync(
-            await PostDepartureAsync(client, contradictory.VehicleId, busy.DriverId), "vehicle", OpenUsageMessage);
+            await PostDepartureAsync(client, contradictory.VehicleId, busy.DriverId),
+            "vehicle", OpenUsageMessage, "vehicle_in_fleet_trip");
         await AssertConflictAsync(
-            await PostDepartureAsync(client, onCampus.VehicleId, busy.DriverId), "vehicle", OpenAccessMessage);
+            await PostDepartureAsync(client, onCampus.VehicleId, busy.DriverId), "vehicle", OpenAccessMessage, "vehicle_has_open_access");
         await AssertConflictAsync(
-            await PostDepartureAsync(client, idle.VehicleId, busy.DriverId), "driverId", DriverMessage);
+            await PostDepartureAsync(client, idle.VehicleId, busy.DriverId), "driverId", DriverMessage, "driver_in_fleet_trip");
     }
 
     // The competing record is uncommitted while the request starts. The request must wait on
@@ -152,12 +153,12 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
         }
         else if (operation == "entry")
         {
-            await AssertConflictAsync(response, "accessRecord", FleetUsageMessage);
+            await AssertConflictAsync(response, "accessRecord", FleetUsageMessage, "vehicle_in_fleet_trip");
             Assert.Equal((1, 0), await CountOpenAsync(fleet.VehicleId));
         }
         else
         {
-            await AssertConflictAsync(response, "vehicle", OpenAccessMessage);
+            await AssertConflictAsync(response, "vehicle", OpenAccessMessage, "vehicle_has_open_access");
             Assert.Equal((0, 1), await CountOpenAsync(fleet.VehicleId));
         }
     }
@@ -299,9 +300,10 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
         Assert.False(await Db(scope).RegistrosAcesso.AnyAsync(item => item.VeiculoId == fleet.VehicleId, Ct));
     }
 
-    private static async Task AssertConflictAsync(HttpResponseMessage response, string key, string message)
+    private static async Task AssertConflictAsync(
+        HttpResponseMessage response, string key, string message, string code)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, code);
         var body = (await response.Content.ReadFromJsonAsync<ConflictResponse>(Ct))!;
         var error = Assert.Single(body.Errors);
         Assert.Equal(key, error.Key);

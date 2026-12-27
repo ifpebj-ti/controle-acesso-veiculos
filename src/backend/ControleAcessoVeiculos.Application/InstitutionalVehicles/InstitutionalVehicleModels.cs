@@ -52,7 +52,8 @@ public enum CreateInstitutionalVehicleStatus
 public sealed record CreateInstitutionalVehicleResult(
     CreateInstitutionalVehicleStatus Status,
     InstitutionalVehicleRecord? Vehicle,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null)
 {
     public static CreateInstitutionalVehicleResult Success(
         InstitutionalVehicleRecord vehicle) =>
@@ -67,11 +68,13 @@ public sealed record CreateInstitutionalVehicleResult(
 
     public static CreateInstitutionalVehicleResult Conflict(
         string field = "vehicle",
-        string message = "Já existe um veículo com a placa ou identificação informada.") =>
+        string message = "Já existe um veículo com a placa ou identificação informada.",
+        string code = ConflictCodes.FleetVehicleAlreadyExists) =>
         new(
             CreateInstitutionalVehicleStatus.Conflict,
             null,
-            new Dictionary<string, string[]> { [field] = [message] });
+            new Dictionary<string, string[]> { [field] = [message] },
+            code);
 }
 
 public enum InstitutionalVehicleStoreRegistrationStatus
@@ -99,7 +102,8 @@ public enum UpdateInstitutionalVehicleStatus
 public sealed record UpdateInstitutionalVehicleResult(
     UpdateInstitutionalVehicleStatus Status,
     InstitutionalVehicleRecord? Vehicle,
-    IReadOnlyDictionary<string, string[]> Errors);
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null);
 
 public enum InstitutionalVehicleStoreUpdateStatus
 {

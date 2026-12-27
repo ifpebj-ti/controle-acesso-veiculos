@@ -60,7 +60,7 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
         var renamedIdentification = changeIdentification ? $"QA-new-{Guid.NewGuid():N}" : identification;
         var response = await client.PutAsJsonAsync($"/institutional-vehicles/{created.Id}",
             new { plate = renamedPlate, identification = renamedIdentification }, ct);
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, "institutional_vehicle_identity_in_use");
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -196,7 +196,9 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
                 TestContext.Current.CancellationToken));
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
-        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict),
+            "institutional_vehicle_already_exists");
     }
 
     [Fact]
@@ -240,18 +242,18 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await client.DeleteAsync($"/institutional-vehicles/{created.Id}", TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (await client.DeleteAsync($"/institutional-vehicles/{created.Id}", TestContext.Current.CancellationToken)).StatusCode);
+        await ConflictAssert.HasCodeAsync(
+            await client.DeleteAsync($"/institutional-vehicles/{created.Id}", TestContext.Current.CancellationToken),
+            "institutional_vehicle_already_inactive");
         var active = await client.GetFromJsonAsync<List<InstitutionalVehicleResponse>>("/institutional-vehicles", cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(active!, item => item.Id == created.Id);
 
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await client.PostAsync($"/institutional-vehicles/{created.Id}/reactivation", content: null, cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (await client.PostAsync($"/institutional-vehicles/{created.Id}/reactivation", content: null, cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
+        await ConflictAssert.HasCodeAsync(
+            await client.PostAsync($"/institutional-vehicles/{created.Id}/reactivation", content: null, cancellationToken: TestContext.Current.CancellationToken),
+            "institutional_vehicle_already_active");
         active = await client.GetFromJsonAsync<List<InstitutionalVehicleResponse>>("/institutional-vehicles", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(active!, item => item.Id == created.Id);
 
@@ -300,7 +302,7 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
 
         var duplicate = await client.PutAsJsonAsync($"/institutional-vehicles/{secondVehicle.Id}", new { plate = firstPlate, identification = $"SECOND-{suffix}" }, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        await ConflictAssert.HasCodeAsync(duplicate, "institutional_vehicle_already_exists");
     }
 
     [Fact]

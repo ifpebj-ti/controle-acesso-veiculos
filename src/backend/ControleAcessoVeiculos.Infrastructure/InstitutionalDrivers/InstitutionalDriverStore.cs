@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.InstitutionalDrivers;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
@@ -34,7 +35,7 @@ public sealed class InstitutionalDriverStore(
 
             if (person is not null && !person.Ativo)
             {
-                return Conflict();
+                return Conflict(ConflictCodes.DriverPersonInactive);
             }
 
             var isKnownDriver = person is not null &&
@@ -88,7 +89,7 @@ public sealed class InstitutionalDriverStore(
             }
             else if (authorization.Ativo)
             {
-                return Conflict();
+                return Conflict(ConflictCodes.DriverAlreadyActive);
             }
             else
             {
@@ -118,7 +119,7 @@ public sealed class InstitutionalDriverStore(
             })
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Conflict();
+            return Conflict(ConflictCodes.DriverConcurrentConflict);
         }
     }
 
@@ -295,6 +296,6 @@ public sealed class InstitutionalDriverStore(
             authorization.DataAlteracao,
             authorization.AtualizadoPorId);
 
-    private static InstitutionalDriverStoreAuthorization Conflict() =>
-        new(InstitutionalDriverStoreAuthorizationStatus.Conflict, null);
+    private static InstitutionalDriverStoreAuthorization Conflict(string code) =>
+        new(InstitutionalDriverStoreAuthorizationStatus.Conflict, null, code);
 }

@@ -96,7 +96,7 @@ public sealed class FleetVehicleEditingTests(ApiFactory factory)
 
     private static async Task AssertOutdatedAsync(HttpResponseMessage response)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, "institutional_vehicle_version_changed");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
         Assert.Equal("version", error.Name);

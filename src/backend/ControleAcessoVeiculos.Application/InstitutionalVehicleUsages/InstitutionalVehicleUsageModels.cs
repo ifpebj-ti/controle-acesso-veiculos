@@ -80,7 +80,8 @@ public enum RegisterInstitutionalVehicleDepartureStatus
 public sealed record RegisterInstitutionalVehicleDepartureResult(
     RegisterInstitutionalVehicleDepartureStatus Status,
     InstitutionalVehicleUsageRecord? Usage,
-    IReadOnlyDictionary<string, string[]> Errors);
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null);
 
 public enum RegisterInstitutionalVehicleReturnStatus
 {

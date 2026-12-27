@@ -110,7 +110,9 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
                 request,
                 TestContext.Current.CancellationToken));
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Created);
-        Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, item => item.StatusCode == HttpStatusCode.Conflict),
+            "institutional_driver_already_active");
         var createdResponse = responses.Single(item => item.StatusCode == HttpStatusCode.Created);
         var created = await createdResponse.Content.ReadFromJsonAsync<DriverResponse>(cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(created);
@@ -118,9 +120,9 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await client.DeleteAsync($"/institutional-drivers/{created.Id}", TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (await client.DeleteAsync($"/institutional-drivers/{created.Id}", TestContext.Current.CancellationToken)).StatusCode);
+        await ConflictAssert.HasCodeAsync(
+            await client.DeleteAsync($"/institutional-drivers/{created.Id}", TestContext.Current.CancellationToken),
+            "institutional_driver_already_inactive");
         var active = await client.GetFromJsonAsync<List<DriverResponse>>("/institutional-drivers", cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(active!, item => item.Id == created.Id);
 
@@ -154,7 +156,9 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
 
         var repeatedName = $"  JOSE  da silva {suffix.ToUpperInvariant()} ";
         var warned = await client.PostAsJsonAsync("/institutional-drivers", new { name = repeatedName }, ct);
-        Assert.Equal(HttpStatusCode.Conflict, warned.StatusCode);
+        await ConflictAssert.HasCodeAsync(warned, originalIsActive
+            ? "institutional_driver_name_matches_active"
+            : "institutional_driver_name_matches_inactive");
         var text = await warned.Content.ReadAsStringAsync(ct);
         Assert.DoesNotContain(documentNumber, text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(suffix, text, StringComparison.OrdinalIgnoreCase);
@@ -244,6 +248,7 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
         Assert.Single(responses, item => item.StatusCode == HttpStatusCode.NoContent);
         var refused = responses.Where(item => item.StatusCode == HttpStatusCode.Conflict).ToList();
         Assert.Equal(4, refused.Count);
+        await ConflictAssert.HasCodeAsync(refused[0], "institutional_driver_already_active");
         Assert.Contains("já está ativ", await ReadErrorAsync(refused[0], "driver"));
         var active = (await client.GetFromJsonAsync<List<DriverResponse>>("/institutional-drivers", ct))!;
         Assert.Equal(driver.PersonId, Assert.Single(active, item => item.Id == driver.Id).PersonId);
@@ -279,7 +284,7 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
         var homonym = await AuthorizeAsync(client, name.ToUpperInvariant(), confirm: true);
 
         var warned = await client.PostAsync($"/institutional-drivers/{driver.Id}/reactivation", null, ct);
-        Assert.Equal(HttpStatusCode.Conflict, warned.StatusCode);
+        await ConflictAssert.HasCodeAsync(warned, "institutional_driver_name_matches_active");
         Assert.Contains("Confirme", await ReadErrorAsync(warned, "possibleDuplicate"));
 
         var confirmed = await client.PostAsJsonAsync(
@@ -318,7 +323,7 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
 
         var refused = await client.PostAsync($"/institutional-drivers/{driver.Id}/reactivation", null, ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        await ConflictAssert.HasCodeAsync(refused, "institutional_driver_person_inactive");
         Assert.Contains("pessoa está inativa", await ReadErrorAsync(refused, "driver"));
         Assert.Equal(HttpStatusCode.NotFound,
             (await client.PostAsync($"/institutional-drivers/{int.MaxValue}/reactivation", null, ct)).StatusCode);
