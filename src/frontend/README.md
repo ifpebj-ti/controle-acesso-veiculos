@@ -32,6 +32,24 @@ substitui o da #820.
 
 Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
 
+## Gravação sem resposta (Refs #1135)
+
+Na saída geral, na saída esquecida e na saída e no retorno da frota, a falta de
+resposta, um erro 5xx ou uma resposta ilegível deixam o resultado desconhecido. A
+tela consulta de novo os registros em aberto, conta o que encontrou e nunca
+reenvia sozinha. Enquanto confere, os botões da operação continuam bloqueados.
+
+- **Já registrado:** o formulário fecha. A mensagem não diz quem registrou, porque
+  a consulta não prova isso.
+- **Ainda em aberto, ou saída da frota ausente:** o formulário fica preenchido e a
+  pessoa decide se tenta de novo.
+- **Consulta sem resposta:** a tela diz que não conseguiu conferir e mantém o que
+  foi digitado. A consulta desiste em 20 segundos.
+
+O 409 da saída geral, da saída esquecida e do retorno da frota também atualiza a
+lista. A regra que separa recusa de resultado desconhecido está em
+`src/services/writeOutcome.ts`.
+
 ## Guia rápido na Visão geral
 
 O guia da #819 apresenta tarefas por perfil com os nomes e destinos do menu
