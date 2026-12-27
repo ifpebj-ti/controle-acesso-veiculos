@@ -28,6 +28,17 @@ Documentos relacionados:
   Projeto Integrador;
 - Issue #26 — criação e validação inicial destes documentos.
 
+## Decisões por assunto
+
+- [Semântica das buscas administrativas](administrative-search-semantics.md)
+- [Cache HTTP de respostas autenticadas](authenticated-response-cache.md)
+- [Redirects, frames e cache do frontend](frontend-response-hardening.md)
+- [Identidade de veículos com histórico](historical-vehicle-identity.md)
+- [Limites e recuperação da autenticação local](local-auth-throttling.md)
+- [Faixa de datas do resumo operacional](operational-summary-date-range.md)
+- [Validação de texto nas fronteiras da aplicação](text-validation-boundaries.md)
+- [Atualização de runtime de 11/11/2026](runtime-security-updates-2026-11-11.md)
+
 ## Abrir e apresentar o modelo visual
 
 O arquivo `controle-acesso-veiculos-threat-model.json` usa o formato nativo 2.x
@@ -45,18 +56,12 @@ externo:
 Antes da apresentação, confira se o relatório contém:
 
 - 1 ator, 6 processos, 4 depósitos, 10 fluxos e 5 fronteiras;
-- as ameaças `TM-01` a `TM-27` sem duplicidade;
+- as ameaças `TM-01` a `TM-28` sem duplicidade;
 - distinção entre controles mitigados e riscos ainda abertos;
-- homologação técnica OCI como implantada com origem privada, Load Balancer e WAF,
-  conforme a ADR 0006, sem confundi-la com produção; o hostname temporário já tem
-  DNS e certificado público confiável. Renovação automática, backup externo,
-  observabilidade operada e homologação institucional continuam pendentes.
-
-Em 31/10/2026, a conferência entre o registro textual e o arquivo visual encontrou
-a ausência de TM-24 no JSON. A correção está isolada na Issue #550: até sua
-incorporação, a lista acima é o conteúdo esperado, não uma afirmação de que o
-modelo visual já contém todas as ameaças. Não declarar importação ou relatório
-conferidos apenas porque o JSON é sintaticamente válido.
+- homologação técnica na OCI com origem privada, Load Balancer e WAF, conforme a
+  ADR 0006, com certificado renovado de forma automática, backup fora da VM e
+  observabilidade em operação. Ela não é produção, e o aceite do campus continua
+  pendente.
 
 Não inclua credenciais, endereços internos, dados pessoais, capturas de produção
 ou segredos no modelo ou no PDF exportado.

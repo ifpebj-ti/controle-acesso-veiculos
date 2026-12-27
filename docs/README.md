@@ -1,88 +1,82 @@
 # Documentação do projeto
 
-Este índice organiza as fontes versionadas por tarefa. A
-[Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki) apresenta a visão
-acadêmica e de produto; código, contratos e migrations representam a implementação.
-Datas, commits e classificação de cada evidência devem ser preservados.
+Aqui ficam os guias que acompanham o código. A [Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki) explica o produto, os
+requisitos e o projeto acadêmico. Em caso de diferença, vale o código da `main`.
 
-## Por onde começar
+## Começar
 
-| Necessidade                                 | Fonte                                                                                                                                                                                                                                    |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entender o produto e seus limites           | [README principal](../README.md) e [Visão na Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Visao-do-Projeto)                                                                                                          |
-| Saber o que está implementado ou pendente   | [Status na Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Status-do-Projeto) e issues/PRs correspondentes                                                                                                              |
-| Aprender com produtos existentes            | [Referências e melhorias aplicáveis](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Referencias-de-Produto-e-Melhorias) e [análise base](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Analise-de-Concorrencia) |
-| Instalar e executar                         | [README principal](../README.md), [dados fictícios](../infrastructure/demo/README.md) e [banco/recuperação](../infrastructure/database/README.md)                                                                                        |
-| Avaliar os quatro perfis com usuários       | [Homologação integrada](validation/backend-mvp-homologation.md) e [piloto acompanhado](validation/guided-operational-pilot.md)                                                                                                           |
-| Conferir entregas acadêmicas                | [Unidade 1](validation/unit-1-readiness.md) e [Unidade 2](validation/unit-2-readiness.md): fotografias datadas, não aceite dos professores                                                                                               |
-| Conhecer o alcance das revisões documentais | [Inventário e limites da auditoria](validation/documentation-audit-2026-10-31.md)                                                                                                                                                        |
+| Quero | Documento |
+| --- | --- |
+| Conhecer o sistema | [README](../README.md) e [visão do projeto](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Visao-do-Projeto) |
+| Executar na minha máquina | [Ambiente local](development/local-environment.md) e [dados fictícios](../infrastructure/demo/README.md) |
+| Saber onde mexer no código | [Mapa do projeto](development/project-map.md) |
+| Contribuir | [Como contribuir](../CONTRIBUTING.md) e [convenção de commits](development/commit-conventions.md) |
+| Saber o que está pronto | [Status na Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Status-do-Projeto) e [changelog](../CHANGELOG.md) |
 
-## Evidência técnica recente
+## Regras e contratos
 
-- [Dashboard, ZAP e leitura de CI em 13/11](validation/dashboard-and-ci-2026-11-13.md):
-  testes focados, alertas do baseline e distinção entre cancelamento e falha.
+- [Quem pode fazer o quê](architecture/transport-authorization-matrix.md)
+- [Placas](architecture/vehicle-plate-policy.md) e [categorias de acesso](development/access-category-catalog.md)
+- [Eventos](development/event-authorization-query.md)
+- Frota: [veículos](development/fleet-catalog-contract.md), [motoristas](development/fleet-driver-contract.md) e [tempo de uso](development/fleet-duration-metric.md)
+- [Pré-cadastro de condutores](development/campus-driver-registry-contract.md)
+- [Registros em papel](development/paper-reconciliation-contract.md)
+- [Relatórios e PDF](development/administrative-report-contract.md)
 
-- [Prontidão funcional em 06/11](validation/project-readiness-2026-11-06.md) e
-  [matriz da Unidade 2](validation/unit-2-readiness.md): critérios e percentuais
-  mantidos separados de aceite e implantação.
+## Desenvolvimento e qualidade
 
-- [Balanço da homologação de 04/11/2026](validation/homologation-test-balance-2026-11-04.md):
-  verificações HTTPS dos quatro perfis, limpeza fictícia autorizada e limites de
-  integração dos candidatos. Não equivale a aceite institucional.
+- [Frontend](../src/frontend/README.md) e [tokens de interface](development/frontend-design-tokens.md)
+- [CI/CD](development/ci-cd.md) e [Quality Gate](development/required-quality-gate.md)
+- [Cobertura de testes](development/test-coverage.md) e [gate do backend](development/backend-coverage-gate.md)
+- [Dependências fixadas](development/dependency-overrides.md)
+- [Quadro do projeto](development/project-board.md)
+- [Agentes e skills do Claude Code](development/claude-code-guide.md)
 
-## Arquitetura e contratos
+## Operação
 
-- [Política de placas](architecture/vehicle-plate-policy.md).
-- [Contrato dos relatórios administrativos](development/administrative-report-contract.md).
-- [Decisões arquiteturais](architecture/decisions/):
-  [sessões](architecture/decisions/0001-secure-session-lifecycle.md),
-  [retenção/backup](architecture/decisions/0002-data-retention-and-oci-backup.md),
-  [key ring](architecture/decisions/0003-protected-data-protection-key-ring.md),
-  [topologia original, substituída](architecture/decisions/0004-oci-homologation-topology.md),
-  [identidade Google e autorização local](architecture/decisions/0005-google-oidc-and-emergency-access.md)
-  e [borda WAF vigente](architecture/decisions/0006-oci-waf-protected-homologation-edge.md).
-- [Arc42 na Wiki](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Arquitetura-de-Software)
-  e [modelo de dados](https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki/Modelo-de-Dados).
+- **Versões:** [cadência](operations/release-cadence.md), [automação](operations/release-automation.md), [notas](releases/README.md) e [implantação e volta](operations/versioned-container-deployment.md)
+- **Homologação:** [preparação da OCI](operations/oci-homologation-preflight.md), [Terraform](../infrastructure/oci/homologation/terraform/README.md) e [borda HTTPS](../infrastructure/oci/homologation/edge/README.md)
+- **Certificado:** [renovação](operations/tls-certificate-renewal.md) e [verificação pública](operations/public-tls-verification.md)
+- **Google:** [configuração](operations/google-oidc-setup.md) e [o que fazer se ele cair](operations/google-identity-contingency.md)
+- **Backup e recuperação:** [retenção e continuidade](operations/data-retention-and-continuity.md), [backup na OCI](../infrastructure/oci/backup/README.md), [arquivo contínuo do banco](operations/postgresql-wal-archive.md), [laboratório de recuperação pontual](operations/postgresql-pitr-lab.md) e [exercício de recuperação](operations/homologation-recovery-exercise.md)
+- **Acompanhamento:** [observabilidade](operations/observability.md), [teste de carga](operations/load-testing.md), [gestão dos contêineres](operations/container-management.md) e [painel somente leitura](operations/container-management-panel.md)
+- **Rotina do campus:** [formulário de contingência](operations/contingency-record-template.md), [correção de acesso](operations/access-correction-review.md) e [correção de quilometragem](operations/mileage-correction-review.md)
 
-## Segurança e operação
+## Segurança
 
-- [Central de segurança](security/README.md): autenticação, STRIDE, Threat Dragon,
-  desenvolvimento seguro e limites do ZAP.
-- [Implantação versionada e rollback](operations/versioned-container-deployment.md).
-- [Cadência de releases e promoção](operations/release-cadence.md).
-- [Verificação pública de HTTPS e readiness](operations/public-tls-verification.md):
-  probe somente leitura; não implementa renovação nem alerta operacional.
-- [Preflight OCI](operations/oci-homologation-preflight.md),
-  [Terraform de homologação](../infrastructure/oci/homologation/terraform/README.md)
-  e [borda HTTPS](../infrastructure/oci/homologation/edge/README.md).
-- [Configuração Google](operations/google-oidc-setup.md) e
-  [contingência do provedor](operations/google-identity-contingency.md).
-- [Observabilidade](operations/observability.md),
-  [retenção/continuidade](operations/data-retention-and-continuity.md),
-  [formulário de contingência](operations/contingency-record-template.md) e
-  [backup OCI](../infrastructure/oci/backup/README.md).
+A [central de segurança](security/README.md) reúne autenticação, modelo de ameaças,
+desenvolvimento seguro e testes dinâmicos. Para relatar uma falha, siga a
+[política de segurança](../SECURITY.md).
 
-Homologação com HTTPS, existência de Terraform e configuração OTLP não comprovam,
-respectivamente, autorização de produção, provisionamento de backup ou operação
-de monitoramento. Merge na main também não equivale a deploy: a promoção exige
-imagens e configuração compatíveis com rollback.
+## Decisões de arquitetura
 
-## Desenvolvimento e pesquisa
+- [ADR 0001 - Ciclo de vida seguro de sessões](architecture/decisions/0001-secure-session-lifecycle.md)
+- [ADR 0002 - Retenção de dados e backup protegido na OCI](architecture/decisions/0002-data-retention-and-oci-backup.md)
+- [ADR 0003 - Key ring persistente e protegido do ASP.NET Core](architecture/decisions/0003-protected-data-protection-key-ring.md)
+- [ADR 0004 - Topologia segura e econômica da homologação na OCI](architecture/decisions/0004-oci-homologation-topology.md)
+- [ADR 0005 - Google OIDC com autorização local e acesso de emergência](architecture/decisions/0005-google-oidc-and-emergency-access.md)
+- [ADR 0006 - Borda de homologação protegida pelo OCI WAF](architecture/decisions/0006-oci-waf-protected-homologation-edge.md)
+- [ADR 0007 - Revisão auditada de correções de acesso](architecture/decisions/0007-audited-access-correction-review.md)
+- [ADR 0008: renovação automatizada do certificado TLS](architecture/decisions/0008-automated-tls-certificate-renewal.md)
+- [ADR 0009 - Acesso temporário de contas fictícias na homologação](architecture/decisions/0009-temporary-synthetic-test-access.md)
+- [ADR 0010 - Gestão protegida dos contêineres da homologação](architecture/decisions/0010-protected-container-management.md)
+- [ADR 0011 - Reconciliação do papel com conferência assíncrona](architecture/decisions/0011-paper-reconciliation-and-asynchronous-review.md)
+- [ADR 0012 - Observabilidade gerenciada pela OCI no piloto](architecture/decisions/0012-oci-native-pilot-observability.md)
+- [ADR 0013 - Painel visual somente leitura para os contêineres da homologação](architecture/decisions/0013-read-only-container-panel.md)
+- [ADR 0014 - Arquivamento contínuo de WAL nativo para o OCI Object Storage](architecture/decisions/0014-native-wal-archive-to-oci-object-storage.md)
+- [ADR 0015 - Confirmação da exportação PDF pela conta Google](architecture/decisions/0015-google-account-confirmation-for-pdf-export.md)
 
-- [Contribuição](../CONTRIBUTING.md), [instruções do repositório](../AGENTS.md),
-  [convenção de commits](development/commit-conventions.md) e
-  [CI/CD](development/ci-cd.md).
-- [Frontend](../src/frontend/README.md),
-  [instruções da área](../src/frontend/AGENTS.md),
-  [tokens de interface](development/frontend-design-tokens.md) e
-  [modernização](../src/frontend/docs/modernization.md).
-- [Evoluções acadêmicas e TCC](research/academic-evolution-options.md): pesquisa
-  futura, sem incluir câmeras, LPR ou pedestres no MVP veicular automaticamente.
+## Evidências e pesquisa
 
-## Regra de manutenção
+- [Evidências e validações](validation/README.md), com o [índice acadêmico](validation/academic-delivery-index.md)
+- [Revisão do backlog de 02/11/2026](development/backlog-review-2026-11-02.md)
+- [Evoluções acadêmicas e TCC](research/academic-evolution-options.md), [origem dos dados](research/alpr-data-provenance.md), [ensaio de câmera](research/camera-bench-protocol.md) e [sugestão local de placa](research/local-plate-suggestion.md)
+- [Registros históricos de operação](operations/release-0.5.0-promotion-plan.md) e [acesso temporário dos professores](operations/temporary-professor-test-access.md)
 
-Ao mudar um contrato ou comportamento, revisar a fonte da área e registrar o
-estado real da validação. Após o merge, atualizar a Wiki em tarefa separada com
-referência ao PR incorporado. Não sobrescrever atas, baselines ou resultados
-históricos como se fossem testes novos. Segredos, credenciais de teste e dados
-reais não fazem parte da documentação pública.
+## Como manter
+
+- Mudou um contrato ou comportamento? Atualize o guia da área no mesmo PR.
+- Um registro datado não é reescrito. O novo resultado vira outro registro.
+- Merge na `main` não é implantação, e implantação não é aceite do campus. Diga qual dos três aconteceu.
+- Senha, chave, conta de teste e dado real não entram na documentação.
+- A Wiki é atualizada depois do merge, em tarefa separada.
