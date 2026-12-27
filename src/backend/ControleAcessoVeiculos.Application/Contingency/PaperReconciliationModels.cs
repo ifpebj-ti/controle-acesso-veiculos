@@ -88,6 +88,9 @@ public sealed record PaperReconciliationItem(
     string ImportedByName, string? ReviewedByName, IReadOnlyList<string> CorrectedFields,
     string? PaperVehicleType);
 
+/// <summary>Someone who may have written the sheet. Only what the typist needs to recognize the person.</summary>
+public sealed record PaperAuthor(string Name, string Profile);
+
 public sealed record PaperReconciliationPage(
     IReadOnlyList<PaperReconciliationItem> Items, int TotalCount, int Page, int PageSize);
 
@@ -96,6 +99,8 @@ public interface IPaperReconciliationCatalog
     Task<PaperIncidentRecord?> RegisterIncidentAsync(RegisterPaperIncidentCommand command,
         int actorUserId, DateTime createdAtUtc, CancellationToken ct);
     Task<IReadOnlyList<PaperIncidentRecord>> ListIncidentsAsync(int page, int pageSize, CancellationToken ct);
+    /// <summary>People of the gatehouse with an active account, in alphabetical order.</summary>
+    Task<IReadOnlyList<PaperAuthor>> ListAuthorsAsync(CancellationToken ct);
     /// <param name="importedById">Restricts the queue to the lines typed by one operator.</param>
     /// <param name="incidentId">Restricts the queue to one sheet, in the order of its lines.</param>
     Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById, Guid? incidentId,

@@ -46,6 +46,7 @@ duas contas ativas.
 | Corrigir tipo de veículo fora da frota (proposta #1079)       | Não                   | Sim                  | Não           |
 | Cadastrar folha de papel e conferir linha de outra pessoa     | Não                   | Sim                  | Não           |
 | Digitar linha de papel                                        | Sim                   | Sim                  | Não           |
+| Consultar nomes da portaria para digitar o papel (#1128)      | Sim                   | Sim                  | Não           |
 | Consultar folhas e linhas de papel                            | Só as próprias linhas | Todas                | Todas         |
 | Consultar relatórios administrativos                          | Não                   | Sim                  | Sim           |
 | Consultar trilha de auditoria                                 | Não                   | Escopo operacional   | Completa      |

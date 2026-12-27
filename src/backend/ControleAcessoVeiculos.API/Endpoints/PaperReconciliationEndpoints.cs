@@ -25,6 +25,12 @@ public static class PaperReconciliationEndpoints
         group.MapGet("/incidents", ListIncidentsAsync)
             .WithName("ListPaperIncidents").WithSummary("Lista incidentes para transcrição de papel")
             .WithDescription("LastLineNumber é a maior linha já digitada na folha, por qualquer pessoa, ou null.");
+        group.MapGet("/authors", async (IPaperReconciliationCatalog catalog, CancellationToken ct) =>
+                Results.Ok(await catalog.ListAuthorsAsync(ct)))
+            .RequireAuthorization(AuthorizationPolicies.OperateAccess)
+            .WithName("ListPaperAuthors").WithSummary("Lista quem pode ter anotado a folha")
+            .WithDescription("Porteiro, Vigilante e Transporte. Nome e perfil das contas ativas de Porteiro e Vigilante, em ordem alfabética.")
+            .Produces<IReadOnlyList<PaperAuthor>>();
         group.MapPost("/imports", ImportAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("ImportPaperAccess").WithSummary("Transcreve uma linha do papel sem substituir seus horários")

@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AccessRecords;
+using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Application.Contingency;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
@@ -203,6 +205,19 @@ public sealed class PaperReconciliationStore(
                 db.ReconciliacoesContingencia.Where(line => line.IncidenteId == x.ChaveIncidente)
                     .Max(line => (int?)line.NumeroLinha))).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<PaperAuthor>> ListAuthorsAsync(CancellationToken ct)
+    {
+        var authors = await (
+            from user in db.Usuarios.AsNoTracking()
+            join person in db.Pessoas on user.PessoaId equals person.Id
+            join profile in db.Perfis on user.PerfilId equals profile.Id
+            where user.Ativo && person.Ativo &&
+                (profile.Nome == ProfileNames.Doorman || profile.Nome == ProfileNames.SecurityGuard)
+            select new PaperAuthor(person.Nome, profile.Nome)).ToListAsync(ct);
+        // Sorted here because the order of accented letters depends on the collation of the database.
+        return [.. authors.OrderBy(x => x.Name, NameOrder).ThenBy(x => x.Profile, StringComparer.Ordinal)];
+    }
+
     public async Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById, Guid? incidentId,
         int page, int pageSize, CancellationToken ct)
     {
@@ -284,6 +299,9 @@ public sealed class PaperReconciliationStore(
             .Distinct().OrderBy(x => x.Field, StringComparer.Ordinal)
             .ToLookup(x => x.Id, x => x.Field);
     }
+
+    private static readonly StringComparer NameOrder =
+        StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
 
     private sealed record CorrectionAudit(IReadOnlyList<string> ChangedFields);
 

@@ -1232,6 +1232,45 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
     private static async Task<PaperReconciliationPage> QueueAsync(HttpClient client, string query) =>
         (await client.GetFromJsonAsync<PaperReconciliationPage>("/paper-reconciliation/imports" + query, Ct))!;
 
+    [Theory]
+    [InlineData(ProfileNames.Doorman)]
+    [InlineData(ProfileNames.SecurityGuard)]
+    [InlineData(ProfileNames.TransportationDepartment)]
+    public async Task AuthorsAreTheActiveGatehousePeopleWithoutAccountData(string profile)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        async Task AddAsync(string name, string role, bool activeAccount = true, bool activePerson = true)
+        {
+            using var account = factory.CreateClient();
+            var id = await LoginAsync(account, role);
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE dbo.pessoas SET nome = {name + " " + suffix}, ativo = {activePerson} WHERE id = (SELECT pessoa_id FROM dbo.usuarios WHERE id = {id})", Ct);
+            await db.Database.ExecuteSqlAsync($"UPDATE dbo.usuarios SET ativo = {activeAccount} WHERE id = {id}", Ct);
+        }
+
+        await AddAsync("Bruno Fictício", ProfileNames.Doorman);
+        await AddAsync("Álvaro Fictício", ProfileNames.SecurityGuard);
+        await AddAsync("Desligado Fictício", ProfileNames.Doorman, activeAccount: false);
+        await AddAsync("Inativo Fictício", ProfileNames.Doorman, activePerson: false);
+        await AddAsync("Transporte Fictício", ProfileNames.TransportationDepartment);
+        await AddAsync("Administrador Fictício", ProfileNames.Administrator);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, profile);
+
+        var response = await client.GetAsync("/paper-reconciliation/authors", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+        var authors = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().ToList();
+        Assert.All(authors, author => Assert.Equal(["name", "profile"], author.EnumerateObject().Select(x => x.Name)));
+        Assert.Equal(
+            [("Álvaro Fictício " + suffix, ProfileNames.SecurityGuard), ("Bruno Fictício " + suffix, ProfileNames.Doorman)],
+            authors.Select(x => (Name: x.GetProperty("name").GetString()!, Profile: x.GetProperty("profile").GetString()!))
+                .Where(x => x.Name.EndsWith(suffix, StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task ConcurrentOppositeReviewsPreserveOneDecision()
     {
