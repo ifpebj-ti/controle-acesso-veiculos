@@ -337,7 +337,7 @@ describe("NewAccessPage with a forgotten exit", () => {
     [
       "still open",
       () => Promise.resolve([candidateRecord]),
-      /Não foi possível confirmar a saída de REC1A23/,
+      /^REC1A23 ainda consta entre os acessos em aberto/,
     ],
   ])(
     "asks about the vehicle of the dialog after the suggestion expires (%s)",
@@ -610,7 +610,7 @@ describe("NewAccessPage with a forgotten exit", () => {
   });
 
   it.each([404, 409])(
-    "explains that someone else closed it first (%s) and releases the entry",
+    "says that the exit exists, without guessing who did it, after a %s",
     async (status) => {
       vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValue(
         apiError(status),
@@ -623,7 +623,7 @@ describe("NewAccessPage with a forgotten exit", () => {
 
       expect(
         await screen.findByText(
-          "Outra pessoa já registrou a saída deste veículo. Continue a entrada.",
+          "A saída de DEM-1234 já está registrada, por você ou por outra pessoa. Continue a entrada.",
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -658,6 +658,7 @@ describe("NewAccessPage with a forgotten exit", () => {
   it.each([
     ["contract", new AccessRecordsContractError()],
     ["network", new AxiosError("network", "ERR_NETWORK")],
+    ["time limit", new AxiosError("timeout", "ECONNABORTED")],
     ["server", apiError(500)],
   ])(
     "consults instead of repeating a closure with an uncertain answer (%s)",
@@ -679,6 +680,9 @@ describe("NewAccessPage with a forgotten exit", () => {
         screen.queryByRole("button", { name: "Registrar a saída esquecida" }),
       ).not.toBeInTheDocument();
       await waitFor(() => expect(retry).toHaveFocus());
+      expect(queryNotice()).toHaveTextContent(
+        "A saída de DEM-1234 pode ter sido registrada, mas não foi possível conferir. Confira os acessos em aberto antes de registrar a saída de novo.",
+      );
       await user.click(retry);
 
       expect(
@@ -688,7 +692,7 @@ describe("NewAccessPage with a forgotten exit", () => {
     },
   );
 
-  it("keeps what was written when the closure really did not happen", async () => {
+  it("keeps what was written when the access is still open", async () => {
     vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValueOnce(
       apiError(500),
     );
@@ -705,7 +709,9 @@ describe("NewAccessPage with a forgotten exit", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
 
     expect(
-      await screen.findByText("A saída não foi registrada. Tente de novo."),
+      await screen.findByText(
+        "DEM-1234 ainda consta entre os acessos em aberto. Se o veículo saiu, confirme a saída de novo.",
+      ),
     ).toBeInTheDocument();
     await user.click(await forgottenExitButton());
     expect(screen.getByLabelText("Observação *")).toHaveValue(
@@ -724,6 +730,7 @@ describe("NewAccessPage with a forgotten exit", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "não possui permissão",
     );
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(listOpenAccessRecords).toHaveBeenCalledTimes(1);
   });

@@ -4,6 +4,8 @@ import { describeApiError } from "../../../services/api-errors";
 import { mayHaveBeenSaved } from "../../../services/writeOutcome";
 import {
   announceClosure,
+  checkBeforeRepeating,
+  closureFindings,
   listenToClosures,
   UncertainClosureError,
 } from "../model/accessClosure";
@@ -88,11 +90,11 @@ export function useOpenAccessRecords() {
       }
 
       if (preserveRecords) {
-        const context = options.exitPlate
-          ? `A saída de ${options.exitPlate} foi registrada, mas não foi possível atualizar a lista.`
-          : "Não foi possível atualizar a lista.";
+        const outdated = "Os dados exibidos podem estar desatualizados.";
         setQueryError(
-          `${context} Os dados exibidos podem estar desatualizados. Tente novamente sem repetir a saída.`,
+          options.exitPlate
+            ? `A saída de ${options.exitPlate} foi registrada, mas não foi possível atualizar a lista. ${outdated} Atualize a lista sem repetir a saída.`
+            : `Não foi possível atualizar a lista. ${outdated} ${checkBeforeRepeating}`,
         );
         setStatus("ready");
       } else {
@@ -147,17 +149,15 @@ export function useOpenAccessRecords() {
       const current = await refresh({ preserveRecords: true });
       if (current && !current.some((item) => item.id === id)) {
         announceClosure(requestSequence);
-        setNotice(
-          `${plate} não está mais entre os acessos em aberto. A saída já está registrada, por você ou por outra pessoa.`,
-        );
+        setNotice(closureFindings.closed(plate));
         return { closed: true };
       }
       if (!uncertain) return { closed: false };
       return {
         closed: false,
         message: current
-          ? `${plate} ainda consta entre os acessos em aberto. Se o veículo saiu, confirme a saída de novo.`
-          : `A saída de ${plate} pode ter sido registrada, mas não foi possível conferir. Verifique a rede antes de tentar de novo.`,
+          ? closureFindings.open(plate)
+          : closureFindings.unverified(plate),
       };
     },
     [refresh],

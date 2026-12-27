@@ -252,6 +252,8 @@ describe("useOpenAccessRecords recovery", () => {
       });
       const { result } = renderHook(useOpenAccessRecords);
       await waitFor(() => expect(result.current.records).toEqual([record]));
+      const advice =
+        "Confira os acessos em aberto antes de registrar a saída de novo.";
       if (list === "unreadable")
         vi.mocked(listOpenAccessRecords).mockRejectedValue(
           new Error("fixture"),
@@ -261,6 +263,11 @@ describe("useOpenAccessRecords recovery", () => {
         expect(await result.current.closeRecord(record)).toBe(false),
       );
       expect(result.current.operationError).toMatch(message);
+      if (list === "unreadable") {
+        // The page and the dialog are read together, so they agree.
+        expect(result.current.operationError).toContain(advice);
+        expect(result.current.queryError).toContain(advice);
+      }
       expect(result.current.notice).toBeNull();
       expect(result.current.records).toEqual([record]);
       expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
@@ -302,7 +309,9 @@ describe("useOpenAccessRecords recovery", () => {
       expect(await pending).toBe(true);
     });
     expect(result.current.closingId).toBeNull();
-    expect(result.current.notice).toMatch(/A saída já está registrada/);
+    expect(result.current.notice).toMatch(
+      /A saída de DEM1A23 já está registrada/,
+    );
     expect(closeAccessRecord).toHaveBeenCalledOnce();
   });
 });
