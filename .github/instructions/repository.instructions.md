@@ -1,33 +1,26 @@
+---
+applyTo: "**"
+---
+
 # Diretrizes do repositório
 
-## Escopo e mudanças
+O fluxo completo está no `AGENTS.md` da raiz. Aqui fica o mínimo que toda mudança cumpre.
 
-- Trabalhe somente no escopo da issue atual.
-- Não altere arquivos não relacionados sem justificar previamente.
-- Faça mudanças pequenas, revisáveis e testáveis.
-- Não refatore áreas não relacionadas à tarefa.
-- Não remova arquivos, testes, workflows ou regras de segurança sem aprovação explícita.
+## Mudança
 
-## Git e Pull Requests
+- Trabalhe na issue atual, em branch própria. Nunca faça commit direto na `main`.
+- Faça mudanças pequenas, revisáveis e testáveis. Não refatore área alheia à tarefa.
+- Não remova arquivo, teste, workflow ou regra de segurança sem aprovação explícita.
+- Não faça push, merge, rebase ou force push sem solicitação explícita. O merge é sempre de uma pessoa.
 
-- Não faça commit diretamente na branch `main`.
-- Trabalhe em branch vinculada à issue.
-- Use commits pequenos e com uma responsabilidade clara.
-- Não faça push, merge, rebase ou force push sem solicitação explícita.
-- Todo Pull Request deve referenciar a issue relacionada.
-- Todo Pull Request deve apresentar testes e validações executadas.
+## Pull request
 
-## Qualidade
+- Referencie a issue e liste as validações executadas e o que ficou sem testar.
+- Informe dependências adicionadas, com o motivo.
+- Não reduza cobertura nem remova teste para a pipeline passar.
 
-- Mantenha arquivos formatados conforme `.editorconfig`.
-- Execute as validações relevantes antes de concluir uma tarefa.
-- Não reduza cobertura ou remova testes para fazer a pipeline passar.
-- Informe arquivos alterados, dependências adicionadas e comandos executados.
+## Dados
 
-## Segurança
-
-- Nunca crie, exponha, altere ou versione segredos.
-- Nunca inclua senhas, tokens, chaves privadas, connection strings reais ou credenciais em código, documentação, logs ou exemplos.
-- Não use dados pessoais reais em testes, seeds ou exemplos.
-- Utilize arquivos de exemplo sem valores sensíveis.
-- Mantenha arquivos `.env` fora do Git.
+- Nunca crie, exponha, altere ou versione segredos: senha, token, chave privada, connection string real ou credencial, em código, documentação, log ou exemplo.
+- Não use dados pessoais reais em testes, seeds, capturas ou exemplos.
+- Mantenha `.env` fora do Git e os arquivos de exemplo sem valores sensíveis.

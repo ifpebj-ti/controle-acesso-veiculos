@@ -12,6 +12,9 @@ Leia o diff inteiro e depois o código ao redor. Verifique, nesta ordem:
 2. Autorização no servidor, dados pessoais em logs, segredos, entrada sem validação.
 3. Virada do dia institucional, concorrência, respostas atrasadas, repetição de envio.
 4. Testes que falhariam sem a correção. Nenhum gate, scanner ou teste enfraquecido.
-5. Duplicação e complexidade sem uso.
+5. Texto do PR, da documentação e dos comentários que afirma mais do que o código faz.
+6. Duplicação e complexidade sem uso.
 
-Para cada achado, informe arquivo e linha, a entrada ou o estado que dispara o erro e a consequência. Separe defeito comprovado de suspeita. Se não houver defeito, diga isso em uma frase.
+Para cada achado, informe arquivo e linha, a entrada ou o estado que dispara o erro e a consequência. Separe defeito comprovado de suspeita. Se não houver defeito, diga isso em uma frase. Informe o commit revisado e o que você não conseguiu verificar.
+
+Se outra pessoa estiver testando na mesma worktree, leia pelo commit com `git show`, porque os arquivos podem estar no meio de uma troca.

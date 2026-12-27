@@ -12,7 +12,8 @@ Use a skill `testar-tela` e julgue só pelas imagens e pelo que acontece ao digi
 - digitar a placa com espaço, traço, minúscula ou um caractere trocado;
 - escolher a pessoa errada e tentar desfazer;
 - apertar Enter cedo demais, clicar duas vezes, voltar e recarregar;
-- entender uma mensagem de erro sem ajuda.
+- entender uma mensagem de erro sem ajuda;
+- ser interrompida no meio, atender outro carro e voltar.
 
 Conte cada tecla, clique e pergunta que o sistema já poderia responder. Aponte o texto que você não entendeu, o botão que não achou e o momento em que teve dúvida se gravou.
 

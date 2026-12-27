@@ -1,3 +1,7 @@
+---
+applyTo: "**"
+---
+
 # Diretrizes de segurança
 
 Consulte também a modelagem de ameaças e o guia de desenvolvimento seguro em
@@ -22,8 +26,16 @@ controles devem atualizar esses documentos na mesma Issue ou em Issue vinculada.
 
 ## Aplicação
 
-- Validar entradas no backend.
-- Não confiar na validação do frontend como controle de segurança.
+- Validar entradas e autorizar no backend. Validação ou menu escondido no frontend não é controle de segurança.
+- Testar cada permissão também com os perfis que não a possuem.
+- Não registrar placa, nome, documento ou outro dado pessoal em logs técnicos, traces ou mensagens de erro.
 - Não expor stack traces em respostas de produção.
 - Não adicionar autenticação, autorização ou tokens fora do escopo de uma issue específica.
 - Criar health checks sem expor configuração interna, segredos ou detalhes da infraestrutura.
+
+## Automação e agentes
+
+- Não desativar WAF, scanner, gate, proteção de branch ou revisão para concluir uma tarefa.
+- Fixar actions e imagens por versão ou digest, com a menor permissão possível no workflow.
+- Falha explorável é entregue a quem mantém o projeto antes de aparecer em issue, PR ou comentário.
+- Teste de ataque só em pilha local e isolada, com dados fictícios.
