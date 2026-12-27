@@ -135,6 +135,24 @@ public class RegistroAcessoTests
     }
 
     [Fact]
+    public void RegistrarEncerramentoExcepcional_ShouldSeparateTheEndOfTheStayFromTheTyping()
+    {
+        var registro = CreateRegistro();
+
+        registro.RegistrarEncerramentoExcepcional(
+            MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+            "Saída fictícia não anotada.",
+            dataHoraSaidaObservada: null,
+            Entrada.AddHours(1),
+            atualizadoPorId: 2,
+            registradoEm: Entrada.AddDays(2));
+
+        Assert.Null(registro.DataHoraSaida);
+        Assert.Equal(Entrada.AddHours(1), registro.DataHoraFimPermanencia);
+        Assert.Equal(Entrada.AddDays(2), registro.DataAlteracao);
+    }
+
+    [Fact]
     public void RegistrarEncerramentoExcepcional_ShouldValidateObservedTimeAndState()
     {
         var registro = CreateRegistro();

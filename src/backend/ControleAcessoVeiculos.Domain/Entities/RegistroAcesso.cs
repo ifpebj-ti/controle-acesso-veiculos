@@ -85,12 +85,15 @@ public class RegistroAcesso
         DataAlteracao = DateTime.UtcNow;
     }
 
+    /// <param name="dataHoraRegularizacao">The instant that frees the vehicle when nobody saw the exit.</param>
+    /// <param name="registradoEm">When the closure was typed, if the vehicle was free before that.</param>
     public void RegistrarEncerramentoExcepcional(
         MotivoEncerramentoExcepcional motivo,
         string observacao,
         DateTime? dataHoraSaidaObservada,
         DateTime dataHoraRegularizacao,
-        int atualizadoPorId)
+        int atualizadoPorId,
+        DateTime? registradoEm = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);
         ArgumentException.ThrowIfNullOrWhiteSpace(observacao);
@@ -125,7 +128,7 @@ public class RegistroAcesso
         AtualizadoPorId = atualizadoPorId;
         EncerradoPorId = atualizadoPorId;
         Status = StatusRegistroAcesso.Encerrado;
-        DataAlteracao = dataHoraRegularizacao;
+        DataAlteracao = registradoEm ?? dataHoraRegularizacao;
     }
 
     /// <summary>The instant that freed the vehicle: the exit, or the exceptional closure when nobody saw it.</summary>
