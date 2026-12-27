@@ -17,7 +17,7 @@ Armadilhas já vistas aqui:
 - "Hoje" vem do fuso institucional injetado e de `TimeProvider`, não da data UTC.
 - A coluna de auditoria `dados_novos` é `jsonb`: não aceita `Contains` traduzido para SQL.
 - Docker parado derruba todos os testes de integração de uma vez. Não é defeito do código.
-- Mudar a entidade sem criar a migration só aparece em `dotnet ef migrations has-pending-model-changes`.
+- Mudar a entidade sem criar a migration quebra os testes de integração de migration. Para conferir antes, rode `dotnet ef migrations has-pending-model-changes`.
 
 Limites: não edite migration já aplicada. Migration destrutiva exige plano de recuperação e confirmação de quem mantém o projeto. Não mude o contrato que a tela usa sem avisar quem conduz.
 

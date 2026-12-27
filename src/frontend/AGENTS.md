@@ -11,7 +11,7 @@ O teste de toda decisão: **uma pessoa na portaria, com um carro na cancela e ou
 3. Procure o que já resolve parte do problema em `components/ui`, `lib` e na própria feature.
 4. Abra a tela atual com a skill `testar-tela`. Guarde a captura para comparar.
 
-Se a tela depende de mudança no backend, registre a dependência na issue e combine com o responsável. Não contorne pela interface.
+Se a tela depende de mudança no backend, registre a dependência na issue e combine com o responsável. Não contorne pela interface. Uma tela provisória é identificada como tal e usa só dados fictícios.
 
 ## Onde cada coisa fica
 
@@ -44,7 +44,8 @@ Se a tela depende de mudança no backend, registre a dependência na issue e com
 - Bloqueie o segundo envio enquanto o primeiro espera.
 - Sem resposta a uma gravação, o resultado é **desconhecido**. Diga isso, consulte de novo e mostre o que encontrou. Não reenvie sozinho. Use a mesma chave se o contrato tiver chave de repetição.
 - Em 409, mantenha o que foi digitado, mostre o estado atual e ofereça o próximo passo.
-- Ação que encerra, exclui ou desativa usa `useConfirmation`, com o nome do que será afetado.
+- Ação que encerra, exclui ou desativa pede confirmação com o nome do que será afetado: `useConfirmation` ou o diálogo próprio do fluxo, como `AccessExitDialog`.
+- As telas antigas que ainda não seguem esta seção ou a próxima estão na #1135. Não as use como modelo.
 
 ## Data e hora
 
@@ -77,9 +78,9 @@ A meta é WCAG 2.2 AA.
 
 A matriz `docs/architecture/transport-authorization-matrix.md` decide quem faz o quê.
 
-- Porteiro e Vigilante registram entradas e saídas e têm as mesmas funções. Transporte conduz o processo: frota, eventos, pré-cadastros, correções, folhas de papel e relatórios. **Transporte não registra entrada geral.** Administrador cuida de contas e consulta o restante.
+- Porteiro e Vigilante registram entradas e saídas e têm as mesmas funções. Transporte também registra saídas e viagens da frota e conduz o processo: frota, eventos, pré-cadastros, correções, folhas de papel e relatórios. **Transporte não registra entrada geral.** Administrador cuida de contas e consulta o restante.
 - Quem pede uma correção não decide a própria correção.
-- A entrada geral exige condutor, placa, objetivo e categoria. Pessoa, veículo, vínculo, categoria e objetivo são coisas diferentes.
+- A entrada geral exige condutor, placa, objetivo e categoria. Documento e detalhes complementares são opcionais no contrato atual. Pessoa, veículo, vínculo, categoria e objetivo são coisas diferentes. Não transforme formulários de pessoas fora do núcleo do MVP em abas do registro geral.
 - Veículo institucional tem fluxo próprio de saída, quilometragem, motorista e retorno. Não é uma categoria da entrada geral.
 - O servidor impede dois acessos abertos para o mesmo veículo. Não estenda essa regra a pessoa ou vínculo pela tela.
 - A saída de um acesso geral é registrada por uma pessoa. O único alerta por prazo é o da entrada rápida (#1129), autorizado por José Ernandes em 27/12/2026 e descrito em `docs/development/exit-deadline-contract.md`; os tempos oferecidos ainda serão confirmados com a portaria. Não crie outro alerta por prazo, previsão, encerramento automático ou política de retenção sem contrato e validação institucional.

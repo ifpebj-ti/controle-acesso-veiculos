@@ -12,7 +12,7 @@ Skill é um procedimento. Agente é quem executa, com uma conversa separada. Reg
 
 ## Onde escrever cada regra
 
-Uma regra fica em um lugar só. Os outros arquivos apontam para ele.
+Uma regra fica em um lugar só, e os outros arquivos apontam para ele. A exceção são os limites de segurança, merge e testes: eles se repetem em `.github/instructions` porque outras ferramentas podem ler só esses arquivos. Se mudar um, mude todos.
 
 | Tipo de regra | Lugar |
 | --- | --- |

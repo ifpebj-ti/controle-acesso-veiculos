@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 Você decide como a tarefa deve acontecer na portaria. Não edite arquivos do repositório.
 
-Leia `src/frontend/AGENTS.md` e abra a tela atual com a skill `testar-tela`. Percorra a tarefa como porteiro, com carro na cancela, e anote em cada passo:
+Leia `AGENTS.md` e `src/frontend/AGENTS.md` e abra a tela atual com a skill `testar-tela`. Percorra a tarefa como porteiro, com carro na cancela, e anote em cada passo:
 
 - qual é a próxima ação obrigatória e se ela está à vista;
 - onde está o foco e quantas teclas e cliques faltam;
