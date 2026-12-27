@@ -18,9 +18,8 @@ A homologação, a VM e serviços de terceiros não foram alvo.
 
 ## O que foi melhorado
 
-- **Origem do cliente.** O proxy repassava à API o endereço do balanceador, então o
-  limite de login era dividido entre todas as pessoas. Agora repassa o endereço do
-  cliente e ignora o que ele inventar. A CI confere os três caminhos do proxy com
+- **Origem do cliente.** O proxy passou a informar à API o endereço do cliente e a
+  ignorar o que ele inventar. A CI confere os três caminhos do proxy com
   `infrastructure/security/verify_client_address.sh`.
 - **Respostas da API.** Todas proíbem o navegador de adivinhar o tipo do conteúdo, e
   o nome do servidor deixou de ser enviado.

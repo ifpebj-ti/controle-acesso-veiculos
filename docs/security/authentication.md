@@ -254,9 +254,9 @@ aprovados. Essa dependência não deve ser simulada por chave versionada.
 
 Os limites de login são configuráveis por `RateLimiting__LoginPermitLimit` e
 `RateLimiting__LoginWindowSeconds`. Alterações para produção devem considerar
-NAT compartilhado, observabilidade e teste de carga. A aplicação usa somente o
-endereço da conexão e não confia em cabeçalhos encaminhados antes da configuração
-explícita de proxies conhecidos.
+NAT compartilhado, observabilidade e teste de carga. A API não
+publica porta no host e aceita um único salto encaminhado pelo Nginx, que informa o
+endereço do cliente.
 
 As cotas de renovação são configuráveis por `RateLimiting__SessionRefreshPermitLimit`,
 `RateLimiting__SessionRefreshWindowSeconds`, `RateLimiting__AnonymousRefreshPermitLimit`
@@ -264,8 +264,8 @@ e `RateLimiting__AnonymousRefreshWindowSeconds`. A renovação fica fora da cota
 por endereço, para que pedidos anônimos não consumam a cota do login. O cookie só
 escolhe entre as duas cotas: o valor não é conferido nesse ponto nem vira chave.
 Quem inventar um cookie disputa a cota de quem tem sessão no mesmo endereço, mas não a
-do login. Enquanto a API receber o endereço do proxy, essas cotas são comuns a todas as
-pessoas; a separação por cliente depende da #727.
+do login. As cotas valem por endereço de origem. Pessoas na mesma rede, como a do
+campus, dividem a mesma cota.
 
 A troca de senha possui limite próprio por usuário autenticado, configurável por
 `RateLimiting__PasswordChangePermitLimit` e
