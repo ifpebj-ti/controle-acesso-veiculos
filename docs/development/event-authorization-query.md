@@ -90,6 +90,7 @@ A recusa responde 409, sem placa nem contato no texto:
 
 ```json
 {
+  "code": "event_authorization_has_entries",
   "message": "A quantidade não pode ser menor que os veículos presentes agora (2).",
   "errors": {
     "vehicleRules[0]": [
@@ -101,7 +102,8 @@ A recusa responde 409, sem placa nem contato no texto:
 
 As chaves são `version`, para edição desatualizada; `vehicleRules[i]`, com a posição na lista enviada;
 `removedVehicleRules[id]`, com o `id` da regra que saiu da lista; `period`; e `event`,
-para evento cancelado.
+para evento cancelado. O campo `code` identifica a causa: veja os
+[códigos de conflito](conflict-codes.md#eventos).
 
 ### Edições simultâneas
 

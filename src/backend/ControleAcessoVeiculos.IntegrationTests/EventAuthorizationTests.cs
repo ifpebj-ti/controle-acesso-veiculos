@@ -145,9 +145,9 @@ public sealed class EventAuthorizationTests(ApiFactory factory)
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await manager.DeleteAsync($"/event-authorizations/{created.Id}", TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (await manager.DeleteAsync($"/event-authorizations/{created.Id}", TestContext.Current.CancellationToken)).StatusCode);
+        await ConflictAssert.HasCodeAsync(
+            await manager.DeleteAsync($"/event-authorizations/{created.Id}", TestContext.Current.CancellationToken),
+            "event_authorization_cancelled");
         var cancelled = await doorman.GetFromJsonAsync<EventAuthorizationPage>($"/event-authorizations?name={Uri.EscapeDataString(updatedName)}&active=false", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(cancelled!.Items, item => item.Id == created.Id && !item.Active);
 

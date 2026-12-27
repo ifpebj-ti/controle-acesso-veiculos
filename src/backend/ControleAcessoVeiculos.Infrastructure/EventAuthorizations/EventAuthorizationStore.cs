@@ -1,5 +1,6 @@
 using ControleAcessoVeiculos.Infrastructure.Search;
 using System.Text.Json;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.EventAuthorizations;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
@@ -59,7 +60,8 @@ public sealed class EventAuthorizationStore(
         catch (DbUpdateException exception) when (IsConstraintViolation(exception))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return new(EventAuthorizationStoreStatus.Conflict, null);
+            return new(EventAuthorizationStoreStatus.Conflict, null,
+                ConflictCode: ConflictCodes.EventAuthorizationConflict);
         }
     }
 
@@ -129,13 +131,15 @@ public sealed class EventAuthorizationStore(
 
             if (!entity.Ativo)
             {
-                return Refused("event", "O evento está cancelado e não pode ser alterado.");
+                return Refused(ConflictCodes.EventAuthorizationCancelled, "event",
+                    "O evento está cancelado e não pode ser alterado.");
             }
 
             if (data.ExpectedVersionUtc is { } expected &&
                 expected != (entity.DataAlteracao ?? entity.DataCriacao))
             {
                 return Refused(
+                    ConflictCodes.EventAuthorizationVersionChanged,
                     "version",
                     "Outra pessoa alterou este evento. Recarregue para ver a versão atual antes de salvar.");
             }
@@ -168,7 +172,8 @@ public sealed class EventAuthorizationStore(
 
             if (errors.Count > 0)
             {
-                return new(EventAuthorizationStoreStatus.Conflict, null, errors);
+                return new(EventAuthorizationStoreStatus.Conflict, null, errors,
+                    ConflictCodes.EventAuthorizationHasEntries);
             }
 
             var previousContact = entity.ObterContato();
@@ -245,7 +250,8 @@ public sealed class EventAuthorizationStore(
         catch (DbUpdateException exception) when (IsConstraintViolation(exception))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return new(EventAuthorizationStoreStatus.Conflict, null);
+            return new(EventAuthorizationStoreStatus.Conflict, null,
+                ConflictCode: ConflictCodes.EventAuthorizationConflict);
         }
     }
 
@@ -440,11 +446,12 @@ public sealed class EventAuthorizationStore(
                 (record.DataHoraEntrada < startsAtUtc || record.DataHoraEntrada > endsAtUtc),
             cancellationToken);
 
-    private static EventAuthorizationStoreResult Refused(string key, string message) =>
+    private static EventAuthorizationStoreResult Refused(string code, string key, string message) =>
         new(
             EventAuthorizationStoreStatus.Conflict,
             null,
-            new Dictionary<string, string[]> { [key] = [message] });
+            new Dictionary<string, string[]> { [key] = [message] },
+            code);
 
     private readonly record struct RuleChanges(int Added, int Updated, int Removed)
     {

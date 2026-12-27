@@ -96,10 +96,13 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, (await CorrectAsync(client, vehicleId, "Van", "Van")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await CorrectAsync(client, int.MaxValue, "Van", "Automóvel")).StatusCode);
         await AssertConflictAsync(
-            await CorrectAsync(client, vehicleId, "Motocicleta", "Automóvel"), "currentVehicleType", "mudou");
+            await CorrectAsync(client, vehicleId, "Motocicleta", "Automóvel"), "currentVehicleType", "mudou",
+            "vehicle_type_changed");
         await AssertConflictAsync(
-            await CorrectAsync(client, vehicleId, null, "Automóvel"), "currentVehicleType", "mudou");
-        await AssertConflictAsync(await CorrectAsync(client, fleetId, "Van", "Automóvel"), "vehicle", "frota");
+            await CorrectAsync(client, vehicleId, null, "Automóvel"), "currentVehicleType", "mudou",
+            "vehicle_type_changed");
+        await AssertConflictAsync(await CorrectAsync(client, fleetId, "Van", "Automóvel"), "vehicle", "frota",
+            "vehicle_belongs_to_fleet");
 
         Assert.Equal("Van", await ReadTypeAsync(vehicleId));
         Assert.Equal("Van", await ReadTypeAsync(fleetId));
@@ -135,7 +138,8 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
         var access = await EnterAsync(gate, plate, "Van", eventId);
 
         await AssertConflictAsync(
-            await CorrectAsync(client, access.VehicleId, "Van", "Automóvel"), "vehicle", "vaga de evento");
+            await CorrectAsync(client, access.VehicleId, "Van", "Automóvel"), "vehicle", "vaga de evento",
+            "vehicle_occupies_event_quota");
         // The rule compares types without case, so this change keeps the slot right.
         Assert.Equal(HttpStatusCode.OK, (await CorrectAsync(client, access.VehicleId, "Van", "VAN")).StatusCode);
 
@@ -206,7 +210,8 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
 
         await transaction.CommitAsync(Ct);
 
-        await AssertConflictAsync(await request, "vehicle", "vaga de evento");
+        await AssertConflictAsync(await request, "vehicle", "vaga de evento",
+            "vehicle_occupies_event_quota");
         Assert.Equal("Van", await ReadTypeAsync(access.VehicleId));
     }
 
@@ -217,9 +222,10 @@ public sealed class VehicleTypeCorrectionTests(ApiFactory factory)
         client.PutAsJsonAsync($"/vehicles/{vehicleId}/type",
             new { currentVehicleType = current, vehicleType = type, reason }, Ct);
 
-    private static async Task AssertConflictAsync(HttpResponseMessage response, string key, string text)
+    private static async Task AssertConflictAsync(
+        HttpResponseMessage response, string key, string text, string code)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, code);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
         Assert.Equal(key, error.Name);

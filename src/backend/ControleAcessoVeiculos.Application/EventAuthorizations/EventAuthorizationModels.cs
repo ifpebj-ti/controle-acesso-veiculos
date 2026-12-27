@@ -126,7 +126,8 @@ public enum EventAuthorizationOperationStatus
 public sealed record EventAuthorizationOperationResult(
     EventAuthorizationOperationStatus Status,
     EventAuthorizationRecord? Event,
-    IReadOnlyDictionary<string, string[]> Errors);
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null);
 
 public sealed record SearchEventAuthorizationsResult(
     EventAuthorizationOperationStatus Status,
@@ -144,4 +145,5 @@ public enum EventAuthorizationStoreStatus
 public sealed record EventAuthorizationStoreResult(
     EventAuthorizationStoreStatus Status,
     EventAuthorizationRecord? Event,
-    IReadOnlyDictionary<string, string[]>? Errors = null);
+    IReadOnlyDictionary<string, string[]>? Errors = null,
+    string? ConflictCode = null);
