@@ -153,6 +153,23 @@ describe("useOpenAccessRecords recovery", () => {
     expect(result.current.records).toEqual([]);
   });
 
+  it("updates the other list on the screen after an exit", async () => {
+    vi.mocked(closeAccessRecord).mockResolvedValueOnce(record);
+    const notice = renderHook(useOpenAccessRecords);
+    const overview = renderHook(useOpenAccessRecords);
+    await waitFor(() =>
+      expect(overview.result.current.records).toEqual([record]),
+    );
+    await waitFor(() =>
+      expect(notice.result.current.records).toEqual([record]),
+    );
+    vi.mocked(listOpenAccessRecords).mockClear().mockResolvedValue([]);
+
+    await act(async () => notice.result.current.closeRecord(record));
+    await waitFor(() => expect(overview.result.current.records).toEqual([]));
+    expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
+  });
+
   it("reports forbidden closures without refreshing or repeating the mutation", async () => {
     const denied = new Error("forbidden");
     vi.mocked(closeAccessRecord).mockRejectedValueOnce(denied);

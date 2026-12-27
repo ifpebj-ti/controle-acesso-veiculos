@@ -13,6 +13,9 @@ import type {
 
 export type OpenAccessRequestStatus = "loading" | "ready" | "error" | "denied";
 
+/** Two lists may share a screen, such as the notice and the overview. */
+const closureEvent = "access-closed";
+
 interface RefreshOptions {
   exitPlate?: string;
   preserveRecords?: boolean;
@@ -104,6 +107,15 @@ export function useOpenAccessRecords() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    function onClosure() {
+      // The list that registered the exit already reads itself again.
+      if (!closingRef.current) void refresh();
+    }
+    window.addEventListener(closureEvent, onClosure);
+    return () => window.removeEventListener(closureEvent, onClosure);
+  }, [refresh]);
+
   const closeRecord = useCallback(
     async (record: AccessRecord) => {
       if (closingRef.current) return false;
@@ -119,6 +131,7 @@ export function useOpenAccessRecords() {
         setRecords((current) =>
           current.filter((item) => item.id !== closedRecord.id),
         );
+        window.dispatchEvent(new Event(closureEvent));
         setNotice(
           `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );
@@ -163,6 +176,7 @@ export function useOpenAccessRecords() {
         setRecords((current) =>
           current.filter((item) => item.id !== closedRecord.id),
         );
+        window.dispatchEvent(new Event(closureEvent));
         setNotice(
           `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );

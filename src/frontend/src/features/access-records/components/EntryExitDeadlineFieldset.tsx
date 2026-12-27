@@ -26,8 +26,7 @@ export function EntryExitDeadlineFieldset({
   return (
     <fieldset aria-describedby={describedBy} className="col-span-full">
       <legend className="field-label" id="exitDeadline-label">
-        Só vai deixar ou buscar alguém?{" "}
-        <span className="font-normal text-text-muted">(opcional)</span>
+        Só vai deixar ou buscar alguém?
       </legend>
       <ChoiceGroup
         describedBy={describedBy}

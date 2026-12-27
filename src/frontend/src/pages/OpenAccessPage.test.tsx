@@ -787,7 +787,7 @@ describe("OpenAccessPage", () => {
         within(mobileList()).getByText("Prazo termina em 5 min"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText("2 veículos passaram do prazo de saída"),
+        screen.getByText("2 veículos passaram do prazo"),
       ).toBeInTheDocument();
       await expectNoSeriousAccessibilityViolations(container);
 
@@ -833,9 +833,7 @@ describe("OpenAccessPage", () => {
         expect(
           within(mobileList()).getByText("Prazo passou há 3 min"),
         ).toBeInTheDocument();
-        expect(
-          screen.queryByText(/passou do prazo de saída/),
-        ).not.toBeInTheDocument();
+        expect(screen.queryByText(/passou do prazo/)).not.toBeInTheDocument();
         expect(listOpenAccessRecords).toHaveBeenCalledTimes(1);
       },
     );
@@ -851,7 +849,7 @@ describe("OpenAccessPage", () => {
       const user = userEvent.setup();
       renderPage();
       const notice = (
-        await screen.findByText("1 veículo passou do prazo de saída")
+        await screen.findByText("1 veículo passou do prazo")
       ).closest<HTMLElement>("[tabindex]")!;
       await user.click(
         within(notice).getByRole("button", { name: /Registrar saída/ }),
@@ -863,9 +861,7 @@ describe("OpenAccessPage", () => {
         ),
       ).toBeInTheDocument();
       expect(closeAccessRecord).toHaveBeenCalledExactlyOnceWith(23);
-      expect(
-        screen.queryByText(/passou do prazo de saída/),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/passou do prazo/)).not.toBeInTheDocument();
     });
   });
 

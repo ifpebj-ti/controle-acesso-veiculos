@@ -249,7 +249,7 @@ describe("AppLayout", () => {
     renderLayout(profile, null, false, path);
     if (warned)
       expect(
-        await screen.findByText("1 veículo passou do prazo de saída"),
+        await screen.findByText("1 veículo passou do prazo"),
       ).toBeInTheDocument();
     else expect(get).not.toHaveBeenCalledWith("/access-records/open");
     get.mockRestore();

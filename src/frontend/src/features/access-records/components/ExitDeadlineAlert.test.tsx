@@ -125,7 +125,7 @@ describe("ExitDeadlineAlert", () => {
       expect(access.refresh).toHaveBeenCalledOnce();
       expect(region).toBeEmptyDOMElement();
       update({ serverTime: deadline });
-      expect(region).toHaveTextContent("1 veículo passou do prazo de saída");
+      expect(region).toHaveTextContent("1 veículo passou do prazo");
       expect(region).toHaveTextContent("Avise um vigilante em ronda.");
     },
   );
@@ -178,7 +178,7 @@ describe("ExitDeadlineAlert", () => {
       renderAlert({ records, serverTime });
       expect(plates()).toEqual(["ABC1D23", "DEF1A23", "GHI1A23"]);
       expect(screen.getByRole("status")).toHaveTextContent(
-        "4 veículos passaram do prazo de saída",
+        "4 veículos passaram do prazo",
       );
       expect(
         screen.getByRole("link", { name: "Ver mais 1 em Acessos em aberto" }),

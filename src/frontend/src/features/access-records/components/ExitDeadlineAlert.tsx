@@ -158,8 +158,8 @@ export function ExitDeadlineAlert({
                   {unavailable
                     ? "Monitoramento indisponível"
                     : overdue.length === 1
-                      ? "1 veículo passou do prazo de saída"
-                      : `${overdue.length} veículos passaram do prazo de saída`}
+                      ? "1 veículo passou do prazo"
+                      : `${overdue.length} veículos passaram do prazo`}
                 </p>
                 <p className="text-sm leading-relaxed">
                   {unavailable
@@ -247,21 +247,28 @@ function OverdueVehicle({
       <div className="min-w-0 flex-1 basis-40">
         <p className="font-semibold [overflow-wrap:anywhere]">{driverName}</p>
         <p className="text-sm tabular-nums">
-          Entrou às {formatCampusTime(entryAtUtc)}.{" "}
-          {describeExitDeadline(openDeadline(record) ?? now, now)}.
+          <span className="whitespace-nowrap">
+            Entrou às {formatCampusTime(entryAtUtc)}.
+          </span>{" "}
+          <span className="whitespace-nowrap">
+            {describeExitDeadline(openDeadline(record) ?? now, now)}.
+          </span>
         </p>
       </div>
       <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
         <Button
           aria-label={`Registrar saída de ${plate}, condutor ${driverName}`}
+          className="px-1! sm:px-4!"
           disabled={busy}
           onClick={(event) => onExit(record, event.currentTarget)}
+          variant="secondary"
         >
           Registrar saída
         </Button>
         <Button
           aria-expanded={expanded}
           aria-label={`Dar mais tempo a ${plate}`}
+          className="px-1! sm:px-4!"
           disabled={busy}
           onClick={onToggle}
           variant="secondary"
@@ -277,6 +284,7 @@ function OverdueVehicle({
         >
           {extraMinutes.map((minutes) => (
             <Button
+              className="px-1! sm:px-4!"
               disabled={busy}
               key={minutes}
               onClick={() => onExtend(minutes)}
