@@ -51,6 +51,17 @@ const openAccesses = () =>
     observation: null,
   }));
 
+/** Left yesterday without a record and is back at the gate as ABE4D56. */
+const forgottenExit = () => ({
+  ...openAccesses()[0],
+  id: 90,
+  vehicleId: 190,
+  plate: "ABE4D56",
+  personId: 191,
+  driverName: "Condutora Fictícia da Entrada Anterior",
+  entryAtUtc: minutes(-1_500),
+});
+
 const vehicles = () =>
   [
     ["OFI1A11", "Van"],
@@ -660,7 +671,10 @@ export function respond(method, url, profileName, body) {
     "GET /auth/providers": () => ({ googleEnabled: false }),
     "GET /access-records/entry-suggestions": () => {
       const query = (url.searchParams.get("query") ?? "").toLowerCase();
-      return people
+      return [
+        ...people,
+        ["ABE4D56", "Condutor Fictício de Volta", "Aluno", 25, 190],
+      ]
         .filter(([plate, name]) =>
           `${plate} ${name}`.toLowerCase().includes(query),
         )
@@ -670,7 +684,7 @@ export function respond(method, url, profileName, body) {
           plate,
           driverName,
           vehicleType: "Automóvel",
-          hasOpenAccess: false,
+          hasOpenAccess: vehicleId === forgottenExit().vehicleId,
           // The last person came earlier today, so the entry offers a return.
           ...(personId === 24
             ? {
@@ -687,7 +701,16 @@ export function respond(method, url, profileName, body) {
               }),
         }));
     },
-    "GET /access-records/open": openAccesses,
+    "GET /access-records/open": () => [...openAccesses(), forgottenExit()],
+    "POST /access-records/90/exceptional-closure": () => ({
+      ...forgottenExit(),
+      closureType: "Excepcional",
+      exceptionalClosureObservation: body.observation,
+      exceptionalClosureReason: body.reason,
+      exitAtUtc: body.observedExitAtUtc,
+      regularizedAtUtc: minutes(0),
+      status: "Encerrado",
+    }),
     // The stored type of a plate that starts with TIP is always "Van".
     "POST /access-records/entries": () => ({
       ...openAccesses()[0],
