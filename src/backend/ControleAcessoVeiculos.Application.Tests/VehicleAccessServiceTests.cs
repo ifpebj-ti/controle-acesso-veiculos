@@ -32,10 +32,73 @@ public sealed class VehicleAccessServiceTests
             "color" => command with { Color = "QA\0" },
             _ => command with { Observation = "QA\0note" }
         };
-        var result = await service.RegisterEntryAsync(command, 7, TestContext.Current.CancellationToken);
+        var result = await service.RegisterEntryAsync(command, 7, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RegisterVehicleEntryStatus.Invalid, result.Status);
         Assert.Contains(field.StartsWith("document", StringComparison.Ordinal) ? "document" : field, result.Errors.Keys);
         Assert.Equal(0, store.RegisterCalls);
+    }
+
+    [Theory]
+    // A client that does not send the field keeps the old warning of the motorcycle taxi.
+    [InlineData(AccessCategoryNames.MotorcycleTaxi, false, null, 10)]
+    [InlineData("mototáxi", false, null, 10)]
+    [InlineData(AccessCategoryNames.Visitor, false, null, null)]
+    [InlineData(AccessCategoryNames.MotorcycleTaxi, true, null, null)]
+    [InlineData(AccessCategoryNames.MotorcycleTaxi, true, 5, 5)]
+    [InlineData(AccessCategoryNames.Visitor, true, 1, 1)]
+    [InlineData(AccessCategoryNames.Visitor, true, 120, 120)]
+    public async Task EntryChoosesTheExitDeadline(string category, bool informed, int? minutes, int? expected)
+    {
+        var store = new FakeVehicleAccessStore();
+
+        var result = await CreateService(store).RegisterEntryAsync(
+            new("QA driver", "ABC1D23", "Embarque", category), 7,
+            informed ? new ExitDeadlineChoice(minutes) : null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegisterVehicleEntryStatus.Success, result.Status);
+        Assert.Equal(expected, store.LastExitDeadlineMinutes);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(121)]
+    [InlineData(int.MaxValue)]
+    public async Task ExitDeadlineOutsideTheLimitsIsRefused(int minutes)
+    {
+        var store = new FakeVehicleAccessStore();
+        var service = CreateService(store);
+
+        var entry = await service.RegisterEntryAsync(
+            new("QA driver", "ABC1D23", "Embarque", AccessCategoryNames.Visitor), 7,
+            new ExitDeadlineChoice(minutes), TestContext.Current.CancellationToken);
+        var extension = await service.ExtendExitDeadlineAsync(
+            1, new(minutes, FixedNow), 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["exitDeadlineMinutes"], entry.Errors.Keys);
+        Assert.Equal(0, store.RegisterCalls);
+        Assert.Equal(ExtendExitDeadlineStatus.Invalid, extension.Status);
+        Assert.Equal(["minutes"], extension.Errors!.Keys);
+        Assert.Null(store.LastExtension);
+    }
+
+    [Fact]
+    public async Task ExtensionRequiresItsFieldsAndUsesTheServerClock()
+    {
+        var store = new FakeVehicleAccessStore();
+        var service = CreateService(store);
+        var ct = TestContext.Current.CancellationToken;
+
+        var empty = await service.ExtendExitDeadlineAsync(1, new(null, null), 7, ct);
+        Assert.Equal(["expectedExitDeadlineAtUtc", "minutes"], empty.Errors!.Keys.Order());
+        Assert.Equal(ExtendExitDeadlineStatus.NotFound,
+            (await service.ExtendExitDeadlineAsync(0, new(5, FixedNow), 7, ct)).Status);
+        Assert.Null(store.LastExtension);
+
+        var seen = FixedNow.AddMinutes(2).ToOffset(TimeSpan.FromHours(-3));
+        Assert.Equal(ExtendExitDeadlineStatus.Success,
+            (await service.ExtendExitDeadlineAsync(1, new(5, seen), 7, ct)).Status);
+        Assert.Equal((1, 5, FixedNow.UtcDateTime.AddMinutes(2), 7, FixedNow.UtcDateTime), store.LastExtension);
     }
 
     [Fact]
@@ -45,7 +108,7 @@ public sealed class VehicleAccessServiceTests
         var service = CreateService(store);
         const string note = "Observação de teste\nSegunda linha\tcom tabulação";
         var result = await service.RegisterEntryAsync(new("Condutor de teste", "ABC1D23", "Visita", AccessCategoryNames.Visitor,
-            Observation: note), 7, TestContext.Current.CancellationToken);
+            Observation: note), 7, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RegisterVehicleEntryStatus.Success, result.Status);
         Assert.Equal(note, store.LastEntry?.Observation);
     }
@@ -108,7 +171,7 @@ public sealed class VehicleAccessServiceTests
         var result = await service.RegisterEntryAsync(
             new("Condutor", "777777", "Visita", AccessCategoryNames.Visitor),
             7,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RegisterVehicleEntryStatus.Invalid, result.Status);
         Assert.Contains("plate", result.Errors.Keys);
@@ -171,7 +234,7 @@ public sealed class VehicleAccessServiceTests
         var result = await service.RegisterEntryAsync(
             new("Condutor", "ABC1D23", "Visita", AccessCategoryNames.Visitor),
             7,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RegisterVehicleEntryStatus.Conflict, result.Status);
         Assert.Equal(1, store.RegisterCalls);
@@ -189,7 +252,7 @@ public sealed class VehicleAccessServiceTests
         var result = await service.RegisterEntryAsync(
             new("Condutor", "ABC1D23", "Visita", AccessCategoryNames.Visitor),
             7,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RegisterVehicleEntryStatus.Conflict, result.Status);
         var error = Assert.Single(result.Errors);
@@ -220,7 +283,7 @@ public sealed class VehicleAccessServiceTests
                 VehicleId: 10,
                 PersonId: 20),
             7,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RegisterVehicleEntryStatus.Success, result.Status);
         Assert.Equal("Automóvel", store.LastEntry!.VehicleType);
@@ -255,7 +318,7 @@ public sealed class VehicleAccessServiceTests
                 VehicleId: 0,
                 PersonId: 0),
             7,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RegisterVehicleEntryStatus.Invalid, result.Status);
         Assert.Contains("document", result.Errors.Keys);
@@ -492,14 +555,30 @@ public sealed class VehicleAccessServiceTests
         public int LastExceptionallyClosedAccessRecordId { get; private set; }
         public ExceptionalVehicleAccessClosureData? LastExceptionalClosure { get; private set; }
         public DateTime LastRegularizedAtUtc { get; private set; }
+        public int? LastExitDeadlineMinutes { get; private set; }
+        public (int Id, int Minutes, DateTime Expected, int Actor, DateTime At)? LastExtension { get; private set; }
+
+        public Task<ExtendExitDeadlineResult> TryExtendExitDeadlineAsync(
+            int accessRecordId,
+            int minutes,
+            DateTime expectedExitDeadlineAtUtc,
+            int actorUserId,
+            DateTime extendedAtUtc,
+            CancellationToken cancellationToken)
+        {
+            LastExtension = (accessRecordId, minutes, expectedExitDeadlineAtUtc, actorUserId, extendedAtUtc);
+            return Task.FromResult(new ExtendExitDeadlineResult(ExtendExitDeadlineStatus.Success));
+        }
 
         public Task<VehicleAccessStoreRegistration> TryRegisterEntryAsync(
             VehicleEntryData entry,
             int actorUserId,
             DateTime entryAtUtc,
+            int? exitDeadlineMinutes,
             CancellationToken cancellationToken)
         {
             RegisterCalls++;
+            LastExitDeadlineMinutes = exitDeadlineMinutes;
             LastEntry = entry;
             LastActorUserId = actorUserId;
             LastEntryAtUtc = entryAtUtc;

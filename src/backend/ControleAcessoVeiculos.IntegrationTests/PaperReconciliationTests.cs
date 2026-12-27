@@ -66,6 +66,34 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         }
     }
     [Fact]
+    public async Task PaperLineNeverHasAnExitDeadline()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        var incident = await IncidentAsync(manager);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var request = Request(incident.IncidentId, false);
+        request = request with { Entry = request.Entry with { CategoryName = AccessCategoryNames.MotorcycleTaxi } };
+        // The import has no such field, so a client that sends it changes nothing.
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(request, System.Text.Json.JsonSerializerOptions.Web)!;
+        body["entry"]!["exitDeadlineMinutes"] = 5;
+
+        using var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", body, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var receipt = await response.Content.ReadFromJsonAsync<PaperReconciliationReceipt>(Ct);
+
+        var open = await client.GetFromJsonAsync<List<VehicleAccessRecord>>("/access-records/open", Ct);
+        Assert.Null(Assert.Single(open!, item => item.Id == receipt!.AccessRecordId).ExitDeadlineAtUtc);
+        using var extension = await client.PostAsJsonAsync(
+            $"/access-records/{receipt!.AccessRecordId}/exit-deadline/extension",
+            new { minutes = 5, expectedExitDeadlineAtUtc = DateTimeOffset.UtcNow }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, extension.StatusCode);
+        Assert.Contains("AccessWithoutExitDeadline", await extension.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(receipt, await ImportAsync(client, request));
+    }
+
+    [Fact]
     public async Task ChangedReplayOrDuplicateLineIsExplicitConflict()
     {
         using var manager = factory.CreateClient();

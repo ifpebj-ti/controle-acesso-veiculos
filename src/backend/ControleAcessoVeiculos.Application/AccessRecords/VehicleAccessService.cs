@@ -8,14 +8,22 @@ public sealed class VehicleAccessService(
     IVehicleAccessStore vehicleAccessStore,
     TimeProvider timeProvider)
 {
+    /// <summary>The warning that existed before the deadline, kept for clients that do not send the field.</summary>
+    private const int MotorcycleTaxiDeadlineMinutes = 10;
+
     public async Task<RegisterVehicleEntryResult> RegisterEntryAsync(
         RegisterVehicleEntryCommand command,
         int actorUserId,
+        ExitDeadlineChoice? exitDeadline = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
 
         var errors = Validate(command, timeProvider.GetUtcNow().Year);
+        if (exitDeadline?.Minutes is { } minutes && !IsValidDeadline(minutes))
+        {
+            errors["exitDeadlineMinutes"] = [InvalidDeadlineMessage];
+        }
 
         if (errors.Count > 0)
         {
@@ -44,6 +52,9 @@ public sealed class VehicleAccessService(
             entry,
             actorUserId,
             timeProvider.GetUtcNow().UtcDateTime,
+            exitDeadline is null && categoryName == AccessCategoryNames.MotorcycleTaxi
+                ? MotorcycleTaxiDeadlineMinutes
+                : exitDeadline?.Minutes,
             cancellationToken);
 
         return stored.Status switch
@@ -71,9 +82,50 @@ public sealed class VehicleAccessService(
         };
     }
 
-    public Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(
-        CancellationToken cancellationToken = default) =>
-        vehicleAccessStore.ListOpenAsync(cancellationToken);
+    public async Task<OpenVehicleAccesses> ListOpenAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await vehicleAccessStore.ListOpenAsync(cancellationToken);
+        return new(items, timeProvider.GetUtcNow().UtcDateTime);
+    }
+
+    public async Task<ExtendExitDeadlineResult> ExtendExitDeadlineAsync(
+        int accessRecordId,
+        ExtendExitDeadlineCommand command,
+        int actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actorUserId);
+
+        if (accessRecordId <= 0)
+        {
+            return new(ExtendExitDeadlineStatus.NotFound);
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        if (!IsValidDeadline(command.Minutes))
+        {
+            errors["minutes"] = [InvalidDeadlineMessage];
+        }
+
+        if (command.ExpectedExitDeadlineAtUtc is null)
+        {
+            errors["expectedExitDeadlineAtUtc"] = ["Informe o prazo mostrado na tela."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new(ExtendExitDeadlineStatus.Invalid, Errors: errors);
+        }
+
+        return await vehicleAccessStore.TryExtendExitDeadlineAsync(
+            accessRecordId,
+            command.Minutes!.Value,
+            command.ExpectedExitDeadlineAtUtc!.Value.UtcDateTime,
+            actorUserId,
+            timeProvider.GetUtcNow().UtcDateTime,
+            cancellationToken);
+    }
 
     public async Task<SearchVehicleAccessesResult> SearchHistoryAsync(
         SearchVehicleAccessesCommand command,
@@ -445,6 +497,13 @@ public sealed class VehicleAccessService(
             errors[field] = [$"O campo deve possuir até {maximumLength} caracteres."];
         }
     }
+
+    private static readonly string InvalidDeadlineMessage =
+        $"O prazo deve ser de {RegistroAcesso.PrazoSaidaMinimoEmMinutos} a " +
+        $"{RegistroAcesso.PrazoSaidaMaximoEmMinutos} minutos.";
+
+    private static bool IsValidDeadline(int? minutes) =>
+        minutes is >= RegistroAcesso.PrazoSaidaMinimoEmMinutos and <= RegistroAcesso.PrazoSaidaMaximoEmMinutos;
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
