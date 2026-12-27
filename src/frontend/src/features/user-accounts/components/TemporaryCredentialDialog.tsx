@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import type { TemporaryCredential } from "../types";
 
 interface TemporaryCredentialDialogProps {
@@ -9,11 +10,6 @@ interface TemporaryCredentialDialogProps {
   onClose: () => void;
   returnFocusTo: HTMLElement | null;
 }
-
-const expirationFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 export function TemporaryCredentialDialog({
   accountId,
@@ -131,10 +127,7 @@ export function TemporaryCredentialDialog({
           </output>
           <p className="mt-3 text-sm text-ink-soft">
             Válida até{" "}
-            {expirationFormatter.format(
-              new Date(credential.temporaryCredentialExpiresAtUtc),
-            )}
-            .
+            {formatCampusDateTime(credential.temporaryCredentialExpiresAtUtc)}.
           </p>
         </div>
 

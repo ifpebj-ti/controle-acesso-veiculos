@@ -5,6 +5,10 @@ import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
 import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
+import {
+  formatCampusDate,
+  formatCampusDateTime,
+} from "../../../lib/campusTime";
 import type { UserAccount, UserAccountPage } from "../types";
 
 interface UserAccountCatalogProps {
@@ -17,15 +21,6 @@ interface UserAccountCatalogProps {
   pendingAction: string | null;
   status: "idle" | "loading" | "ready" | "error" | "denied" | "filter-error";
 }
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-});
-
-const credentialExpirationFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 const maximumTimerDelay = 2_147_483_647;
 
@@ -181,7 +176,7 @@ export function UserAccountCatalog({
                   />
                 </td>
                 <td className="px-4 py-4 text-ink-soft">
-                  {dateFormatter.format(new Date(account.createdAtUtc))}
+                  {formatCampusDate(account.createdAtUtc)}
                 </td>
                 <td className="px-6 py-4 text-right">
                   <div className="flex flex-wrap justify-end gap-2">
@@ -380,7 +375,7 @@ function CredentialStatus({
       {expiration && (
         <p className="text-sm">
           {expired ? "Expirou em" : "Expira em"}{" "}
-          {credentialExpirationFormatter.format(new Date(expiration))}
+          {formatCampusDateTime(expiration)}
         </p>
       )}
     </div>
