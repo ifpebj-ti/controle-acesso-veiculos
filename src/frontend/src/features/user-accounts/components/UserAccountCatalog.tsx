@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 import { profileLabels } from "../../authentication";
 import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
@@ -9,6 +7,7 @@ import {
   formatCampusDate,
   formatCampusDateTime,
 } from "../../../lib/campusTime";
+import { useServerNow } from "../../../lib/useServerNow";
 import type { UserAccount, UserAccountPage } from "../types";
 
 interface UserAccountCatalogProps {
@@ -21,8 +20,6 @@ interface UserAccountCatalogProps {
   pendingAction: string | null;
   status: "idle" | "loading" | "ready" | "error" | "denied" | "filter-error";
 }
-
-const maximumTimerDelay = 2_147_483_647;
 
 function accountInitials(name: string) {
   return name
@@ -43,39 +40,7 @@ export function UserAccountCatalog({
   pendingAction,
   status,
 }: UserAccountCatalogProps) {
-  const [currentTime, setCurrentTime] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (status !== "ready" || !page) return;
-
-    const now = Date.now();
-    const expirations = page.items.flatMap((account) => {
-      if (
-        !account.requiresPasswordChange ||
-        !account.temporaryCredentialExpiresAtUtc
-      ) {
-        return [];
-      }
-      const timestamp = new Date(
-        account.temporaryCredentialExpiresAtUtc,
-      ).getTime();
-      return Number.isFinite(timestamp) ? [timestamp] : [];
-    });
-    const stateIsBehind = expirations.some(
-      (expiration) => expiration <= now && expiration > currentTime,
-    );
-    const nextExpiration = Math.min(
-      ...expirations.filter((expiration) => expiration > now),
-    );
-
-    if (!stateIsBehind && !Number.isFinite(nextExpiration)) return;
-
-    const delay = stateIsBehind
-      ? 0
-      : Math.min(maximumTimerDelay, Math.max(0, nextExpiration - now + 1));
-    const timer = window.setTimeout(() => setCurrentTime(Date.now()), delay);
-    return () => window.clearTimeout(timer);
-  }, [currentTime, page, status]);
+  const currentTime = useServerNow(page?.serverTime ?? null);
 
   if (status === "loading") {
     return (
@@ -279,7 +244,7 @@ function AccountCard({
   onResetCredential: (account: UserAccount, trigger: HTMLElement) => void;
   onToggle: (account: UserAccount, trigger: HTMLElement) => void;
   pendingAction: string | null;
-  currentTime: number;
+  currentTime: number | null;
 }) {
   return (
     <article
@@ -347,7 +312,7 @@ function CredentialStatus({
   currentTime,
 }: {
   account: UserAccount;
-  currentTime: number;
+  currentTime: number | null;
 }) {
   if (account.authenticationMethod === "Google") {
     return (
@@ -363,9 +328,11 @@ function CredentialStatus({
   }
 
   const expiration = account.temporaryCredentialExpiresAtUtc;
-  const expired = expiration
-    ? new Date(expiration).getTime() <= currentTime
-    : false;
+  // Without the server time nobody can tell whether it has expired.
+  const expired =
+    expiration !== null &&
+    currentTime !== null &&
+    Date.parse(expiration) <= currentTime;
   return (
     <div className="space-y-1">
       <StatusBadge
@@ -374,7 +341,11 @@ function CredentialStatus({
       />
       {expiration && (
         <p className="text-sm">
-          {expired ? "Expirou em" : "Expira em"}{" "}
+          {currentTime === null
+            ? "Validade:"
+            : expired
+              ? "Expirou em"
+              : "Expira em"}{" "}
           {formatCampusDateTime(expiration)}
         </p>
       )}

@@ -101,6 +101,7 @@ const accountPage: UserAccountPage = {
   pageSize: 25,
   totalCount: 2,
   totalPages: 1,
+  serverTime: Date.parse("2020-01-01T12:00:00Z"),
 };
 
 function mockAuthenticatedProfile(profileName: ProfileName) {

@@ -1,10 +1,10 @@
 import { api } from "../../../services/api";
+import { readServerTime } from "../../../services/serverTime";
 import {
   accessRecordListSchema,
   accessRecordSchema,
   extendedAccessRecordSchema,
   pagedAccessRecordsSchema,
-  serverTimeSchema,
 } from "../schemas/accessRecordSchemas";
 import type {
   AccessHistoryFilters,
@@ -47,9 +47,7 @@ export async function readOpenAccess(): Promise<OpenAccessSnapshot> {
   });
   return {
     records: parseContract(accessRecordListSchema.safeParse(response.data)),
-    serverTime:
-      serverTimeSchema.safeParse(response.headers["x-server-time"]).data ??
-      null,
+    serverTime: readServerTime(response.headers),
   };
 }
 

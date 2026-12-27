@@ -45,10 +45,6 @@ export const extendedAccessRecordSchema = accessRecordSchema.extend({
   exitDeadlineAtUtc: instantSchema,
 });
 
-export const serverTimeSchema = instantSchema.transform((value) =>
-  Date.parse(value),
-);
-
 export const accessRecordListSchema = z.array(accessRecordSchema);
 
 export const pagedAccessRecordsSchema = z.object({

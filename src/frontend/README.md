@@ -928,6 +928,12 @@ src/
 - Use branches específicas para cada alteração.
 - Não adicione bibliotecas sem justificar sua necessidade.
 
+## Validade da credencial temporária (#1135)
+
+Em Usuários e permissões, "Expira em" ou "Expirou em" compara com o cabeçalho
+`X-Server-Time` da lista de contas, nunca com o relógio do aparelho. Sem o
+cabeçalho, a tela mostra só "Validade:" e a data, sem dizer se já expirou.
+
 ## Limites atuais
 
 - a confirmação da exportação pela conta Google foi testada somente com respostas
