@@ -132,13 +132,17 @@ Regra decidida por José Ernandes em 26/12/2026. A confirmação com o Transport
 na #1123. Se o veículo aparece de novo depois da entrada anotada, ele saiu, mesmo que
 a folha não mostre a hora. A linha pode entrar encerrada, sem horário inventado.
 
-| Situação da linha sem saída                                               | Resposta sem `exitNotRecorded`                  | Com `exitNotRecorded: true`              |
-| ------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
-| Nenhuma presença posterior                                                | Acesso aberto                                   | 409 `paper_exit_confirmation_not_needed` |
-| Estada ou viagem da frota começa depois da entrada, sem outro impedimento | 409 `paper_exit_not_recorded`, e nada é gravado | Acesso encerrado sem hora de saída       |
-| Estada em curso no instante da entrada                                    | 409 `paper_access_overlap`                      | 409 `paper_access_overlap`               |
-| Viagem da frota em curso no instante da entrada                           | 409 `paper_fleet_usage_overlap`                 | 409 `paper_fleet_usage_overlap`          |
-| Outro impedimento, como vaga do evento                                    | Código do impedimento                           | Código do impedimento                    |
+| Situação da linha sem saída                                    | Resposta sem `exitNotRecorded`                  | Com `exitNotRecorded: true`              |
+| -------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
+| Nenhuma presença posterior                                     | Acesso aberto                                   | 409 `paper_exit_confirmation_not_needed` |
+| Estada ou viagem da frota começa depois da entrada (exceção 2) | 409 `paper_exit_not_recorded`, e nada é gravado | Acesso encerrado sem hora de saída       |
+| Estada em curso no instante da entrada (exceção 1)             | 409 `paper_access_overlap`                      | 409 `paper_access_overlap`               |
+| Viagem da frota em curso no instante da entrada                | 409 `paper_fleet_usage_overlap`                 | 409 `paper_fleet_usage_overlap`          |
+| Outro impedimento, como vaga do evento                         | Código do impedimento                           | Código do impedimento                    |
+
+Exceção 1: se a estada em curso é uma saída não anotada ainda `Pendente`, o limite dela é
+antecipado. Exceção 2: um acesso ainda aberto de linha recusada recebe
+`paper_access_overlap`. As duas estão explicadas abaixo.
 
 `exitNotRecorded` é opcional e vale false quando ausente. Com `observedExitAt`
 preenchido, a resposta é 400 em `exitNotRecorded`. O campo só entra na assinatura da
@@ -165,6 +169,10 @@ saída continua vazia. A auditoria `paper_exit_limit_shortened` guarda o limite 
 o novo e o acesso que o mostrou. Se a linha nova não for salva, nada muda. Linha já
 conferida, saída registrada no sistema e entrada no mesmo instante continuam com
 `paper_access_overlap`. Se a linha nova também não tem saída, vale a mesma pergunta.
+
+Consequência: se o Transporte aceitar a linha sem saída antes de a folha terminar, uma
+linha intermediária da mesma placa não entra mais, porque a decisão aceita não muda.
+Confira a folha só depois de todas as linhas digitadas.
 
 Um acesso ainda aberto de linha recusada segura o veículo, mas não prova que ele voltou.
 Se ele for a próxima presença, a resposta é `paper_access_overlap`: encerre-o antes.

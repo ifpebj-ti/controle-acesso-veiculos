@@ -34,7 +34,7 @@ public static class PaperReconciliationEndpoints
         group.MapPost("/imports", ImportAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("ImportPaperAccess").WithSummary("Transcreve uma linha do papel sem substituir seus horários")
-            .WithDescription("Porteiro, Vigilante e Transporte. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409. Linha sem saída de um veículo registrado de novo depois recebe 409 com paper_exit_not_recorded; ExitNotRecorded confirma que ninguém anotou a saída e encerra o acesso sem horário.");
+            .WithDescription("Porteiro, Vigilante e Transporte. RequestKey deve ser preservada para reconciliar resposta incerta. Mesma intenção e payload retornam recibo original; payload divergente ou linha duplicada recebem 409. Linha sem saída de um veículo com outro registro depois recebe 409 com paper_exit_not_recorded; ExitNotRecorded confirma que ninguém anotou a saída e encerra o acesso sem horário.");
         group.MapGet("/imports", SearchAsync)
             .WithName("SearchPaperImports").WithSummary("Consulta a fila de conferência e as próprias transcrições")
             .WithDescription("Operadores consultam suas próprias transcrições; Transporte/Administrador consultam a fila. Status Pendente, Conferida ou Recusada. IncidentId restringe a uma folha, na ordem das linhas. O documento do condutor não é devolvido; o nome de quem conferiu só aparece para Transporte/Administrador.");

@@ -518,6 +518,34 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(before, await LimitAsync(first.AccessRecordId));
     }
     [Fact]
+    public async Task LineThatReachesTheNextStayKeepsTheLimitOfTheUnrecordedExit()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var request = Request(incident.IncidentId, false);
+        var later = await ImportAsync(client, request with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 3,
+            ObservedEntryAt = MinutesAgo(90),
+            ObservedExitAt = MinutesAgo(80)
+        });
+        var first = await ImportAsync(client, request with { ExitNotRecorded = true });
+
+        await AssertRefusedAsync(client, request with
+        {
+            RequestKey = Guid.NewGuid(),
+            LineNumber = 2,
+            ObservedEntryAt = MinutesAgo(100),
+            ObservedExitAt = MinutesAgo(85)
+        }, "paper_access_overlap");
+
+        await AssertLeftWhenTheNextStayStartsAsync(first.AccessRecordId, later.AccessRecordId);
+    }
+    [Fact]
     public async Task ReviewDecidedDuringTheImportNeverChangesAnAcceptedLimit()
     {
         using var manager = factory.CreateClient();
