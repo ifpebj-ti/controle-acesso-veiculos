@@ -173,10 +173,20 @@ export function ForgottenExitDialog({
   forgottenExit: ForgottenExit;
 }) {
   if (!selection) return null;
+
+  function cancel() {
+    closeDialog();
+    // Turning the device moves the notice, which replaces the button that opened this.
+    window.requestAnimationFrame(() => {
+      if (!selection?.trigger.isConnected)
+        document.getElementById(forgottenExitNoticeId)?.focus();
+    });
+  }
+
   return (
     <ExceptionalClosureDialog
       initialValues={closureValues}
-      onCancel={closeDialog}
+      onCancel={cancel}
       onClosed={closeDialog}
       onConfirm={close}
       record={selection.record}

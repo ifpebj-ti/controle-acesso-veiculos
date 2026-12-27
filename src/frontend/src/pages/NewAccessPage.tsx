@@ -189,6 +189,13 @@ function NewAccessWorkspace() {
   // The warning is gone, so the entry goes on from what is still missing.
   useEffect(() => {
     if (releasedByPerson === 0) return;
+    // A late answer must not take the cursor from who is already typing.
+    const active = document.activeElement;
+    if (
+      active?.matches("input, textarea") &&
+      !active.closest('[role="dialog"]')
+    )
+      return;
     const next = formRef.current?.querySelector<HTMLElement>(
       "#current-driver-confirmation:not(:checked)",
     );

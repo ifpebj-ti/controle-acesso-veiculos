@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AccessRecordsContractError,
@@ -149,6 +149,10 @@ describe("NewAccessPage with a forgotten exit", () => {
     vi.mocked(searchEntrySuggestions).mockResolvedValue([candidate]);
     vi.mocked(exceptionallyCloseAccessRecord).mockResolvedValue(closedRecord);
     vi.mocked(registerAccessEntry).mockResolvedValue(openRecord);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("warns about a typed plate as soon as it is complete, without moving the focus", async () => {
@@ -337,11 +341,15 @@ describe("NewAccessPage with a forgotten exit", () => {
   ])(
     "asks about the vehicle of the dialog after the suggestion expires (%s)",
     async (_, answer, message) => {
+      vi.useFakeTimers({
+        shouldAdvanceTime: true,
+        toFake: ["setTimeout", "clearTimeout", "Date"],
+      });
       vi.mocked(searchEntrySuggestions).mockResolvedValue([
         {
           ...candidate,
           affiliation: null,
-          expiresAtUtc: new Date(Date.now() + 2_500).toISOString(),
+          expiresAtUtc: new Date(Date.now() + 600_000).toISOString(),
           source: "SameDayVisit" as const,
         },
       ]);
@@ -352,15 +360,13 @@ describe("NewAccessPage with a forgotten exit", () => {
       const { user } = renderPage();
       await chooseCandidate(user);
       await user.click(await forgottenExitButton());
-      await waitFor(() => expect(plateField()).toHaveValue(""), {
-        timeout: 4_000,
-      });
+      await act(() => vi.advanceTimersByTimeAsync(600_000));
+      expect(plateField()).toHaveValue("");
       vi.mocked(listOpenAccessRecords).mockImplementation(answer);
       await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     },
-    10_000,
   );
 
   const ownRecord = () => ({
@@ -483,9 +489,58 @@ describe("NewAccessPage with a forgotten exit", () => {
           screen.getByRole("radio", { name: "Reunião" }),
         ) & following,
       ).toBe(following);
-      vi.unstubAllGlobals();
     },
   );
+
+  it("returns to the warning when turning the device replaced the button", async () => {
+    let wide = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", () => ({
+      addEventListener: (_: string, listener: () => void) =>
+        listeners.add(listener),
+      get matches() {
+        return wide;
+      },
+      removeEventListener: (_: string, listener: () => void) =>
+        listeners.delete(listener),
+    }));
+    const { user } = renderPage();
+    await user.type(plateField(), "DEM1234");
+    const opener = await forgottenExitButton();
+    await user.click(opener);
+    act(() => {
+      wide = true;
+      listeners.forEach((listener) => listener());
+    });
+    expect(opener).not.toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancelar",
+      }),
+    );
+    const warning = await notice();
+    await waitFor(() => expect(warning).toHaveFocus());
+  });
+
+  it("keeps the cursor on a plate being corrected when a late answer arrives", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValueOnce([openRecord]);
+    const { user } = renderPage();
+    await user.type(plateField(), "DEM1234");
+    await user.click(await forgottenExitButton());
+    vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValue(apiError(500));
+    vi.mocked(listOpenAccessRecords).mockRejectedValueOnce(apiError(503));
+    await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
+    const retry = await screen.findByRole("button", {
+      name: "Consultar de novo",
+    });
+    const answer = pendingLookup();
+    await user.click(retry);
+    await user.type(plateField(), "{Backspace}{Backspace}");
+    await answer([]);
+    await user.keyboard("56");
+    expect(plateField()).toHaveFocus();
+    expect(driverField()).toHaveValue("");
+  });
 
   it("keeps a chosen person blocked and offers a new consultation when it fails", async () => {
     vi.mocked(listOpenAccessRecords)
