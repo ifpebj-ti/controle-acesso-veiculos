@@ -36,6 +36,8 @@
 .entry-fields {
   display: grid;
   gap: 1.25rem 1.5rem;
+  /* A full-width notice about the plate leaves no hole beside it. */
+  grid-auto-flow: dense;
 }
 
 @media (min-width: 768px) {
