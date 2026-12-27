@@ -56,7 +56,7 @@ externo:
 Antes da apresentação, confira se o relatório contém:
 
 - 1 ator, 6 processos, 4 depósitos, 10 fluxos e 5 fronteiras;
-- as ameaças `TM-01` a `TM-27` sem duplicidade;
+- as ameaças `TM-01` a `TM-28` sem duplicidade;
 - distinção entre controles mitigados e riscos ainda abertos;
 - homologação técnica na OCI com origem privada, Load Balancer e WAF, conforme a
   ADR 0006, com certificado renovado de forma automática, backup fora da VM e
