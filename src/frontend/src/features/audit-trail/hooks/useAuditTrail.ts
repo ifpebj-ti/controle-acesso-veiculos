@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  dayMilliseconds,
+  parseCampusTime,
+  toCampusInput,
+} from "../../../lib/campusTime";
+import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
@@ -21,23 +26,17 @@ const filterErrorKeys = [
   "period",
   "recordId",
 ] as const;
-const maximumPeriod = 90 * 24 * 60 * 60 * 1000;
-
-function toLocalInput(date: Date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
+const maximumPeriod = 90 * dayMilliseconds;
 
 function initialFilters(): AuditTrailFilters {
-  const to = new Date();
-  const from = new Date(to.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const now = Date.now();
   return {
     action: "",
     entity: "",
-    fromUtc: toLocalInput(from),
+    fromUtc: toCampusInput(now - 30 * dayMilliseconds),
     page: 1,
     pageSize: 25,
-    toUtc: toLocalInput(to),
+    toUtc: toCampusInput(now),
   };
 }
 
@@ -50,8 +49,8 @@ function extractFilterErrors(error: unknown): AuditTrailFilterErrors {
 
 function validate(filters: AuditTrailFilters): AuditTrailFilterErrors {
   const errors: AuditTrailFilterErrors = {};
-  const from = Date.parse(filters.fromUtc);
-  const to = Date.parse(filters.toUtc);
+  const from = parseCampusTime(filters.fromUtc);
+  const to = parseCampusTime(filters.toUtc);
   if (
     !Number.isFinite(from) ||
     !Number.isFinite(to) ||

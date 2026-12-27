@@ -1,4 +1,5 @@
 import type { IconName } from "../../../components/ui/Icon";
+import { campusTimeZone } from "../../../lib/campusTime";
 import { exceptionalClosureReasonLabels } from "../../access-records/model/exceptionalClosure";
 import { profileLabels } from "../../authentication/types";
 import type { AuditEntry, JsonValue } from "../types";
@@ -60,6 +61,7 @@ const fieldLabels: Record<string, string> = {
   active: "Ativo",
   authenticationMethod: "Forma de entrar",
   changedFields: "Campos alterados",
+  closureRepeatedFrom: "Encerramento repetido do acesso (número)",
   closureType: "Tipo de encerramento",
   correctionRequestId: "Pedido de correção (número)",
   credentialVersion: "Versão da credencial",
@@ -161,6 +163,7 @@ const changedFieldLabels: Record<string, string> = {
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "medium",
+  timeZone: campusTimeZone,
 });
 
 function lookup<T>(labels: Record<string, T>, value: string) {

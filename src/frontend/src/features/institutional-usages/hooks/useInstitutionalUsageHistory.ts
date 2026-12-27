@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { parseCampusTime } from "../../../lib/campusTime";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -35,8 +36,8 @@ function extractHistoryFilterErrors(error: unknown) {
 }
 
 function hasValidPeriod(filters: InstitutionalUsageHistoryFilters) {
-  const from = Date.parse(filters.fromUtc);
-  const to = Date.parse(filters.toUtc);
+  const from = parseCampusTime(filters.fromUtc);
+  const to = parseCampusTime(filters.toUtc);
   return (
     Number.isFinite(from) &&
     Number.isFinite(to) &&

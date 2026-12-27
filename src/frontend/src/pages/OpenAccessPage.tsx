@@ -18,6 +18,8 @@ import {
   type AccessRecord,
   useOpenAccessRecords,
 } from "../features/access-records";
+import { plateIncludes } from "../features/vehicle-plates/vehiclePlate";
+import { campusTimeZone } from "../lib/campusTime";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
   canProfileAccessRoute,
@@ -52,6 +54,7 @@ const updateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
+  timeZone: campusTimeZone,
 });
 
 export function OpenAccessPage() {
@@ -109,15 +112,16 @@ export function OpenAccessPage() {
       (record) =>
         (selectedCategory === null ||
           record.categoryName === selectedCategory) &&
-        [
-          record.plate,
-          record.driverName,
-          record.categoryName,
-          getAccessCategoryLabel(record.categoryName),
-          record.objective,
-        ].some((value) =>
-          value.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
-        ),
+        (normalizedQuery === "" ||
+          plateIncludes(record.plate, normalizedQuery) ||
+          [
+            record.driverName,
+            record.categoryName,
+            getAccessCategoryLabel(record.categoryName),
+            record.objective,
+          ].some((value) =>
+            value.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
+          )),
     );
   }, [accessRecords.records, query, selectedCategory]);
 

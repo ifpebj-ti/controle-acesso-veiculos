@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -22,6 +23,7 @@ import {
 } from "../features/institutional-usages";
 import type { MileageCorrection } from "../features/institutional-usages/mileage-corrections/schemas";
 import { FleetDailyIndicators } from "../features/institutional-usages/components/FleetDailyIndicators";
+import { asksForPending } from "../features/pending-decisions/showPending";
 import { profileHasCapability } from "../routes/routeMetadata";
 
 type MileageDialog = { trigger: HTMLElement } & (
@@ -36,6 +38,7 @@ const decisionNotices: Record<MileageCorrection["status"], string> = {
 };
 
 export function InstitutionalUsagesPage() {
+  const location = useLocation();
   const { user } = useAuthenticatedSession();
   const canOperate = profileHasCapability(
     user.profileName,
@@ -286,6 +289,7 @@ export function InstitutionalUsagesPage() {
         pending={mileage.pending}
         pendingStatus={mileage.pendingStatus}
         revision={mileage.revision}
+        startOpen={asksForPending(location.state)}
         underReview={mileage.underReview}
         userId={user.id}
       />

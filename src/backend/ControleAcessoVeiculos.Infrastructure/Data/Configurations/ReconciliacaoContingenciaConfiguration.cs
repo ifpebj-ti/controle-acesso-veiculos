@@ -33,7 +33,8 @@ public sealed class ReconciliacaoContingenciaConfiguration : IEntityTypeConfigur
         b.Property(x => x.ConferidoPorId).HasColumnName("conferido_por_id");
         b.Property(x => x.ConferidoEmUtc).HasColumnName("conferido_em_utc");
         b.Property(x => x.MotivoConferencia).HasColumnName("motivo_conferencia").HasMaxLength(500);
-        b.HasIndex(x => new { x.IncidenteId, x.NumeroLinha }).IsUnique();
+        // A refused line stays stored and its number can be typed again.
+        b.HasIndex(x => new { x.IncidenteId, x.NumeroLinha }).IsUnique().HasFilter("status <> 'Recusada'");
         b.HasIndex(x => new { x.DigitadoPorId, x.ChaveIntencao }).IsUnique();
         b.HasIndex(x => new { x.Status, x.DigitadoEmUtc, x.RegistroAcessoId });
         b.HasOne<IncidenteContingencia>().WithMany().HasForeignKey(x => x.IncidenteId).HasPrincipalKey(x => x.ChaveIncidente).OnDelete(DeleteBehavior.Restrict);

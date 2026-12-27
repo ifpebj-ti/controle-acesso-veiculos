@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { campusInstant, campusToday } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
 import { generalAccessCategories } from "../model/accessCategories";
+import type { HistoryTarget } from "../model/historyTarget";
 import {
   countAccessHistoryByCategory,
   searchAccessHistory,
@@ -24,18 +26,8 @@ export interface AccessHistoryFilterDraft {
 
 const pageSize = 25;
 
-function dateInputValue(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function periodDates(days: number) {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - days);
-  return { fromDate: dateInputValue(from), toDate: dateInputValue(to) };
+  return { fromDate: campusToday(-days), toDate: campusToday() };
 }
 
 function createInitialDraft(): AccessHistoryFilterDraft {
@@ -56,17 +48,32 @@ function toApiFilters(
   return {
     categoryName: draft.categoryName || undefined,
     driverName: draft.driverName.trim() || undefined,
-    from: new Date(`${draft.fromDate}T00:00:00`).toISOString(),
+    from: campusInstant(`${draft.fromDate}T00:00`),
     page,
     pageSize,
     plate: draft.plate.trim() || undefined,
     status: (draft.status || undefined) as AccessHistoryFilters["status"],
-    to: new Date(`${draft.toDate}T23:59:59.999`).toISOString(),
+    to: campusInstant(`${draft.toDate}T23:59:59.999`),
   };
 }
 
-export function useAccessHistory() {
-  const [draft, setDraft] = useState(createInitialDraft);
+function createTargetDraft({
+  date,
+  plate,
+}: HistoryTarget): AccessHistoryFilterDraft {
+  return {
+    ...createInitialDraft(),
+    fromDate: date,
+    period: "custom",
+    plate,
+    toDate: date,
+  };
+}
+
+export function useAccessHistory(target?: HistoryTarget) {
+  const [draft, setDraft] = useState(() =>
+    target ? createTargetDraft(target) : createInitialDraft(),
+  );
   const [filters, setFilters] = useState(() => toApiFilters(draft, 1));
   const [result, setResult] = useState<PagedAccessRecords | null>(null);
   const [requestStatus, setRequestStatus] =

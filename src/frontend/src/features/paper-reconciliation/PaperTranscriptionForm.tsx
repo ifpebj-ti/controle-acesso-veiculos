@@ -72,6 +72,7 @@ const lineFieldOf: Record<string, Path<PaperLineValues>> = {
   observedEntryAt: "entryTime",
   observedExitAt: "exitTime",
   observedTime: "entryTime",
+  paper_exit_before_entry: "entryTime",
   paper_incident_not_found: "incidentId",
   paper_line_already_imported: "lineNumber",
   paper_outside_incident: "entryTime",

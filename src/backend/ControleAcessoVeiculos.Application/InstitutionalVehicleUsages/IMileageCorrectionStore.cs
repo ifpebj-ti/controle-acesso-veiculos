@@ -15,8 +15,9 @@ public interface IMileageCorrectionStore
     Task<MileageCorrectionRecord?> GetAsync(
         int requestId, int actorId, bool canReview, CancellationToken cancellationToken);
 
+    /// <summary>Reads an own request. The name of who decided it is only for who can review.</summary>
     Task<MileageCorrectionRecord?> GetByKeyAsync(
-        Guid requestKey, int actorId, CancellationToken cancellationToken);
+        Guid requestKey, int actorId, bool canReview, CancellationToken cancellationToken);
 
     Task<MileageCorrectionPage> SearchAsync(
         int actorId, bool canReview, StatusSolicitacaoCorrecao? status,

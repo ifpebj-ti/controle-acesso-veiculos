@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "../../components/ui/Button";
-import { institutionalDayKey } from "../person-preregistration/model/institutionalDay";
+import { campusToday } from "../../lib/campusTime";
 import { PaperTextField, PaperTimeField } from "./PaperFields";
 import { PaperIntentFeedback } from "./PaperIntentFeedback";
 import {
@@ -77,7 +77,7 @@ export function PaperIncidentForm({
     reValidateMode: "onChange",
     resolver: zodResolver(schema),
   });
-  const today = institutionalDayKey();
+  const today = campusToday();
   const frozen = intent.phase === "uncertain";
 
   async function save(values: Values) {

@@ -1,3 +1,4 @@
+import { campusToday } from "../../../lib/campusTime";
 import type {
   AdministrativeReportFilters,
   InstitutionalFleetStatus,
@@ -5,6 +6,7 @@ import type {
   VehicleMovementStatus,
 } from "../types";
 
+// The filters offer only what the system records. Older records keep a label.
 export const movementStatusOptions: ReadonlyArray<{
   label: string;
   value: "" | VehicleMovementStatus;
@@ -12,34 +14,28 @@ export const movementStatusOptions: ReadonlyArray<{
   { label: "Todas", value: "" },
   { label: "Aberto", value: "Aberto" },
   { label: "Encerrado", value: "Encerrado" },
-  { label: "Pendente", value: "Pendente" },
 ];
+
+export const fleetStatusLabels: Record<InstitutionalFleetStatus, string> = {
+  Concluido: "Concluído",
+  Corrigido: "Corrigido",
+  EmUso: "Em uso",
+  PendenteRetorno: "Pendente de retorno",
+};
 
 export const fleetStatusOptions: ReadonlyArray<{
   label: string;
   value: "" | InstitutionalFleetStatus;
 }> = [
   { label: "Todas", value: "" },
-  { label: "Em uso", value: "EmUso" },
-  { label: "Concluído", value: "Concluido" },
-  { label: "Pendente de retorno", value: "PendenteRetorno" },
-  { label: "Corrigido", value: "Corrigido" },
+  { label: fleetStatusLabels.EmUso, value: "EmUso" },
+  { label: fleetStatusLabels.Concluido, value: "Concluido" },
 ];
-
-export function currentLocalDate(offsetDays = 0) {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + offsetDays);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 export function createInitialReportFilters(): AdministrativeReportFilters {
   return {
-    from: currentLocalDate(-6),
-    to: currentLocalDate(),
+    from: campusToday(-6),
+    to: campusToday(),
     plate: "",
     driverName: "",
     categoryName: "",

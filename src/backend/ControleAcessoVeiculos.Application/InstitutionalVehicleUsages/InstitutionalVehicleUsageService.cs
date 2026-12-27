@@ -26,7 +26,7 @@ public sealed class InstitutionalVehicleUsageService(
         var stored = await store.TryRegisterDepartureAsync(
             command.VehicleId,
             command.DriverId,
-            command.DepartureMileage,
+            command.DepartureMileage!.Value,
             command.Itinerary!.Trim(),
             actorUserId,
             timeProvider.GetUtcNow().UtcDateTime,
@@ -78,7 +78,7 @@ public sealed class InstitutionalVehicleUsageService(
     {
         var now = timeProvider.GetUtcNow();
         var to = command.To?.ToUniversalTime() ?? now;
-        var from = command.From?.ToUniversalTime() ?? to.AddDays(-30);
+        var from = command.From?.ToUniversalTime() ?? SearchPeriod.DefaultStart(to);
         var errors = ValidateSearch(command, from, to);
 
         if (errors.Count > 0)
@@ -122,7 +122,11 @@ public sealed class InstitutionalVehicleUsageService(
             errors["usageId"] = ["O identificador do uso deve ser positivo."];
         }
 
-        if (command.ReturnMileage < 0)
+        if (command.ReturnMileage is null)
+        {
+            errors["returnMileage"] = ["Informe a quilometragem de retorno."];
+        }
+        else if (command.ReturnMileage < 0)
         {
             errors["returnMileage"] = ["A quilometragem de retorno não pode ser negativa."];
         }
@@ -137,7 +141,7 @@ public sealed class InstitutionalVehicleUsageService(
 
         var stored = await store.TryRegisterReturnAsync(
             usageId,
-            command.ReturnMileage,
+            command.ReturnMileage!.Value,
             command.DepartureMileageDisputed,
             actorUserId,
             timeProvider.GetUtcNow().UtcDateTime,
@@ -176,7 +180,11 @@ public sealed class InstitutionalVehicleUsageService(
             errors["driverId"] = ["O identificador do motorista deve ser positivo."];
         }
 
-        if (command.DepartureMileage < 0)
+        if (command.DepartureMileage is null)
+        {
+            errors["departureMileage"] = ["Informe a quilometragem de saída."];
+        }
+        else if (command.DepartureMileage < 0)
         {
             errors["departureMileage"] = ["A quilometragem de saída não pode ser negativa."];
         }

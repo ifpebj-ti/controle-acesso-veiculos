@@ -134,6 +134,31 @@ public sealed class MileageCorrectionReviewTests(ApiFactory factory) : IAsyncLif
     [InlineData(ProfileNames.Doorman, false)]
     [InlineData(ProfileNames.SecurityGuard, false)]
     [InlineData(ProfileNames.TransportationDepartment, true)]
+    public async Task NamesFollowTheVisibilityOfTheQueue(string requesterProfile, bool seesDecider)
+    {
+        using var requester = await TestSession.SignInAsync(factory, requesterProfile);
+        using var reviewer = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        using var administrator = await TestSession.SignInAsync(factory, ProfileNames.Administrator);
+        var trip = await SeedTripAsync(requester.UserId, 500, null);
+        var command = Command(500, null, 50, null);
+        var request = await ReadAsync(await SubmitAsync(requester.Client, trip.UsageId, command));
+
+        await CorrectionNames.AssertAsync(requester, "/mileage-correction-requests", request.Id, request.RequestKey, requester.Name, null);
+        (await DecideAsync(reviewer.Client, request.Id, "Reject")).EnsureSuccessStatusCode();
+
+        await CorrectionNames.AssertAsync(requester, "/mileage-correction-requests", request.Id, request.RequestKey,
+            requester.Name, seesDecider ? reviewer.Name : null);
+        await CorrectionNames.AssertAsync(reviewer, "/mileage-correction-requests", request.Id, null, requester.Name, reviewer.Name);
+        await CorrectionNames.AssertAsync(administrator, "/mileage-correction-requests", request.Id, null, requester.Name, reviewer.Name);
+        // Sending the same request again also returns the record, so it follows the same rule.
+        var repeated = await (await SubmitAsync(requester.Client, trip.UsageId, command)).Content.ReadAsStringAsync(Ct);
+        Assert.DoesNotContain(reviewer.Name, repeated, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ProfileNames.Doorman, false)]
+    [InlineData(ProfileNames.SecurityGuard, false)]
+    [InlineData(ProfileNames.TransportationDepartment, true)]
     public async Task OperationalProfilesCanRequestButOnlyReviewersSeeAndDecideOtherRequests(string role, bool canReview)
     {
         var (ownerId, owner) = await ClientAsync(ProfileNames.Doorman);

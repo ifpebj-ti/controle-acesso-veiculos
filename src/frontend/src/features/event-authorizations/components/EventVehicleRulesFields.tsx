@@ -38,7 +38,7 @@ interface EventVehicleRulesFieldsProps {
 
 const modeLabels = {
   plate: "Placa conhecida",
-  quota: "Sem placa: tipo e quantidade",
+  quota: "Sem placa: reservar vagas",
 } as const;
 
 export function EventVehicleRulesFields({
@@ -136,7 +136,7 @@ export function EventVehicleRulesFields({
           const quantityField = (
             <div>
               <label className="field-label" htmlFor={`${id}-quantity`}>
-                Quantidade
+                Número de vagas
               </label>
               <TextField
                 aria-describedby={describedBy(
@@ -190,7 +190,7 @@ export function EventVehicleRulesFields({
                       <p className="mt-1 text-text-muted" id={reasonId}>
                         {row.mode === "plate"
                           ? "Já entrou neste evento. Por isso, não pode ser removido nem trocado."
-                          : `Já há entradas deste tipo. Só a quantidade muda, com mínimo de ${row.minimumQuantity}.`}
+                          : `Já há entradas deste tipo. Só o número de vagas muda, com mínimo de ${row.minimumQuantity}.`}
                       </p>
                       <FieldError
                         id={`${id}-type-error`}

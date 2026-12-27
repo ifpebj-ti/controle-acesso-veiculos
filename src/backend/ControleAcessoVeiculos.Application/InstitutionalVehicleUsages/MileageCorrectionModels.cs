@@ -25,7 +25,9 @@ public sealed record MileageCorrectionRecord(
     string Justification,
     int? DecidedByUserId,
     DateTime? DecidedAtUtc,
-    string? DecisionReason);
+    string? DecisionReason,
+    string? RequestedByName = null,
+    string? DecidedByName = null);
 
 public sealed record MileageCorrectionPage(
     IReadOnlyList<MileageCorrectionRecord> Items,

@@ -1,3 +1,4 @@
+using ControleAcessoVeiculos.Application.Diagnostics;
 using ControleAcessoVeiculos.Domain.Enums;
 
 namespace ControleAcessoVeiculos.Application.AdministrativeReports;
@@ -6,6 +7,7 @@ public sealed class AdministrativeReportService(
     IAdministrativeReportStore store,
     IAdministrativeReportExportSecurity exportSecurity,
     IAdministrativeReportPdfRenderer pdfRenderer,
+    IReportExportFailureLog failureLog,
     TimeZoneInfo institutionalTimeZone,
     TimeProvider timeProvider)
 {
@@ -301,6 +303,7 @@ public sealed class AdministrativeReportService(
             }
             catch (Exception exception) when (DatabaseFailure.IsCauseOf(exception))
             {
+                failureLog.GenerationFailed(reportType, ExceptionDescription.Causes(exception));
                 return AdministrativeReportExportResult.Failure(
                     AdministrativeReportExportStatus.GenerationFailed);
             }
@@ -326,8 +329,9 @@ public sealed class AdministrativeReportService(
                 return AdministrativeReportExportResult.Success(
                     render(items, totalCount, confirmation.ActorName, filters));
             }
-            catch (AdministrativeReportRenderingException)
+            catch (AdministrativeReportRenderingException exception)
             {
+                failureLog.GenerationFailed(reportType, exception.Causes);
                 return AdministrativeReportExportResult.Failure(
                     AdministrativeReportExportStatus.GenerationFailed);
             }
@@ -441,7 +445,7 @@ public sealed class AdministrativeReportService(
             to,
             TimeZoneInfo.ConvertTimeToUtc(fromLocal, institutionalTimeZone),
             TimeZoneInfo.ConvertTimeToUtc(toExclusiveLocal, institutionalTimeZone),
-            Normalize(plate),
+            NormalizePlate(plate),
             Normalize(driverName),
             Normalize(categoryName),
             Normalize(vehicleIdentification),
@@ -460,6 +464,15 @@ public sealed class AdministrativeReportService(
         {
             errors[field] = [$"O filtro deve ter no máximo {maximumLength} caracteres."];
         }
+    }
+
+    /// <summary>Plates are stored without separators, and the screens show the older format with one.</summary>
+    private static string? NormalizePlate(string? value)
+    {
+        var plate = Normalize(value);
+        var compact = plate?.Replace("-", string.Empty, StringComparison.Ordinal)
+            .Replace(" ", string.Empty, StringComparison.Ordinal);
+        return string.IsNullOrEmpty(compact) ? plate : compact;
     }
 
     private static string? Normalize(string? value) =>

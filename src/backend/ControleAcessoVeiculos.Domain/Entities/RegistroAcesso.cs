@@ -128,6 +128,40 @@ public class RegistroAcesso
         DataAlteracao = dataHoraRegularizacao;
     }
 
+    /// <summary>The instant that freed the vehicle: the exit, or the exceptional closure when nobody saw it.</summary>
+    public DateTime? DataHoraFimPermanencia => DataHoraSaida ?? DataHoraRegularizacao;
+
+    /// <summary>
+    /// The same stay typed again after its paper line was refused. The closure already happened, so it
+    /// keeps its time, its reason and who registered it.
+    /// </summary>
+    public void RepetirEncerramento(RegistroAcesso anterior)
+    {
+        ArgumentNullException.ThrowIfNull(anterior);
+
+        if (Status != StatusRegistroAcesso.Aberto || anterior.Status != StatusRegistroAcesso.Encerrado)
+        {
+            throw new InvalidOperationException("Só um acesso aberto repete o encerramento de outro já encerrado.");
+        }
+
+        if (anterior.DataHoraFimPermanencia < DataHoraEntrada)
+        {
+            throw new ArgumentException(
+                "O encerramento não pode ser anterior à entrada.",
+                nameof(anterior));
+        }
+
+        DataHoraSaida = anterior.DataHoraSaida;
+        TipoEncerramento = anterior.TipoEncerramento;
+        MotivoEncerramentoExcepcional = anterior.MotivoEncerramentoExcepcional;
+        ObservacaoEncerramentoExcepcional = anterior.ObservacaoEncerramentoExcepcional;
+        DataHoraRegularizacao = anterior.DataHoraRegularizacao;
+        AtualizadoPorId = anterior.AtualizadoPorId;
+        EncerradoPorId = anterior.EncerradoPorId;
+        Status = StatusRegistroAcesso.Encerrado;
+        DataAlteracao = DateTime.UtcNow;
+    }
+
     public void MarcarComoPendente(int atualizadoPorId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);

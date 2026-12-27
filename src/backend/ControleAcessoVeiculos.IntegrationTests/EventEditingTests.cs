@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -9,6 +8,7 @@ using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Application.EventAuthorizations;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Infrastructure.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -187,10 +187,13 @@ public sealed class EventEditingTests(ApiFactory factory)
     [Fact]
     public async Task SeparateContactsAreStoredReturnedAndKeptOutOfAuditAndLogs()
     {
-        // Captures every logger category, at the levels the application enables.
         using var logs = new AllCategoriesLogProvider();
         await using var application = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs)));
+        {
+            // Off by default. Turning it on must not write the contact either.
+            builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Information");
+            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs));
+        });
         using var client = await LoginAsync(ProfileNames.TransportationDepartment, application.CreateClient());
         var name = $"Evento {Guid.NewGuid():N}";
         var start = DateTime.UtcNow.AddMinutes(-5);
@@ -509,31 +512,5 @@ public sealed class EventEditingTests(ApiFactory factory)
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
         return client;
-    }
-
-    private sealed class AllCategoriesLogProvider : ILoggerProvider
-    {
-        private readonly ConcurrentQueue<(string Category, string Message)> _entries = new();
-
-        public IEnumerable<string> Messages => _entries.Select(entry => entry.Message);
-
-        public IEnumerable<string> Categories => _entries.Select(entry => entry.Category).Distinct();
-
-        public ILogger CreateLogger(string categoryName) => new Logger(categoryName, _entries);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Logger(string category, ConcurrentQueue<(string, string)> entries) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter) =>
-                entries.Enqueue((category, $"{formatter(state, exception)}\n{exception}"));
-        }
     }
 }

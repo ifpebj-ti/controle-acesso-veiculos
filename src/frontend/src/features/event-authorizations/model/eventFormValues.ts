@@ -1,5 +1,6 @@
 import type { EventAuthorizationFormValues } from "../schemas/eventAuthorizationSchemas";
 import type { EventAuthorization, EventVehicleRule } from "../types";
+import { toCampusInput } from "../../../lib/campusTime";
 import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import { formatOrganizerPhone } from "./organizerContact";
 import { vehicleTypeLabel } from "./vehicleRules";
@@ -31,18 +32,12 @@ export function savedVehicleRow(rule: EventVehicleRule): VehicleRow {
   };
 }
 
-function toLocalInput(value: string) {
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
 export function eventFormValues(
   event: EventAuthorization | null,
 ): EventAuthorizationFormValues {
   return {
     area: event?.area ?? "",
-    endsAtLocal: event ? toLocalInput(event.endsAtUtc) : "",
+    endsAtLocal: event ? toCampusInput(event.endsAtUtc) : "",
     name: event?.name ?? "",
     notes: event?.notes ?? "",
     overnightAllowed: event?.overnightAllowed ?? false,
@@ -52,7 +47,7 @@ export function eventFormValues(
     responsiblePhone: event?.responsiblePhone
       ? formatOrganizerPhone(event.responsiblePhone)
       : "",
-    startsAtLocal: event ? toLocalInput(event.startsAtUtc) : "",
+    startsAtLocal: event ? toCampusInput(event.startsAtUtc) : "",
     vehicleRules: event?.vehicleRules.map(savedVehicleRow) ?? [newVehicleRow()],
   };
 }

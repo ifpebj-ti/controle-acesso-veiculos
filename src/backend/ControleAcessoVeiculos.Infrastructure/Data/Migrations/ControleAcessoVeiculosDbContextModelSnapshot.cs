@@ -692,7 +692,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("IncidenteId", "NumeroLinha")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("status <> 'Recusada'");
 
                     b.HasIndex("Status", "DigitadoEmUtc", "RegistroAcessoId");
 
@@ -815,6 +816,9 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                     b.HasIndex("DataHoraRegularizacao")
                         .HasDatabaseName("ix_registros_acesso_data_regularizacao");
+
+                    b.HasIndex("DataHoraSaida")
+                        .HasDatabaseName("ix_registros_acesso_data_saida");
 
                     b.HasIndex("EncerradoPorId")
                         .HasDatabaseName("ix_registros_acesso_encerrado_por_id");

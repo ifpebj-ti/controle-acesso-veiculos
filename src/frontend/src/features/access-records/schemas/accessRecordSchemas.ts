@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseCampusTime } from "../../../lib/campusTime";
 import {
   isValidVehiclePlate,
   vehiclePlateFormatError,
@@ -38,21 +39,6 @@ export const accessRecordSchema = z.object({
 });
 
 export const accessRecordListSchema = z.array(accessRecordSchema);
-
-export const accessEntryCandidateSchema = z.object({
-  vehicleId: z.number().int().positive(),
-  personId: z.number().int().positive(),
-  plate: z.string(),
-  driverName: z.string(),
-  vehicleType: z.string().nullable(),
-  brand: z.string().nullable(),
-  model: z.string().nullable(),
-  color: z.string().nullable(),
-});
-
-export const accessEntryCandidateListSchema = z.array(
-  accessEntryCandidateSchema,
-);
 
 export const pagedAccessRecordsSchema = z.object({
   items: accessRecordListSchema,
@@ -169,21 +155,17 @@ export const exceptionalClosureFormSchema = z
     if (!values.reason) {
       context.addIssue({
         code: "custom",
-        message: "Selecione o motivo da regularização.",
+        message: "Selecione o motivo.",
         path: ["reason"],
       });
     }
 
     if (values.observedExitAtLocal) {
-      const observedAt = new Date(values.observedExitAtLocal);
-      if (
-        Number.isNaN(observedAt.getTime()) ||
-        observedAt.getTime() > Date.now()
-      ) {
+      const observedAt = parseCampusTime(values.observedExitAtLocal);
+      if (Number.isNaN(observedAt) || observedAt > Date.now()) {
         context.addIssue({
           code: "custom",
-          message:
-            "Informe um horário observado válido que não esteja no futuro.",
+          message: "Informe uma data e hora que já passaram.",
           path: ["observedExitAtLocal"],
         });
       }

@@ -38,6 +38,31 @@ describe("useAccessHistory", () => {
     vi.mocked(countAccessHistoryByCategory).mockResolvedValue({});
   });
 
+  it("searches whole campus days on a device in another time zone", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    vi.useFakeTimers({ now: new Date("2026-12-21T02:30:00Z") });
+    try {
+      const { result } = renderHook(useAccessHistory);
+      await act(async () => undefined);
+      act(() => result.current.selectPeriod("7"));
+
+      expect(result.current.draft).toMatchObject({
+        fromDate: "2026-12-13",
+        toDate: "2026-12-20",
+      });
+      await act(async () => result.current.applyFilters());
+      expect(searchAccessHistory).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          from: "2026-12-13T03:00:00.000Z",
+          to: "2026-12-21T02:59:59.999Z",
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each(["success", "error"] as const)(
     "keeps the current category counts after a stale %s",
     async (outcome) => {

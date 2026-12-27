@@ -17,7 +17,8 @@ public sealed record UpdateInstitutionalVehicleCommand(
     string? Brand = null,
     string? Model = null,
     string? Color = null,
-    int? Year = null);
+    int? Year = null,
+    DateTimeOffset? ExpectedVersionUtc = null);
 
 public sealed record InstitutionalVehicleData(
     string? Plate,
@@ -38,7 +39,8 @@ public sealed record InstitutionalVehicleRecord(
     string? Color,
     int? Year,
     DateTime CreatedAtUtc,
-    int? LastReturnMileage = null);
+    int? LastReturnMileage = null,
+    DateTime? UpdatedAtUtc = null);
 
 public enum CreateInstitutionalVehicleStatus
 {
@@ -104,7 +106,8 @@ public enum InstitutionalVehicleStoreUpdateStatus
     Success,
     NotFound,
     Conflict,
-    ReferencedIdentity
+    ReferencedIdentity,
+    OutdatedVersion
 }
 
 public sealed record InstitutionalVehicleStoreUpdate(

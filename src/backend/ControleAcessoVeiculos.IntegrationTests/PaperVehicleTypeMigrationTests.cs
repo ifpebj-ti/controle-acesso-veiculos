@@ -63,6 +63,70 @@ public sealed class PaperVehicleTypeMigrationTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task DowngradeStopsWhileARefusedLineWasTypedAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var scope = factory.Services.CreateScope();
+        var source = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var connection = new NpgsqlConnectionStringBuilder(source.Database.GetConnectionString());
+        var ownedName = "cav_paper_retype_migration_" + Guid.NewGuid().ToString("N");
+        connection.Database = "postgres";
+        await using var admin = new NpgsqlConnection(connection.ConnectionString);
+        await admin.OpenAsync(ct);
+        await using (var create = new NpgsqlCommand($"CREATE DATABASE {ownedName}", admin)) await create.ExecuteNonQueryAsync(ct);
+        try
+        {
+            connection.Database = ownedName;
+            await using var db = new ControleAcessoVeiculosDbContext(
+                new DbContextOptionsBuilder<ControleAcessoVeiculosDbContext>().UseNpgsql(connection.ConnectionString).Options);
+            var migrations = db.Database.GetMigrations().ToArray();
+            var index = Array.FindIndex(migrations, id => id.EndsWith("_AllowRetypingRefusedPaperLine", StringComparison.Ordinal));
+            Assert.True(index > 0);
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(migrations[index], ct);
+            var refusedId = await SeedLegacyLineAsync(db, ct);
+            // Without a repeated number both directions work.
+            await migrator.MigrateAsync(migrations[index - 1], ct);
+            await migrator.MigrateAsync(migrations[index], ct);
+
+            var refused = await db.RegistrosAcesso.SingleAsync(ct);
+            var reviewerPerson = new Pessoa("Pessoa fictícia que confere");
+            db.Pessoas.Add(reviewerPerson);
+            await db.SaveChangesAsync(ct);
+            var reviewer = new Usuario("review@example.test", "fictitious-hash", reviewerPerson.Id,
+                (await db.Usuarios.SingleAsync(ct)).PerfilId);
+            refused.RegistrarSaida(refused.DataHoraEntrada.AddMinutes(5), refused.CriadoPorId);
+            var again = new RegistroAcesso(refused.VeiculoId, refused.PessoaId, refused.CategoriaAcessoId,
+                refused.DataHoraEntrada, "Visita fictícia", refused.CriadoPorId);
+            db.AddRange(reviewer, again);
+            await db.SaveChangesAsync(ct);
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE dbo.reconciliacoes_contingencia SET status = 'Recusada', conferido_por_id = {reviewer.Id},
+                    conferido_em_utc = digitado_em_utc, motivo_conferencia = 'Recusa fictícia.';
+                INSERT INTO dbo.reconciliacoes_contingencia (registro_acesso_id, incidente_id, numero_linha, chave_intencao,
+                    assinatura_intencao, referencia_autor_papel, digitado_por_id, entrada_observada_utc, digitado_em_utc,
+                    justificativa, status)
+                SELECT {again.Id}, incidente_id, numero_linha, gen_random_uuid(), assinatura_intencao, referencia_autor_papel,
+                    digitado_por_id, entrada_observada_utc, digitado_em_utc, justificativa, 'Pendente'
+                FROM dbo.reconciliacoes_contingencia WHERE registro_acesso_id = {refusedId}
+                """, ct);
+
+            var stopped = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(migrations[index - 1], ct));
+            Assert.Contains("digitadas de novo", stopped.MessageText, StringComparison.Ordinal);
+            Assert.Equal(2, await db.ReconciliacoesContingencia.CountAsync(ct));
+        }
+        finally
+        {
+            Assert.StartsWith("cav_paper_retype_migration_", ownedName);
+            await using var ownedPool = new NpgsqlConnection(connection.ConnectionString);
+            NpgsqlConnection.ClearPool(ownedPool);
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {ownedName} WITH (FORCE)", admin);
+            await drop.ExecuteNonQueryAsync(CancellationToken.None);
+        }
+    }
+
     private static async Task<int> SeedLegacyLineAsync(ControleAcessoVeiculosDbContext db, CancellationToken ct)
     {
         var entry = new DateTime(2026, 11, 14, 10, 0, 0, DateTimeKind.Utc);

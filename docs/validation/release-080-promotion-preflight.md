@@ -2,7 +2,8 @@
 
 Ensaio de 26/12/2026 (#1099), feito em um banco isolado e com dados fictícios, e
 repetido no mesmo dia após a entrada da 30ª e da 31ª migrations. A homologação não foi
-acessada. A versão 0.8.0 ainda não foi publicada.
+acessada neste ensaio. A promoção foi feita depois, no mesmo dia, e está no
+[registro da promoção](release-080-rollout-2026-12-26.md).
 
 - **Origem:** banco com as 25 migrations da v0.7.4.
 - **Destino:** composição local `a57634af`, sobre o PR #1105, com 31 migrations.

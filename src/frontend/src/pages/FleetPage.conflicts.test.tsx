@@ -164,6 +164,147 @@ describe("FleetPage real conflict contract", () => {
     },
   );
 
+  describe("when two people edit the same vehicle", () => {
+    const refusalText =
+      "Outra pessoa alterou este veículo. Carregue os dados atuais antes de salvar.";
+    const version = "2030-06-10T12:00:00.654321Z";
+    const stale = { ...vehicle, updatedAtUtc: null };
+    const versionRefusal = () =>
+      responseError(409, {
+        message: refusalText,
+        errors: { version: [refusalText] },
+      });
+    const reload = () =>
+      screen.getByRole("button", { name: "Carregar dados atuais" });
+
+    beforeEach(() => answerGets({ "/institutional-vehicles": [stale] }));
+
+    it("keeps the typed data until the current data is requested", async () => {
+      vi.mocked(api.put).mockRejectedValueOnce(versionRefusal());
+      const { user, target, value, color, save } = await edit();
+      await user.click(save);
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(refusalText);
+      expect(alert).toHaveTextContent(/o que você digitou.*será descartado/);
+      expect(alert).toHaveFocus();
+      expect(target).toHaveValue(value);
+      expect(color).toHaveValue("Prata fictícia");
+      // Never edited: the creation date is the version.
+      expect(api.put).toHaveBeenCalledExactlyOnceWith(
+        "/institutional-vehicles/4",
+        expect.objectContaining({ expectedVersionUtc: vehicle.createdAtUtc }),
+      );
+
+      answerGets({
+        "/institutional-vehicles": [
+          { ...vehicle, color: "Azul fictícia", updatedAtUtc: version },
+        ],
+      });
+      vi.mocked(api.put).mockResolvedValueOnce({ data: vehicle });
+      await user.click(reload());
+      await waitFor(() =>
+        expect(screen.getByLabelText("Cor (opcional)")).toHaveValue(
+          "Azul fictícia",
+        ),
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Editar veículo" }),
+      ).toHaveFocus();
+
+      await user.click(
+        screen.getByRole("button", { name: "Salvar alterações" }),
+      );
+      expect(api.put).toHaveBeenLastCalledWith(
+        "/institutional-vehicles/4",
+        expect.objectContaining({ expectedVersionUtc: version }),
+      );
+    });
+
+    it("keeps the typed data and the offer when the current data fails to load", async () => {
+      vi.mocked(api.put).mockRejectedValueOnce(versionRefusal());
+      const { user, target, value, save } = await edit();
+      await user.click(save);
+      await screen.findByText(refusalText);
+
+      answerGets({
+        "/institutional-vehicles": new AxiosError("offline", "ERR_NETWORK"),
+      });
+      await user.click(reload());
+      expect(
+        await screen.findByText(/Não foi possível conectar ao sistema/),
+      ).toBeVisible();
+      expect(target).toHaveValue(value);
+      expect(reload()).toBeEnabled();
+    });
+
+    it("explains when the vehicle was deactivated meanwhile", async () => {
+      vi.mocked(api.put).mockRejectedValueOnce(versionRefusal());
+      const { user, save } = await edit();
+      await user.click(save);
+      await screen.findByText(refusalText);
+
+      answerGets({ "/institutional-vehicles": [] });
+      await user.click(reload());
+      expect(
+        await screen.findByText(/não está mais entre os ativos/),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Carregar dados atuais" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("does not offer the current data for a repeated plate", async () => {
+      vi.mocked(api.put).mockRejectedValueOnce(responseError());
+      const { user, save } = await edit("plate");
+      await user.click(save);
+      expect(await screen.findByText(guidance)).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Carregar dados atuais" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("sends no version to an API that does not return it", async () => {
+      answerGets();
+      vi.mocked(api.put).mockResolvedValueOnce({ data: vehicle });
+      const { user, save } = await edit();
+      await user.click(save);
+      expect(vi.mocked(api.put).mock.lastCall?.[1]).not.toHaveProperty(
+        "expectedVersionUtc",
+      );
+    });
+
+    it("edits a reactivated vehicle from its new version", async () => {
+      const user = userEvent.setup();
+      show();
+      await screen.findByText("DEM1A23");
+      await user.click(screen.getByRole("button", { name: "Ver desativados" }));
+      await screen.findByText("INA1C23");
+      answerGets({
+        "/institutional-vehicles": [
+          stale,
+          { ...inactiveVehicle, updatedAtUtc: version },
+        ],
+      });
+      vi.mocked(api.post).mockResolvedValueOnce({ data: undefined });
+      vi.mocked(api.put).mockResolvedValueOnce({ data: inactiveVehicle });
+      await user.click(screen.getByRole("button", { name: /Reativar/ }));
+      await screen.findByText(/reativado/);
+      await user.click(
+        screen.getByRole("button", { name: "Voltar aos ativos" }),
+      );
+      await user.click(screen.getAllByRole("button", { name: "Editar" })[0]);
+      await user.click(
+        screen.getByRole("button", { name: "Salvar alterações" }),
+      );
+      expect(api.put).toHaveBeenCalledExactlyOnceWith(
+        "/institutional-vehicles/9",
+        expect.objectContaining({ expectedVersionUtc: version }),
+      );
+    });
+  });
+
   it("blocks double submission while the update is pending", async () => {
     let reject!: (reason: unknown) => void;
     vi.mocked(api.put).mockReturnValueOnce(

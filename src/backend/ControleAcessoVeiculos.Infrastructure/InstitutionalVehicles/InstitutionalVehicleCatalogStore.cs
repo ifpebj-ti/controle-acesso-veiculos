@@ -105,6 +105,7 @@ public sealed class InstitutionalVehicleCatalogStore(
     public async Task<InstitutionalVehicleStoreUpdate> TryUpdateAsync(
         int vehicleId,
         InstitutionalVehicleData vehicle,
+        DateTime? expectedVersionUtc,
         int actorUserId,
         DateTime updatedAtUtc,
         CancellationToken cancellationToken)
@@ -119,6 +120,12 @@ public sealed class InstitutionalVehicleCatalogStore(
             if (entity is null || !entity.EhInstitucional)
             {
                 return new(InstitutionalVehicleStoreUpdateStatus.NotFound, null);
+            }
+
+            if (expectedVersionUtc is { } expected &&
+                expected != (entity.DataAlteracao ?? entity.DataCriacao))
+            {
+                return new(InstitutionalVehicleStoreUpdateStatus.OutdatedVersion, null);
             }
 
             var changedFields = GetChangedFields(entity, vehicle);
@@ -248,7 +255,8 @@ public sealed class InstitutionalVehicleCatalogStore(
                     .OrderByDescending(usage => usage.DataHoraEntrada)
                     .ThenByDescending(usage => usage.Id)
                     .Select(usage => usage.QuilometragemEntrada)
-                    .FirstOrDefault()));
+                    .FirstOrDefault(),
+                vehicle.DataAlteracao));
 
     private async Task<InstitutionalVehicleStoreRegistrationStatus> GetTransferStatusAsync(
         Veiculo vehicle, bool confirmed, CancellationToken cancellationToken)
@@ -333,7 +341,8 @@ public sealed class InstitutionalVehicleCatalogStore(
             vehicle.Modelo,
             vehicle.Cor,
             vehicle.Ano,
-            vehicle.DataCriacao);
+            vehicle.DataCriacao,
+            UpdatedAtUtc: vehicle.DataAlteracao);
 
     private Task<Veiculo?> LockVehicleAsync(
         int vehicleId,

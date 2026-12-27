@@ -7,18 +7,19 @@ import { profileHasCapability } from "../../routes/routeMetadata";
 import { CorrectionComparison } from "./CorrectionComparison";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { useCorrectionDecision } from "./useCorrectionDecision";
-import type { CorrectionAction, CorrectionRequest } from "./schemas";
+import { formatCampusDateTime } from "../../lib/campusTime";
+import {
+  accountLabel,
+  type CorrectionAction,
+  type CorrectionRequest,
+} from "./schemas";
 
 const actionLabels: Record<CorrectionAction, string> = {
   Approve: "Aprovar",
   Reject: "Rejeitar",
   Cancel: "Cancelar pedido",
 };
-const format = (value: string) =>
-  new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
+
 export function CorrectionRequestDialog({
   request: initial,
   userId,
@@ -77,8 +78,8 @@ export function CorrectionRequestDialog({
         <div>
           <dt className="font-semibold">Solicitado por</dt>
           <dd>
-            Usuário #{request.requestedByUserId} ·{" "}
-            {format(request.requestedAtUtc)}
+            {accountLabel(request.requestedByName, request.requestedByUserId)} ·{" "}
+            {formatCampusDateTime(request.requestedAtUtc)}
           </dd>
         </div>
       </dl>
@@ -93,8 +94,9 @@ export function CorrectionRequestDialog({
       {request.decidedByUserId !== null && (
         <p className="mt-3 whitespace-pre-wrap break-words text-sm text-text">
           <strong>Decisão: </strong>
-          {request.status} · Usuário #{request.decidedByUserId} ·{" "}
-          {format(request.decidedAtUtc!)}
+          {request.status} ·{" "}
+          {accountLabel(request.decidedByName, request.decidedByUserId)} ·{" "}
+          {formatCampusDateTime(request.decidedAtUtc!)}
           <br />
           {request.decisionReason}
         </p>

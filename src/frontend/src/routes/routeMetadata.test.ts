@@ -70,6 +70,7 @@ describe("profile route and navigation metadata", () => {
       },
       {
         items: [
+          { label: "Registros em papel", to: "/contingencia/transcricoes" },
           { label: "Frota institucional", to: "/frota" },
           {
             label: "Motoristas autorizados",
@@ -99,6 +100,7 @@ describe("profile route and navigation metadata", () => {
             label: "Utilizações da frota",
             to: "/utilizacoes-institucionais",
           },
+          { label: "Registros em papel", to: "/contingencia/transcricoes" },
           { label: "Eventos e autorizações", to: "/eventos" },
           { label: "Trilha de auditoria", to: "/auditoria" },
           { label: "Relatórios", to: "/relatorios" },
@@ -140,6 +142,7 @@ describe("profile route and navigation metadata", () => {
             label: "Utilizações da frota",
             to: "/utilizacoes-institucionais",
           },
+          { label: "Registros em papel", to: "/contingencia/transcricoes" },
           { label: "Relatórios", to: "/relatorios" },
         ],
         label: "Supervisão",

@@ -6,12 +6,14 @@ import { ContentState } from "../../../components/ui/ContentState";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import type { AccessHistoryRequestStatus } from "../hooks/useAccessHistory";
 import {
   exceptionalClosureReasonLabels,
   exceptionalClosureReasons,
 } from "../model/exceptionalClosure";
 import type { AccessRecord, PagedAccessRecords } from "../types";
+import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 
 interface AccessHistoryResultsProps {
@@ -23,11 +25,6 @@ interface AccessHistoryResultsProps {
   onDetails: (record: AccessRecord, trigger: HTMLButtonElement) => void;
   onCorrect?: (record: AccessRecord, trigger: HTMLButtonElement) => void;
 }
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 function stayDuration(record: AccessRecord) {
   if (!record.exitAtUtc) {
@@ -79,17 +76,14 @@ function ExceptionalClosureDetails({ record }: { record: AccessRecord }) {
 
   return (
     <div className="mt-3 rounded-xl border border-warning-border bg-warning-surface p-3 text-xs leading-5 text-warning-text">
-      <p className="font-bold">Regularização excepcional</p>
+      <p className="font-bold">Saída registrada depois</p>
       <p className="mt-1">
         {record.exitAtUtc
-          ? `Saída observada: ${dateFormatter.format(new Date(record.exitAtUtc))}`
+          ? `Saída observada: ${formatCampusDateTime(record.exitAtUtc)}`
           : "Saída observada: horário desconhecido"}
       </p>
       {record.regularizedAtUtc && (
-        <p>
-          Regularizado em:{" "}
-          {dateFormatter.format(new Date(record.regularizedAtUtc))}
-        </p>
+        <p>Registrada em: {formatCampusDateTime(record.regularizedAtUtc)}</p>
       )}
       {reason && <p>Motivo: {reason}</p>}
       {record.exceptionalClosureObservation?.trim() && (
@@ -183,6 +177,7 @@ export function AccessHistoryResults({
                 <p className="mt-3 text-lg font-bold leading-snug text-text [overflow-wrap:anywhere]">
                   {record.driverName}
                 </p>
+                <PaperReviewStatusBadge status={record.paperReviewStatus} />
                 <p className="mt-0.5 text-base text-text-muted [overflow-wrap:anywhere]">
                   {record.objective}
                 </p>
@@ -196,7 +191,7 @@ export function AccessHistoryResults({
                   <div>
                     <dt className="text-text-muted">Entrada</dt>
                     <dd className="font-semibold tabular-nums text-text">
-                      {dateFormatter.format(new Date(record.entryAtUtc))}
+                      {formatCampusDateTime(record.entryAtUtc)}
                     </dd>
                   </div>
                   <div>
@@ -282,7 +277,7 @@ export function AccessHistoryResults({
                         <div>
                           <PlateBadge plate={record.plate} />
                           <span className="mt-1 block whitespace-nowrap text-xs text-ink-soft">
-                            {dateFormatter.format(new Date(record.entryAtUtc))}
+                            {formatCampusDateTime(record.entryAtUtc)}
                           </span>
                           <span className="mt-1 block text-xs font-bold text-brand-dark">
                             {getAccessCategoryLabel(record.categoryName)}
@@ -306,14 +301,16 @@ export function AccessHistoryResults({
                       {stayDuration(record)}
                       {record.exitAtUtc && !isExceptionalClosure(record) && (
                         <span className="mt-1 block whitespace-nowrap text-xs text-ink-soft">
-                          Saída{" "}
-                          {dateFormatter.format(new Date(record.exitAtUtc))}
+                          Saída {formatCampusDateTime(record.exitAtUtc)}
                         </span>
                       )}
                       <ExceptionalClosureDetails record={record} />
                     </td>
                     <td className="px-3 py-4">
                       <StatusBadge {...closureStatus(record)} />
+                      <PaperReviewStatusBadge
+                        status={record.paperReviewStatus}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex min-w-[10.5rem] flex-col items-stretch gap-2">

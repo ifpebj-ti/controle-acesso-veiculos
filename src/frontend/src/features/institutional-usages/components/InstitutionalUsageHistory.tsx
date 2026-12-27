@@ -1,3 +1,4 @@
+import { campusTimeZone, formatCampusDateTime } from "../../../lib/campusTime";
 import type { ReactNode } from "react";
 
 import type { InstitutionalDriver } from "../../institutional-drivers";
@@ -16,13 +17,10 @@ import type {
 
 const fieldClass =
   "mt-2 min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none focus:border-primary focus:ring-3 focus:ring-focus disabled:opacity-60";
-const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: campusTimeZone,
 });
 
 function vehicleLabel(vehicle: InstitutionalVehicle) {
@@ -338,7 +336,7 @@ export function InstitutionalUsageHistory({
           className="text-xs text-text-muted sm:col-span-2 xl:col-span-4"
           id="usage-history-period-hint"
         >
-          Informe data e hora locais em um intervalo máximo de 366 dias.
+          Informe data e hora do campus em um intervalo máximo de 366 dias.
         </p>
         {periodMessage && (
           <p
@@ -424,17 +422,15 @@ export function InstitutionalUsageHistory({
                           <div>
                             <dt className="text-text-muted">Saída</dt>
                             <dd>
-                              {dateTimeFormatter.format(
-                                new Date(usage.departureAtUtc),
-                              )}{" "}
-                              — {usage.departureMileage} km
+                              {formatCampusDateTime(usage.departureAtUtc)} —{" "}
+                              {usage.departureMileage} km
                             </dd>
                           </div>
                           <div>
                             <dt className="text-text-muted">Retorno</dt>
                             <dd>
                               {usage.returnAtUtc && usage.returnMileage !== null
-                                ? `${dateTimeFormatter.format(new Date(usage.returnAtUtc))} — ${usage.returnMileage} km`
+                                ? `${formatCampusDateTime(usage.returnAtUtc)} — ${usage.returnMileage} km`
                                 : "Ainda não registrado"}
                             </dd>
                           </div>
@@ -498,9 +494,7 @@ export function InstitutionalUsageHistory({
                             key={usage.id}
                           >
                             <td className="px-5 py-4 whitespace-nowrap text-text-muted">
-                              {dateTimeFormatter.format(
-                                new Date(usage.departureAtUtc),
-                              )}
+                              {formatCampusDateTime(usage.departureAtUtc)}
                             </td>
                             <td className="px-4 py-4">
                               <div className="flex items-center gap-3">

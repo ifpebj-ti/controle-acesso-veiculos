@@ -129,7 +129,7 @@ function exitButton(accessRecord = record) {
 
 function exceptionalButton(accessRecord = record) {
   return within(mobileList()).getByRole("button", {
-    name: `Regularizar saída não registrada de ${accessRecord.plate}, condutor ${accessRecord.driverName}`,
+    name: `Já saiu e ninguém registrou: ${accessRecord.plate}, condutor ${accessRecord.driverName}`,
   });
 }
 
@@ -265,7 +265,7 @@ describe("OpenAccessPage", () => {
     renderPage();
 
     await screen.findByText("2 em aberto");
-    await user.type(screen.getByLabelText("Buscar acesso aberto"), "DMO2");
+    await user.type(screen.getByLabelText("Buscar acesso aberto"), "DMO-2");
 
     expect(within(mobileList()).queryByText("DEM1A23")).not.toBeInTheDocument();
     expect(within(mobileList()).getByText("DMO2B34")).toBeInTheDocument();
@@ -500,7 +500,7 @@ describe("OpenAccessPage", () => {
       screen.queryByRole("link", { name: "Registrar entrada" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /Registrar|Regularizar/ }),
+      screen.queryByRole("button", { name: /Registrar|Já saiu/ }),
     ).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Ações" })).toBeNull();
 
@@ -520,7 +520,7 @@ describe("OpenAccessPage", () => {
     expect(exitButton()).toBeInTheDocument();
     expect(
       within(mobileList()).queryByRole("button", {
-        name: /Regularizar saída não registrada/,
+        name: /Já saiu e ninguém registrou/,
       }),
     ).toBeInTheDocument();
   });
@@ -547,7 +547,7 @@ describe("OpenAccessPage", () => {
     );
     await user.dblClick(
       screen.getByRole("button", {
-        name: "Confirmar regularização excepcional",
+        name: "Confirmar saída",
       }),
     );
 
@@ -570,7 +570,7 @@ describe("OpenAccessPage", () => {
 
     const exceptionalFeedback = (
       await screen.findByText(
-        "Saída do veículo DEM1A23 regularizada com sucesso.",
+        "Saída do veículo DEM1A23 registrada com sucesso.",
       )
     ).closest('[role="status"]');
     expect(exceptionalFeedback).toHaveClass(

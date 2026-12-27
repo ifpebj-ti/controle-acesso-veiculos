@@ -50,10 +50,12 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
-        DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken)
+        DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken,
+        RegistroAcesso? closureToRepeat = null)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
+        var closedAtUtc = observedExitAtUtc ?? closureToRepeat?.DataHoraFimPermanencia;
         await LockVehicleAsync(entry, cancellationToken);
         Veiculo? vehicle;
         Pessoa? person = null;
@@ -108,7 +110,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             return Conflict();
         }
 
-        if (!observedExitAtUtc.HasValue && vehicle is not null && await dbContext.RegistrosAcesso.AnyAsync(
+        if (!closedAtUtc.HasValue && vehicle is not null && await dbContext.RegistrosAcesso.AnyAsync(
                 item => item.VeiculoId == vehicle.Id &&
                     item.Status == StatusRegistroAcesso.Aberto,
                 cancellationToken))
@@ -116,7 +118,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             return Conflict();
         }
 
-        if (!observedExitAtUtc.HasValue && vehicle is not null &&
+        if (!closedAtUtc.HasValue && vehicle is not null &&
             await dbContext.UsosVeiculosInstitucionais.AnyAsync(
                 item => item.VeiculoId == vehicle.Id &&
                     item.Status != StatusUsoVeiculoInstitucional.Concluido,
@@ -179,7 +181,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             var occupiedQuantity = await GetMaximumOccupancyAsync(
                 eventVehicleRule.Id,
                 entryAtUtc,
-                observedExitAtUtc,
+                closedAtUtc,
                 cancellationToken);
             if (occupiedQuantity >= eventVehicleRule.Quantidade)
             {
@@ -276,6 +278,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             eventVehicleRule?.Id);
         if (observedExitAtUtc.HasValue)
             accessRecord.RegistrarSaida(observedExitAtUtc.Value, actorUserId);
+        else if (closureToRepeat is not null)
+            accessRecord.RepetirEncerramento(closureToRepeat);
         dbContext.RegistrosAcesso.Add(accessRecord);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -307,7 +311,10 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         // An exceptional closure may have no observed exit; the regularization then frees the slot.
         var stays = await dbContext.RegistrosAcesso
             .AsNoTracking()
-            .Where(record => record.AutorizacaoVeiculoEventoId == eventVehicleRuleId)
+            .Where(record => record.AutorizacaoVeiculoEventoId == eventVehicleRuleId &&
+                (record.Status == StatusRegistroAcesso.Aberto ||
+                    !dbContext.ReconciliacoesContingencia.Any(paper => paper.RegistroAcessoId == record.Id &&
+                        paper.Status == StatusConferenciaContingencia.Recusada)))
             .Select(record => new
             {
                 record.DataHoraEntrada,
@@ -330,49 +337,6 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 .Where(item => item.Status == StatusRegistroAcesso.Aberto)
                 .OrderBy(item => item.DataHoraEntrada))
             .ToListAsync(cancellationToken);
-
-    public async Task<IReadOnlyList<AccessEntryCandidate>> SearchEntryCandidatesAsync(
-        AccessEntryCandidateSearchCriteria criteria,
-        CancellationToken cancellationToken)
-    {
-        var namePattern = $"%{EscapeLikePattern(criteria.Query)}%";
-
-        return await (
-            from relationship in dbContext.PessoasVeiculos.AsNoTracking()
-            join vehicle in dbContext.Veiculos.AsNoTracking()
-                on relationship.VeiculoId equals vehicle.Id
-            join person in dbContext.Pessoas.AsNoTracking()
-                on relationship.PessoaId equals person.Id
-            where relationship.TipoRelacao == "Condutor" &&
-                relationship.Ativo &&
-                (!relationship.DataInicio.HasValue ||
-                    relationship.DataInicio.Value <= criteria.ActiveOn) &&
-                (!relationship.DataFim.HasValue ||
-                    relationship.DataFim.Value >= criteria.ActiveOn) &&
-                vehicle.Ativo &&
-                !vehicle.EhInstitucional &&
-                vehicle.Placa != null &&
-                person.Ativo && (person.CadastroCampusConferidoEm == null || person.CadastroCampusAtivo) &&
-                (!person.DataNascimento.HasValue || person.DataNascimento <= criteria.ActiveOn.AddYears(-18)) &&
-                ((criteria.PlatePrefix != string.Empty &&
-                    vehicle.Placa.StartsWith(criteria.PlatePrefix)) ||
-                    EF.Functions.ILike(person.Nome, namePattern, "\\"))
-            orderby (vehicle.Placa == criteria.PlatePrefix) descending,
-                vehicle.Placa!,
-                person.Nome,
-                relationship.Id
-            select new AccessEntryCandidate(
-                vehicle.Id,
-                person.Id,
-                vehicle.Placa!,
-                person.Nome,
-                vehicle.Tipo,
-                vehicle.Marca,
-                vehicle.Modelo,
-                vehicle.Cor))
-            .Take(criteria.Limit)
-            .ToListAsync(cancellationToken);
-    }
 
     public async Task<PagedVehicleAccessResult> SearchAsync(
         VehicleAccessSearchCriteria criteria,

@@ -106,7 +106,8 @@ A repetição exata da mesma intenção devolve identidade e instante originais.
 ReviewStatus reflete o estado canônico atual. A mesma chave com conteúdo
 normalizado divergente recebe paper_request_changed. O tipo do veículo digitado faz
 parte desse conteúdo desde a primeira versão. Outra intenção/ator usando
-a mesma linha recebe paper_line_already_imported. Conflitos de veículo, período,
+a mesma linha recebe paper_line_already_imported, salvo se a anterior foi recusada
+(#1120). Conflitos de veículo, período,
 evento ou quota também recebem 409 com código sanitizado.
 
 Um acesso fechado de papel pode anteceder um acesso atual já aberto. Intervalos
@@ -133,7 +134,8 @@ e o histórico da frota; o sistema não ajusta horários por conta própria.
 { "accept": true, "reason": "Conferência da folha fictícia concluída." }
 ```
 
-Motivo tem de 10 a 500 caracteres. Recusa também exige motivo. A mesma decisão,
+`accept` é obrigatório: ausente ou `null` recebe 400 em `accept`, em vez de ser lido
+como recusa. Motivo tem de 10 a 500 caracteres. Recusa também exige motivo. A mesma decisão,
 ator e motivo repetidos preservam o primeiro instante e geram somente uma auditoria.
 Decisão divergente ou outra pessoa tentando sobrescrever decisão terminal recebe 409. Autoaprovação recebe
 403 com `{ "code": "paper_self_review" }`. Falta de permissão continua sendo 403
@@ -289,6 +291,22 @@ de schema, ajustado para 15 com verificação das tabelas novas.
 Divergências de horário, pessoa ou placa exigem tratamento próprio acompanhado
 na #100. A revisão descritiva da #607 não altera esses campos. O módulo atual
 preserva a recusa e a evidência e não oferece uma edição irrestrita desses fatos.
+A linha recusada não entra no relatório de movimentação nem no PDF. Ela continua
+no histórico, na fila de papel e na auditoria (#1120). O resumo do dia ainda a conta.
+Depois da recusa, e com o acesso encerrado, o número da linha, o horário do veículo e
+a vaga do evento ficam livres para digitar a linha certa. Se o veículo ainda está no
+campus, registre a saída quando ele sair e só então digite de novo.
+
+Quando a folha não tem saída, a linha digitada de novo repete o encerramento já
+registrado no sistema para a linha recusada da mesma placa: horário, motivo e quem
+registrou. A auditoria da linha nova guarda o acesso de origem em
+`closureRepeatedFrom`. Com outra placa nada é repetido, porque é outro veículo. Uma
+saída que veio do papel recusado não é repetida, porque pode ser o erro. Se o
+encerramento for anterior à entrada digitada, a resposta é paper_exit_before_entry.
+
+Limite conhecido: sem saída na folha nem no sistema, a linha não entra se a mesma
+placa já voltou depois. O horário de saída não pode ser inventado, e a regra depende
+do Transporte (#1123).
 A integração visual segue na #712, separada da hospedagem atual e da release 0.5.0.
 
 ## Entrega técnica e aceite operacional

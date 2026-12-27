@@ -120,7 +120,7 @@ public static class AccessCorrectionReviewEndpoints
     {
         NoStore(context);
         if (!AuthenticatedUser.TryGetId(context.User, out var actorId)) return Results.Unauthorized();
-        var result = await store.GetByKeyAsync(requestKey, actorId, cancellationToken);
+        var result = await store.GetByKeyAsync(requestKey, actorId, CanReview(context), cancellationToken);
         return result is null ? Results.NotFound() : Results.Ok(result);
     }
 

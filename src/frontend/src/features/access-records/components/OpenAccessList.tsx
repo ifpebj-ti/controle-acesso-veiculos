@@ -7,6 +7,7 @@ import { Icon } from "../../../components/ui/Icon";
 import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 import type { AccessRecord } from "../types";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
@@ -26,11 +27,6 @@ interface OpenAccessListProps {
 
 /** Enough to scan. The search reaches every record, shown or not. */
 const batchSize = 12;
-
-const entryFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 export function OpenAccessList({
   canExceptionallyClose,
@@ -111,7 +107,7 @@ export function OpenAccessList({
                 <div>
                   <dt>Entrada</dt>
                   <dd className="font-semibold tabular-nums text-text">
-                    {entryFormatter.format(new Date(record.entryAtUtc))}
+                    {formatCampusDateTime(record.entryAtUtc)}
                   </dd>
                 </div>
                 <div>
@@ -138,7 +134,7 @@ export function OpenAccessList({
                   </Button>
                   {canExceptionallyClose && (
                     <Button
-                      aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
+                      aria-label={`Já saiu e ninguém registrou: ${record.plate}, condutor ${record.driverName}`}
                       className="w-full border-transparent! bg-transparent! text-sm underline underline-offset-4"
                       disabled={closingId !== null}
                       onClick={(event) =>
@@ -149,8 +145,8 @@ export function OpenAccessList({
                     >
                       {closingId === record.id &&
                       closingOperation === "exceptional"
-                        ? "Regularizando…"
-                        : "Regularizar saída não registrada"}
+                        ? "Registrando…"
+                        : "Já saiu e ninguém registrou"}
                     </Button>
                   )}
                 </div>
@@ -221,7 +217,7 @@ export function OpenAccessList({
                     <PaperReviewStatusBadge status={record.paperReviewStatus} />
                   </td>
                   <td className="px-3 py-4 tabular-nums text-ink-soft">
-                    {entryFormatter.format(new Date(record.entryAtUtc))}
+                    {formatCampusDateTime(record.entryAtUtc)}
                   </td>
                   <td className="px-3 py-4 font-semibold tabular-nums text-ink">
                     {elapsed(record)}
@@ -247,7 +243,7 @@ export function OpenAccessList({
                         </Button>
                         {canExceptionallyClose && (
                           <Button
-                            aria-label={`Regularizar saída não registrada de ${record.plate}, condutor ${record.driverName}`}
+                            aria-label={`Já saiu e ninguém registrou: ${record.plate}, condutor ${record.driverName}`}
                             className="w-full justify-center whitespace-normal border-transparent! bg-transparent! text-center text-xs leading-snug underline underline-offset-4"
                             disabled={closingId !== null}
                             onClick={(event) =>
@@ -258,8 +254,8 @@ export function OpenAccessList({
                           >
                             {closingId === record.id &&
                             closingOperation === "exceptional"
-                              ? "Regularizando…"
-                              : "Regularizar saída não registrada"}
+                              ? "Registrando…"
+                              : "Já saiu e ninguém registrou"}
                           </Button>
                         )}
                       </div>

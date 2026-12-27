@@ -5,6 +5,10 @@ import {
   vehiclePlateFormatError,
 } from "../../vehicle-plates/vehiclePlate";
 
+const validDate = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)));
+
 const optionalText = (maximum: number, message: string) =>
   z.string().trim().max(maximum, message);
 
@@ -17,7 +21,8 @@ export const institutionalVehicleSchema = z.object({
   model: z.string().nullable(),
   color: z.string().nullable(),
   year: z.number().int().positive().nullable(),
-  createdAtUtc: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+  createdAtUtc: validDate,
+  updatedAtUtc: validDate.nullish(),
   lastReturnMileage: z.number().int().nonnegative().nullish(),
 });
 

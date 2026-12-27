@@ -18,6 +18,8 @@ import {
   useOperationalSummary,
 } from "../features/operational-summary";
 
+import { PendingDecisions } from "../features/pending-decisions/PendingDecisions";
+import { profileHasCapability } from "../routes/routeMetadata";
 import { CampusYard } from "../features/access-records/components/CampusYard";
 
 function greetingForHour(hour: number) {
@@ -140,6 +142,10 @@ export function DashboardPage() {
           </time>
         </div>
       </PageHeader>
+
+      {profileHasCapability(user.profileName, "decide-corrections") && (
+        <PendingDecisions key={user.id} userId={user.id} />
+      )}
 
       <FirstAccessGuide key={user.profileName} profile={user.profileName} />
 

@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/Button";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import { TextField } from "../../../components/ui/TextField";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import type { InstitutionalVehicle } from "../../institutional-vehicles";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
 import {
@@ -19,11 +20,6 @@ import type {
   InstitutionalUsageServerErrors,
   InstitutionalVehicleUsage,
 } from "../types";
-
-const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 function vehicleLabel(usage: InstitutionalVehicleUsage) {
   return (
@@ -134,7 +130,7 @@ function ReturnForm({
           Cancelar
         </Button>
         <Button disabled={disabled} type="submit">
-          {disabled ? "Registrando…" : "Confirmar retorno"}
+          {busy ? "Registrando…" : "Confirmar retorno"}
         </Button>
       </div>
     </form>
@@ -254,10 +250,8 @@ export function OpenInstitutionalUsages({
                         />
                         <dt className="sr-only">Saída</dt>
                         <dd className="font-semibold tabular-nums text-text">
-                          {dateTimeFormatter.format(
-                            new Date(usage.departureAtUtc),
-                          )}{" "}
-                          · {usage.departureMileage.toLocaleString("pt-BR")} km
+                          {formatCampusDateTime(usage.departureAtUtc)} ·{" "}
+                          {usage.departureMileage.toLocaleString("pt-BR")} km
                         </dd>
                       </div>
                       <div className="flex items-start gap-2">

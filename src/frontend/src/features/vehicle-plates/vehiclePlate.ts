@@ -14,6 +14,17 @@ export function normalizeVehiclePlate(value: string) {
   return value.replace(/[-\s]/gu, "").toUpperCase();
 }
 
+/** For lists filtered on the screen. A plate matches with or without the hyphen. */
+export function plateIncludes(
+  plate: string | null | undefined,
+  search: string,
+) {
+  const normalized = normalizeVehiclePlate(search);
+  return (
+    normalized !== "" && normalizeVehiclePlate(plate ?? "").includes(normalized)
+  );
+}
+
 export function isValidVehiclePlate(value: string) {
   const normalized = normalizeVehiclePlate(value);
   return (

@@ -47,6 +47,8 @@ public sealed class CampusDriverTests(ApiFactory factory)
         Assert.Equal("Federal", record.Affiliation);
         Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
         var body = await (await client.GetAsync("/campus-drivers?query=" + record.Plate, Ct)).Content.ReadAsStringAsync(Ct);
+        Assert.Equal(body, await client.GetStringAsync("/campus-drivers?query=" + record.Plate.Insert(3, "-"), Ct));
+        Assert.Contains(record.Plate, body, StringComparison.Ordinal);
         Assert.DoesNotContain("birthDate", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(request.BirthDate.ToString("yyyy-MM-dd"), body);
         Assert.DoesNotContain("document", body, StringComparison.OrdinalIgnoreCase);

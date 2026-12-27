@@ -205,6 +205,28 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
         Assert.All(page.Items, item => Assert.NotEqual(request.RequestedByUserId, item.RequestedByUserId));
     }
 
+    [Theory]
+    [InlineData(ProfileNames.Doorman, false)]
+    [InlineData(ProfileNames.SecurityGuard, false)]
+    [InlineData(ProfileNames.TransportationDepartment, true)]
+    public async Task NamesFollowTheVisibilityOfTheQueue(string requesterProfile, bool seesDecider)
+    {
+        using var application = ReviewApplication();
+        using var requester = await TestSession.SignInAsync(application, requesterProfile);
+        using var reviewer = await TestSession.SignInAsync(application, ProfileNames.TransportationDepartment);
+        using var administrator = await TestSession.SignInAsync(application, ProfileNames.Administrator);
+        var request = await ReadAsync(await requester.Client.PostAsJsonAsync(
+            SubmitPath(await SeedAccessAsync(requester.UserId)), Command(), TestContext.Current.CancellationToken));
+
+        await CorrectionNames.AssertAsync(requester, "/access-correction-requests", request.Id, request.RequestKey, requester.Name, null);
+        (await DecideAsync(reviewer.Client, request.Id, "Reject")).EnsureSuccessStatusCode();
+
+        await CorrectionNames.AssertAsync(requester, "/access-correction-requests", request.Id, request.RequestKey,
+            requester.Name, seesDecider ? reviewer.Name : null);
+        await CorrectionNames.AssertAsync(reviewer, "/access-correction-requests", request.Id, null, requester.Name, reviewer.Name);
+        await CorrectionNames.AssertAsync(administrator, "/access-correction-requests", request.Id, null, requester.Name, reviewer.Name);
+    }
+
     [Fact]
     public async Task ReviewerCannotApproveOrRejectOwnRequest()
     {

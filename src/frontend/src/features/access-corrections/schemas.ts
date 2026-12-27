@@ -24,11 +24,13 @@ export const correctionRequestSchema = z
     requestKey: z.uuid(),
     status: z.enum(correctionStatuses),
     requestedByUserId: z.number().int().positive(),
+    requestedByName: z.string().nullish(),
     requestedAtUtc: instant,
     original: correctionValuesSchema,
     proposed: correctionValuesSchema,
     justification: z.string().min(10).max(500),
     decidedByUserId: z.number().int().positive().nullable(),
+    decidedByName: z.string().nullish(),
     decidedAtUtc: instant.nullable(),
     decisionReason: z.string().min(10).max(500).nullable(),
   })
@@ -56,6 +58,10 @@ export const correctionReasonSchema = z
   .trim()
   .min(10, "Informe um motivo de 10 a 500 caracteres.")
   .max(500, "Informe um motivo de 10 a 500 caracteres.");
+/** The account number stays when the API gives no name. */
+export const accountLabel = (name: string | null | undefined, id: number) =>
+  name?.trim() || `Usuário #${id}`;
+
 export type CorrectionRequest = z.infer<typeof correctionRequestSchema>;
 export type CorrectionPage = z.infer<typeof correctionPageSchema>;
 export type CorrectionValues = z.infer<typeof correctionValuesSchema>;

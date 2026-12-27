@@ -2,21 +2,18 @@ import { useState } from "react";
 
 import { SelectField } from "../../../components/ui/SelectField";
 import { Button } from "../../../components/ui/Button";
-import { auditSubjectOptions } from "../model/auditPresentation";
+import {
+  auditActionLabels,
+  auditSubjectOptions,
+} from "../model/auditPresentation";
 import { auditActions, type AuditTrailFilters } from "../types";
 import type { AuditTrailFilterErrors } from "../types";
 
 const fieldClass =
   "mt-2 min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink outline-none focus:border-primary focus:ring-3 focus:ring-primary/15 disabled:opacity-60";
 
-const actionLabels = {
-  Alteracao: "Alteração",
-  Consulta: "Consulta",
-  Exclusao: "Exclusão",
-  Inclusao: "Inclusão",
-  Login: "Login",
-  Logout: "Logout",
-} as const;
+// The system deactivates instead of deleting, so this filter never finds any.
+const filterActions = auditActions.filter((action) => action !== "Exclusao");
 
 function optionalPositiveInteger(value: string) {
   return value === "" ? undefined : Number(value);
@@ -126,8 +123,8 @@ export function AuditTrailFilters({
           }
           options={[
             { label: "Todas", value: "" },
-            ...auditActions.map((action) => ({
-              label: actionLabels[action],
+            ...filterActions.map((action) => ({
+              label: auditActionLabels[action],
               value: action,
             })),
           ]}
@@ -272,8 +269,8 @@ export function AuditTrailFilters({
         className="text-xs text-ink-soft sm:col-span-2 xl:col-span-4"
         id="audit-period-hint"
       >
-        A consulta inicia com os últimos 30 dias e aceita intervalos de até 90
-        dias.
+        Use a data e a hora do campus. A consulta inicia com os últimos 30 dias
+        e aceita intervalos de até 90 dias.
       </p>
       {errors.period && (
         <FieldError id="audit-period-error" message={errors.period} wide />

@@ -42,6 +42,8 @@ interface MileageRequestQueueProps {
   pendingStatus: "loading" | "ready" | "error";
   /** Changes whenever a request may have changed. */
   revision: number;
+  /** The person came from a link to what is pending. */
+  startOpen?: boolean;
   /** Trips returned with a disputed departure, when known. */
   underReview?: number;
   userId: number;
@@ -57,10 +59,11 @@ export function MileageRequestQueue({
   pending,
   pendingStatus,
   revision,
+  startOpen = false,
   underReview = 0,
   userId,
 }: MileageRequestQueueProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // A supervisor looks for what awaits a decision; a requester, for the answer.
   const [status, setStatus] = useState<CorrectionStatus | "">(
     canViewAll ? "Pendente" : "",
@@ -234,12 +237,16 @@ export function MileageRequestQueue({
                         <p className="tabular-nums">{change(request)}</p>
                         <p className="text-sm text-text-muted">
                           {request.status}
-                          {isOutdated(request) &&
-                            " · a viagem mudou, não pode ser aprovado"}
                           {canReview &&
                             request.requestedByUserId === userId &&
                             " · pedido por você, outra pessoa decide"}
                         </p>
+                        {isOutdated(request) && (
+                          <p className="font-semibold text-warning-text">
+                            A viagem mudou depois do pedido. Só pode ser
+                            rejeitado.
+                          </p>
+                        )}
                       </div>
                       <Button
                         aria-label={`Ver pedido #${request.id}`}

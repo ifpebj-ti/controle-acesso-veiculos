@@ -144,7 +144,7 @@ function PaperReviewForm({
       <p className="text-sm text-text-muted" id={`${id}-help`}>
         {accepting
           ? "Texto sugerido. Mude se precisar."
-          : "O registro continua no sistema, marcado como recusado."}
+          : "O registro continua no sistema, mas não entra no relatório nem no PDF. A linha certa pode ser digitada de novo com o mesmo número."}
       </p>
       {error && (
         <p className="text-sm text-danger-text" id={`${id}-error`}>

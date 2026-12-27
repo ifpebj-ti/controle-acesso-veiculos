@@ -13,11 +13,11 @@ namespace ControleAcessoVeiculos.Infrastructure.CampusDrivers;
 
 public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICampusDriverStore
 {
-    public async Task<CampusDriverResult> RegisterAsync(RegisterCampusDriverCommand command,
-        int actorId, DateTime nowUtc, DateOnly today, CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        try
+    private const int MaximumAttempts = 3;
+
+    public Task<CampusDriverResult> RegisterAsync(RegisterCampusDriverCommand command,
+        int actorId, DateTime nowUtc, DateOnly today, CancellationToken ct) =>
+        RunSerializableAsync(async () =>
         {
             await LockVehicleAsync(command.Plate, ct);
             var name = Escape(command.Name);
@@ -35,22 +35,13 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
             db.PessoasVeiculos.Add(new PessoaVeiculo(person.Id, vehicle.Id, "Condutor", today));
             Audit(person, actorId, nowUtc, "register", vehicle.Id);
             await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
             return Success(person, vehicle);
-        }
-        catch (Exception ex) when (IsConcurrencyConflict(ex))
-        {
-            await tx.RollbackAsync(ct);
-            return Conflict("registration", "O cadastro mudou durante a operação. Confira o resultado antes de tentar novamente.");
-        }
-    }
+        }, "O cadastro mudou durante a operação. Confira o resultado antes de tentar novamente.", ct);
 
-    public async Task<CampusDriverResult> AddVehicleAsync(int personId,
+    public Task<CampusDriverResult> AddVehicleAsync(int personId,
         AddCampusDriverVehicleCommand command, int actorId, DateTime nowUtc,
-        DateOnly today, CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        try
+        DateOnly today, CancellationToken ct) =>
+        RunSerializableAsync(async () =>
         {
             // Entries lock the vehicle before touching the person; keep the same order.
             await LockVehicleAsync(command.Plate, ct);
@@ -68,13 +59,34 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
             db.PessoasVeiculos.Add(new PessoaVeiculo(personId, vehicle.Id, "Condutor", today));
             Audit(person, actorId, nowUtc, "associate-vehicle", vehicle.Id);
             await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
             return Success(person, vehicle);
-        }
-        catch (Exception ex) when (IsConcurrencyConflict(ex))
+        }, "Conflito de cadastro. Confira o resultado antes de nova tentativa.", ct);
+
+    /// <summary>
+    /// PostgreSQL also refuses serializable transactions that have nothing in common, so the
+    /// refusal says nothing about the data. Running again on what the other one stored gives
+    /// the real answer: both are kept, or the repeated one finds the first and is a conflict.
+    /// </summary>
+    private async Task<CampusDriverResult> RunSerializableAsync(
+        Func<Task<CampusDriverResult>> operation, string conflictMessage, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
         {
-            await tx.RollbackAsync(ct);
-            return Conflict("registration", "Conflito de cadastro. Confira o resultado antes de nova tentativa.");
+            try
+            {
+                await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                var result = await operation();
+                // A refusal can come after a write, so only a success is kept.
+                if (result.Status == CampusDriverStatus.Success) await tx.CommitAsync(ct);
+                return result;
+            }
+            catch (Exception ex) when (IsConcurrencyConflict(ex))
+            {
+                db.ChangeTracker.Clear();
+                if (attempt == MaximumAttempts) return Conflict("registration", conflictMessage);
+            }
+
+            await Task.Delay(Random.Shared.Next(10, 60) * attempt, ct);
         }
     }
 
@@ -103,8 +115,11 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
         if (!string.IsNullOrWhiteSpace(query))
         {
             var pattern = "%" + Escape(query) + "%";
+            // Plates are stored without the hyphen that the screens show.
+            var plate = query.Replace("-", string.Empty, StringComparison.Ordinal);
+            var platePattern = plate.Length == 0 ? pattern : "%" + Escape(plate) + "%";
             rows = rows.Where(x => EF.Functions.ILike(x.P.Nome, pattern, "\\") ||
-                EF.Functions.ILike(x.V.Placa!, pattern, "\\"));
+                EF.Functions.ILike(x.V.Placa!, platePattern, "\\"));
         }
         var count = await rows.CountAsync(ct);
         var items = await rows.OrderBy(x => x.P.Nome).ThenBy(x => x.P.Id).ThenBy(x => x.V.Id)
@@ -183,9 +198,9 @@ public sealed class CampusDriverStore(ControleAcessoVeiculosDbContext db) : ICam
             detalhes: "Campus driver registry changed; birth date intentionally omitted from audit payload."));
 
     private static bool IsConcurrencyConflict(Exception ex) =>
-        (ex is DbUpdateException update && update.InnerException is PostgresException p &&
-            p.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure) ||
-        (ex is PostgresException direct && direct.SqlState == PostgresErrorCodes.SerializationFailure);
+        PostgresFailure.FindSqlState(ex) is PostgresErrorCodes.SerializationFailure or
+            PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation;
+
     private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
     private static CampusDriverResult Success(Pessoa p, Veiculo v) => new(CampusDriverStatus.Success,
         new(p.Id, v.Id, p.Nome, p.TipoVinculo!, v.Placa!, v.Tipo, p.CadastroCampusAtivo,

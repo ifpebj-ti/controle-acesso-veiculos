@@ -56,6 +56,7 @@ locais do perfil Administrador depois da transição.
 - Usuário desconhecido, inativo, bloqueado, perfil inativo e senha incorreta recebem a mesma resposta HTTP 401.
 - Cinco senhas incorretas bloqueiam a conta por 15 minutos.
 - O login também possui limite padrão de 30 requisições por minuto por endereço da conexão, sem fila; excesso retorna HTTP 429 sem revelar a existência da conta.
+- A renovação de sessão não consome a cota do login. Por endereço da conexão, são 120 pedidos por minuto com cookie de sessão e 30 sem ele, em cotas separadas e sem fila; excesso retorna HTTP 429 com `Retry-After`.
 - O login válido zera as tentativas anteriores.
 - A resposta de login válido expõe somente JWT, expiração, identificador, e-mail normalizado, perfil ativo e o indicador `requiresPasswordChange`; nome, hash, bloqueio e demais estados internos da conta não fazem parte do contrato.
 - O access token é assinado com HMAC-SHA256 e expira em 15 minutos.
@@ -252,6 +253,15 @@ Os limites de login são configuráveis por `RateLimiting__LoginPermitLimit` e
 NAT compartilhado, observabilidade e teste de carga. A aplicação usa somente o
 endereço da conexão e não confia em cabeçalhos encaminhados antes da configuração
 explícita de proxies conhecidos.
+
+As cotas de renovação são configuráveis por `RateLimiting__SessionRefreshPermitLimit`,
+`RateLimiting__SessionRefreshWindowSeconds`, `RateLimiting__AnonymousRefreshPermitLimit`
+e `RateLimiting__AnonymousRefreshWindowSeconds`. A renovação fica fora da cota global
+por endereço, para que pedidos anônimos não consumam a cota do login. O cookie só
+escolhe entre as duas cotas: o valor não é conferido nesse ponto nem vira chave.
+Quem inventar um cookie disputa a cota de quem tem sessão no mesmo endereço, mas não a
+do login. Enquanto a API receber o endereço do proxy, essas cotas são comuns a todas as
+pessoas; a separação por cliente depende da #727.
 
 A troca de senha possui limite próprio por usuário autenticado, configurável por
 `RateLimiting__PasswordChangePermitLimit` e

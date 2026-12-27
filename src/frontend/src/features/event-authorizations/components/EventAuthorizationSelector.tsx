@@ -3,6 +3,7 @@ import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { eventParkingLocationLabel } from "../model/parkingLocations";
 import { sumOccupancy, vehicleRuleName } from "../model/vehicleRules";
+import { formatCampusDateTime } from "../../../lib/campusTime";
 import type { EventAuthorization } from "../types";
 import type { CurrentEventAuthorizationsStatus } from "../hooks/useCurrentEventAuthorizations";
 import { EventOrganizerContact } from "./EventOrganizerContact";
@@ -16,11 +17,6 @@ interface EventAuthorizationSelectorProps {
   selectionError?: string;
   status: CurrentEventAuthorizationsStatus;
 }
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 type VehicleRule = EventAuthorization["vehicleRules"][number];
 
@@ -193,8 +189,8 @@ export function EventAuthorizationSelector({
                   />
                 </span>
                 <span className="mt-1 block text-text-muted">
-                  {dateFormatter.format(new Date(event.startsAtUtc))} até{" "}
-                  {dateFormatter.format(new Date(event.endsAtUtc))}
+                  {formatCampusDateTime(event.startsAtUtc)} até{" "}
+                  {formatCampusDateTime(event.endsAtUtc)}
                 </span>
               </span>
             </label>

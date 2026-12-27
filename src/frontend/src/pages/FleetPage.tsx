@@ -15,6 +15,7 @@ import { useConfirmation } from "../components/ui/confirmationContext";
 import { ContentState } from "../components/ui/ContentState";
 import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
+import { plateIncludes } from "../features/vehicle-plates/vehiclePlate";
 import { useAuthenticatedSession } from "../features/authentication";
 import {
   createInstitutionalVehicle,
@@ -69,6 +70,24 @@ function restoreFocus(element: Element | null) {
   });
 }
 
+/** Never through Date, which would drop the microseconds being compared. */
+function expectedVersion({ createdAtUtc, updatedAtUtc }: InstitutionalVehicle) {
+  return updatedAtUtc === undefined
+    ? {}
+    : { expectedVersionUtc: updatedAtUtc ?? createdAtUtc };
+}
+
+/** Reactivating changes the version. Without the new one, none is sent. */
+async function readVersion(vehicle: InstitutionalVehicle) {
+  const active = await listInstitutionalVehicles().catch(() => []);
+  return (
+    active.find(({ id }) => id === vehicle.id) ?? {
+      ...vehicle,
+      updatedAtUtc: undefined,
+    }
+  );
+}
+
 function isSameFormState(current: FormState, expected: NonNullable<FormState>) {
   if (!current || current.mode !== expected.mode) return false;
   if (current.mode === "create") return true;
@@ -101,6 +120,10 @@ export function FleetPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [formState, setFormState] = useState<FormState>(null);
+  /** Changes when the form must start again from the current data. */
+  const [formRevision, setFormRevision] = useState(0);
+  /** Someone else saved this vehicle after the form was opened. */
+  const [outdated, setOutdated] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formErrorAction, setFormErrorAction] = useState<ReactNode>(null);
   const [serverErrors, setServerErrors] = useState<
@@ -155,18 +178,19 @@ export function FleetPage() {
     const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
     if (!normalizedQuery) return shownVehicles;
 
-    return shownVehicles.filter((vehicle) =>
-      [
-        vehicle.plate,
-        vehicle.identification,
-        vehicle.vehicleType,
-        vehicle.brand,
-        vehicle.model,
-        vehicle.color,
-        vehicle.year?.toString(),
-      ].some((value) =>
-        value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
-      ),
+    return shownVehicles.filter(
+      (vehicle) =>
+        plateIncludes(vehicle.plate, normalizedQuery) ||
+        [
+          vehicle.identification,
+          vehicle.vehicleType,
+          vehicle.brand,
+          vehicle.model,
+          vehicle.color,
+          vehicle.year?.toString(),
+        ].some((value) =>
+          value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
+        ),
     );
   }, [query, shownVehicles]);
 
@@ -269,6 +293,7 @@ export function FleetPage() {
     setFormError(null);
     setFormErrorAction(null);
     setServerErrors({});
+    setOutdated(false);
     setFormState(nextState);
   }
 
@@ -277,6 +302,7 @@ export function FleetPage() {
     const operationForm = formState;
 
     setPendingAction("save");
+    setOutdated(false);
     setErrorMessage(null);
     setNotice(null);
     setFormError(null);
@@ -298,7 +324,7 @@ export function FleetPage() {
       } else {
         const updated = await updateInstitutionalVehicle(
           operationForm.vehicle.id,
-          input,
+          { ...input, ...expectedVersion(operationForm.vehicle) },
         );
         setVehicles((current) =>
           current.map((vehicle) =>
@@ -326,20 +352,54 @@ export function FleetPage() {
         description.kind === "conflict"
           ? validationErrors.vehicle?.trim()
           : undefined;
+      const versionConflict =
+        description.kind === "conflict" ? validationErrors.version : undefined;
       if (description.kind === "access-denied") {
         setStatus("denied");
         setErrorMessage(description.message);
       } else {
         setServerErrors(nextServerErrors);
+        setOutdated(Boolean(versionConflict));
         if (vehicleConflict && operationForm.mode === "create")
           setFormErrorAction(nextStepFor(vehicleConflict, input));
         setFormError(
-          vehicleConflict ||
+          versionConflict ||
+            vehicleConflict ||
             (Object.keys(nextServerErrors).length > 0
               ? "Revise os campos destacados e tente novamente."
               : description.message),
         );
       }
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  /** Replaces what was typed, so it only runs when the person asks for it. */
+  async function reloadVehicle() {
+    if (formState?.mode !== "edit" || pendingAction) return;
+    setPendingAction("reload");
+    try {
+      const response = await listInstitutionalVehicles();
+      const current = response.find(({ id }) => id === formState.vehicle.id);
+      setVehicles(response);
+      if (!current) {
+        setOutdated(false);
+        setFormError(
+          "Este veículo não está mais entre os ativos. Cancele e procure nos desativados.",
+        );
+        return;
+      }
+      setOutdated(false);
+      setFormError(null);
+      setFormState({ mode: "edit", vehicle: current });
+      setFormRevision((revision) => revision + 1);
+    } catch (error) {
+      const description = describeApiError(error);
+      if (description.kind === "access-denied") {
+        setStatus("denied");
+        setErrorMessage(description.message);
+      } else setFormError(description.message);
     } finally {
       setPendingAction(null);
     }
@@ -401,8 +461,9 @@ export function FleetPage() {
         ...current,
         vehicles: current.vehicles.filter((item) => item.id !== vehicle.id),
       }));
+      const reactivated = await readVersion(vehicle);
       setVehicles((current) => [
-        vehicle,
+        reactivated,
         ...current.filter((item) => item.id !== vehicle.id),
       ]);
       setQuery("");
@@ -488,11 +549,32 @@ export function FleetPage() {
         <InstitutionalVehicleForm
           busy={pendingAction !== null}
           formError={formError}
-          formErrorAction={formErrorAction}
+          formErrorAction={
+            outdated ? (
+              <>
+                <Button
+                  disabled={pendingAction !== null}
+                  onClick={() => void reloadVehicle()}
+                  type="button"
+                  variant="secondary"
+                >
+                  {pendingAction === "reload"
+                    ? "Carregando…"
+                    : "Carregar dados atuais"}
+                </Button>
+                <p className="mt-1.5">
+                  Ao carregar, o que você digitou neste formulário será
+                  descartado.
+                </p>
+              </>
+            ) : (
+              formErrorAction
+            )
+          }
           key={
             formState.mode === "create"
               ? "create"
-              : `edit-${formState.vehicle.id}`
+              : `edit-${formState.vehicle.id}:${formRevision}`
           }
           mode={formState.mode}
           onCancel={() => setFormState(null)}

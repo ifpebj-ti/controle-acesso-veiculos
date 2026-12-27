@@ -564,6 +564,7 @@ describe("deciding on a mileage correction", () => {
     return {
       ...pendingRequest,
       decidedAtUtc: "2030-06-10T14:00:00Z",
+      decidedByName: "Pessoa Fictícia",
       decidedByUserId: 1,
       decisionReason: "Conferido na planilha fictícia.",
       status,
@@ -811,6 +812,16 @@ describe("deciding on a mileage correction", () => {
     ).toBeVisible();
   });
 
+  it.each([
+    ["Pessoa Fictícia do Transporte", /^Pedido por Pessoa Fictícia do Trans/],
+    [null, /^Pedido por Usuário #2 em/],
+  ])("shows who asked when the name is %s", async (requestedByName, text) => {
+    stored = [{ ...pendingRequest, requestedByName }];
+    const { user } = await openPage("SetorTransporte");
+    await openReview(user);
+    expect(dialog().getByText(text)).toBeVisible();
+  });
+
   it("shows the decision that another person took first", async () => {
     stored = [pendingRequest];
     const { user } = await openPage("SetorTransporte");
@@ -823,7 +834,9 @@ describe("deciding on a mileage correction", () => {
     expect(
       await dialog().findByText(/já foi decidido ou cancelado/),
     ).toBeVisible();
-    expect(dialog().getByText(/^Rejeitada em/)).toBeVisible();
+    expect(
+      dialog().getByText(/^Rejeitada em .* por Pessoa Fictícia:$/),
+    ).toBeVisible();
     expect(
       dialog().queryByRole("button", { name: "Rejeitar pedido" }),
     ).toBeNull();

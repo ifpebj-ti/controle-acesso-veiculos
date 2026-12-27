@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
+using ControleAcessoVeiculos.Application.CampusDrivers;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
@@ -18,32 +19,7 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
     private const string Password = "Test-only-password-123!";
 
     [Fact]
-    public async Task CandidateSearchEnforcesAuthenticationAuthorizationAndValidation()
-    {
-        using var anonymous = factory.CreateClient();
-        Assert.Equal(
-            HttpStatusCode.Unauthorized,
-            (await anonymous.GetAsync("/access-records/entry-candidates?query=ABC", TestContext.Current.CancellationToken))
-                .StatusCode);
-
-        var transportationEmail = await CreateUserAsync(
-            ProfileNames.TransportationDepartment);
-        using var transportation = factory.CreateClient();
-        await AuthenticateClientAsync(transportation, transportationEmail);
-        Assert.Equal(
-            HttpStatusCode.OK,
-            (await transportation.GetAsync("/access-records/entry-candidates?query=ABC", TestContext.Current.CancellationToken)).StatusCode);
-
-        var doormanEmail = await CreateUserAsync(ProfileNames.Doorman);
-        using var doorman = factory.CreateClient();
-        await AuthenticateClientAsync(doorman, doormanEmail);
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            (await doorman.GetAsync("/access-records/entry-candidates?query=AB", TestContext.Current.CancellationToken)).StatusCode);
-    }
-
-    [Fact]
-    public async Task SearchReturnsOnlyEligibleMinimalCandidatesAndSelectionUsesCanonicalData()
+    public async Task SelectionUsesCanonicalDataAndRefusesAnIncompatiblePair()
     {
         var email = await CreateUserAsync(ProfileNames.Doorman);
         using var client = factory.CreateClient();
@@ -60,30 +36,6 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
             $"INS{suffix[..12]}",
             $"institutional-{suffix}@example.test",
             isInstitutional: true);
-        await CreateCandidateAsync(
-            $"Condutor recorrente {suffix}",
-            TestPlate.From($"E{suffix}"),
-            $"OLD{suffix[..12]}",
-            $"expired-{suffix}@example.test",
-            relationshipEnd: InstitutionalToday().AddDays(-1));
-
-        var formattedPlate = $"{eligible.Plate[..3]}-{eligible.Plate[3..]}".ToLowerInvariant();
-        var plateResponse = await client.GetAsync($"/access-records/entry-candidates?query={formattedPlate}", TestContext.Current.CancellationToken);
-        var rawResponse = await plateResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        var plateCandidates = await plateResponse.Content
-            .ReadFromJsonAsync<List<CandidateResponse>>(cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, plateResponse.StatusCode);
-        var plateCandidate = Assert.Single(plateCandidates!);
-        Assert.Equal(eligible.VehicleId, plateCandidate.VehicleId);
-        Assert.Equal(eligible.PersonId, plateCandidate.PersonId);
-        Assert.Equal(eligible.Plate, plateCandidate.Plate);
-        Assert.DoesNotContain(eligible.DocumentNumber, rawResponse, StringComparison.Ordinal);
-        Assert.DoesNotContain(eligible.Email!, rawResponse, StringComparison.OrdinalIgnoreCase);
-
-        var nameResponse = await client.GetFromJsonAsync<List<CandidateResponse>>($"/access-records/entry-candidates?query={suffix}", cancellationToken: TestContext.Current.CancellationToken);
-        var nameCandidate = Assert.Single(nameResponse!);
-        Assert.Equal(eligible.VehicleId, nameCandidate.VehicleId);
 
         var entryResponse = await client.PostAsJsonAsync("/access-records/entries", new
         {
@@ -129,26 +81,36 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task CandidateSearchLimitsEveryResponseToTenItems()
+    public async Task SuggestionsAreLimitedToTenItems()
     {
         var email = await CreateUserAsync(ProfileNames.SecurityGuard);
         using var client = factory.CreateClient();
         await AuthenticateClientAsync(client, email);
-        var suffix = Guid.NewGuid().ToString("N")[..10];
+        var marker = Guid.NewGuid().ToString("N")[..10];
 
         for (var index = 0; index < 11; index++)
         {
             await CreateCandidateAsync(
-                $"Busca limitada {suffix} {index}",
-                TestPlate.From($"{index:D2}{suffix}"),
-                $"LIM{suffix}{index:D2}",
-                null);
+                $"Busca limitada {marker} {index}",
+                TestPlate.From($"{index:D2}{marker}"),
+                $"LIM{marker}{index:D2}",
+                null,
+                birthDate: new DateOnly(1990, 1, 1));
         }
 
-        var candidates = await client.GetFromJsonAsync<List<CandidateResponse>>($"/access-records/entry-candidates?query={suffix}", cancellationToken: TestContext.Current.CancellationToken);
+        var response = await client.GetAsync($"/access-records/entry-suggestions?query={marker}", TestContext.Current.CancellationToken);
+        var raw = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var suggestions = await response.Content.ReadFromJsonAsync<List<EntrySuggestion>>(TestContext.Current.CancellationToken);
 
-        Assert.NotNull(candidates);
-        Assert.Equal(10, candidates.Count);
+        Assert.NotNull(suggestions);
+        Assert.Equal(10, suggestions.Count);
+        Assert.DoesNotContain($"LIM{marker}", raw, StringComparison.Ordinal);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.GetAsync("/access-records/entry-suggestions?query=AB", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync($"/access-records/entry-candidates?query={marker}", TestContext.Current.CancellationToken)).StatusCode);
     }
 
     [Fact]
@@ -198,33 +160,34 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
     [Theory]
     [InlineData(2, 59, false)]
     [InlineData(3, 0, true)]
-    public async Task SearchUsesLocalMidnightForBirthdayAndRelationshipDates(
+    public async Task SuggestionsUseLocalMidnightForBirthdayAndRelationshipDates(
         int utcHour, int minute, bool afterMidnight)
     {
         var ct = TestContext.Current.CancellationToken;
         var now = new DateTimeOffset(2026, 8, 28, utcHour, minute, 0, TimeSpan.Zero);
         var birthday = new DateOnly(2026, 8, 28);
         var marker = Guid.NewGuid().ToString("N");
+        await CreateUserAsync(ProfileNames.Doorman);
         async Task<CandidateSeed> Seed(DateOnly? birth = null, DateOnly? start = null, DateOnly? end = null)
         {
             var suffix = Guid.NewGuid().ToString("N");
             return await CreateCandidateAsync($"QA {marker}", TestPlate.From(suffix), $"DOC{suffix[..12]}", null,
-                relationshipStart: start ?? birthday.AddDays(-30), relationshipEnd: end, birthDate: birth);
+                relationshipStart: start ?? birthday.AddDays(-30), relationshipEnd: end,
+                birthDate: birth ?? new DateOnly(1990, 1, 1));
         }
 
         var turningEighteen = await Seed(birth: birthday.AddYears(-18));
         var underage = await Seed(birth: birthday.AddYears(-18).AddDays(1));
-        var legacy = await Seed();
+        var adult = await Seed();
         var starting = await Seed(start: birthday);
         var ending = await Seed(end: birthday.AddDays(-1));
 
         using var scope = factory.Services.CreateScope();
-        var service = new VehicleAccessService(scope.ServiceProvider.GetRequiredService<IVehicleAccessStore>(),
+        var service = new CampusDriverService(scope.ServiceProvider.GetRequiredService<ICampusDriverStore>(),
             new FixedClock(now), TimeZoneInfo.FindSystemTimeZoneById("America/Recife"));
-        var result = await service.SearchEntryCandidatesAsync(new(marker), ct);
-        var ids = result.Items.Select(x => x.PersonId).ToHashSet();
+        var ids = (await service.SuggestAsync(marker, 1, ct)).Select(x => x.PersonId).ToHashSet();
 
-        Assert.Contains(legacy.PersonId, ids);
+        Assert.Contains(adult.PersonId, ids);
         Assert.DoesNotContain(underage.PersonId, ids);
         Assert.Equal(afterMidnight, ids.Contains(turningEighteen.PersonId));
         Assert.Equal(afterMidnight, ids.Contains(starting.PersonId));
@@ -295,9 +258,11 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
             modelo: "Modelo fictício",
             cor: "Prata");
         dbContext.AddRange(person, vehicle);
-        if (birthDate.HasValue)
+        if (birthDate is { } birth)
         {
-            dbContext.Entry(person).Property(x => x.DataNascimento).CurrentValue = birthDate;
+            // The later reference date also allows an underage person, whom the search must leave out.
+            person.CadastrarCondutorCampus("Aluno", birth, await dbContext.Usuarios.MaxAsync(user => user.Id),
+                DateTime.UtcNow, birth.AddYears(40));
         }
         await dbContext.SaveChangesAsync();
         dbContext.PessoasVeiculos.Add(new PessoaVeiculo(
@@ -336,16 +301,6 @@ public sealed class AccessEntryCandidateTests(ApiFactory factory)
         string DriverName,
         string DocumentNumber,
         string? Email);
-
-    private sealed record CandidateResponse(
-        int VehicleId,
-        int PersonId,
-        string Plate,
-        string DriverName,
-        string? VehicleType,
-        string? Brand,
-        string? Model,
-        string? Color);
 
     private sealed record AccessRecordResponse(
         int Id,

@@ -142,7 +142,7 @@ describe("useInstitutionalUsageHistory", () => {
       expect(searchHistory).toHaveBeenCalledTimes(4);
       expect(searchHistory.mock.lastCall![0]).toMatchObject({
         plate: "TST1A",
-        toUtc: new Date(chosenEnd).toISOString(),
+        toUtc: "2030-06-09T13:00:00.000Z",
       });
       expect(result.current.draft.toUtc).toBe(chosenEnd);
     } finally {

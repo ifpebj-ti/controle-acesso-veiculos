@@ -94,7 +94,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         Assert.Equal("America/Recife", summary.TimeZoneId);
         Assert.Equal(periodStartUtc, summary.PeriodStartUtc);
         Assert.Equal(periodEndUtc, summary.PeriodEndUtcExclusive);
-        Assert.Equal(new DailyTotals(3, 2, 1, 3, 3), summary.GeneralAccess);
+        Assert.Equal(new DailyTotals(3, 2, 2, 3, 3), summary.GeneralAccess);
         Assert.Equal(new InstitutionalTotals(2, 2, 2, 2, 10_800.5), summary.InstitutionalUsages);
         Assert.Equal(new EventTotals(3, 2), summary.EventAccess);
         Assert.Equal(24, summary.HourlyAccess.Count);
@@ -150,7 +150,7 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         dbContext.AddRange(person, category);
         await dbContext.SaveChangesAsync();
 
-        var generalVehicles = Enumerable.Range(0, 7)
+        var generalVehicles = Enumerable.Range(0, 9)
             .Select(index => new Veiculo(
                 TestPlate.From($"GEN{index}{suffix}"),
                 "Automóvel",
@@ -239,6 +239,19 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
             dataHoraSaidaObservada: null,
             dataHoraRegularizacao: periodStartUtc.AddHours(5),
             atualizadoPorId: actorUserId);
+        var exitedBeforeAndRegularizedInTheDay = Access(
+            generalVehicles[7],
+            periodStartUtc.AddDays(-20));
+        exitedBeforeAndRegularizedInTheDay.RegistrarEncerramentoExcepcional(
+            MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+            "Saída observada antes e regularizada no dia.",
+            dataHoraSaidaObservada: periodStartUtc.AddDays(-20).AddHours(2),
+            dataHoraRegularizacao: periodStartUtc.AddHours(6),
+            atualizadoPorId: actorUserId);
+        var closedLongBefore = Access(
+            generalVehicles[8],
+            periodStartUtc.AddDays(-20));
+        closedLongBefore.RegistrarSaida(periodStartUtc.AddDays(-20).AddHours(1), actorUserId);
         dbContext.AddRange(
             carryOverClosed,
             dayClosed,
@@ -246,7 +259,9 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
             dayOpenSecondEvent,
             carryOverOpen,
             nextDay,
-            exceptionallyClosed);
+            exceptionallyClosed,
+            exitedBeforeAndRegularizedInTheDay,
+            closedLongBefore);
 
         var institutionalCarryOverClosed = Usage(
             institutionalVehicles[0],

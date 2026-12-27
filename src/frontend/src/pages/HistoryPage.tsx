@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -11,8 +11,10 @@ import { AccessHistoryFilters } from "../features/access-records/components/Acce
 import { AccessHistoryResults } from "../features/access-records/components/AccessHistoryResults";
 import { VehicleTypeCorrectionDialog } from "../features/access-records/components/VehicleTypeCorrectionDialog";
 import { useAccessHistory } from "../features/access-records/hooks/useAccessHistory";
+import { readHistoryTarget } from "../features/access-records/model/historyTarget";
 import type { AccessRecord } from "../features/access-records";
 import { useAuthenticatedSession } from "../features/authentication";
+import { asksForPending } from "../features/pending-decisions/showPending";
 import { profileHasCapability } from "../routes/routeMetadata";
 import { CorrectionReviewScope } from "../features/access-corrections/CorrectionReviewScope";
 import { useCorrectionStore } from "../features/access-corrections/correctionIntentContext";
@@ -31,7 +33,8 @@ interface ActiveDetails {
 
 function HistoryContent() {
   const { user } = useAuthenticatedSession();
-  const history = useAccessHistory();
+  const location = useLocation();
+  const history = useAccessHistory(readHistoryTarget(location.state));
   const store = useCorrectionStore();
   const [activeCorrection, setActiveCorrection] =
     useState<ActiveCorrection | null>(null);
@@ -125,19 +128,12 @@ function HistoryContent() {
     <div>
       <PageHeader
         icon="history"
-        action={
-          <Link
-            className="ui-button ui-button--secondary"
-            to="/contingencia/transcricoes"
-          >
-            Registros em papel
-          </Link>
-        }
         description="Consulte entradas e saídas, filtre e abra os detalhes."
         title="Histórico de acessos"
       />
 
       <CorrectionQueue
+        startOpen={asksForPending(location.state)}
         onResume={openCorrection}
         onApproved={(request) => void finishApproval(request)}
       />
