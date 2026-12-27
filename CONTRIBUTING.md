@@ -59,7 +59,7 @@ baseada na `main` atualizada.
 
 Use os guias canônicos:
 
-- [execução local e containers](README.md#início-rápido-com-docker);
+- [execução local e containers](docs/development/local-environment.md);
 - [frontend](src/frontend/README.md);
 - [banco e recuperação](infrastructure/database/README.md);
 - [CI/CD](docs/development/ci-cd.md);
