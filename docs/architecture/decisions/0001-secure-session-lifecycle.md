@@ -24,7 +24,8 @@ Adotar access token curto em memória e uma família de refresh tokens opacos:
   produção e caminho mínimo `/auth`;
 - somente SHA-256 do valor bruto no PostgreSQL;
 - rotação a cada renovação, sob transação e bloqueio de linha;
-- reutilização de token consumido revoga a família conhecida e gera auditoria;
+- reutilização de token consumido revoga a família conhecida e gera auditoria, com a
+  exceção curta da #1131, descrita abaixo;
 - logout e desativação de conta revogam a família no servidor;
 - perfil ou conta inativo não renova;
 - 15 minutos sem atividade humana e 12 horas de duração absoluta, conforme
@@ -56,7 +57,8 @@ Protection persistente, criptografado e compartilhado entre réplicas.
 4. Antes da expiração, renovar uma única vez; após um 401 elegível, permitir no
    máximo uma renovação e uma repetição da requisição original.
 5. Coordenar abas para que apenas uma delas renove por vez. Renovação paralela do
-   mesmo token é tratada como reutilização e falha de forma segura.
+   mesmo token deixa uma única sessão válida; o token substituído encerra a família
+   se for usado depois da tolerância da #1131.
 6. Se a renovação falhar, limpar a identidade em memória e solicitar login, sem
    loop e sem revelar o motivo interno.
 7. No logout, tentar a revogação; independentemente da resposta, apagar o estado
@@ -94,7 +96,7 @@ Protection persistente, criptografado e compartilhado entre réplicas.
 - cada renovação grava uma nova linha e exige política posterior de retenção e
   limpeza alinhada à Issue #30;
 - HTTPS deixa de ser apenas recomendação: é requisito para cookies de produção;
-- múltiplas abas e respostas perdidas recebem tratamento conservador; a política
+- respostas perdidas têm só a tolerância curta da #1131; a política
   de ociosidade compartilhada e retomada do dispositivo pertence à Issue #268;
 - a proteção completa do tablet depende da integração do cliente e de validação
   humana no dispositivo usado pela portaria.
@@ -113,6 +115,34 @@ A [investigação de recargas](../../validation/session-reload-investigation-202
 separa essa reprodução controlada do incidente real e do bloqueio 429 do WAF.
 Não há mudança da política aceita nem comprovação de que esse mecanismo causou
 todas as saídas de sessão observadas.
+
+## Resposta perdida ao recarregar a página — Issue #1131
+
+- **Estado:** proposta; passa a valer com a aprovação do PR da #1131
+- **Data:** 27 de dezembro de 2026
+
+Recarregar a página durante a renovação voltou a desconectar na homologação. O trecho
+acima recusava uma tolerância genérica, e isso continua valendo. A exceção é restrita:
+
+1. O token apresentado foi trocado por rotação há no máximo 30 segundos.
+2. A família ainda tem uma sessão ativa. Logout, troca de senha, conta desativada,
+   inatividade, prazo absoluto e reutilização já detectada continuam definitivos.
+3. A sessão ativa é trocada de novo, sob o bloqueio da conta. A família nunca tem dois
+   tokens de renovação válidos.
+
+Depois dos 30 segundos, o mesmo token encerra a família e gera a auditoria de antes.
+
+**O que se perde.** Uma cópia do token anterior, usada nesses 30 segundos, renova a
+sessão em vez de encerrá-la na hora. O navegador legítimo fica com o token substituído:
+ao renovar depois da janela, encerra a família inteira. A cópia passa a ser detectada na
+renovação seguinte, não na mesma requisição. Se o navegador legítimo não voltar a
+renovar, valem a inatividade de 15 minutos e o prazo absoluto de 12 horas. Quem já tem o
+token atual não ganha nada com a exceção. O cookie `HttpOnly`, `Secure` e
+`SameSite=Strict` e o token antifalsificação continuam obrigatórios.
+
+**Alternativas.** Manter a recusa imediata é mais rígido, mas encerra o turno de quem
+aperta F5. Guardar o token no navegador para reenviar foi rejeitado por expor a
+credencial. Não rotacionar foi rejeitado por impedir a detecção.
 
 ## Validação da família no token de acesso — Issue #647
 

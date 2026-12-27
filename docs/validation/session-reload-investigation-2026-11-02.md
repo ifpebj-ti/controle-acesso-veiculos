@@ -1,5 +1,8 @@
 # Recargas e recuperação da sessão — 02/11/2026
 
+> **Atualização de 27/12/2026:** o sintoma voltou na v0.8.0. A #1131 propõe uma
+> tolerância de 30 segundos e renomeia o teste citado abaixo. O restante é histórico.
+
 **Rastreabilidade:** #591, #581 e #588. **Base:** main `e0156b1`.
 
 ## Entrega das regressões — 08/11/2026

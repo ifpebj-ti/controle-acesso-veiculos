@@ -10,6 +10,12 @@ public sealed class AuthenticationSessionService(
     AuthenticationSessionPolicy sessionPolicy,
     TimeProvider timeProvider)
 {
+    /// <summary>
+    /// How long a replaced token can still reach its session, for a page reloaded before the
+    /// new cookie arrived. Later than this, the same token ends the whole family.
+    /// </summary>
+    public static readonly TimeSpan LostResponseTolerance = TimeSpan.FromSeconds(30);
+
     public Task<RenewSessionResult> RenewAsync(
         string refreshToken,
         CancellationToken cancellationToken = default)
@@ -37,6 +43,15 @@ public sealed class AuthenticationSessionService(
 
                 var now = timeProvider.GetUtcNow().UtcDateTime;
                 var session = authenticationSession.Session;
+
+                if (session.FoiTrocadaHaPouco(now, LostResponseTolerance))
+                {
+                    // Renewing the active session replaces it, so the family keeps a single token.
+                    var family = await sessionStore.FindFamilyForUpdateAsync(
+                        session.FamiliaId,
+                        transactionCancellationToken);
+                    session = family.SingleOrDefault(candidate => !candidate.FoiRevogada) ?? session;
+                }
 
                 if (session.FoiConsumida || session.FoiRevogada)
                 {

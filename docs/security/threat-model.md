@@ -199,6 +199,9 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
   entregue em cookie `HttpOnly`, `Secure` em produção e `SameSite=Strict`;
 - rotação transacional de refresh token com bloqueio no PostgreSQL, detecção de
   reutilização e revogação de família no replay, logout e desativação da conta;
+- tolerância de 30 segundos para resposta perdida ao recarregar a página (#1131), que troca
+  a sessão ativa e mantém um só token válido; uma cópia usada nessa janela só é detectada
+  na renovação seguinte do navegador legítimo (TM-20);
 - timeout de inatividade e duração absoluta impostos pelo servidor, com valores
   configuráveis, prazos explícitos na resposta e proteção CSRF nos endpoints
   baseados em cookie; a detecção de inatividade humana no cliente pertence à

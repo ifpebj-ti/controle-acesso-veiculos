@@ -56,6 +56,12 @@ public class SessaoAutenticacao
     public bool FoiConsumida => ConsumidaEm.HasValue;
     public bool FoiRevogada => RevogadaEm.HasValue;
 
+    /// <summary>The page may have been reloaded before the successor of this token arrived.</summary>
+    public bool FoiTrocadaHaPouco(DateTime agoraUtc, TimeSpan tolerancia) =>
+        MotivoRevogacao == MotivoRevogacaoSessao.Rotacao &&
+        ConsumidaEm is { } consumidaEm &&
+        agoraUtc <= consumidaEm.Add(tolerancia);
+
     public bool PodeSerRenovada(DateTime agoraUtc, TimeSpan limiteInatividade)
     {
         if (limiteInatividade <= TimeSpan.Zero)
