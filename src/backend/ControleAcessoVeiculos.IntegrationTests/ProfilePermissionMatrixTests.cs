@@ -41,6 +41,7 @@ public sealed class ProfilePermissionMatrixTests(ApiFactory factory)
     [
         new("POST /access-records/entries", Gatehouse),
         new("POST /access-records/{accessRecordId:int}/exit", Operation),
+        new("POST /access-records/{accessRecordId:int}/exit-deadline/extension", Gatehouse),
         new("POST /access-records/{accessRecordId:int}/exceptional-closure", Operation),
         new("PUT /access-records/{accessRecordId:int}/correction", Operation),
         new("POST /access-records/{accessRecordId:int}/correction-requests", Operation),

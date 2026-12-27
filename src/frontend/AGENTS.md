@@ -38,7 +38,7 @@
 - O fluxo geral de veículos registra nome do condutor, placa, objetivo e categoria. Documento e detalhes complementares permanecem opcionais no contrato atual.
 - Categoria, objetivo, pessoa, vínculo e veículo são conceitos distintos. Não transforme formulários de pessoas fora do núcleo do MVP em abas do registro geral.
 - O uso de veículo institucional possui fluxo próprio de saída, quilometragem, motorista e retorno; não o apresente como categoria da entrada geral.
-- A saída de um acesso geral é registrada manualmente. Não crie previsão, alerta por prazo, encerramento automático ou política de retenção sem contrato e validação institucional.
+- A saída de um acesso geral é registrada manualmente. O único alerta por prazo é o da entrada rápida (#1129), autorizado por José Ernandes em 27/12/2026 e descrito em `docs/development/exit-deadline-contract.md`; os tempos oferecidos ainda serão confirmados com a portaria. Não crie outro alerta por prazo, previsão, encerramento automático ou política de retenção sem contrato e validação institucional.
 - O backend impede acessos gerais simultâneos para o mesmo veículo. Não amplie essa regra para pessoa ou vínculo somente no frontend.
 
 ## Validação e apresentação

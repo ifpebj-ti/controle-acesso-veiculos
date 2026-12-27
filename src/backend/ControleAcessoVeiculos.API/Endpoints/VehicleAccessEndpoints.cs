@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
 using ControleAcessoVeiculos.API.Security;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using Microsoft.Extensions.Options;
@@ -6,6 +8,8 @@ namespace ControleAcessoVeiculos.API.Endpoints;
 
 public static class VehicleAccessEndpoints
 {
+    private const string ServerTimeHeader = "X-Server-Time";
+
     public static IEndpointRouteBuilder MapVehicleAccessEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
@@ -19,15 +23,30 @@ public static class VehicleAccessEndpoints
             .WithSummary("Registra a entrada de um veículo")
             .WithDescription(VehiclePlateOpenApi.CompletePlate +
                 " Categorias aceitas: " + string.Join(", ", AccessCategoryNames.Supported) +
-                ". Federal identifica servidor federal; categoria não concede autorização.");
+                ". Federal identifica servidor federal; categoria não concede autorização." +
+                " exitDeadlineMinutes é opcional, de 1 a 120, contado da entrada oficial; null é sem prazo." +
+                " Sem o campo, Mototáxi recebe 10 minutos e as outras categorias ficam sem prazo.");
         group.MapGet("/open", ListOpenAsync)
             .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithName("ListOpenVehicleAccesses")
-            .WithSummary("Lista acessos de veículos ainda abertos");
+            .WithSummary("Lista acessos de veículos ainda abertos")
+            .WithDescription("exitDeadlineAtUtc é o prazo de saída, ou null. O cabeçalho " + ServerTimeHeader +
+                " traz a hora do servidor em UTC, para comparar com o prazo sem usar o relógio do aparelho.");
         group.MapPost("/{accessRecordId:int}/exit", RegisterExitAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("RegisterVehicleExit")
             .WithSummary("Registra a saída de um veículo");
+        group.MapPost("/{accessRecordId:int}/exit-deadline/extension", ExtendExitDeadlineAsync)
+            .RequireAuthorization(AuthorizationPolicies.RegisterGeneralAccessEntry)
+            .WithName("ExtendVehicleExitDeadline")
+            .WithSummary("Dá mais tempo a um acesso aberto que tem prazo de saída")
+            .WithDescription("Soma de 1 a 120 minutos ao prazo atual, ou à hora do servidor se ele já passou. " +
+                "Devolve 409 com code ExitDeadlineChanged, AccessClosed ou AccessWithoutExitDeadline.")
+            .Produces<VehicleAccessRecord>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
         group.MapPost("/{accessRecordId:int}/exceptional-closure", CloseExceptionallyAsync)
             .RequireAuthorization(AuthorizationPolicies.ExceptionallyCloseAccessRecords)
             .WithName("ExceptionallyCloseVehicleAccess")
@@ -76,6 +95,7 @@ public static class VehicleAccessEndpoints
                 request.VehicleId,
                 request.PersonId),
             actorUserId,
+            request.ExitDeadline,
             cancellationToken);
 
         return result.Status switch
@@ -93,11 +113,58 @@ public static class VehicleAccessEndpoints
     }
 
     private static async Task<IResult> ListOpenAsync(
+        HttpResponse response,
         VehicleAccessService vehicleAccessService,
         CancellationToken cancellationToken)
     {
-        var records = await vehicleAccessService.ListOpenAsync(cancellationToken);
-        return Results.Ok(records);
+        var open = await vehicleAccessService.ListOpenAsync(cancellationToken);
+        // The body stays a list, so the clients that already read it keep working.
+        response.Headers[ServerTimeHeader] = open.ServerTimeUtc.ToString("O", CultureInfo.InvariantCulture);
+        return Results.Ok(open.Items);
+    }
+
+    private static async Task<IResult> ExtendExitDeadlineAsync(
+        int accessRecordId,
+        ExtendExitDeadlineRequest request,
+        HttpContext httpContext,
+        VehicleAccessService vehicleAccessService,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthenticatedUser.TryGetId(httpContext.User, out var actorUserId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await vehicleAccessService.ExtendExitDeadlineAsync(
+            accessRecordId,
+            new ExtendExitDeadlineCommand(request.Minutes, request.ExpectedExitDeadlineAtUtc),
+            actorUserId,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            ExtendExitDeadlineStatus.Success => Results.Ok(result.AccessRecord),
+            ExtendExitDeadlineStatus.Invalid => Results.ValidationProblem(result.Errors!),
+            ExtendExitDeadlineStatus.NotFound => Results.NotFound(new
+            {
+                Message = "Registro de acesso não encontrado."
+            }),
+            ExtendExitDeadlineStatus.AccessClosed => Results.Conflict(new
+            {
+                Code = "AccessClosed",
+                Message = "O registro de acesso já foi encerrado."
+            }),
+            ExtendExitDeadlineStatus.WithoutDeadline => Results.Conflict(new
+            {
+                Code = "AccessWithoutExitDeadline",
+                Message = "Este acesso não tem prazo de saída."
+            }),
+            _ => Results.Conflict(new
+            {
+                Code = "ExitDeadlineChanged",
+                Message = "O prazo mudou desde a última consulta. Atualize a lista e confira."
+            })
+        };
     }
 
     private static async Task<IResult> RegisterExitAsync(
@@ -255,7 +322,23 @@ public sealed record RegisterVehicleEntryRequest(
     string? Observation = null,
     int? EventAuthorizationId = null,
     int? VehicleId = null,
-    int? PersonId = null);
+    int? PersonId = null)
+{
+    /// <summary>Minutes to leave, from 1 to 120. An explicit null means without a deadline.</summary>
+    public int? ExitDeadlineMinutes
+    {
+        get => ExitDeadline?.Minutes;
+        init => ExitDeadline = new(value);
+    }
+
+    /// <summary>Null when the client did not send the field, which differs from sending null.</summary>
+    [JsonIgnore]
+    public ExitDeadlineChoice? ExitDeadline { get; private init; }
+}
+
+public sealed record ExtendExitDeadlineRequest(
+    int? Minutes = null,
+    DateTimeOffset? ExpectedExitDeadlineAtUtc = null);
 
 public sealed record SearchVehicleAccessesRequest(
     string? Plate = null,

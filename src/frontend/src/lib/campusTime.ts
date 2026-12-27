@@ -28,6 +28,9 @@ export const toCampusInput = (instant: string | number) =>
     .toISOString()
     .slice(0, 16);
 
+export const formatCampusTime = (instant: string | number) =>
+  toCampusInput(instant).slice(11);
+
 export const campusDay = (instant: string | number) =>
   toCampusInput(instant).slice(0, 10);
 

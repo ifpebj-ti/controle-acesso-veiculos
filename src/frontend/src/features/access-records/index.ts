@@ -7,6 +7,7 @@ export {
   EntryDriverField,
   EntryPlateField,
 } from "./components/EntryIdentityFields";
+export { EntryExitDeadlineFieldset } from "./components/EntryExitDeadlineFieldset";
 export { EntryObjectiveFieldset } from "./components/EntryObjectiveFieldset";
 export { EntryVehicleTypeField } from "./components/EntryVehicleTypeField";
 export {
@@ -18,12 +19,18 @@ export {
 export { GateScene } from "./components/GateScene";
 export { OpenAccessList } from "./components/OpenAccessList";
 export { useForgottenExit } from "./hooks/useForgottenExit";
+export { useAccessExit } from "./hooks/useAccessExit";
 export { useOpenAccessRecords } from "./hooks/useOpenAccessRecords";
 export {
   customEntryOption,
   quickAccessObjectives,
   vehicleTypeOptions,
 } from "./model/entryOptions";
+export {
+  exitDeadlineMinutes,
+  suggestExitDeadline,
+  type ExitDeadlineOption,
+} from "./model/exitDeadline";
 export type {
   QuickAccessObjective,
   VehicleTypeOption,

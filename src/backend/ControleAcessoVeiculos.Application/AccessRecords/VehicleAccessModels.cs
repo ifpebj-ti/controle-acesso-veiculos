@@ -19,6 +19,13 @@ public sealed record RegisterVehicleEntryCommand(
     int? VehicleId = null,
     int? PersonId = null);
 
+/// <summary>
+/// What the gatehouse chose for a general entry. It stays out of the command, which a paper line also uses.
+/// Without a choice the client does not know the deadline; a choice without minutes means no deadline.
+/// </summary>
+public sealed record ExitDeadlineChoice(int? Minutes);
+
+/// <summary>Part of the signature of a typed paper line. A new field here invalidates its retries.</summary>
 public sealed record VehicleEntryData(
     string DriverName,
     string Plate,
@@ -58,7 +65,31 @@ public sealed record VehicleAccessRecord(
     string? ExceptionalClosureObservation = null,
     DateTime? RegularizedAtUtc = null,
     string? VehicleType = null,
-    string? PaperReviewStatus = null);
+    string? PaperReviewStatus = null,
+    DateTime? ExitDeadlineAtUtc = null);
+
+public sealed record OpenVehicleAccesses(
+    IReadOnlyList<VehicleAccessRecord> Items,
+    DateTime ServerTimeUtc);
+
+public sealed record ExtendExitDeadlineCommand(
+    int? Minutes,
+    DateTimeOffset? ExpectedExitDeadlineAtUtc);
+
+public enum ExtendExitDeadlineStatus
+{
+    Success,
+    Invalid,
+    NotFound,
+    AccessClosed,
+    WithoutDeadline,
+    DeadlineChanged
+}
+
+public sealed record ExtendExitDeadlineResult(
+    ExtendExitDeadlineStatus Status,
+    VehicleAccessRecord? AccessRecord = null,
+    IReadOnlyDictionary<string, string[]>? Errors = null);
 
 public sealed record ExceptionallyCloseVehicleAccessCommand(
     string Reason,

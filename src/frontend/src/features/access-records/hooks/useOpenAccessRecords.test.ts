@@ -14,11 +14,18 @@ import type {
 import { useOpenAccessRecords } from "./useOpenAccessRecords";
 
 vi.mock("../../../services/api-errors", () => ({ describeApiError: vi.fn() }));
-vi.mock("../services/accessRecordsService", () => ({
-  closeAccessRecord: vi.fn(),
-  exceptionallyCloseAccessRecord: vi.fn(),
-  listOpenAccessRecords: vi.fn(),
-}));
+vi.mock("../services/accessRecordsService", () => {
+  const listOpenAccessRecords = vi.fn();
+  return {
+    closeAccessRecord: vi.fn(),
+    exceptionallyCloseAccessRecord: vi.fn(),
+    listOpenAccessRecords,
+    readOpenAccess: async () => ({
+      records: await listOpenAccessRecords(),
+      serverTime: null,
+    }),
+  };
+});
 
 const record: AccessRecord = {
   id: 1,
@@ -94,14 +101,14 @@ describe("useOpenAccessRecords recovery", () => {
     const { result } = renderHook(useOpenAccessRecords);
     await waitFor(() => expect(result.current.records).toEqual([record]));
 
-    let oldRefresh!: Promise<boolean>;
+    let oldRefresh!: ReturnType<typeof result.current.refresh>;
     act(() => {
       oldRefresh = result.current.refresh();
     });
     await act(async () => result.current.refresh());
     await act(async () => {
       rejectEarlier(new Error("superseded"));
-      expect(await oldRefresh).toBe(false);
+      expect(await oldRefresh).toEqual([]);
     });
 
     expect(result.current.status).toBe("ready");
@@ -144,6 +151,23 @@ describe("useOpenAccessRecords recovery", () => {
     });
     expect(result.current.closingId).toBeNull();
     expect(result.current.records).toEqual([]);
+  });
+
+  it("updates the other list on the screen after an exit", async () => {
+    vi.mocked(closeAccessRecord).mockResolvedValueOnce(record);
+    const notice = renderHook(useOpenAccessRecords);
+    const overview = renderHook(useOpenAccessRecords);
+    await waitFor(() =>
+      expect(overview.result.current.records).toEqual([record]),
+    );
+    await waitFor(() =>
+      expect(notice.result.current.records).toEqual([record]),
+    );
+    vi.mocked(listOpenAccessRecords).mockClear().mockResolvedValue([]);
+
+    await act(async () => notice.result.current.closeRecord(record));
+    await waitFor(() => expect(overview.result.current.records).toEqual([]));
+    expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
   });
 
   it("reports forbidden closures without refreshing or repeating the mutation", async () => {

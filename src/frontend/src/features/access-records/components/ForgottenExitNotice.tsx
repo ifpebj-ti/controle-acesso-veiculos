@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
-import { formatCampusDateTime, toCampusInput } from "../../../lib/campusTime";
+import {
+  formatCampusDateTime,
+  formatCampusTime,
+} from "../../../lib/campusTime";
 import type { ForgottenExit } from "../hooks/useForgottenExit";
 import { ExceptionalClosureDialog } from "./ExceptionalClosureDialog";
 
@@ -21,7 +24,7 @@ function describe({
   if (record && origin === "own")
     return {
       details: ["O envio anterior chegou ao sistema. Não envie de novo."],
-      title: `A entrada já foi registrada às ${toCampusInput(record.entryAtUtc).slice(11)}.`,
+      title: `A entrada já foi registrada às ${formatCampusTime(record.entryAtUtc)}.`,
     };
 
   const guidance =

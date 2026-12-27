@@ -6,6 +6,7 @@ public interface IVehicleAccessStore
         VehicleEntryData entry,
         int actorUserId,
         DateTime entryAtUtc,
+        int? exitDeadlineMinutes,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<VehicleAccessRecord>> ListOpenAsync(
@@ -20,6 +21,14 @@ public interface IVehicleAccessStore
         VehicleAccessCorrectionData correction,
         int actorUserId,
         DateTime correctedAtUtc,
+        CancellationToken cancellationToken);
+
+    Task<ExtendExitDeadlineResult> TryExtendExitDeadlineAsync(
+        int accessRecordId,
+        int minutes,
+        DateTime expectedExitDeadlineAtUtc,
+        int actorUserId,
+        DateTime extendedAtUtc,
         CancellationToken cancellationToken);
 
     Task<CloseVehicleAccessResult> TryCloseAsync(

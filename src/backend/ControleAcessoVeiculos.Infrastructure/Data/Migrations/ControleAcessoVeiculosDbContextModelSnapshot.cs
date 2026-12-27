@@ -781,6 +781,10 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pessoa_id");
 
+                    b.Property<DateTime?>("PrazoSaida")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("prazo_saida");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -847,6 +851,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("ck_registros_acesso_periodo", "data_hora_saida IS NULL OR data_hora_saida >= data_hora_entrada");
 
                             t.HasCheckConstraint("ck_registros_acesso_periodo_regularizacao", "data_hora_regularizacao IS NULL OR (data_hora_regularizacao >= data_hora_entrada AND (data_hora_saida IS NULL OR data_hora_saida <= data_hora_regularizacao))");
+
+                            t.HasCheckConstraint("ck_registros_acesso_prazo_saida", "prazo_saida IS NULL OR prazo_saida > data_hora_entrada");
                         });
                 });
 

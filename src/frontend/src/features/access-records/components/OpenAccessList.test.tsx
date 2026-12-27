@@ -26,7 +26,7 @@ const records = Array.from(
     }) as AccessRecord,
 );
 
-const renderList = (items: AccessRecord[]) =>
+const renderList = (items: AccessRecord[], serverNow: number | null = null) =>
   render(
     <OpenAccessList
       canExceptionallyClose={false}
@@ -35,10 +35,27 @@ const renderList = (items: AccessRecord[]) =>
       onExceptionalClosure={vi.fn()}
       onExit={vi.fn()}
       records={items}
+      serverNow={serverNow}
     />,
   );
 
 describe("OpenAccessList", () => {
+  const now = Date.parse("2030-06-10T12:20:00Z");
+
+  it.each([
+    ["2030-06-10T12:20:00Z", now, "Prazo passou há menos de 1 min"],
+    ["2030-06-10T12:10:00Z", now, "Prazo passou há 10 min"],
+    ["2030-06-10T12:20:30Z", now, "Prazo termina em 1 min"],
+    ["2030-06-10T12:30:00Z", now, "Prazo termina em 10 min"],
+    ["2030-06-10T12:30:00Z", null, "Prazo de saída às 09:30"],
+  ])("describes the deadline %s", (exitDeadlineAtUtc, serverNow, text) => {
+    renderList([{ ...records[0], exitDeadlineAtUtc }, records[1]], serverNow);
+    for (const layout of ["open-access-cards", "open-access-table"])
+      expect(within(screen.getByTestId(layout)).getAllByText(/^Prazo/)).toEqual(
+        [expect.objectContaining({ textContent: text })],
+      );
+  });
+
   it("shows a long list in parts and moves the focus to the first new record", async () => {
     renderList(records);
     const cards = within(screen.getByTestId("open-access-cards"));

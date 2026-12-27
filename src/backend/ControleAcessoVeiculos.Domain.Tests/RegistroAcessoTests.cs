@@ -26,6 +26,67 @@ public class RegistroAcessoTests
     }
 
     [Fact]
+    public void ExitDeadline_ShouldCountFromTheEntryAndNeverCloseTheAccess()
+    {
+        var record = new RegistroAcesso(1, 2, 3, Entrada.AddTicks(12_345_678), "Embarque", 4);
+        Assert.Null(record.PrazoSaida);
+
+        record.DefinirPrazoSaida(10);
+
+        Assert.Equal(Entrada.AddMilliseconds(1_234).AddMinutes(10), record.PrazoSaida);
+        Assert.Equal(DateTimeKind.Utc, record.PrazoSaida!.Value.Kind);
+        Assert.Equal(StatusRegistroAcesso.Aberto, record.Status);
+        Assert.Throws<InvalidOperationException>(() => record.DefinirPrazoSaida(5));
+    }
+
+    [Theory]
+    [InlineData(4, 15)]
+    [InlineData(10, 15)]
+    [InlineData(25, 30)]
+    public void Extension_ShouldCountFromTheLaterOfNowAndTheDeadline(int nowMinute, int expectedMinute)
+    {
+        var record = CreateRegistro();
+        record.DefinirPrazoSaida(10);
+
+        record.ProrrogarPrazoSaida(5, Entrada.AddMinutes(nowMinute), 8);
+
+        Assert.Equal(Entrada.AddMinutes(expectedMinute), record.PrazoSaida);
+        Assert.Equal(8, record.AtualizadoPorId);
+        Assert.Equal(StatusRegistroAcesso.Aberto, record.Status);
+    }
+
+    [Fact]
+    public void ExitDeadline_ShouldRefuseInvalidMinutesAndStates()
+    {
+        var record = CreateRegistro();
+        Assert.Throws<ArgumentOutOfRangeException>(() => record.DefinirPrazoSaida(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => record.DefinirPrazoSaida(121));
+        Assert.Throws<InvalidOperationException>(() => record.ProrrogarPrazoSaida(5, Entrada, 8));
+        record.DefinirPrazoSaida(120);
+        Assert.Throws<ArgumentOutOfRangeException>(() => record.ProrrogarPrazoSaida(0, Entrada, 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => record.ProrrogarPrazoSaida(121, Entrada, 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => record.ProrrogarPrazoSaida(5, Entrada, 0));
+
+        record.RegistrarSaida(Entrada.AddHours(3), 8);
+        Assert.Equal(TipoEncerramentoAcesso.Regular, record.TipoEncerramento);
+        Assert.Throws<InvalidOperationException>(() => record.ProrrogarPrazoSaida(5, Entrada, 8));
+        var closed = CreateRegistro();
+        closed.RegistrarSaida(Entrada.AddHours(1), 8);
+        Assert.Throws<InvalidOperationException>(() => closed.DefinirPrazoSaida(5));
+    }
+
+    [Fact]
+    public void Correction_ShouldKeepTheExitDeadline()
+    {
+        var record = CreateRegistro();
+        record.DefinirPrazoSaida(10);
+
+        Assert.True(record.CorrigirDados(9, "Outro objetivo", null, 4, record.DataCriacao.AddDays(1)));
+
+        Assert.Equal(Entrada.AddMinutes(10), record.PrazoSaida);
+    }
+
+    [Fact]
     public void RepeatedClosure_ShouldKeepTheFactsAndRefuseAnImpossibleOrder()
     {
         var closed = CreateRegistro();

@@ -31,6 +31,7 @@ duas contas ativas.
 | Função                                                        | Porteiro e Vigilante  | Transporte           | Administrador |
 | ------------------------------------------------------------- | --------------------- | -------------------- | ------------- |
 | Registrar entrada geral e sugestões de preenchimento          | Sim                   | Só sugestões         | Não           |
+| Definir prazo na entrada e dar mais tempo (#1129)             | Sim                   | Não                  | Não           |
 | Registrar saída e encerramento excepcional justificado        | Sim                   | Sim                  | Não           |
 | Consultar acessos, histórico e resumo operacional             | Sim                   | Sim                  | Sim           |
 | Corrigir ou solicitar correção descritiva de acesso           | Sim                   | Sim                  | Não           |
@@ -122,8 +123,10 @@ impede autoalteração de perfil e perda do último Administrador ativo.
 
 ## Ajuste candidato de entrada geral — #823
 
-A política de registro de entrada protege exclusivamente
-`POST /access-records/entries`. Setor de Transporte continua autorizado a
+A política de registro de entrada protege
+`POST /access-records/entries` e, desde a #1129,
+`POST /access-records/{id}/exit-deadline/extension`, porque o prazo é uma escolha
+da portaria. As consultas mostram o prazo aos quatro perfis. Setor de Transporte continua autorizado a
 consultar `GET /access-records/open` e registrar saída pela política compartilhada.
 A interface e o roteiro da #162 aguardam validação da composição identificada.
 

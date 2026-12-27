@@ -169,6 +169,9 @@ describe("PaperTranscriptionPage", () => {
     expect(await screen.findByLabelText(/Quem anotou/)).toHaveFocus();
     expect(field(/Motivo/)).toHaveTextContent("Sistema fora do ar");
     await fillLine(user);
+    expect(
+      screen.queryByText(/Só vai deixar ou buscar alguém/),
+    ).not.toBeInTheDocument();
     await user.click(save());
 
     expect(

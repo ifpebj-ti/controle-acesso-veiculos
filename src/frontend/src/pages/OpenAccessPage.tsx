@@ -16,6 +16,7 @@ import {
   GateScene,
   OpenAccessList,
   type AccessRecord,
+  useAccessExit,
   useOpenAccessRecords,
 } from "../features/access-records";
 import { plateIncludes } from "../features/vehicle-plates/vehiclePlate";
@@ -25,8 +26,13 @@ import {
   canProfileAccessRoute,
   profileHasCapability,
 } from "../routes/routeMetadata";
-import { MotorcycleTaxiAlert } from "../features/access-records/components/MotorcycleTaxiAlert";
-import { monitorsMotorcycleTaxis } from "../features/access-records/model/motorcycleTaxiMonitoring";
+import { ExitDeadlineAlert } from "../features/access-records/components/ExitDeadlineAlert";
+import { useExitDeadlineExtension } from "../features/access-records/hooks/useExitDeadlineExtension";
+import { useServerNow } from "../features/access-records/hooks/useServerNow";
+import {
+  monitorsExitDeadlines,
+  putOverdueFirst,
+} from "../features/access-records/model/exitDeadline";
 
 interface Passage {
   vehicleType?: string | null;
@@ -38,11 +44,6 @@ interface LocationState {
   passage?: Passage;
   /** Vehicle chosen on the overview. It only fills the search. */
   plate?: string;
-}
-
-interface ExitSelection {
-  record: AccessRecord;
-  trigger: HTMLButtonElement;
 }
 
 interface ExceptionalSelection {
@@ -71,12 +72,14 @@ export function OpenAccessPage() {
   const [passage, setPassage] = useState<Passage | null>(
     (location.state as LocationState | null)?.passage ?? null,
   );
-  const [exitSelection, setExitSelection] = useState<ExitSelection | null>(
-    null,
-  );
   const [exceptionalSelection, setExceptionalSelection] =
     useState<ExceptionalSelection | null>(null);
   const accessRecords = useOpenAccessRecords();
+  const exit = useAccessExit(accessRecords, ({ vehicleType }) =>
+    setPassage({ vehicleType }),
+  );
+  const extension = useExitDeadlineExtension(accessRecords.refresh);
+  const serverNow = useServerNow(accessRecords.serverTime);
   const canRegisterExit = profileHasCapability(
     user.profileName,
     "operate-general-access",
@@ -108,7 +111,7 @@ export function OpenAccessPage() {
 
   const filteredRecords = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
-    return accessRecords.records.filter(
+    const matches = accessRecords.records.filter(
       (record) =>
         (selectedCategory === null ||
           record.categoryName === selectedCategory) &&
@@ -123,7 +126,8 @@ export function OpenAccessPage() {
             value.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
           )),
     );
-  }, [accessRecords.records, query, selectedCategory]);
+    return putOverdueFirst(matches, serverNow);
+  }, [accessRecords.records, query, selectedCategory, serverNow]);
 
   const hasActiveFilters = query.trim() !== "" || selectedCategory !== null;
 
@@ -136,24 +140,9 @@ export function OpenAccessPage() {
   }
 
   function openExitDialog(record: AccessRecord, trigger: HTMLButtonElement) {
-    if (accessRecords.closingId !== null) return;
-    accessRecords.clearOperationError();
-    setExitSelection({ record, trigger });
-  }
-
-  function closeExitDialog() {
-    if (accessRecords.closingId !== null) return;
-    accessRecords.clearOperationError();
-    setExitSelection(null);
-  }
-
-  async function confirmExit() {
-    if (!exitSelection) return;
     setPassage(null);
-    const succeeded = await accessRecords.closeRecord(exitSelection.record);
-    if (!succeeded) return;
-    setPassage({ vehicleType: exitSelection.record.vehicleType });
-    setExitSelection(null);
+    extension.clear();
+    exit.request(record, trigger);
   }
 
   function openExceptionalDialog(
@@ -178,8 +167,13 @@ export function OpenAccessPage() {
 
   return (
     <div>
-      {monitorsMotorcycleTaxis(user.profileName) && (
-        <MotorcycleTaxiAlert access={accessRecords} onOpenAccessPage />
+      {monitorsExitDeadlines(user.profileName) && (
+        <ExitDeadlineAlert
+          access={accessRecords}
+          extension={extension}
+          onExit={openExitDialog}
+          onOpenAccessPage
+        />
       )}
       <PageHeader
         icon="car"
@@ -412,21 +406,13 @@ export function OpenAccessPage() {
               onExceptionalClosure={openExceptionalDialog}
               onExit={canRegisterExit ? openExitDialog : undefined}
               records={filteredRecords}
+              serverNow={serverNow}
             />
           )}
         </div>
       </section>
 
-      {exitSelection && (
-        <AccessExitDialog
-          errorMessage={accessRecords.operationError}
-          onCancel={closeExitDialog}
-          onConfirm={() => void confirmExit()}
-          pending={accessRecords.closingId === exitSelection.record.id}
-          record={exitSelection.record}
-          returnFocusTo={exitSelection.trigger}
-        />
-      )}
+      {exit.dialog && <AccessExitDialog {...exit.dialog} />}
 
       {exceptionalSelection && (
         <ExceptionalClosureDialog

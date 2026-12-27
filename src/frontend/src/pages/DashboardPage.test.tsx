@@ -36,11 +36,18 @@ vi.mock(
   "../features/operational-summary/services/operationalSummaryService",
   () => ({ getDailyOperationalSummary: vi.fn() }),
 );
-vi.mock("../features/access-records/services/accessRecordsService", () => ({
-  closeAccessRecord: vi.fn(),
-  exceptionallyCloseAccessRecord: vi.fn(),
-  listOpenAccessRecords: vi.fn(),
-}));
+vi.mock("../features/access-records/services/accessRecordsService", () => {
+  const listOpenAccessRecords = vi.fn();
+  return {
+    closeAccessRecord: vi.fn(),
+    exceptionallyCloseAccessRecord: vi.fn(),
+    listOpenAccessRecords,
+    readOpenAccess: async () => ({
+      records: await listOpenAccessRecords(),
+      serverTime: null,
+    }),
+  };
+});
 vi.mock("../features/pending-decisions/pendingDecisionsService", () => {
   const none = () => Promise.resolve({ own: 0, waiting: 0 });
   return {

@@ -7,7 +7,9 @@ import {
   countAccessHistoryByCategory,
   correctAccessRecord,
   exceptionallyCloseAccessRecord,
+  extendExitDeadline,
   listOpenAccessRecords,
+  readOpenAccess,
   registerAccessEntry,
   searchAccessHistory,
 } from "./accessRecordsService";
@@ -41,6 +43,7 @@ describe("accessRecordsService", () => {
     await registerAccessEntry({
       categoryName: "Visitante",
       driverName: "Pessoa fictícia",
+      exitDeadlineMinutes: null,
       objective: "Atendimento fictício",
       plate: "DEM-1A23",
     });
@@ -49,6 +52,7 @@ describe("accessRecordsService", () => {
     expect(api.post).toHaveBeenNthCalledWith(1, "/access-records/entries", {
       categoryName: "Visitante",
       driverName: "Pessoa fictícia",
+      exitDeadlineMinutes: null,
       objective: "Atendimento fictício",
       plate: "DEM-1A23",
     });
@@ -96,6 +100,7 @@ describe("accessRecordsService", () => {
       categoryName: "Visitante",
       driverName: "Pessoa fictícia",
       eventAuthorizationId: 7,
+      exitDeadlineMinutes: 15,
       objective: "Evento fictício",
       plate: "EVT-1A23",
       vehicleType: "Automóvel",
@@ -105,6 +110,7 @@ describe("accessRecordsService", () => {
       categoryName: "Visitante",
       driverName: "Pessoa fictícia",
       eventAuthorizationId: 7,
+      exitDeadlineMinutes: 15,
       objective: "Evento fictício",
       plate: "EVT-1A23",
       vehicleType: "Automóvel",
@@ -257,6 +263,54 @@ describe("accessRecordsService", () => {
     );
     expect(maximum).toBe(3);
     vi.mocked(api.get).mockReset();
+  });
+
+  it.each([
+    ["2026-09-02T12:00:05.1234567+00:00", Date.UTC(2026, 8, 2, 12, 0, 5, 123)],
+    [undefined, null],
+    ["agora", null],
+    ["2026", null],
+  ])("reads the server time %s as %s", async (header, serverTime) => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [record],
+      headers: { "x-server-time": header },
+    });
+    await expect(readOpenAccess()).resolves.toEqual({
+      records: [record],
+      serverTime,
+    });
+  });
+
+  it("limits how long the open list may take", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [], headers: {} });
+    await readOpenAccess();
+    expect(api.get).toHaveBeenLastCalledWith("/access-records/open", {
+      timeout: 20_000,
+    });
+  });
+
+  it("refuses a deadline that is not an instant", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [{ ...record, exitDeadlineAtUtc: "12:10" }],
+      headers: {},
+    });
+    await expect(readOpenAccess()).rejects.toMatchObject({
+      name: "AccessRecordsContractError",
+    });
+  });
+
+  it("extends a deadline with the one that was on the screen", async () => {
+    const extended = { ...record, exitDeadlineAtUtc: "2026-09-02T12:20:00Z" };
+    vi.mocked(api.post).mockResolvedValue({ data: extended });
+    const input = {
+      expectedExitDeadlineAtUtc: "2026-09-02T12:10:00.123Z",
+      minutes: 10,
+    };
+    await expect(extendExitDeadline(10, input)).resolves.toEqual(extended);
+    expect(api.post).toHaveBeenLastCalledWith(
+      "/access-records/10/exit-deadline/extension",
+      input,
+    );
   });
 
   it("rejects an invalid response instead of presenting false data", async () => {

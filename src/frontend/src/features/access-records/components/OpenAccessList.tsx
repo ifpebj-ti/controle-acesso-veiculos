@@ -8,6 +8,7 @@ import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 import type { AccessRecord } from "../types";
 import { formatCampusDateTime } from "../../../lib/campusTime";
+import { ExitDeadlineStatus } from "./ExitDeadlineStatus";
 import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
@@ -23,6 +24,8 @@ interface OpenAccessListProps {
     trigger: HTMLButtonElement,
   ) => void;
   records: AccessRecord[];
+  /** Only for the deadlines. Null when the server did not say its time. */
+  serverNow: number | null;
 }
 
 /** Enough to scan. The search reaches every record, shown or not. */
@@ -35,6 +38,7 @@ export function OpenAccessList({
   onExit,
   onExceptionalClosure,
   records,
+  serverNow,
 }: OpenAccessListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(batchSize);
@@ -97,6 +101,7 @@ export function OpenAccessList({
                 {record.driverName}
               </p>
               <PaperReviewStatusBadge status={record.paperReviewStatus} />
+              <ExitDeadlineStatus now={serverNow} record={record} />
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-text-muted">
                 <div className="col-span-2 flex flex-wrap gap-x-2">
                   <dt>Categoria</dt>
@@ -221,6 +226,7 @@ export function OpenAccessList({
                   </td>
                   <td className="px-3 py-4 font-semibold tabular-nums text-ink">
                     {elapsed(record)}
+                    <ExitDeadlineStatus now={serverNow} record={record} />
                   </td>
                   {onExit && (
                     <td className="px-3 py-4 text-right">

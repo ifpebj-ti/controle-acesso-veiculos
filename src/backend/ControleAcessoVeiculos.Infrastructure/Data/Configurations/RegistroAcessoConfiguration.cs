@@ -15,6 +15,9 @@ public class RegistroAcessoConfiguration : IEntityTypeConfiguration<RegistroAces
                 "ck_registros_acesso_periodo",
                 "data_hora_saida IS NULL OR data_hora_saida >= data_hora_entrada");
             table.HasCheckConstraint(
+                "ck_registros_acesso_prazo_saida",
+                "prazo_saida IS NULL OR prazo_saida > data_hora_entrada");
+            table.HasCheckConstraint(
                 "ck_registros_acesso_periodo_regularizacao",
                 "data_hora_regularizacao IS NULL OR " +
                 "(data_hora_regularizacao >= data_hora_entrada AND " +
@@ -74,6 +77,10 @@ public class RegistroAcessoConfiguration : IEntityTypeConfiguration<RegistroAces
 
         builder.Property(registro => registro.DataHoraSaida)
             .HasColumnName("data_hora_saida")
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(registro => registro.PrazoSaida)
+            .HasColumnName("prazo_saida")
             .HasColumnType("timestamp with time zone");
 
         builder.Property(registro => registro.TipoEncerramento)

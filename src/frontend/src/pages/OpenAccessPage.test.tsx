@@ -26,11 +26,17 @@ vi.mock(
     const actual = await vi.importActual<
       typeof import("../features/access-records/services/accessRecordsService")
     >("../features/access-records/services/accessRecordsService");
+    const listOpenAccessRecords = vi.fn();
     return {
       ...actual,
       closeAccessRecord: vi.fn(),
       exceptionallyCloseAccessRecord: vi.fn(),
-      listOpenAccessRecords: vi.fn(),
+      extendExitDeadline: vi.fn(),
+      listOpenAccessRecords,
+      readOpenAccess: async () => ({
+        records: await listOpenAccessRecords(),
+        serverTime: Date.parse(serverTime),
+      }),
     };
   },
 );
@@ -45,6 +51,8 @@ vi.mock("../features/authentication", async () => {
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
 }));
+
+const serverTime = "2026-09-11T12:30:00.000Z";
 
 const record: AccessRecord = {
   categoryName: "Visitante",
@@ -737,6 +745,124 @@ describe("OpenAccessPage", () => {
     });
     expect(within(mobileList()).getByText("1 h 00 min")).toBeInTheDocument();
     expect(listOpenAccessRecords).toHaveBeenCalledTimes(1);
+  });
+
+  describe("exit deadlines", () => {
+    const withDeadline = (id: number, plate: string, minutes: number) => ({
+      ...record,
+      exitDeadlineAtUtc: new Date(
+        Date.parse(serverTime) + minutes * 60_000,
+      ).toISOString(),
+      id,
+      plate,
+    });
+    const listedPlates = () =>
+      [...mobileList().querySelectorAll(".vehicle-plate")].map(
+        (plate) => plate.textContent,
+      );
+
+    it("puts the oldest overdue vehicle first and keeps the other ones in order", async () => {
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([
+        record,
+        withDeadline(21, "SOO1A23", 5),
+        withDeadline(22, "OUT1A23", -3),
+        secondRecord,
+        withDeadline(23, "OLD1A23", -9),
+      ]);
+      const user = userEvent.setup();
+      const { container } = renderPage();
+
+      await screen.findByText("5 em aberto");
+      expect(listedPlates()).toEqual([
+        "OLD1A23",
+        "OUT1A23",
+        "DEM1A23",
+        "SOO1A23",
+        "DMO2B34",
+      ]);
+      expect(
+        within(mobileList()).getByText("Prazo passou há 9 min"),
+      ).toBeInTheDocument();
+      expect(
+        within(mobileList()).getByText("Prazo termina em 5 min"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("2 veículos passaram do prazo"),
+      ).toBeInTheDocument();
+      await expectNoSeriousAccessibilityViolations(container);
+
+      await user.type(screen.getByLabelText("Buscar acesso aberto"), "1A23");
+      expect(listedPlates()).toEqual([
+        "OLD1A23",
+        "OUT1A23",
+        "DEM1A23",
+        "SOO1A23",
+      ]);
+    });
+
+    it("keeps an overdue vehicle within the first of a hundred", async () => {
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([
+        ...Array.from({ length: 99 }, (_, index) => ({
+          ...record,
+          id: 100 + index,
+        })),
+        withDeadline(50, "OLD1A23", -1),
+      ]);
+      renderPage();
+      await screen.findByText("100 em aberto");
+      expect(listedPlates()).toHaveLength(12);
+      expect(listedPlates()[0]).toBe("OLD1A23");
+    });
+
+    it.each(["SetorTransporte", "Administrador"] as const)(
+      "keeps the deadline running for %s without the notice or a new request",
+      async (profileName) => {
+        vi.useFakeTimers();
+        // Years away from the server, as a device with a wrong clock.
+        vi.setSystemTime(new Date("2020-01-01T00:00:00.000Z"));
+        vi.mocked(listOpenAccessRecords).mockResolvedValue([
+          withDeadline(21, "SOO1A23", 2),
+        ]);
+        renderPage(profileName);
+        await act(async () => vi.advanceTimersByTimeAsync(0));
+        expect(
+          within(mobileList()).getByText("Prazo termina em 2 min"),
+        ).toBeInTheDocument();
+
+        await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
+        expect(
+          within(mobileList()).getByText("Prazo passou há 3 min"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/passou do prazo/)).not.toBeInTheDocument();
+        expect(listOpenAccessRecords).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("registers the exit from the notice with the confirmation of the list", async () => {
+      vi.mocked(listOpenAccessRecords)
+        .mockResolvedValueOnce([withDeadline(23, "OLD1A23", -9)])
+        .mockResolvedValue([]);
+      vi.mocked(closeAccessRecord).mockResolvedValue({
+        ...withDeadline(23, "OLD1A23", -9),
+        status: "Encerrado",
+      });
+      const user = userEvent.setup();
+      renderPage();
+      const notice = (
+        await screen.findByText("1 veículo passou do prazo")
+      ).closest<HTMLElement>("[tabindex]")!;
+      await user.click(
+        within(notice).getByRole("button", { name: /Registrar saída/ }),
+      );
+      await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
+      expect(
+        await screen.findByText(
+          "Saída do veículo OLD1A23 registrada com sucesso.",
+        ),
+      ).toBeInTheDocument();
+      expect(closeAccessRecord).toHaveBeenCalledExactlyOnceWith(23);
+      expect(screen.queryByText(/passou do prazo/)).not.toBeInTheDocument();
+    });
   });
 
   it("has no serious accessibility violations in the list and confirmation dialog", async () => {

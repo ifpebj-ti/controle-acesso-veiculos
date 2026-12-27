@@ -720,6 +720,7 @@ describe("NewAccessPage", () => {
     expect(registerAccessEntry).toHaveBeenCalledWith({
       categoryName: "Aluno",
       driverName: recurringCandidate.driverName,
+      exitDeadlineMinutes: null,
       objective: "Atendimento em setor",
       observation: undefined,
       personId: 22,
@@ -976,6 +977,7 @@ describe("NewAccessPage", () => {
       expect(registerAccessEntry).toHaveBeenCalledWith({
         categoryName: "Visitante",
         driverName: "Pessoa fictícia",
+        exitDeadlineMinutes: null,
         objective: "Atendimento em setor",
         observation: undefined,
         plate: "DEM1A23",
@@ -985,6 +987,114 @@ describe("NewAccessPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Acessos carregados" }),
     ).toBeInTheDocument();
+  });
+
+  describe("exit deadline", () => {
+    const deadlines = () =>
+      within(
+        screen.getByRole("radiogroup", {
+          name: /Só vai deixar ou buscar alguém/,
+        }),
+      );
+    const expectDeadline = (name: string) =>
+      expect(
+        deadlines().getByRole("radio", { checked: true }),
+      ).toHaveTextContent(name);
+    const chooseCategory = (user: TestUser, category: string) =>
+      selectFieldOption(
+        user,
+        screen.getByLabelText(/Categoria do acesso/),
+        category,
+      );
+    const register = (user: TestUser) =>
+      user.click(screen.getByRole("button", { name: "Registrar e continuar" }));
+    const lastDeadlineSent = () =>
+      vi.mocked(registerAccessEntry).mock.lastCall?.[0].exitDeadlineMinutes;
+
+    beforeEach(() => {
+      vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    });
+
+    it("follows the category and the objective until somebody chooses", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      expectDeadline("Sem prazo");
+
+      await chooseCategory(user, "Mototáxi");
+      expectDeadline("10 min");
+      expect(screen.getByText(/Tempo sugerido/)).toBeVisible();
+      await chooseCategory(user, "Visitante");
+      expectDeadline("Sem prazo");
+
+      await user.click(
+        objectives().getByRole("radio", { name: "Embarque ou desembarque" }),
+      );
+      expectDeadline("10 min");
+      await user.click(objectives().getByRole("radio", { name: "Reunião" }));
+      expectDeadline("Sem prazo");
+    });
+
+    it.each(["Sem prazo", "5 min"])(
+      "never replaces the choice %s",
+      async (choice) => {
+        const user = userEvent.setup();
+        renderPage();
+        await chooseCategory(user, "Mototáxi");
+        await user.click(deadlines().getByRole("radio", { name: choice }));
+        await user.click(
+          objectives().getByRole("radio", { name: "Embarque ou desembarque" }),
+        );
+        expectDeadline(choice);
+        await chooseCategory(user, "Entrega");
+        expectDeadline(choice);
+        expect(screen.queryByText(/Tempo sugerido/)).not.toBeInTheDocument();
+      },
+    );
+
+    it("sends the chosen minutes and starts the next vehicle without them", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await user.click(deadlines().getByRole("radio", { name: "15 min" }));
+      await register(user);
+      await waitFor(() => expect(lastDeadlineSent()).toBe(15));
+      await waitFor(() => expectDeadline("Sem prazo"));
+
+      await fillRequiredFields(user, "DMO2B34");
+      await register(user);
+      await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledTimes(2));
+      expect(lastDeadlineSent()).toBeNull();
+    });
+
+    it("sends null when the suggestion for a motorcycle taxi is refused", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await chooseCategory(user, "Mototáxi");
+      await user.click(deadlines().getByRole("radio", { name: "Sem prazo" }));
+      await register(user);
+      await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+      expect(lastDeadlineSent()).toBeNull();
+    });
+
+    it("keeps the choice when the entry is refused", async () => {
+      vi.mocked(registerAccessEntry).mockRejectedValue(apiError(400, {}));
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await user.click(deadlines().getByRole("radio", { name: "30 min" }));
+      await register(user);
+      await screen.findByRole("alert");
+      expectDeadline("30 min");
+    });
+
+    it("registers with Enter right after the objective, as before", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(registerAccessEntry).toHaveBeenCalledOnce());
+    });
   });
 
   it("identifies the unlinked event choice as the default", async () => {
@@ -1344,6 +1454,7 @@ describe("NewAccessPage", () => {
     expect(registerAccessEntry).toHaveBeenCalledWith({
       categoryName: "Visitante",
       driverName: "Outra pessoa fictícia",
+      exitDeadlineMinutes: null,
       objective: "Atendimento em setor",
       observation: undefined,
       plate: "REC1A23",
@@ -1857,6 +1968,7 @@ describe("NewAccessPage", () => {
     expect(registerAccessEntry).toHaveBeenCalledWith({
       categoryName: "Visitante",
       driverName: "Pessoa fictícia",
+      exitDeadlineMinutes: null,
       objective: "Visita técnica fictícia",
       observation: undefined,
       plate: "CUS1A23",

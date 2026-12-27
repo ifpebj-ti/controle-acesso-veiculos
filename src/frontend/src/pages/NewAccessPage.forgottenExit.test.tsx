@@ -13,6 +13,7 @@ import {
   listOpenAccessRecords,
   registerAccessEntry,
 } from "../features/access-records/services/accessRecordsService";
+import { announceClosure } from "../features/access-records/model/accessClosure";
 import { searchEntrySuggestions } from "../features/person-preregistration/services/campusDriversService";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
 import { NewAccessPage } from "./NewAccessPage";
@@ -778,6 +779,45 @@ describe("NewAccessPage with a forgotten exit", () => {
     await answerSecond([{ ...openRecord, id: 12, plate: "ALT4B56" }]);
     expect(await notice()).toBeInTheDocument();
     expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
+  });
+
+  it("discards an answer older than an exit registered elsewhere", async () => {
+    const answerFirst = pendingLookup();
+    const { user } = renderPage();
+    await user.type(plateField(), "DEM1234");
+    await waitFor(() => expect(listOpenAccessRecords).toHaveBeenCalledOnce());
+    const answerSecond = pendingLookup();
+    act(() => void announceClosure({}));
+    await answerSecond([]);
+    await answerFirst([openRecord]);
+    expect(queryNotice()).not.toBeInTheDocument();
+  });
+
+  it("keeps the cursor in a field when an exit elsewhere releases the entry", async () => {
+    const { user } = renderPage();
+    await user.type(plateField(), "DEM1234");
+    await notice();
+    const answer = pendingLookup();
+    act(() => void announceClosure({}));
+    await user.type(driverField(), "Condutor");
+    await answer([]);
+    expect(queryNotice()).not.toBeInTheDocument();
+    await user.keyboard(" Novo");
+    expect(driverField()).toHaveValue("Condutor Novo");
+  });
+
+  it("does not offer to close its own entry when an exit elsewhere is announced", async () => {
+    const answerFirst = pendingLookup();
+    vi.mocked(registerAccessEntry).mockReturnValue(new Promise(() => {}));
+    const { user } = renderPage();
+    await fillEntry(user);
+    await user.click(registerButton());
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([ownRecord()]);
+    await act(async () => void announceClosure({}));
+    expect(listOpenAccessRecords).toHaveBeenCalledOnce();
+    expect(queryNotice()).not.toBeInTheDocument();
+    await answerFirst([]);
+    expect(queryNotice()).not.toBeInTheDocument();
   });
 
   it("clears the warning when the plate changes", async () => {

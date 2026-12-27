@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { announceClosure, listenToClosures } from "../model/accessClosure";
 import {
   closeAccessRecord,
   exceptionallyCloseAccessRecord,
-  listOpenAccessRecords,
+  readOpenAccess,
 } from "../services/accessRecordsService";
 import type {
   AccessRecord,
@@ -23,6 +24,7 @@ export function useOpenAccessRecords() {
   const [records, setRecords] = useState<AccessRecord[]>([]);
   const [status, setStatus] = useState<OpenAccessRequestStatus>("loading");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [serverTime, setServerTime] = useState<number | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
@@ -32,13 +34,21 @@ export function useOpenAccessRecords() {
     "normal" | "exceptional" | null
   >(null);
   const requestSequence = useRef(0);
+  const latestRequest = useRef<{
+    id: number;
+    result: Promise<AccessRecord[] | null>;
+  } | null>(null);
   const hasSuccessfulResponse = useRef(false);
   const closingRef = useRef(false);
 
-  const refresh = useCallback(async (options: RefreshOptions = {}) => {
+  const read = useCallback(async (options: RefreshOptions) => {
     const preserveRecords =
       options.preserveRecords ?? hasSuccessfulResponse.current;
     const requestId = ++requestSequence.current;
+    const readByNewest = () =>
+      latestRequest.current?.id === requestId
+        ? null
+        : (latestRequest.current?.result ?? null);
 
     if (!options.keepQueryErrorUntilSuccess) setQueryError(null);
     if (preserveRecords) {
@@ -49,17 +59,18 @@ export function useOpenAccessRecords() {
     }
 
     try {
-      const response = await listOpenAccessRecords();
-      if (requestId !== requestSequence.current) return false;
+      const snapshot = await readOpenAccess();
+      if (requestId !== requestSequence.current) return readByNewest();
 
-      setRecords(response);
+      setRecords(snapshot.records);
+      setServerTime(snapshot.serverTime);
       setLastUpdatedAt(new Date());
       setQueryError(null);
       setStatus("ready");
       hasSuccessfulResponse.current = true;
-      return true;
+      return snapshot.records;
     } catch (error) {
-      if (requestId !== requestSequence.current) return false;
+      if (requestId !== requestSequence.current) return readByNewest();
 
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
@@ -68,7 +79,7 @@ export function useOpenAccessRecords() {
         setLastUpdatedAt(null);
         setStatus("denied");
         setQueryError(description.message);
-        return false;
+        return null;
       }
 
       if (preserveRecords) {
@@ -84,11 +95,21 @@ export function useOpenAccessRecords() {
         setStatus("error");
         setQueryError(description.message);
       }
-      return false;
+      return null;
     } finally {
       if (requestId === requestSequence.current) setIsRefreshing(false);
     }
   }, []);
+
+  /** The records of the newest consultation, or null when it did not answer. */
+  const refresh = useCallback(
+    (options: RefreshOptions = {}) => {
+      const result = read(options);
+      latestRequest.current = { id: requestSequence.current, result };
+      return result;
+    },
+    [read],
+  );
 
   useEffect(() => {
     let active = true;
@@ -100,6 +121,11 @@ export function useOpenAccessRecords() {
       requestSequence.current += 1;
     };
   }, [refresh]);
+
+  useEffect(
+    () => listenToClosures(requestSequence, () => void refresh()),
+    [refresh],
+  );
 
   const closeRecord = useCallback(
     async (record: AccessRecord) => {
@@ -116,6 +142,7 @@ export function useOpenAccessRecords() {
         setRecords((current) =>
           current.filter((item) => item.id !== closedRecord.id),
         );
+        announceClosure(requestSequence);
         setNotice(
           `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );
@@ -160,6 +187,7 @@ export function useOpenAccessRecords() {
         setRecords((current) =>
           current.filter((item) => item.id !== closedRecord.id),
         );
+        announceClosure(requestSequence);
         setNotice(
           `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );
@@ -195,6 +223,7 @@ export function useOpenAccessRecords() {
     queryError,
     records,
     refresh,
+    serverTime,
     status,
   };
 }

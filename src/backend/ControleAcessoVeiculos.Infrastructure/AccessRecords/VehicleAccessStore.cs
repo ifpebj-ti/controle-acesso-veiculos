@@ -19,6 +19,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         VehicleEntryData entry,
         int actorUserId,
         DateTime entryAtUtc,
+        int? exitDeadlineMinutes,
         CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(
@@ -27,7 +28,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         try
         {
             var result = await RegisterEntryInTransactionAsync(entry, actorUserId, entryAtUtc,
-                null, entryAtUtc, cancellationToken);
+                null, entryAtUtc, cancellationToken, exitDeadlineMinutes: exitDeadlineMinutes);
             if (result.Status == VehicleAccessStoreRegistrationStatus.Success)
                 await transaction.CommitAsync(cancellationToken);
             return result;
@@ -54,7 +55,7 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
         DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken,
-        RegistroAcesso? closureToRepeat = null, DateTime? leftBeforeUtc = null)
+        RegistroAcesso? closureToRepeat = null, DateTime? leftBeforeUtc = null, int? exitDeadlineMinutes = null)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
@@ -279,6 +280,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             actorUserId,
             entry.Observation,
             eventVehicleRule?.Id);
+        if (exitDeadlineMinutes.HasValue)
+            accessRecord.DefinirPrazoSaida(exitDeadlineMinutes.Value);
         if (observedExitAtUtc.HasValue)
             accessRecord.RegistrarSaida(observedExitAtUtc.Value, actorUserId);
         else if (closureToRepeat is not null)
@@ -509,6 +512,64 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
         }
     }
 
+    public async Task<ExtendExitDeadlineResult> TryExtendExitDeadlineAsync(
+        int accessRecordId,
+        int minutes,
+        DateTime expectedExitDeadlineAtUtc,
+        int actorUserId,
+        DateTime extendedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            cancellationToken);
+
+        // The same row lock of the exit, so whoever comes second sees the change of the first.
+        var accessRecord = await dbContext.RegistrosAcesso
+            .FromSqlInterpolated(
+                $"SELECT * FROM dbo.registros_acesso WHERE id = {accessRecordId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (accessRecord is null)
+        {
+            return new(ExtendExitDeadlineStatus.NotFound);
+        }
+
+        if (accessRecord.Status != StatusRegistroAcesso.Aberto)
+        {
+            return new(ExtendExitDeadlineStatus.AccessClosed);
+        }
+
+        if (accessRecord.PrazoSaida is not { } previousDeadline)
+        {
+            return new(ExtendExitDeadlineStatus.WithoutDeadline);
+        }
+
+        if (previousDeadline != expectedExitDeadlineAtUtc)
+        {
+            return new(ExtendExitDeadlineStatus.DeadlineChanged);
+        }
+
+        accessRecord.ProrrogarPrazoSaida(minutes, extendedAtUtc, actorUserId);
+        dbContext.Auditorias.Add(new Auditoria(
+            extendedAtUtc,
+            TipoAcaoAuditoria.Alteracao,
+            nameof(RegistroAcesso),
+            accessRecord.Id,
+            actorUserId,
+            dadosAnteriores: JsonSerializer.Serialize(new { exitDeadlineAtUtc = previousDeadline }),
+            dadosNovos: JsonSerializer.Serialize(new { exitDeadlineAtUtc = accessRecord.PrazoSaida }),
+            detalhes: "Vehicle access exit deadline extended."));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var result = await ProjectRecords(dbContext.RegistrosAcesso
+                .AsNoTracking()
+                .Where(item => item.Id == accessRecordId))
+            .SingleAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return new(ExtendExitDeadlineStatus.Success, result);
+    }
+
     public async Task<CloseVehicleAccessResult> TryCloseAsync(
         int accessRecordId,
         int actorUserId,
@@ -626,7 +687,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                 personId = accessRecord.PessoaId,
                 accessCategoryId = accessRecord.CategoriaAcessoId,
                 eventAuthorizationId = eventAuthorization?.Id,
-                eventVehicleRuleId = accessRecord.AutorizacaoVeiculoEventoId
+                eventVehicleRuleId = accessRecord.AutorizacaoVeiculoEventoId,
+                exitDeadlineAtUtc = accessRecord.PrazoSaida
             }),
             detalhes: "Vehicle access entry registered.");
 
@@ -760,7 +822,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
                        ? reconciliation.DigitadoEmUtc
                        : accessRecord.DataHoraRegularizacao,
                    vehicle.Tipo,
-                   reconciliation == null ? null : reconciliation.Status.ToString());
+                   reconciliation == null ? null : reconciliation.Status.ToString(),
+                   accessRecord.PrazoSaida);
     }
 
     private static VehicleAccessRecord Map(
@@ -790,7 +853,8 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             accessRecord.MotivoEncerramentoExcepcional?.ToString(),
             accessRecord.ObservacaoEncerramentoExcepcional,
             accessRecord.DataHoraRegularizacao,
-            vehicle.Tipo);
+            vehicle.Tipo,
+            ExitDeadlineAtUtc: accessRecord.PrazoSaida);
 
     private static VehicleAccessStoreRegistration Conflict(
         VehicleAccessStoreRegistrationStatus status =
