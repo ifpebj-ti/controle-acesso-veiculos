@@ -108,7 +108,7 @@ describe("useOpenAccessRecords recovery", () => {
     await act(async () => result.current.refresh());
     await act(async () => {
       rejectEarlier(new Error("superseded"));
-      expect(await oldRefresh).toBeNull();
+      expect(await oldRefresh).toEqual([]);
     });
 
     expect(result.current.status).toBe("ready");

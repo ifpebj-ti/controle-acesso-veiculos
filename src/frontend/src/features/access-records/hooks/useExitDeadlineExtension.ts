@@ -11,7 +11,7 @@ import type { useOpenAccessRecords } from "./useOpenAccessRecords";
 
 interface Feedback {
   message: string;
-  /** False when the person is already typing somewhere else. */
+  /** False when the person already went on to something else. */
   takesFocus: boolean;
   tone: "error" | "success";
 }
@@ -53,7 +53,12 @@ export function useExitDeadlineExtension(
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const running = useRef(false);
 
-  async function extend(record: AccessRecord, minutes: number) {
+  /** `notice` is where the action was taken, and only there the focus moves. */
+  async function extend(
+    record: AccessRecord,
+    minutes: number,
+    notice: HTMLElement | null,
+  ) {
     const { exitDeadlineAtUtc, id, plate } = record;
     if (running.current || !exitDeadlineAtUtc) return;
     running.current = true;
@@ -69,8 +74,12 @@ export function useExitDeadlineExtension(
     );
     const records = await refresh({ keepQueryErrorUntilSuccess: true });
 
+    const { activeElement, body } = document;
     setFeedback({
-      takesFocus: !document.activeElement?.matches("input, textarea"),
+      takesFocus:
+        activeElement === null ||
+        activeElement === body ||
+        Boolean(notice?.contains(activeElement)),
       ...("extended" in attempt
         ? {
             message: `${plate} tem mais ${minutes} minutos, até ${formatCampusTime(attempt.extended.exitDeadlineAtUtc)}.`,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { announceClosure, listenToClosures } from "../model/accessClosure";
 import {
   closeAccessRecord,
   exceptionallyCloseAccessRecord,
@@ -12,9 +13,6 @@ import type {
 } from "../types";
 
 export type OpenAccessRequestStatus = "loading" | "ready" | "error" | "denied";
-
-/** Two lists may share a screen, such as the notice and the overview. */
-const closureEvent = "access-closed";
 
 interface RefreshOptions {
   exitPlate?: string;
@@ -36,14 +34,21 @@ export function useOpenAccessRecords() {
     "normal" | "exceptional" | null
   >(null);
   const requestSequence = useRef(0);
+  const latestRequest = useRef<{
+    id: number;
+    result: Promise<AccessRecord[] | null>;
+  } | null>(null);
   const hasSuccessfulResponse = useRef(false);
   const closingRef = useRef(false);
 
-  /** The records just read, or null without an answer of its own. */
-  const refresh = useCallback(async (options: RefreshOptions = {}) => {
+  const read = useCallback(async (options: RefreshOptions) => {
     const preserveRecords =
       options.preserveRecords ?? hasSuccessfulResponse.current;
     const requestId = ++requestSequence.current;
+    const readByNewest = () =>
+      latestRequest.current?.id === requestId
+        ? null
+        : (latestRequest.current?.result ?? null);
 
     if (!options.keepQueryErrorUntilSuccess) setQueryError(null);
     if (preserveRecords) {
@@ -55,7 +60,7 @@ export function useOpenAccessRecords() {
 
     try {
       const snapshot = await readOpenAccess();
-      if (requestId !== requestSequence.current) return null;
+      if (requestId !== requestSequence.current) return readByNewest();
 
       setRecords(snapshot.records);
       setServerTime(snapshot.serverTime);
@@ -65,7 +70,7 @@ export function useOpenAccessRecords() {
       hasSuccessfulResponse.current = true;
       return snapshot.records;
     } catch (error) {
-      if (requestId !== requestSequence.current) return null;
+      if (requestId !== requestSequence.current) return readByNewest();
 
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
@@ -96,6 +101,16 @@ export function useOpenAccessRecords() {
     }
   }, []);
 
+  /** The records of the newest consultation, or null when it did not answer. */
+  const refresh = useCallback(
+    (options: RefreshOptions = {}) => {
+      const result = read(options);
+      latestRequest.current = { id: requestSequence.current, result };
+      return result;
+    },
+    [read],
+  );
+
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
@@ -107,14 +122,10 @@ export function useOpenAccessRecords() {
     };
   }, [refresh]);
 
-  useEffect(() => {
-    function onClosure() {
-      // The list that registered the exit already reads itself again.
-      if (!closingRef.current) void refresh();
-    }
-    window.addEventListener(closureEvent, onClosure);
-    return () => window.removeEventListener(closureEvent, onClosure);
-  }, [refresh]);
+  useEffect(
+    () => listenToClosures(requestSequence, () => void refresh()),
+    [refresh],
+  );
 
   const closeRecord = useCallback(
     async (record: AccessRecord) => {
@@ -131,7 +142,7 @@ export function useOpenAccessRecords() {
         setRecords((current) =>
           current.filter((item) => item.id !== closedRecord.id),
         );
-        window.dispatchEvent(new Event(closureEvent));
+        announceClosure(requestSequence);
         setNotice(
           `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );
@@ -176,7 +187,7 @@ export function useOpenAccessRecords() {
         setRecords((current) =>
           current.filter((item) => item.id !== closedRecord.id),
         );
-        window.dispatchEvent(new Event(closureEvent));
+        announceClosure(requestSequence);
         setNotice(
           `Saída do veículo ${closedRecord.plate} registrada com sucesso.`,
         );

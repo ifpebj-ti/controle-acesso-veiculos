@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toCampusInput } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
 import { normalizeVehiclePlate } from "../../vehicle-plates/vehiclePlate";
+import { announceClosure, listenToClosures } from "../model/accessClosure";
 import {
   classifyOpenAccess,
   type UncertainEntry,
@@ -59,13 +60,19 @@ interface ForgottenExitOptions {
   onReleased: (plate: string, acted: boolean) => void;
   /** Complete and normalized, or empty while it is being typed. */
   plate: string;
+  /** An entry is on its way, and may already be in the open list as its own. */
+  submitting: boolean;
 }
+
+const alreadyClosed =
+  "A saída deste veículo já está registrada. Continue a entrada.";
 
 /** A vehicle back at the gate whose previous exit nobody registered. */
 export function useForgottenExit({
   knownOpen,
   onReleased,
   plate,
+  submitting,
 }: ForgottenExitOptions) {
   const [state, setState] = useState(() => startWith(plate));
   const [selection, setSelection] = useState<{
@@ -74,6 +81,7 @@ export function useForgottenExit({
   } | null>(null);
   const [attempts, setAttempts] = useState<UncertainEntry[]>([]);
   const sequence = useRef(0);
+  const consulting = useRef(false);
 
   // Another plate never inherits the warning or the message of the previous one.
   if (state.plate !== plate) setState(startWith(plate));
@@ -95,6 +103,7 @@ export function useForgottenExit({
       acted = false,
     ) => {
       const request = ++sequence.current;
+      consulting.current = true;
       try {
         const records = await listOpenAccessRecords();
         if (request !== sequence.current) return undefined;
@@ -110,11 +119,16 @@ export function useForgottenExit({
           ...(message && { message }),
           ...(!record && { seenClosed: true }),
         });
-        if (!record) onReleased(target, acted);
+        if (!record) {
+          onReleased(target, acted);
+          if (acted) announceClosure(sequence);
+        }
         return record;
       } catch {
         if (request === sequence.current) update(target, { lookup: "failed" });
         return undefined;
+      } finally {
+        if (request === sequence.current) consulting.current = false;
       }
     },
     [onReleased, update],
@@ -136,17 +150,25 @@ export function useForgottenExit({
     };
   }, [consult, knownOpen, plate]);
 
+  const isOpen =
+    Boolean(plate) && (state.record !== null || knownOpen === true);
+
+  // The answer on its way may be older than the exit registered elsewhere.
+  useEffect(
+    () =>
+      listenToClosures(sequence, () => {
+        if (plate && !submitting && (isOpen || consulting.current))
+          void consult(plate, (record) =>
+            record || !isOpen ? null : alreadyClosed,
+          );
+      }),
+    [consult, isOpen, plate, submitting],
+  );
+
   async function retry() {
     if (state.lookup === "loading") return;
     update(plate, { lookup: "loading", message: null });
-    await consult(
-      plate,
-      (record) =>
-        record
-          ? null
-          : "A saída deste veículo já está registrada. Continue a entrada.",
-      true,
-    );
+    await consult(plate, (record) => (record ? null : alreadyClosed), true);
   }
 
   /** The form was emptied behind the dialog, so the outcome names the plate. */
@@ -173,6 +195,7 @@ export function useForgottenExit({
         "success",
       );
       onReleased(target, true);
+      announceClosure(sequence);
       return closed;
     } catch (error) {
       const { status = 0 } = describeApiError(error);
@@ -196,7 +219,7 @@ export function useForgottenExit({
           if (!found)
             return changedByOthers
               ? "Outra pessoa já registrou a saída deste veículo. Continue a entrada."
-              : "A saída deste veículo já está registrada. Continue a entrada.";
+              : alreadyClosed;
           return changedByOthers || found.id !== record.id
             ? "O registro deste veículo mudou. Confira os dados abaixo."
             : "A saída não foi registrada. Tente de novo.";
@@ -227,7 +250,7 @@ export function useForgottenExit({
     /** After an answer, or when the person goes on to the next vehicle. */
     forgetAttempt: (target: string) =>
       setAttempts((current) => current.filter((item) => item.plate !== target)),
-    isOpen: Boolean(plate) && (state.record !== null || knownOpen === true),
+    isOpen,
     openDialog: (trigger: HTMLElement) => {
       if (state.record && state.lookup === "idle")
         setSelection({ record: state.record, trigger });

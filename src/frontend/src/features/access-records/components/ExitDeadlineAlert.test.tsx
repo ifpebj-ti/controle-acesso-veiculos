@@ -17,6 +17,7 @@ import {
   extendExitDeadline,
   readOpenAccess,
 } from "../services/accessRecordsService";
+import { announceClosure } from "../model/accessClosure";
 import type { AccessRecord } from "../types";
 import { ExitDeadlineAlert, ExitDeadlineMonitor } from "./ExitDeadlineAlert";
 
@@ -154,12 +155,6 @@ describe("ExitDeadlineAlert", () => {
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
-  it("gives a motorcycle taxi a single notice", () => {
-    renderAlert({ records: [{ ...record, categoryName: "Mototáxi" }] });
-    expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  });
-
   describe("with several vehicles", () => {
     const records = [
       later(4, "GHI1A23", 3),
@@ -198,7 +193,9 @@ describe("ExitDeadlineAlert", () => {
       setScreen(false);
       renderAlert({ records, serverTime }, true);
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
-      expect(screen.getByText("Mais 3 na lista.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Mais 3 na lista.", { exact: false }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -334,7 +331,10 @@ describe("ExitDeadlineMonitor", () => {
     expect(readOpenAccess).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves the focus with who is already typing", async () => {
+  it.each([
+    ["typing", () => screen.getByLabelText("Outro campo")],
+    ["on a link", () => screen.getByRole("link", { name: "Histórico" })],
+  ])("leaves the focus with who is already %s", async (_, target) => {
     let finish!: (value: typeof extended) => void;
     vi.mocked(extendExitDeadline).mockReturnValue(
       new Promise((resolve) => {
@@ -343,10 +343,10 @@ describe("ExitDeadlineMonitor", () => {
     );
     const { user } = renderMonitor();
     await giveMoreTime(user);
-    await user.click(screen.getByLabelText("Outro campo"));
+    act(() => target().focus());
     finish(extended);
     await screen.findByText(/tem mais 10 minutos/);
-    expect(screen.getByLabelText("Outro campo")).toHaveFocus();
+    expect(target()).toHaveFocus();
   });
 
   it.each([
@@ -411,6 +411,47 @@ describe("ExitDeadlineMonitor", () => {
       expect(extendExitDeadline).toHaveBeenCalledOnce();
     },
   );
+
+  it("uses the newest list when another update starts during the consultation", async () => {
+    vi.mocked(extendExitDeadline).mockRejectedValue(apiError(409));
+    const { user } = renderMonitor();
+    await screen.findByRole("listitem");
+    let answerOld!: (value: Awaited<ReturnType<typeof answer>>) => void;
+    vi.mocked(readOpenAccess)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (answerOld = resolve)),
+      )
+      .mockImplementation(() => answer([extended]));
+    await giveMoreTime(user);
+    await waitFor(() => expect(readOpenAccess).toHaveBeenCalledTimes(2));
+    act(() => void announceClosure({}));
+    await act(async () =>
+      answerOld({ records: [record], serverTime: deadline }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O prazo de ABC1D23 mudou e agora vai até 09:21.",
+    );
+  });
+
+  it("recovers alone from a consultation that never answered", async () => {
+    vi.useFakeTimers();
+    vi.mocked(readOpenAccess).mockRejectedValueOnce({
+      code: "ECONNABORTED",
+      isAxiosError: true,
+    });
+    render(
+      <MemoryRouter>
+        <ExitDeadlineMonitor />
+      </MemoryRouter>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Monitoramento indisponível",
+    );
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(readOpenAccess).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("listitem")).toHaveTextContent("ABC1D23");
+  });
 
   it("offers no repetition while the new consultation also fails", async () => {
     const offline = { code: "ERR_NETWORK", isAxiosError: true };

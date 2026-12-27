@@ -193,6 +193,7 @@ function NewAccessWorkspace() {
     plate: isValidVehiclePlate(currentPlate)
       ? normalizeVehiclePlate(currentPlate)
       : "",
+    submitting: isSubmitting,
   });
 
   // The warning is gone, so the entry goes on from what is still missing.

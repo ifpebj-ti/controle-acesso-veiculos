@@ -21,7 +21,8 @@ substitui o da #820.
   aparelho. Sem o cabeçalho, ou com valor inválido, nenhum veículo é apontado: a
   lista mostra a hora do prazo e o aviso diz que não foi possível conferir.
 - **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
-  consulta por vez. A aba oculta não consulta, e a volta a ela consulta na hora.
+  consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
+  próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
 - **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
   de não haver veículo com prazo vencido.
 - **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a

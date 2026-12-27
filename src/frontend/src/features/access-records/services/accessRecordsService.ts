@@ -38,8 +38,13 @@ export async function registerAccessEntry(
   return parseContract(accessRecordSchema.safeParse(response.data));
 }
 
+/** Without a limit, a connection that never answers would stop the notices. */
+const openAccessTimeoutMs = 20_000;
+
 export async function readOpenAccess(): Promise<OpenAccessSnapshot> {
-  const response = await api.get<unknown>("/access-records/open");
+  const response = await api.get<unknown>("/access-records/open", {
+    timeout: openAccessTimeoutMs,
+  });
   return {
     records: parseContract(accessRecordListSchema.safeParse(response.data)),
     serverTime:

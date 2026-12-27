@@ -188,7 +188,7 @@ export function ExitDeadlineAlert({
                 onExit={onExit}
                 onExtend={(minutes) =>
                   void extension
-                    .extend(record, minutes)
+                    .extend(record, minutes, banner.current)
                     .then(() => setExpandedId(null))
                 }
                 onToggle={() =>
@@ -203,18 +203,22 @@ export function ExitDeadlineAlert({
         )}
         {overdue.length > 0 &&
           (onOpenAccessPage ? (
-            hidden > 0 && (
-              <p className="text-sm font-semibold">Mais {hidden} na lista.</p>
-            )
+            <p className="text-sm">
+              {hidden > 0 && <strong>Mais {hidden} na lista. </strong>}
+              Já saiu e ninguém registrou? Marque isso na lista abaixo.
+            </p>
           ) : (
-            <Link
-              className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
-              to="/acessos/abertos"
-            >
-              {hidden > 0
-                ? `Ver mais ${hidden} em Acessos em aberto`
-                : "Ver acessos em aberto"}
-            </Link>
+            <p className="flex flex-wrap items-center gap-x-3 text-sm">
+              Já saiu e ninguém registrou?
+              <Link
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                to="/acessos/abertos"
+              >
+                {hidden > 0
+                  ? `Ver mais ${hidden} em Acessos em aberto`
+                  : "Resolver em Acessos em aberto"}
+              </Link>
+            </p>
           ))}
       </div>
     </>

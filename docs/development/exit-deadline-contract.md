@@ -5,8 +5,10 @@ para avisar a portaria. Ele nunca registra a saída, bloqueia o veículo ou clas
 o acesso como irregular.
 
 O backend e a tela estão implementados. O aviso substitui o de Mototáxi, que era
-calculado no navegador, e está descrito em `src/frontend/README.md`. Os tempos sugeridos são **hipótese a validar** com
-porteiros e vigilantes.
+calculado no navegador, e está descrito em `src/frontend/README.md`. Os tempos sugeridos
+são **hipótese a validar** com porteiros e vigilantes.
+
+A tela nova com a API antiga não avisa nada, nem mototáxi, porque o prazo vem da API.
 
 ## Entrada
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -251,7 +251,13 @@ describe("AppLayout", () => {
       expect(
         await screen.findByText("1 veículo passou do prazo"),
       ).toBeInTheDocument();
-    else expect(get).not.toHaveBeenCalledWith("/access-records/open");
+    else {
+      // The consultation starts after the first paint, so give it the time.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(get.mock.calls.map(([url]) => url)).not.toContain(
+        "/access-records/open",
+      );
+    }
     get.mockRestore();
   });
 

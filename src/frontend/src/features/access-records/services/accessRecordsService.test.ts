@@ -281,6 +281,14 @@ describe("accessRecordsService", () => {
     });
   });
 
+  it("limits how long the open list may take", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [], headers: {} });
+    await readOpenAccess();
+    expect(api.get).toHaveBeenLastCalledWith("/access-records/open", {
+      timeout: 20_000,
+    });
+  });
+
   it("refuses a deadline that is not an instant", async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: [{ ...record, exitDeadlineAtUtc: "12:10" }],
