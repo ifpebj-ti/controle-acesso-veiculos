@@ -12,9 +12,11 @@ using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
 
@@ -412,7 +414,10 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
         const string password = "Test-only-password-123!";
         var email = await CreateUserAsync(password);
         var userId = await GetUserIdAsync(email);
-        using var transport = new DiscardFirstRefreshResponseHandler(factory.Server.CreateHandler());
+        using var logs = new AllCategoriesLogProvider();
+        using var logged = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureLogging(logging => logging.AddProvider(logs)));
+        using var transport = new DiscardFirstRefreshResponseHandler(logged.Server.CreateHandler());
         using var client = new HttpClient(transport)
         {
             BaseAddress = new Uri("http://localhost")
@@ -466,6 +471,14 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
             Assert.DoesNotContain(audits, item => item.DadosNovos != null &&
                 item.DadosNovos.Contains("TokenReuseDetected", StringComparison.Ordinal));
         }
+
+        // Each use leaves a trace that names the account and never the token.
+        var traces = logs.Messages.Where(message =>
+            message.Contains("replaced moments ago", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, traces.Count);
+        Assert.All(traces, trace => Assert.Contains($"user {userId} ", trace, StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Messages, message =>
+            message.Contains(originalToken, StringComparison.Ordinal));
 
         await LeaveTheToleranceAsync(userId);
         using var staleRetry = await SendSessionRequestAsync(

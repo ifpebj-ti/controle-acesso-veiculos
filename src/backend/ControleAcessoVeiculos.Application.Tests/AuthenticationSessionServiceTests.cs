@@ -67,6 +67,7 @@ public sealed class AuthenticationSessionServiceTests
             TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
+        Assert.False(result.UsedLostResponseTolerance);
         Assert.Equal("access-token", result.AccessToken);
         Assert.Equal("successor-token", result.RefreshToken);
         Assert.Equal(FixedNow.UtcDateTime, result.SessionObservedAtUtc);
@@ -118,6 +119,7 @@ public sealed class AuthenticationSessionServiceTests
             TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
+        Assert.True(result.UsedLostResponseTolerance);
         Assert.Equal(replaced.ExpiraEm, result.SessionExpiresAtUtc);
         // The token of the lost answer stops working, so a single one is left.
         Assert.Equal(MotivoRevogacaoSessao.Rotacao, active.MotivoRevogacao);
@@ -163,6 +165,47 @@ public sealed class AuthenticationSessionServiceTests
         Assert.False(result.IsSuccess);
         Assert.Null(fixture.SessionStore.AddedSession);
         Assert.Equal(reason, active.MotivoRevogacao);
+    }
+
+    [Fact]
+    public async Task RenewKeepsTheAbsoluteLimitInsideTheTolerance()
+    {
+        var fixture = new Fixture();
+        var createdAt = FixedNow.UtcDateTime.AddHours(-12);
+        // Renewed every ten minutes until seconds before the absolute limit.
+        var replaced = fixture.CreateSession(createdAt);
+        for (var at = createdAt.AddMinutes(10); at < FixedNow.UtcDateTime; at = at.AddMinutes(10))
+        {
+            replaced = replaced.Rotacionar($"hash-{at:O}", at, TimeSpan.FromMinutes(15));
+        }
+
+        var active = replaced.Rotacionar(
+            "active-hash",
+            FixedNow.UtcDateTime.AddSeconds(-5),
+            TimeSpan.FromMinutes(15));
+        fixture.SessionStore.Found = fixture.Wrap(replaced);
+        fixture.SessionStore.Family = [replaced, active];
+
+        var result = await fixture.Service.RenewAsync(
+            "replaced-token",
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MotivoRevogacaoSessao.Expiracao, active.MotivoRevogacao);
+    }
+
+    [Fact]
+    public async Task RenewChecksTheTemporaryCredentialInsideTheTolerance()
+    {
+        var fixture = new Fixture(temporaryCredentialExpiresAt: FixedNow.UtcDateTime);
+        var (_, active) = fixture.CreateReplacedSession(5);
+
+        var result = await fixture.Service.RenewAsync(
+            "replaced-token",
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MotivoRevogacaoSessao.Expiracao, active.MotivoRevogacao);
     }
 
     [Fact]

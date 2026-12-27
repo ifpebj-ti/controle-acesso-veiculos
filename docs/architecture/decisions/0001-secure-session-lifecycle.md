@@ -109,7 +109,7 @@ o anterior, o servidor identifica reutilização e revoga o sucessor ativo. O
 protocolo não distingue esse caso de uma credencial antiga reapresentada por
 terceiro. A recuperação é uma autenticação nova, com outra família de sessão;
 não se deve repetir indefinidamente o cookie antigo nem aceitar o token
-consumido por uma tolerância genérica.
+consumido por uma tolerância genérica. A #1131, abaixo, abre só uma exceção de 30 segundos.
 
 A [investigação de recargas](../../validation/session-reload-investigation-2026-11-02.md)
 separa essa reprodução controlada do incidente real e do bloqueio 429 do WAF.
@@ -132,12 +132,24 @@ acima recusava uma tolerância genérica, e isso continua valendo. A exceção �
 
 Depois dos 30 segundos, o mesmo token encerra a família e gera a auditoria de antes.
 
-**O que se perde.** Uma cópia do token anterior, usada nesses 30 segundos, renova a
-sessão em vez de encerrá-la na hora. O navegador legítimo fica com o token substituído:
-ao renovar depois da janela, encerra a família inteira. A cópia passa a ser detectada na
-renovação seguinte, não na mesma requisição. Se o navegador legítimo não voltar a
-renovar, valem a inatividade de 15 minutos e o prazo absoluto de 12 horas. Quem já tem o
-token atual não ganha nada com a exceção. O cookie `HttpOnly`, `Secure` e
+**O que se perde.** A cópia de um token deixa de ser detectada na hora quando a cópia e o
+navegador legítimo renovam com o mesmo token em até 30 segundos:
+
+- Se a cópia renova por último, o navegador fica com o token substituído. Ao renovar
+  depois da janela, ou ao sair, ele encerra a família inteira.
+- Se o navegador não voltar a renovar nem sair, por exemplo porque o aparelho foi
+  desligado, a cópia pode renovar até o prazo absoluto de 12 horas. A inatividade não a
+  limita, porque cada renovação conta como atividade.
+- Se a cópia renova primeiro, o navegador segue sem aviso. A cópia conserva o token de
+  acesso já emitido, de até 15 minutos, e pode não ser detectada se não renovar de novo.
+
+Cada uso da tolerância gera um aviso no log da API, com o identificador da conta e sem
+token nem hash. Um F5 e uma cópia são iguais nesse aviso: repetição fora de recargas
+merece investigação.
+
+Uma renovação da página antiga processada depois da nova ainda pode deixar o navegador
+com o token substituído e desconectar na renovação seguinte. É raro e segue o caminho
+seguro. O cookie `HttpOnly`, `Secure` e
 `SameSite=Strict` e o token antifalsificação continuam obrigatórios.
 
 **Alternativas.** Manter a recusa imediata é mais rígido, mas encerra o turno de quem

@@ -200,8 +200,9 @@ frontend melhora usabilidade, mas não é controle de segurança suficiente.
 - rotação transacional de refresh token com bloqueio no PostgreSQL, detecção de
   reutilização e revogação de família no replay, logout e desativação da conta;
 - tolerância de 30 segundos para resposta perdida ao recarregar a página (#1131), que troca
-  a sessão ativa e mantém um só token válido; uma cópia usada nessa janela só é detectada
-  na renovação seguinte do navegador legítimo (TM-20);
+  a sessão ativa e mantém um só token válido. Uma cópia usada nessa janela deixa de ser
+  detectada na hora; a detecção depende de nova renovação ou saída. Cada uso gera aviso no
+  log (TM-20, limites na ADR 0001);
 - timeout de inatividade e duração absoluta impostos pelo servidor, com valores
   configuráveis, prazos explícitos na resposta e proteção CSRF nos endpoints
   baseados em cookie; a detecção de inatividade humana no cliente pertence à
