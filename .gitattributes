@@ -36,3 +36,4 @@ infrastructure/oci/backup/systemd/* text eol=lf
 infrastructure/oci/homologation/scripts/publish_sanitized_app_logs.py text eol=lf
 infrastructure/oci/homologation/systemd/* text eol=lf
 .claude/skills/**/*.sh text eol=lf
+infrastructure/security/*.sh text eol=lf

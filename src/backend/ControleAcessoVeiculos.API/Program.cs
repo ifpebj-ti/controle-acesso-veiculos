@@ -89,7 +89,10 @@ builder.Services.AddAntiforgery(options =>
         : CookieSecurePolicy.Always;
 });
 builder.WebHost.ConfigureKestrel(options =>
-    options.Limits.MaxRequestBodySize = RequestSafetyMiddleware.MaximumRequestBodySize);
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = RequestSafetyMiddleware.MaximumRequestBodySize;
+});
 
 var rateLimitOptions = builder.Configuration
     .GetSection(ApiRateLimitOptions.SectionName)

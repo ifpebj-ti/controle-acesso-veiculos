@@ -14,6 +14,8 @@ public sealed class SensitiveResponseHeadersMiddleware(RequestDelegate next)
                 context.Response.Headers.CacheControl = "no-store";
             }
 
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+
             return Task.CompletedTask;
         });
 
