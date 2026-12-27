@@ -10,6 +10,9 @@ from its first published release.
 
 ### Added
 
+- Choose how long a quick entry may take and warn the gatehouse, on every screen,
+  which vehicle has not left yet. The gatehouse registers the exit or gives more
+  time, which is audited. Nothing is closed automatically (Refs #1129).
 - Accept an optional deadline, from 1 to 120 minutes, in a general entry and let the
   gatehouse give more time, with the previous and the new deadline in the audit. The
   open list returns the deadline and the server time. No screen uses it yet
