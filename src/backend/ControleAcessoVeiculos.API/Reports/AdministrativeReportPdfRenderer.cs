@@ -12,6 +12,7 @@ public sealed class AdministrativeReportPdfRenderer(
     TimeZoneInfo institutionalTimeZone) : IAdministrativeReportPdfRenderer
 {
     private const string NotInformed = "Não informado";
+    private const string ExitNotRecorded = "Não anotada";
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("pt-BR");
 
     private static readonly Dictionary<string, string> FilterLabels =
@@ -51,7 +52,7 @@ public sealed class AdministrativeReportPdfRenderer(
                     item.Movement.VehicleType, item.Movement.VehicleIdentification)),
                 new("PLACA", 0.8f, item => Text(ValueOrFallback(item.Movement.Plate)), true),
                 new("HORÁRIO DE ENTRADA", 0.8f, item => FormatDateTime(item.Movement.EntryAtUtc), true),
-                new("HORÁRIO DE SAÍDA", 0.8f, item => FormatDateTime(item.Movement.ExitAtUtc), true),
+                new("HORÁRIO DE SAÍDA", 0.8f, item => FormatExit(item.Movement), true),
                 new("OBJETIVO", 1.9f, item => Text(item.Movement.Objective))
             ],
             item =>
@@ -316,6 +317,12 @@ public sealed class AdministrativeReportPdfRenderer(
         string.IsNullOrWhiteSpace(identification)
             ? Text(ValueOrFallback(type))
             : [new(null, ValueOrFallback(type)), new("Ident.", identification)];
+
+    // Closed without a time: the vehicle left and nobody wrote when. It is not on campus.
+    private CellLine[] FormatExit(VehicleMovementReportItem movement) =>
+        movement is { ExitAtUtc: null, Status: "Encerrado" }
+            ? Text(ExitNotRecorded)
+            : FormatDateTime(movement.ExitAtUtc);
 
     private CellLine[] FormatDateTime(DateTime? value)
     {

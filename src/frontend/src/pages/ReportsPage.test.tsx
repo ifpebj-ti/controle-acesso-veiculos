@@ -387,6 +387,33 @@ describe("ReportsPage", () => {
     expect(within(table).getByText("Pendente")).toBeInTheDocument();
   });
 
+  it("separates an exit nobody recorded from a vehicle on campus in both layouts", async () => {
+    const [open] = movementPage.items;
+    vi.mocked(searchVehicleMovementReport).mockResolvedValue({
+      ...movementPage,
+      items: [
+        open,
+        { ...open, id: 2, status: "Encerrado", closureType: "Excepcional" },
+      ],
+      totalCount: 2,
+    });
+    renderPage();
+
+    const table = await screen.findByRole("table", {
+      name: "Relatório de movimentações gerais de veículos",
+    });
+    for (const closed of [
+      within(table).getByRole("row", { name: /Registro #2/ }),
+      screen.getByText("Movimentação #2").closest("li"),
+    ])
+      expect(closed).toHaveTextContent("Não anotada");
+    for (const onCampus of [
+      within(table).getByRole("row", { name: /Registro #1/ }),
+      screen.getByText("Movimentação #1").closest("li"),
+    ])
+      expect(onCampus).not.toHaveTextContent("Não anotada");
+  });
+
   it("says how many of the extra filters are in use in each tab", async () => {
     const user = userEvent.setup();
     renderPage();
