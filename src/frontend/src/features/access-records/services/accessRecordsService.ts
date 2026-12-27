@@ -1,5 +1,6 @@
 import { api } from "../../../services/api";
 import { readServerTime } from "../../../services/serverTime";
+import { writeTimeoutMs } from "../../../services/writeOutcome";
 import {
   accessRecordListSchema,
   accessRecordSchema,
@@ -66,7 +67,11 @@ export async function extendExitDeadline(
 }
 
 export async function closeAccessRecord(id: number): Promise<AccessRecord> {
-  const response = await api.post<unknown>(`/access-records/${id}/exit`);
+  const response = await api.post<unknown>(
+    `/access-records/${id}/exit`,
+    undefined,
+    { timeout: writeTimeoutMs },
+  );
   return parseContract(accessRecordSchema.safeParse(response.data));
 }
 
@@ -77,7 +82,7 @@ export async function exceptionallyCloseAccessRecord(
   const response = await api.post<unknown>(
     `/access-records/${id}/exceptional-closure`,
     input,
-    { skipSessionRetry: true },
+    { skipSessionRetry: true, timeout: writeTimeoutMs },
   );
   return parseContract(accessRecordSchema.safeParse(response.data));
 }

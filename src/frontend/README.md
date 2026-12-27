@@ -23,8 +23,8 @@ substitui o da #820.
 - **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
   consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
   próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
-  Gravações não têm limite: enquanto uma saída ou um pedido de mais tempo espera
-  resposta, a releitura fica parada.
+  Enquanto uma saída ou um pedido de mais tempo espera resposta, a releitura fica
+  parada. A saída desiste em 30 segundos; o pedido de mais tempo não tem limite.
 - **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
   de não haver veículo com prazo vencido.
 - **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a
@@ -37,7 +37,8 @@ Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
 Na saída geral, na saída esquecida e na saída e no retorno da frota, a falta de
 resposta, um erro 5xx ou uma resposta ilegível deixam o resultado desconhecido. A
 tela consulta de novo os registros em aberto, conta o que encontrou e nunca
-reenvia sozinha. Enquanto confere, os botões da operação continuam bloqueados.
+reenvia sozinha. Essas gravações desistem em 30 segundos, o que também deixa o
+resultado desconhecido: o servidor ainda pode concluí-las. Enquanto confere, os botões da operação continuam bloqueados.
 
 - **Já registrado:** o formulário fecha. A mensagem não diz quem registrou, porque
   a consulta não prova isso.

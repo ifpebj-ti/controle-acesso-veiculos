@@ -56,7 +56,12 @@ describe("accessRecordsService", () => {
       objective: "Atendimento fictício",
       plate: "DEM-1A23",
     });
-    expect(api.post).toHaveBeenNthCalledWith(2, "/access-records/10/exit");
+    expect(api.post).toHaveBeenNthCalledWith(
+      2,
+      "/access-records/10/exit",
+      undefined,
+      { timeout: 30_000 },
+    );
   });
 
   it("uses the exceptional closure endpoint without automatic mutation retry", async () => {
@@ -81,7 +86,7 @@ describe("accessRecordsService", () => {
     expect(api.post).toHaveBeenCalledWith(
       "/access-records/10/exceptional-closure",
       input,
-      { skipSessionRetry: true },
+      { skipSessionRetry: true, timeout: 30_000 },
     );
     expect(result).toEqual(closedRecord);
   });
