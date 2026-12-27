@@ -17,6 +17,8 @@ interface RegisterAccessEntryFields {
   vehicleType?: string;
   observation?: string;
   eventAuthorizationId?: number;
+  /** Always sent, because the server suggests a time when the field is absent. */
+  exitDeadlineMinutes: number | null;
 }
 
 export type RegisterAccessEntryInput = RegisterAccessEntryFields &
@@ -24,6 +26,18 @@ export type RegisterAccessEntryInput = RegisterAccessEntryFields &
     | { vehicleId?: never; personId?: never }
     | { vehicleId: number; personId: number }
   );
+
+export interface OpenAccessSnapshot {
+  records: AccessRecord[];
+  /** Null when the server did not say. The device clock never replaces it. */
+  serverTime: number | null;
+}
+
+export interface ExtendExitDeadlineInput {
+  minutes: number;
+  /** The deadline on the screen. The server refuses the change if it is stale. */
+  expectedExitDeadlineAtUtc: string;
+}
 
 export interface CorrectAccessRecordInput {
   objective: string;

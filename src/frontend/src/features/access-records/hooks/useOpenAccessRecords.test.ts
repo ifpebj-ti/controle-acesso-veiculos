@@ -14,11 +14,18 @@ import type {
 import { useOpenAccessRecords } from "./useOpenAccessRecords";
 
 vi.mock("../../../services/api-errors", () => ({ describeApiError: vi.fn() }));
-vi.mock("../services/accessRecordsService", () => ({
-  closeAccessRecord: vi.fn(),
-  exceptionallyCloseAccessRecord: vi.fn(),
-  listOpenAccessRecords: vi.fn(),
-}));
+vi.mock("../services/accessRecordsService", () => {
+  const listOpenAccessRecords = vi.fn();
+  return {
+    closeAccessRecord: vi.fn(),
+    exceptionallyCloseAccessRecord: vi.fn(),
+    listOpenAccessRecords,
+    readOpenAccess: async () => ({
+      records: await listOpenAccessRecords(),
+      serverTime: null,
+    }),
+  };
+});
 
 const record: AccessRecord = {
   id: 1,
@@ -94,14 +101,14 @@ describe("useOpenAccessRecords recovery", () => {
     const { result } = renderHook(useOpenAccessRecords);
     await waitFor(() => expect(result.current.records).toEqual([record]));
 
-    let oldRefresh!: Promise<boolean>;
+    let oldRefresh!: ReturnType<typeof result.current.refresh>;
     act(() => {
       oldRefresh = result.current.refresh();
     });
     await act(async () => result.current.refresh());
     await act(async () => {
       rejectEarlier(new Error("superseded"));
-      expect(await oldRefresh).toBe(false);
+      expect(await oldRefresh).toBeNull();
     });
 
     expect(result.current.status).toBe("ready");

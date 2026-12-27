@@ -3,12 +3,15 @@ import {
   accessRecordListSchema,
   accessRecordSchema,
   pagedAccessRecordsSchema,
+  serverTimeSchema,
 } from "../schemas/accessRecordSchemas";
 import type {
   AccessHistoryFilters,
   AccessRecord,
   CorrectAccessRecordInput,
   ExceptionallyCloseAccessRecordInput,
+  ExtendExitDeadlineInput,
+  OpenAccessSnapshot,
   PagedAccessRecords,
   RegisterAccessEntryInput,
 } from "../types";
@@ -34,9 +37,28 @@ export async function registerAccessEntry(
   return parseContract(accessRecordSchema.safeParse(response.data));
 }
 
-export async function listOpenAccessRecords(): Promise<AccessRecord[]> {
+export async function readOpenAccess(): Promise<OpenAccessSnapshot> {
   const response = await api.get<unknown>("/access-records/open");
-  return parseContract(accessRecordListSchema.safeParse(response.data));
+  return {
+    records: parseContract(accessRecordListSchema.safeParse(response.data)),
+    serverTime:
+      serverTimeSchema.safeParse(response.headers["x-server-time"]).data ??
+      null,
+  };
+}
+
+export const listOpenAccessRecords = async () =>
+  (await readOpenAccess()).records;
+
+export async function extendExitDeadline(
+  id: number,
+  input: ExtendExitDeadlineInput,
+): Promise<AccessRecord> {
+  const response = await api.post<unknown>(
+    `/access-records/${id}/exit-deadline/extension`,
+    input,
+  );
+  return parseContract(accessRecordSchema.safeParse(response.data));
 }
 
 export async function closeAccessRecord(id: number): Promise<AccessRecord> {

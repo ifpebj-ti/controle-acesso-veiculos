@@ -26,11 +26,17 @@ vi.mock(
     const actual = await vi.importActual<
       typeof import("../features/access-records/services/accessRecordsService")
     >("../features/access-records/services/accessRecordsService");
+    const listOpenAccessRecords = vi.fn();
     return {
       ...actual,
       closeAccessRecord: vi.fn(),
       exceptionallyCloseAccessRecord: vi.fn(),
-      listOpenAccessRecords: vi.fn(),
+      extendExitDeadline: vi.fn(),
+      listOpenAccessRecords,
+      readOpenAccess: async () => ({
+        records: await listOpenAccessRecords(),
+        serverTime: Date.parse(serverTime),
+      }),
     };
   },
 );
@@ -45,6 +51,8 @@ vi.mock("../features/authentication", async () => {
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
 }));
+
+const serverTime = "2026-09-11T12:30:00.000Z";
 
 const record: AccessRecord = {
   categoryName: "Visitante",

@@ -23,6 +23,7 @@ export const accessRecordSchema = z.object({
   objective: z.string(),
   vehicleType: z.string().nullable().optional(),
   entryAtUtc: z.string(),
+  exitDeadlineAtUtc: z.iso.datetime({ offset: true }).nullish(),
   exitAtUtc: z.string().nullable(),
   status: z.string(),
   createdById: z.number().int().positive(),
@@ -37,6 +38,10 @@ export const accessRecordSchema = z.object({
   regularizedAtUtc: z.string().nullable().optional(),
   paperReviewStatus: z.string().nullish(),
 });
+
+export const serverTimeSchema = z.iso
+  .datetime({ offset: true })
+  .transform((value) => Date.parse(value));
 
 export const accessRecordListSchema = z.array(accessRecordSchema);
 

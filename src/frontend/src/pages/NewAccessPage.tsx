@@ -6,6 +6,7 @@ import type { EntrySuggestion as AccessEntryCandidate } from "../features/person
 import { useInstitutionalDay } from "../features/person-preregistration/model/institutionalDay";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -26,9 +27,11 @@ import {
   EntryAdditionalDetails,
   EntryCandidateSearch,
   EntryDriverField,
+  EntryExitDeadlineFieldset,
   EntryObjectiveFieldset,
   EntryPlateField,
   EntryVehicleTypeField,
+  exitDeadlineMinutes,
   ForgottenExitAnnouncement,
   ForgottenExitDialog,
   ForgottenExitNotice,
@@ -37,7 +40,9 @@ import {
   generalAccessCategories,
   registerAccessEntry,
   quickAccessObjectives,
+  suggestExitDeadline,
   type AccessEntryFormValues,
+  type ExitDeadlineOption,
   type RegisterAccessEntryInput,
   useForgottenExit,
   vehicleTypeOptions,
@@ -100,6 +105,8 @@ function NewAccessWorkspace() {
   const navigate = useNavigate();
   const [manualObjective, setManualObjective] = useState(false);
   const [manualCategory, setManualCategory] = useState(false);
+  const [chosenExitDeadline, setChosenExitDeadline] =
+    useState<ExitDeadlineOption | null>(null);
   const [driverConfirmed, setDriverConfirmed] = useState(false);
   const [objectiveConfirmed, setObjectiveConfirmed] = useState(false);
   const [eventSectionOpen, setEventSectionOpen] = useState(false);
@@ -148,10 +155,12 @@ function NewAccessWorkspace() {
   const currentPlate = useWatch({ control, name: "plate" });
   const currentDriver = useWatch({ control, name: "driverName" });
   const selectedVehicleType = useWatch({ control, name: "vehicleType" });
-  const [objective, objectiveOther] = useWatch({
+  const [categoryName, objective, objectiveOther] = useWatch({
     control,
-    name: ["objective", "objectiveOther"],
+    name: ["categoryName", "objective", "objectiveOther"],
   });
+  const exitDeadline =
+    chosenExitDeadline ?? suggestExitDeadline(categoryName, objective);
   const missing = missingConfirmations({ objective, objectiveOther });
   const driverUnconfirmed = confirmationAsked && missing.driver;
   const objectiveUnconfirmed = confirmationAsked && missing.objective;
@@ -252,6 +261,7 @@ function NewAccessWorkspace() {
     reset(defaultValues);
     setManualObjective(false);
     setManualCategory(false);
+    setChosenExitDeadline(null);
     setSelectedCandidate(null);
     setKeptVehicle(false);
     setEventSectionOpen(false);
@@ -427,6 +437,7 @@ function NewAccessWorkspace() {
       const entryFields = {
         categoryName: values.categoryName,
         driverName: values.driverName,
+        exitDeadlineMinutes: exitDeadlineMinutes[exitDeadline],
         objective:
           values.objective === customEntryOption
             ? values.objectiveOther
@@ -561,30 +572,36 @@ function NewAccessWorkspace() {
   );
 
   // A known person only needs the objective, so it comes before filled fields.
-  const objectiveField = (
-    <Controller
-      key="objective"
-      control={control}
-      name="objective"
-      render={({ field }) => (
-        <EntryObjectiveFieldset
-          clearErrors={clearErrors}
-          errors={errors}
-          fieldRef={field.ref}
-          onBlur={field.onBlur}
-          onSelect={(objective) => {
-            if (objective !== customEntryOption) {
-              clearSuggestedObjective();
-              markManualObjective();
-            }
-            field.onChange(objective);
-          }}
-          onEditOther={markManualObjective}
-          register={register}
-          selectedObjective={field.value}
-        />
-      )}
-    />
+  const visitFields = (
+    <Fragment key="visit">
+      <Controller
+        control={control}
+        name="objective"
+        render={({ field }) => (
+          <EntryObjectiveFieldset
+            clearErrors={clearErrors}
+            errors={errors}
+            fieldRef={field.ref}
+            onBlur={field.onBlur}
+            onSelect={(objective) => {
+              if (objective !== customEntryOption) {
+                clearSuggestedObjective();
+                markManualObjective();
+              }
+              field.onChange(objective);
+            }}
+            onEditOther={markManualObjective}
+            register={register}
+            selectedObjective={field.value}
+          />
+        )}
+      />
+      <EntryExitDeadlineFieldset
+        onSelect={setChosenExitDeadline}
+        suggested={chosenExitDeadline === null}
+        value={exitDeadline}
+      />
+    </Fragment>
   );
 
   return (
@@ -718,7 +735,7 @@ function NewAccessWorkspace() {
               <span className="font-bold text-danger-text">*</span> Campo
               obrigatório
             </p>
-            {selectedCandidate && objectiveField}
+            {selectedCandidate && visitFields}
             <EntryPlateField
               key="plate"
               currentPlate={currentPlate}
@@ -790,7 +807,7 @@ function NewAccessWorkspace() {
             </div>
 
             {plateSharesRow && plateNotice}
-            {!selectedCandidate && objectiveField}
+            {!selectedCandidate && visitFields}
             <EntryVehicleTypeField
               clearErrors={clearErrors}
               control={control}

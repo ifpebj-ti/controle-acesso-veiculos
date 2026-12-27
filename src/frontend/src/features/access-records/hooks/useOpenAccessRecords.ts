@@ -4,7 +4,7 @@ import { describeApiError } from "../../../services/api-errors";
 import {
   closeAccessRecord,
   exceptionallyCloseAccessRecord,
-  listOpenAccessRecords,
+  readOpenAccess,
 } from "../services/accessRecordsService";
 import type {
   AccessRecord,
@@ -23,6 +23,7 @@ export function useOpenAccessRecords() {
   const [records, setRecords] = useState<AccessRecord[]>([]);
   const [status, setStatus] = useState<OpenAccessRequestStatus>("loading");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [serverTime, setServerTime] = useState<number | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export function useOpenAccessRecords() {
   const hasSuccessfulResponse = useRef(false);
   const closingRef = useRef(false);
 
+  /** The records just read, or null without an answer of its own. */
   const refresh = useCallback(async (options: RefreshOptions = {}) => {
     const preserveRecords =
       options.preserveRecords ?? hasSuccessfulResponse.current;
@@ -49,17 +51,18 @@ export function useOpenAccessRecords() {
     }
 
     try {
-      const response = await listOpenAccessRecords();
-      if (requestId !== requestSequence.current) return false;
+      const snapshot = await readOpenAccess();
+      if (requestId !== requestSequence.current) return null;
 
-      setRecords(response);
+      setRecords(snapshot.records);
+      setServerTime(snapshot.serverTime);
       setLastUpdatedAt(new Date());
       setQueryError(null);
       setStatus("ready");
       hasSuccessfulResponse.current = true;
-      return true;
+      return snapshot.records;
     } catch (error) {
-      if (requestId !== requestSequence.current) return false;
+      if (requestId !== requestSequence.current) return null;
 
       const description = describeApiError(error);
       if (description.kind === "access-denied") {
@@ -68,7 +71,7 @@ export function useOpenAccessRecords() {
         setLastUpdatedAt(null);
         setStatus("denied");
         setQueryError(description.message);
-        return false;
+        return null;
       }
 
       if (preserveRecords) {
@@ -84,7 +87,7 @@ export function useOpenAccessRecords() {
         setStatus("error");
         setQueryError(description.message);
       }
-      return false;
+      return null;
     } finally {
       if (requestId === requestSequence.current) setIsRefreshing(false);
     }
@@ -195,6 +198,7 @@ export function useOpenAccessRecords() {
     queryError,
     records,
     refresh,
+    serverTime,
     status,
   };
 }

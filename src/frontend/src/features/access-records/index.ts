@@ -7,6 +7,7 @@ export {
   EntryDriverField,
   EntryPlateField,
 } from "./components/EntryIdentityFields";
+export { EntryExitDeadlineFieldset } from "./components/EntryExitDeadlineFieldset";
 export { EntryObjectiveFieldset } from "./components/EntryObjectiveFieldset";
 export { EntryVehicleTypeField } from "./components/EntryVehicleTypeField";
 export {
@@ -24,6 +25,11 @@ export {
   quickAccessObjectives,
   vehicleTypeOptions,
 } from "./model/entryOptions";
+export {
+  exitDeadlineMinutes,
+  suggestExitDeadline,
+  type ExitDeadlineOption,
+} from "./model/exitDeadline";
 export type {
   QuickAccessObjective,
   VehicleTypeOption,
