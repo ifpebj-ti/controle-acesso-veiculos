@@ -62,6 +62,9 @@ const forgottenExit = () => ({
   entryAtUtc: minutes(-1_500),
 });
 
+/** The entry of SEM1A23 is stored, but its answer never arrives. */
+let unansweredEntry = null;
+
 const vehicles = () =>
   [
     ["OFI1A11", "Van"],
@@ -701,7 +704,12 @@ export function respond(method, url, profileName, body) {
               }),
         }));
     },
-    "GET /access-records/open": () => [...openAccesses(), forgottenExit()],
+    "GET /access-records/open": () => {
+      const records = [...openAccesses(), forgottenExit()];
+      if (unansweredEntry) records.push(unansweredEntry);
+      unansweredEntry = null;
+      return records;
+    },
     "POST /access-records/90/exceptional-closure": () => ({
       ...forgottenExit(),
       closureType: "Excepcional",
@@ -712,10 +720,21 @@ export function respond(method, url, profileName, body) {
       status: "Encerrado",
     }),
     // The stored type of a plate that starts with TIP is always "Van".
-    "POST /access-records/entries": () => ({
-      ...openAccesses()[0],
-      ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
-    }),
+    "POST /access-records/entries": () => {
+      const entry = {
+        ...openAccesses()[0],
+        ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
+      };
+      if (body.plate !== "SEM1A23") return entry;
+      unansweredEntry = {
+        ...entry,
+        id: 91,
+        plate: body.plate,
+        driverName: body.driverName,
+        entryAtUtc: minutes(0),
+      };
+      return { httpStatus: 503, body: {} };
+    },
     "GET /access-records/history": () => {
       const records = openAccesses();
       if (changedByOthers) records[2].vehicleType = "Micro-ônibus";
