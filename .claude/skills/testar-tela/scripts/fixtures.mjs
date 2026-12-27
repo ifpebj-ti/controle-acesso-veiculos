@@ -21,6 +21,25 @@ export function setOpenVehicles(total) {
   openVehicles = total;
 }
 
+let overdueVehicles = 0;
+/** Deadlines given by an extension, by access. */
+const extendedDeadlines = new Map();
+const closedAccesses = new Set();
+/** Undoes the last visit. The first vehicles are past their exit deadline. */
+export function resetCampus(overdue) {
+  overdueVehicles = overdue;
+  extendedDeadlines.clear();
+  closedAccesses.clear();
+}
+/** After the overdue ones, one vehicle still has time and the others no deadline. */
+const exitDeadline = (index) =>
+  extendedDeadlines.get(index + 1) ??
+  (index < overdueVehicles
+    ? minutes(-3 * (overdueVehicles - index))
+    : index === overdueVehicles
+      ? minutes(8)
+      : null);
+
 const openAccesses = () =>
   Array.from({ length: openVehicles }, (_, index) =>
     index < people.length
@@ -43,7 +62,12 @@ const openAccesses = () =>
       index % 3
     ],
     vehicleType: ["Automóvel", "Caminhonete", "Retroescavadeira"][index % 3],
-    entryAtUtc: minutes((-45 * (index + 1) * 3) / openVehicles),
+    entryAtUtc: minutes(
+      index < overdueVehicles
+        ? -3 * (overdueVehicles - index) - 10
+        : (-45 * (index + 1) * 3) / openVehicles,
+    ),
+    exitDeadlineAtUtc: exitDeadline(index),
     exitAtUtc: null,
     status: "Aberto",
     createdById: 1,
@@ -60,6 +84,7 @@ const forgottenExit = () => ({
   personId: 191,
   driverName: "Condutora Fictícia da Entrada Anterior",
   entryAtUtc: minutes(-1_500),
+  exitDeadlineAtUtc: null,
 });
 
 /** The entry of SEM1A23 is stored, but its answer never arrives. */
@@ -638,6 +663,7 @@ const paperImports = (status, incidentId, profileName) =>
     );
 
 export const sessionHeaders = () => ({
+  "X-Server-Time": minutes(0),
   "X-Session-Inactivity-Expires-At": minutes(14),
   "X-Session-Absolute-Expires-At": minutes(300),
   "X-Session-Server-Time": minutes(0),
@@ -662,12 +688,24 @@ export function respond(method, url, profileName, body) {
     },
   });
   const routes = {
-    "POST /access-records/1/exit": () => ({
-      ...openAccesses()[0],
-      exitAtUtc: minutes(0),
-      status: "Encerrado",
-      updatedById: 1,
-    }),
+    ...Object.fromEntries(
+      openAccesses().map(({ id }) => [
+        `POST /access-records/${id}/exit-deadline/extension`,
+        () => {
+          extendedDeadlines.set(id, minutes(body.minutes));
+          return openAccesses()[id - 1];
+        },
+      ]),
+    ),
+    "POST /access-records/1/exit": () => {
+      closedAccesses.add(1);
+      return {
+        ...openAccesses()[0],
+        exitAtUtc: minutes(0),
+        status: "Encerrado",
+        updatedById: 1,
+      };
+    },
     "POST /auth/login": session,
     "POST /auth/refresh": session,
     "GET /auth/csrf": () => ({ requestToken: "fictitious" }),
@@ -705,7 +743,9 @@ export function respond(method, url, profileName, body) {
         }));
     },
     "GET /access-records/open": () => {
-      const records = [...openAccesses(), forgottenExit()];
+      const records = [...openAccesses(), forgottenExit()].filter(
+        ({ id }) => !closedAccesses.has(id),
+      );
       if (unansweredEntry) records.push(unansweredEntry);
       unansweredEntry = null;
       return records;

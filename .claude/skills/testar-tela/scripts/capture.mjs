@@ -17,6 +17,7 @@ import {
   respond,
   sessionHeaders,
   setExportScenario,
+  resetCampus,
   setOpenVehicles,
 } from "./fixtures.mjs";
 
@@ -26,6 +27,7 @@ const { positionals, values } = parseArgs({
     axe: { type: "boolean", default: false },
     frames: { type: "string", default: "" },
     keys: { type: "string", default: "" },
+    overdue: { type: "string", default: "0" },
     only: { type: "string", default: "" },
     profile: { type: "string", default: "Porteiro" },
     vehicles: { type: "string", default: "3" },
@@ -53,7 +55,7 @@ if (
   !output
 ) {
   console.error(
-    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100] [--axe]",
+    "Usage: capture.mjs route[@Profile][,route...] OUTPUT_DIR [--profile NAME] [--keys a,Enter,'click:Label'] [--only 360-light,1440-dark] [--frames 0,500,1500] [--vehicles 100] [--overdue 3] [--axe]",
   );
   process.exit(2);
 }
@@ -366,6 +368,7 @@ async function main() {
       await send("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-color-scheme", value: theme }],
       });
+      resetCampus(Number(values.overdue));
       await send("Page.navigate", { url: base + route });
       await wait(1500);
       if (route !== "/login") await signIn();
