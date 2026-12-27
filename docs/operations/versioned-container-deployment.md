@@ -1,14 +1,5 @@
 # Implantação com imagens versionadas
 
-## Atualização em 18/11/2026
-
-A release `0.5.0` está publicada e instalada na homologação, fonte `eaccd72`,
-frontend/backend GHCR fixados por digest e 23 migrations. Backup restaurado,
-SQL transacional/idempotente, 46 verificações HTTPS e controles HTTP do
-frontend passaram. Google e dados foram preservados. A autenticação Google
-pelo titular após a promoção e as demais evidências operacionais mantêm seus
-limites próprios. Consulte o [registro da promoção](../validation/release-050-rollout-2026-11-18.md).
-
 ## Objetivo e limite
 
 O Nginx preserva apenas `http` ou `https` quando a borda informa o protocolo e
@@ -39,6 +30,15 @@ segredos, firewall, backup protegido, monitoramento e autorização instituciona
 A homologação usa a `v0.8.0`, com 31 migrations. Consulte o
 [registro da promoção](../validation/release-080-rollout-2026-12-26.md). O roteiro
 repetível está na skill `promover-homologacao`, em `.claude/skills/`.
+
+### Atualização de 18/11/2026
+
+A release `0.5.0` está publicada e instalada na homologação, fonte `eaccd72`,
+frontend/backend GHCR fixados por digest e 23 migrations. Backup restaurado,
+SQL transacional/idempotente, 46 verificações HTTPS e controles HTTP do
+frontend passaram. Google e dados foram preservados. A autenticação Google
+pelo titular após a promoção e as demais evidências operacionais mantêm seus
+limites próprios. Consulte o [registro da promoção](../validation/release-050-rollout-2026-11-18.md).
 
 ### Atualização de 11/11/2026 — Issue #677
 
