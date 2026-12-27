@@ -186,14 +186,19 @@ public sealed class AccessExitDeadlineTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ExtensionAndExitWaitForEachOther(bool exitFirst)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task ExtensionAndClosureWaitForEachOther(bool exitFirst, bool exceptional)
     {
         using var doorman = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
         using var guard = await TestSession.SignInAsync(factory, ProfileNames.SecurityGuard);
         var entry = await EnterAsync(doorman.Client, AccessCategoryNames.Visitor, 10);
-        Task<HttpResponseMessage> Exit() => doorman.Client.PostAsync($"/access-records/{entry.Id}/exit", null, Ct);
+        Task<HttpResponseMessage> Exit() => exceptional
+            ? doorman.Client.PostAsJsonAsync($"/access-records/{entry.Id}/exceptional-closure",
+                new { reason = "RegistroDeSaidaOmitido", observation = "Saída fictícia conferida depois." }, Ct)
+            : doorman.Client.PostAsync($"/access-records/{entry.Id}/exit", null, Ct);
         Task<HttpResponseMessage> Extend() => ExtendAsync(guard.Client, entry.Id, 5, entry.ExitDeadlineAtUtc);
 
         var responses = await InOrderAsync(entry.Id, exitFirst ? [Exit, Extend] : [Extend, Exit]);
@@ -205,6 +210,8 @@ public sealed class AccessExitDeadlineTests(ApiFactory factory)
         else Assert.Equal(HttpStatusCode.OK, extension.StatusCode);
         var stored = await FindAsync(entry.Id);
         Assert.Equal(StatusRegistroAcesso.Encerrado, stored.Status);
+        Assert.Equal(exceptional ? TipoEncerramentoAcesso.Excepcional : TipoEncerramentoAcesso.Regular, stored.TipoEncerramento);
+        Assert.Equal(entry.ExitDeadlineAtUtc!.Value.AddMinutes(exitFirst ? 0 : 5), stored.PrazoSaida);
         Assert.Equal(doorman.UserId, stored.EncerradoPorId);
         Assert.Equal(exitFirst ? 0 : 1, (await AuditsAsync(entry.Id)).Count(item => item.Detalhes == ExtensionAudit));
     }
