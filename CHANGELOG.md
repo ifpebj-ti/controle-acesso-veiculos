@@ -69,6 +69,12 @@ from its first published release.
 
 ### Fixed
 
+- Tell what happened when an exit, an exceptional closure or a fleet trip gets no
+  answer: the screen gives up after 30 seconds, asks the server and never sends it
+  again by itself. Every conflict answer has a stable code, and dates follow the
+  campus and server time instead of the device (Refs #1135).
+- Give the focus back only after the button or field is enabled again, in the
+  deactivated drivers and in the pre-registration forms (Refs #1139).
 - Keep the session when the page is reloaded while it is being renewed. A token
   replaced more than 30 seconds ago still ends the whole session (Refs #1131).
 - Store two campus driver registrations sent at the same time. One of them used to
