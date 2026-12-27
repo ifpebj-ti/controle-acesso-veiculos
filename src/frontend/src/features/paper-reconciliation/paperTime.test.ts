@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   emptyPaperLine,
   nextPaperLine,
+  paperLineSchema,
   readObservedTimes,
   toPaperLineInput,
 } from "./paperLine";
@@ -143,8 +144,10 @@ describe("one line of the sheet", () => {
         exitDay: "2026-12-24",
         exitTime: "07:40",
         incidentId: oneDay.incidentId,
-        justification: "Sistema fora do ar.",
+        authorIsOther: true,
         lineNumber: "9",
+        reason: "Outro",
+        reasonOther: "Troca fictícia do computador",
       }),
     ).toEqual({
       author: "Plantão B",
@@ -153,9 +156,36 @@ describe("one line of the sheet", () => {
       exitDay: "",
       exitTime: "",
       incidentId: oneDay.incidentId,
-      justification: "Sistema fora do ar.",
+      authorIsOther: true,
       lineNumber: "10",
+      reason: "Outro",
+      reasonOther: "Troca fictícia do computador",
     });
+  });
+
+  it.each([
+    [{ reason: "Falta de energia" as const }, "Falta de energia"],
+    [
+      { reason: "Outro" as const, reasonOther: " Troca do computador. " },
+      "Troca do computador",
+    ],
+  ])("keeps the sheet in the reason of %j", (values, reason) => {
+    expect(
+      toPaperLineInput({ ...line, ...values }, entry, oneDay, times, null)
+        .justification,
+    ).toBe(`${reason}. Copiado do papel: ${oneDay.paperReference}.`);
+  });
+
+  it("asks for the other reason only when it was chosen", () => {
+    const valid = {
+      ...line,
+      author: "Plantão B",
+      incidentId: oneDay.incidentId,
+      lineNumber: "1",
+    };
+    expect(paperLineSchema.safeParse(valid).success).toBe(true);
+    const missing = paperLineSchema.safeParse({ ...valid, reason: "Outro" });
+    expect(missing.error?.issues[0].path).toEqual(["reasonOther"]);
   });
 
   it("sends free texts, the event and the chosen register", () => {
@@ -171,6 +201,7 @@ describe("one line of the sheet", () => {
           vehicleType: "Outro",
           vehicleTypeOther: "Trator",
         },
+        oneDay,
         times,
         { personId: 22, vehicleId: 33 },
       ).entry,

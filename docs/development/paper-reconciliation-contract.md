@@ -34,6 +34,7 @@ Todos exigem autenticação e respondem com Cache-Control no-store.
 | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
 | POST /paper-reconciliation/incidents                       | Transporte, 200 com incidente canônico                                     |
 | GET /paper-reconciliation/incidents                        | Quatro perfis, lista paginada, ordem por início descendente e ID           |
+| GET /paper-reconciliation/authors                          | Porteiro, Vigilante e Transporte, 200 com nomes e perfis da portaria       |
 | POST /paper-reconciliation/imports                         | Porteiro, Vigilante e Transporte, 200 com recibo canônico                  |
 | GET /paper-reconciliation/imports                          | Operador vê as próprias linhas; Transporte/Admin vê a fila, página e total |
 | POST /paper-reconciliation/imports/{accessRecordId}/review | Transporte diferente do digitador, 200 com recibo                          |
@@ -60,6 +61,21 @@ A listagem aceita page de 1 a 100000 e pageSize de 1 a 100, com padrão 1/25.
 O incidente traz `lastLineNumber`, a maior linha já digitada na folha por qualquer
 pessoa, ou null (#1096). Os quatro perfis recebem só esse número, que não mostra
 quem digitou nem o conteúdo das linhas dos outros.
+
+### Quem anotou (#1128)
+
+```json
+[{ "name": "Bruna Fictícia", "profile": "Porteiro" }]
+```
+
+`GET /paper-reconciliation/authors` devolve as pessoas ativas com conta ativa de Porteiro
+ou Vigilante, em ordem alfabética. Só nome e perfil: sem e-mail, identificador ou estado
+da conta. O Administrador não digita papel e recebe 403.
+
+A lista só ajuda a preencher. `paperAuthorReference` continua sendo texto de 1 a 120
+caracteres, sem vínculo com a conta, e a API aceita qualquer nome. A tela grava o nome.
+Quando há nomes iguais, acrescenta o perfil, como em `Bruna Fictícia (Porteiro)`. As
+linhas já gravadas não mudam.
 
 ### Importação
 
@@ -247,15 +263,20 @@ simulada. Falta o ensaio com as pessoas da portaria e do Transporte.
 - Escolher um cadastro na digitação preenche o tipo. A tela diz que ele veio do
   cadastro e pede para mudar se a folha mostra outro. Se ninguém mudar, esse valor
   fica guardado como o da folha.
-- A folha, o autor do papel e o motivo ficam de uma linha para a outra. O número
-  avança. Horários, placa, condutor e objetivo começam vazios.
+- "Quem anotou" filtra a lista da portaria. "Outra pessoa" abre o campo de texto. Se a
+  lista não abrir, o campo de texto aparece direto.
+- "Motivo" oferece "Sistema fora do ar", "Sem internet", "Falta de energia" e "Outro",
+  com texto de 3 a 300 letras. O texto gravado sempre termina com a referência da folha.
+- A folha, o autor do papel e o motivo ficam de uma linha para a outra, em um resumo com
+  "Alterar". O número avança. Horários, placa, condutor e objetivo começam vazios.
+  Trocar de folha pede o autor de novo.
 - Os horários saem com `-03:00`. O dia só é pedido quando o período da folha
   passa de um dia. Sem hora de saída, `observedExitAt` vai `null`.
 - A busca da entrada preenche campos. A pessoa ainda confirma que a folha mostra
   aquele condutor e aquela placa.
   Um tipo marcado à mão antes da busca é mantido. Quando o tipo vem do cadastro, a
   confirmação cita o tipo.
-- O motivo da linha e a observação de quem confere chegam sugeridos e editáveis.
+- A observação de quem confere chega sugerida e editável.
   A recusa exige texto próprio.
 - Cada linha ou folha tem uma chave. Sem resposta, com 5xx ou recibo ilegível, os
   campos travam e "Tentar de novo" repete a mesma chave e o mesmo conteúdo.

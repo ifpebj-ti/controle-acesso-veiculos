@@ -778,6 +778,12 @@ export function respond(method, url, profileName, body) {
         lastLineNumber: null,
       };
     },
+    "GET /paper-reconciliation/authors": () => [
+      { name: "Álvaro Fictício da Portaria Principal", profile: "Vigilante" },
+      { name: "Bruna Fictícia", profile: "Porteiro" },
+      { name: "Bruna Fictícia", profile: "Vigilante" },
+      { name: "Caio Fictício", profile: "Porteiro" },
+    ],
     "GET /paper-reconciliation/imports": () => {
       const items = paperImports(
         url.searchParams.get("status"),

@@ -19,6 +19,13 @@ const incidentSchema = z.object({
   lastLineNumber: z.number().int().positive().nullable(),
 });
 
+const authorsSchema = z.array(
+  z.object({
+    name: z.string().trim().min(1),
+    profile: z.enum(["Porteiro", "Vigilante"]),
+  }),
+);
+
 const receiptSchema = z.object({
   accessRecordId: z.number().int().positive(),
   reviewStatus: z.enum(paperReviewStatuses),
@@ -26,6 +33,7 @@ const receiptSchema = z.object({
 });
 
 export type PaperIncident = z.infer<typeof incidentSchema>;
+export type PaperAuthor = z.infer<typeof authorsSchema>[number];
 export type PaperReceipt = z.infer<typeof receiptSchema>;
 
 export interface PaperIncidentInput {
@@ -80,6 +88,14 @@ export async function listPaperIncidents(signal: AbortSignal) {
     signal,
   });
   return parse(z.array(incidentSchema), data);
+}
+
+/** The gatehouse accounts in use. Only names and profiles. */
+export async function listPaperAuthors(signal: AbortSignal) {
+  const { data } = await api.get<unknown>("/paper-reconciliation/authors", {
+    signal,
+  });
+  return parse(authorsSchema, data);
 }
 
 export async function registerPaperIncident(
