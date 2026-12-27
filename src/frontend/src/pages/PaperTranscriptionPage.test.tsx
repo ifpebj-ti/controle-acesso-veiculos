@@ -575,7 +575,7 @@ describe("PaperTranscriptionPage", () => {
     await user.click(save());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /voltou depois e ninguém anotou a saída/,
+      /tem outro registro depois desta entrada\. Ninguém anotou a saída/,
     );
     expect(field(/Nome do condutor/)).toHaveValue("Pessoa Fictícia");
     expect(entryTime()).toHaveValue("07:10");
@@ -881,7 +881,13 @@ describe("PaperTranscriptionPage", () => {
     expect(screen.getByText("Última digitada: 3.")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: /^Alterar folha/ }));
+    await selectFieldOption(user, field(/Motivo \*/), "Outro");
+    await paste(user, field(/Qual motivo/), "Troca do computador");
     await selectFieldOption(user, field(/^Folha/), nightIncident.incidentId);
+    // The reason belongs to the sheet before, as who wrote it.
+    expect(field(/Motivo \*/)).toHaveTextContent("Sistema fora do ar");
+    await selectFieldOption(user, field(/Motivo \*/), "Outro");
+    expect(field(/Qual motivo/)).toHaveValue("");
     expect(field(/Linha da folha/)).toHaveValue("1");
     expect(screen.getByText("Nenhuma digitada ainda.")).toBeVisible();
     await selectFieldOption(user, field(/^Folha/), paperIncident.incidentId);

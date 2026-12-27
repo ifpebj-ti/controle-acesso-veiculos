@@ -51,15 +51,20 @@ export type PaperLineValues = z.infer<typeof lineFields>;
 
 // Leaves room for the reference of the sheet inside the 500 letters.
 export const otherReasonLimit = 300;
-const otherReasonText = paperText(3, otherReasonLimit);
+const otherReasonMinimum = 3;
+const otherReasonText = paperText(otherReasonMinimum, otherReasonLimit);
 
 export const paperLineSchema = lineFields.superRefine((values, context) => {
   if (values.reason !== otherReason) return;
   const result = otherReasonText.safeParse(values.reasonOther);
-  if (!result.success)
+  // Dots and symbols are not a reason, and the saved text drops the last dots.
+  const letters = reasonOf(values).match(/\p{L}/gu)?.length ?? 0;
+  if (!result.success || letters < otherReasonMinimum)
     context.addIssue({
       code: "custom",
-      message: result.error.issues[0].message,
+      message:
+        result.error?.issues[0].message ??
+        `Escreva pelo menos ${otherReasonMinimum} letras.`,
       path: ["reasonOther"],
     });
 });

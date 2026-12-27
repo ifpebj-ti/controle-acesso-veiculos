@@ -52,7 +52,7 @@ export function PaperSheetFields({
   function chooseSheet(nextId: string) {
     if (nextId === incidentId) return;
     const next = incidents.find((item) => item.incidentId === nextId)!;
-    // Days, line numbers and who wrote belong to the sheet chosen before.
+    // Days, line numbers, who wrote and why belong to the sheet chosen before.
     // The first choice has none of them, and keeps what was already typed.
     if (incidentId)
       for (const field of [
@@ -60,6 +60,8 @@ export function PaperSheetFields({
         "authorIsOther",
         "entryDay",
         "exitDay",
+        "reason",
+        "reasonOther",
       ] as const)
         setValue(field, emptyPaperLine[field]);
     setValue("lineNumber", nextLineOf(next), { shouldValidate: true });
@@ -225,7 +227,8 @@ export function PaperLineFields({
       )}
       <p className="col-span-full text-sm text-text-muted">
         Copie os horários da folha. Se a saída não está anotada, deixe vazio: o
-        acesso fica em aberto, a não ser que o veículo já tenha voltado depois.
+        acesso fica em aberto, a não ser que o veículo tenha outro registro
+        depois.
       </p>
     </div>
   );

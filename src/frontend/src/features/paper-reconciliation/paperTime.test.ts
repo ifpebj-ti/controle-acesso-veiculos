@@ -121,6 +121,33 @@ describe("observed times of a line", () => {
   });
 });
 
+describe("another reason", () => {
+  it.each([
+    ["...", false],
+    [". . .", false],
+    ["ab.", false],
+    ["123", false],
+    ["Troca do computador.", true],
+  ])("accepts %s: %s", (reasonOther, accepted) => {
+    const result = paperLineSchema.safeParse({
+      ...line,
+      author: "Pessoa Fictícia",
+      incidentId: oneDay.incidentId,
+      lineNumber: "1",
+      reason: "Outro",
+      reasonOther,
+    });
+    expect(result.success).toBe(accepted);
+    if (!result.success)
+      expect(result.error.issues).toMatchObject([
+        {
+          message: "Escreva pelo menos 3 letras.",
+          path: ["reasonOther"],
+        },
+      ]);
+  });
+});
+
 describe("one line of the sheet", () => {
   const entry = {
     categoryName: "Visitante",

@@ -40,9 +40,9 @@ const conflicts: Record<string, string> = {
   paper_exit_before_entry:
     "A saída já registrada para esta linha é anterior à entrada digitada. Confira os horários na folha e no Histórico.",
   paper_exit_confirmation_not_needed:
-    "O veículo não aparece de novo depois desta entrada. Confira os dados e salve a linha.",
+    "O veículo não tem outro registro depois desta entrada. Confira os dados e salve a linha.",
   paper_exit_not_recorded:
-    "O veículo voltou depois e ninguém anotou a saída? Se a folha mostra a hora, preencha a saída. Se não mostra, salve sem ela.",
+    "Este veículo tem outro registro depois desta entrada. Ninguém anotou a saída? Se a folha mostra a hora, preencha a saída. Se não mostra, salve sem ela.",
   paper_fleet_usage_overlap:
     "Este veículo estava em uma viagem da frota nesse horário. Confira a placa e os horários na folha e em Uso da frota.",
   paper_incident_changed:
