@@ -4,6 +4,9 @@ namespace ControleAcessoVeiculos.Domain.Entities;
 
 public class RegistroAcesso
 {
+    public const int PrazoSaidaMinimoEmMinutos = 1;
+    public const int PrazoSaidaMaximoEmMinutos = 120;
+
     private RegistroAcesso()
     {
     }
@@ -48,6 +51,10 @@ public class RegistroAcesso
     public int? AutorizacaoVeiculoEventoId { get; private set; }
     public DateTime DataHoraEntrada { get; private set; }
     public DateTime? DataHoraSaida { get; private set; }
+
+    /// <summary>When a quick entry should have left. It only warns: nothing closes or blocks the access.</summary>
+    public DateTime? PrazoSaida { get; private set; }
+
     public TipoEncerramentoAcesso? TipoEncerramento { get; private set; }
     public MotivoEncerramentoExcepcional? MotivoEncerramentoExcepcional { get; private set; }
     public string? ObservacaoEncerramentoExcepcional { get; private set; }
@@ -60,6 +67,42 @@ public class RegistroAcesso
     public string? Observacao { get; private set; }
     public DateTime DataCriacao { get; private set; }
     public DateTime? DataAlteracao { get; private set; }
+
+    /// <summary>Counts from the official entry.</summary>
+    public void DefinirPrazoSaida(int minutos)
+    {
+        if (Status != StatusRegistroAcesso.Aberto || PrazoSaida.HasValue)
+        {
+            throw new InvalidOperationException("O prazo só pode ser definido uma vez, em um acesso aberto.");
+        }
+
+        PrazoSaida = CalcularPrazo(DataHoraEntrada, minutos);
+    }
+
+    /// <summary>Counts from the current deadline, or from now when it has already passed.</summary>
+    public void ProrrogarPrazoSaida(int minutos, DateTime agora, int atualizadoPorId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);
+
+        if (Status != StatusRegistroAcesso.Aberto || PrazoSaida is not { } atual)
+        {
+            throw new InvalidOperationException("Só um acesso aberto com prazo pode receber mais tempo.");
+        }
+
+        PrazoSaida = CalcularPrazo(atual > agora ? atual : agora, minutos);
+        AtualizadoPorId = atualizadoPorId;
+        DataAlteracao = agora;
+    }
+
+    // Milliseconds survive the round trip through PostgreSQL and through a JavaScript date, so the
+    // deadline that a person saw can be compared with the stored one.
+    private static DateTime CalcularPrazo(DateTime inicio, int minutos)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(minutos, PrazoSaidaMinimoEmMinutos);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(minutos, PrazoSaidaMaximoEmMinutos);
+        var prazo = inicio.AddMinutes(minutos);
+        return prazo.AddTicks(-(prazo.Ticks % TimeSpan.TicksPerMillisecond));
+    }
 
     public void RegistrarSaida(DateTime dataHoraSaida, int atualizadoPorId)
     {

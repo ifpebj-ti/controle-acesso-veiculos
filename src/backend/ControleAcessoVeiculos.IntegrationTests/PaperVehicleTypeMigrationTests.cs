@@ -90,17 +90,21 @@ public sealed class PaperVehicleTypeMigrationTests(ApiFactory factory)
             await migrator.MigrateAsync(migrations[index - 1], ct);
             await migrator.MigrateAsync(migrations[index], ct);
 
-            var refused = await db.RegistrosAcesso.SingleAsync(ct);
             var reviewerPerson = new Pessoa("Pessoa fictícia que confere");
             db.Pessoas.Add(reviewerPerson);
             await db.SaveChangesAsync(ct);
             var reviewer = new Usuario("review@example.test", "fictitious-hash", reviewerPerson.Id,
                 (await db.Usuarios.SingleAsync(ct)).PerfilId);
-            refused.RegistrarSaida(refused.DataHoraEntrada.AddMinutes(5), refused.CriadoPorId);
-            var again = new RegistroAcesso(refused.VeiculoId, refused.PessoaId, refused.CategoriaAcessoId,
-                refused.DataHoraEntrada, "Visita fictícia", refused.CriadoPorId);
-            db.AddRange(reviewer, again);
+            db.Usuarios.Add(reviewer);
             await db.SaveChangesAsync(ct);
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE dbo.registros_acesso SET status = 'Encerrado', tipo_encerramento = 'Regular',
+                    data_hora_saida = data_hora_entrada + interval '5 minutes', atualizado_por_id = criado_por_id,
+                    encerrado_por_id = criado_por_id
+                WHERE id = {refusedId}
+                """, ct);
+            var againId = await LegacyAccessSeed.CopyAsOpenAsync(db, refusedId, ct);
             await db.Database.ExecuteSqlAsync(
                 $"""
                 UPDATE dbo.reconciliacoes_contingencia SET status = 'Recusada', conferido_por_id = {reviewer.Id},
@@ -108,7 +112,7 @@ public sealed class PaperVehicleTypeMigrationTests(ApiFactory factory)
                 INSERT INTO dbo.reconciliacoes_contingencia (registro_acesso_id, incidente_id, numero_linha, chave_intencao,
                     assinatura_intencao, referencia_autor_papel, digitado_por_id, entrada_observada_utc, digitado_em_utc,
                     justificativa, status)
-                SELECT {again.Id}, incidente_id, numero_linha, gen_random_uuid(), assinatura_intencao, referencia_autor_papel,
+                SELECT {againId}, incidente_id, numero_linha, gen_random_uuid(), assinatura_intencao, referencia_autor_papel,
                     digitado_por_id, entrada_observada_utc, digitado_em_utc, justificativa, 'Pendente'
                 FROM dbo.reconciliacoes_contingencia WHERE registro_acesso_id = {refusedId}
                 """, ct);
@@ -139,20 +143,20 @@ public sealed class PaperVehicleTypeMigrationTests(ApiFactory factory)
         var user = new Usuario("migration@example.test", "fictitious-hash", person.Id, profile.Id);
         db.Usuarios.Add(user);
         await db.SaveChangesAsync(ct);
-        var access = new RegistroAcesso(vehicle.Id, person.Id, category.Id, entry, "Visita fictícia", user.Id);
+        var accessId = await LegacyAccessSeed.AddOpenAsync(db, vehicle.Id, person.Id, category.Id, entry, user.Id, ct);
         var incident = new IncidenteContingencia(Guid.NewGuid(), "Folha fictícia", entry.AddHours(-1), entry.AddHours(1),
             user.Id, entry.AddHours(2));
-        db.AddRange(access, incident);
+        db.IncidentesContingencia.Add(incident);
         await db.SaveChangesAsync(ct);
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO dbo.reconciliacoes_contingencia (registro_acesso_id, incidente_id, numero_linha, chave_intencao,
                 assinatura_intencao, referencia_autor_papel, digitado_por_id, entrada_observada_utc, digitado_em_utc,
                 justificativa, status)
-            VALUES ({access.Id}, {incident.ChaveIncidente}, 1, {Guid.NewGuid()}, {new string('a', 64)}, 'Autor fictício',
+            VALUES ({accessId}, {incident.ChaveIncidente}, 1, {Guid.NewGuid()}, {new string('a', 64)}, 'Autor fictício',
                 {user.Id}, {entry}, {entry.AddHours(3)}, 'Transcrição da folha fictícia.', 'Pendente')
             """, ct);
-        return access.Id;
+        return accessId;
     }
 
     private static async Task<string> ReadLineAsync(ControleAcessoVeiculosDbContext db, CancellationToken ct) =>
