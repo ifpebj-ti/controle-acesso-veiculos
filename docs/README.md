@@ -17,6 +17,7 @@ requisitos e o projeto acadêmico. Em caso de diferença, vale o código da `mai
 
 - [Quem pode fazer o quê](architecture/transport-authorization-matrix.md)
 - [Placas](architecture/vehicle-plate-policy.md) e [categorias de acesso](development/access-category-catalog.md)
+- [Prazo de saída da entrada rápida](development/exit-deadline-contract.md)
 - [Eventos](development/event-authorization-query.md)
 - Frota: [veículos](development/fleet-catalog-contract.md), [motoristas](development/fleet-driver-contract.md) e [tempo de uso](development/fleet-duration-metric.md)
 - [Pré-cadastro de condutores](development/campus-driver-registry-contract.md)

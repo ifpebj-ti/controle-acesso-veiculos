@@ -115,6 +115,17 @@ Authorization: Bearer {{AccessToken}}
 
 ###
 
+POST {{ControleAcessoVeiculos.API_HostAddress}}/access-records/1/exit-deadline/extension
+Authorization: Bearer {{AccessToken}}
+Content-Type: application/json
+
+{
+  "minutes": 5,
+  "expectedExitDeadlineAtUtc": "2026-12-27T13:10:00.123Z"
+}
+
+###
+
 POST {{ControleAcessoVeiculos.API_HostAddress}}/access-records/1/exceptional-closure
 Authorization: Bearer {{AccessToken}}
 Content-Type: application/json
