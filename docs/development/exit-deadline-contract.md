@@ -12,13 +12,16 @@ porteiros e vigilantes.
 
 `POST /access-records/entries` aceita o campo opcional `exitDeadlineMinutes`.
 
-| Valor enviado                | Resultado                                                  |
-| ---------------------------- | ---------------------------------------------------------- |
-| Inteiro de 1 a 120           | Prazo contado da hora oficial da entrada                   |
-| `null`                       | Sem prazo, inclusive para Mototáxi                         |
-| Campo ausente                | Sem prazo. Em Mototáxi, 10 minutos, como no aviso anterior |
-| Inteiro fora do limite       | 400 com `errors.exitDeadlineMinutes`                       |
-| Fração ou texto não numérico | 400 sem campo, porque o corpo não pôde ser lido            |
+| Valor enviado               | Resultado                                                  |
+| --------------------------- | ---------------------------------------------------------- |
+| Inteiro de 1 a 120          | Prazo contado da hora oficial da entrada                   |
+| `null`                      | Sem prazo, inclusive para Mototáxi                         |
+| Campo ausente               | Sem prazo. Em Mototáxi, 10 minutos, como no aviso anterior |
+| Inteiro fora do limite      | 400 com `errors.exitDeadlineMinutes`                       |
+| Valor que não pode ser lido | 400 sem campo                                              |
+
+Não podem ser lidos: fração, texto não numérico e inteiro fora da faixa de 32 bits, como
+`3000000000`.
 
 A tela deve sempre enviar o campo. A ausência só atende clientes antigos.
 
@@ -42,7 +45,8 @@ gera aviso enquanto o acesso está aberto.
 
 `expectedExitDeadlineAtUtc` é o prazo que a pessoa viu. `minutes` vai de 1 a 120 e soma
 ao prazo atual. Se ele já passou, soma à hora do servidor. Os dois campos são
-obrigatórios. Não há limite de vezes.
+obrigatórios. Não há limite de vezes. Um valor que não pode ser lido, pela mesma regra da
+entrada ou por não ser uma data, devolve 400 sem campo.
 
 | Resposta | Quando                                                                       |
 | -------- | ---------------------------------------------------------------------------- |
@@ -81,9 +85,33 @@ minutos contado da entrada. Esse preenchimento não gera auditoria.
 A versão anterior funciona com a coluna, porque não a lê nem a exige. Ela não preenche o
 prazo. O roteiro de promoção para a API antes da migration, então não há entradas nesse
 intervalo. Se a versão anterior voltar a operar e a nova for instalada depois, os
-mototáxis abertos nesse período ficam sem prazo. Nesse caso, revise e execute de novo o
-`UPDATE` da migration acrescentando `AND access.prazo_saida IS NULL`, antes de abrir a
-operação.
+mototáxis abertos nesse período ficam sem prazo.
+
+Nesse caso, revise e execute o comando abaixo antes de abrir a operação. A versão nova
+sempre grava `exitDeadlineAtUtc` na auditoria da entrada, mesmo quando o valor é nulo. A
+falta da chave mostra que a entrada veio da versão anterior. Assim, quem escolheu "sem
+prazo" continua sem prazo. Executar de novo não altera nada.
+
+```sql
+UPDATE dbo.registros_acesso AS access
+SET prazo_saida = date_trunc('milliseconds', access.data_hora_entrada) + interval '10 minutes'
+FROM dbo.categorias_acesso AS category
+WHERE category.id = access.categoria_acesso_id
+    AND category.nome = 'Mototáxi'
+    AND access.status = 'Aberto'
+    AND access.prazo_saida IS NULL
+    AND NOT EXISTS (
+        SELECT 1
+        FROM dbo.reconciliacoes_contingencia AS paper
+        WHERE paper.registro_acesso_id = access.id)
+    AND NOT EXISTS (
+        SELECT 1
+        FROM dbo.auditorias AS audit
+        WHERE audit.entidade = 'RegistroAcesso'
+            AND audit.registro_id = access.id
+            AND audit.tipo_acao = 'Inclusao'
+            AND audit.dados_novos ? 'exitDeadlineAtUtc');
+```
 
 O downgrade remove a coluna e perde os prazos. Os acessos e a auditoria permanecem. Para
 voltar a versão da aplicação, mantenha a coluna.
