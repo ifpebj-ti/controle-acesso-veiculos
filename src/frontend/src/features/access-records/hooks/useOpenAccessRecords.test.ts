@@ -231,4 +231,78 @@ describe("useOpenAccessRecords recovery", () => {
       exceptionalInput,
     );
   });
+
+  it.each([
+    ["no answer", undefined, "still open", /ainda consta entre os acessos/],
+    ["no answer", undefined, "unreadable", /não foi possível conferir/],
+    ["a server failure", 503, "still open", /ainda consta entre os acessos/],
+    ["a server failure", 503, "unreadable", /não foi possível conferir/],
+    ["a conflict", 409, "still open", /^Mensagem fictícia\.$/],
+  ] as const)(
+    "after %s (%s) with the list %s, tells only what was found",
+    async (_, status, list, message) => {
+      vi.mocked(closeAccessRecord).mockRejectedValue(new Error("fixture"));
+      vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValue(
+        new Error("fixture"),
+      );
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: status === 409 ? "conflict" : "unexpected",
+        message: "Mensagem fictícia.",
+        status,
+      });
+      const { result } = renderHook(useOpenAccessRecords);
+      await waitFor(() => expect(result.current.records).toEqual([record]));
+      if (list === "unreadable")
+        vi.mocked(listOpenAccessRecords).mockRejectedValue(
+          new Error("fixture"),
+        );
+
+      await act(async () =>
+        expect(await result.current.closeRecord(record)).toBe(false),
+      );
+      expect(result.current.operationError).toMatch(message);
+      expect(result.current.notice).toBeNull();
+      expect(result.current.records).toEqual([record]);
+      expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
+
+      await act(async () =>
+        expect(
+          result.current.exceptionallyCloseRecord(record, exceptionalInput),
+        ).rejects.toThrow(status === 409 ? "fixture" : message),
+      );
+      expect(listOpenAccessRecords).toHaveBeenCalledTimes(3);
+      expect(closeAccessRecord).toHaveBeenCalledOnce();
+      expect(exceptionallyCloseAccessRecord).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps the closure locked while it is being checked", async () => {
+    vi.mocked(closeAccessRecord).mockRejectedValue(new Error("network"));
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "network",
+      message: "Falha fictícia.",
+    });
+    const { result } = renderHook(useOpenAccessRecords);
+    await waitFor(() => expect(result.current.records).toEqual([record]));
+    let answer!: (records: AccessRecord[]) => void;
+    vi.mocked(listOpenAccessRecords).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = result.current.closeRecord(record);
+    });
+    expect(result.current.closingId).toBe(record.id);
+    expect(await result.current.closeRecord(record)).toBe(false);
+    await act(async () => {
+      answer([]);
+      expect(await pending).toBe(true);
+    });
+    expect(result.current.closingId).toBeNull();
+    expect(result.current.notice).toMatch(/A saída já está registrada/);
+    expect(closeAccessRecord).toHaveBeenCalledOnce();
+  });
 });

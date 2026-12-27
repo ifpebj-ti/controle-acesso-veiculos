@@ -11,6 +11,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { UncertainClosureError } from "../model/accessClosure";
 import {
   exceptionalClosureReasonLabels,
   exceptionalClosureReasons,
@@ -19,7 +20,6 @@ import {
   exceptionalClosureFormSchema,
   type ExceptionalClosureFormValues,
 } from "../schemas/accessRecordSchemas";
-import { AccessRecordsContractError } from "../services/accessRecordsService";
 import type {
   AccessRecord,
   ExceptionallyCloseAccessRecordInput,
@@ -29,10 +29,11 @@ interface ExceptionalClosureDialogProps {
   /** Suggestions the person can still change. */
   initialValues?: ExceptionalClosureFormValues;
   onCancel: () => void;
-  onClosed: (record: AccessRecord) => void;
+  onClosed: (record: AccessRecord | null) => void;
+  /** Null when the access was already closed, by this attempt or by others. */
   onConfirm: (
     input: ExceptionallyCloseAccessRecordInput,
-  ) => Promise<AccessRecord>;
+  ) => Promise<AccessRecord | null>;
   record: AccessRecord;
   returnFocusTo: HTMLElement | null;
 }
@@ -151,10 +152,8 @@ export function ExceptionalClosureDialog({
         hasFieldError = true;
       }
 
-      if (error instanceof AccessRecordsContractError) {
-        setRequestError(
-          "Não foi possível confirmar se a saída foi registrada. Atualize a lista antes de tentar de novo.",
-        );
+      if (error instanceof UncertainClosureError) {
+        setRequestError(error.message);
         return;
       }
 

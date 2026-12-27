@@ -50,6 +50,7 @@ vi.mock("../features/authentication", async () => {
 
 vi.mock("../services/api-errors", () => ({
   describeApiError: vi.fn(),
+  getApiValidationErrors: () => ({}),
 }));
 
 const serverTime = "2026-09-11T12:30:00.000Z";
@@ -679,7 +680,9 @@ describe("OpenAccessPage", () => {
     await user.click(await waitFor(() => exitButton()));
     await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
 
-    const failure = await screen.findByText("Falha de rede fictícia.");
+    const failure = await screen.findByText(
+      /DEM1A23 ainda consta entre os acessos em aberto/,
+    );
     expect(failure.closest('[role="alert"]')).toHaveAttribute(
       "aria-live",
       "assertive",
@@ -687,7 +690,67 @@ describe("OpenAccessPage", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(within(mobileList()).getByText("DEM1A23")).toBeInTheDocument();
     expect(closeAccessRecord).toHaveBeenCalledTimes(1);
-    expect(listOpenAccessRecords).toHaveBeenCalledTimes(1);
+    expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
+    expect(failure.closest('[role="alert"]')).toHaveFocus();
+  });
+
+  it.each([
+    ["the answer was lost", { kind: "network", message: "Falha fictícia." }],
+    ["others were faster", { kind: "conflict", message: "x", status: 409 }],
+  ] as const)(
+    "closes the dialog and says that the exit exists when %s",
+    async (_, description) => {
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
+      vi.mocked(closeAccessRecord).mockRejectedValue(new Error("fixture"));
+      vi.mocked(describeApiError).mockReturnValue(description);
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await waitFor(() => exitButton()));
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
+      await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
+
+      const notice = await screen.findByText(
+        /A saída já está registrada, por você ou por outra pessoa/,
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByText("0 em aberto")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(notice.closest('[role="status"]')).toHaveFocus(),
+      );
+      expect(closeAccessRecord).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("checks a forgotten exit without an answer and keeps what was typed", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
+    vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValue(
+      new Error("network"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await waitFor(() => exceptionalButton()));
+    await selectFieldOption(
+      user,
+      screen.getByLabelText("Motivo *"),
+      "RegistroDeSaidaOmitido",
+    );
+    const observation = screen.getByLabelText("Observação *");
+    await user.type(observation, "Saída fictícia conferida depois.");
+    const confirm = screen.getByRole("button", { name: "Confirmar saída" });
+
+    await user.click(confirm);
+    expect(
+      await screen.findByText(/ainda consta entre os acessos em aberto/),
+    ).toBeInTheDocument();
+    expect(observation).toHaveValue("Saída fictícia conferida depois.");
+
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
+    await user.click(confirm);
+    expect(
+      await screen.findByText(/A saída já está registrada/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(exceptionallyCloseAccessRecord).toHaveBeenCalledTimes(2);
   });
 
   it("explains a successful exit followed by a failed list revalidation", async () => {
