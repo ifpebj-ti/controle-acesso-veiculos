@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.API.Security;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.Accounts;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
@@ -144,6 +145,7 @@ public static class UserAccountEndpoints
         {
             CreateUserAccountStatus.Conflict => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountCreationConflict,
                 Message = "Não foi possível criar a conta.",
                 Errors = result.Errors
             }),
@@ -186,15 +188,18 @@ public static class UserAccountEndpoints
             }),
             AdministrativeCredentialResetStatus.Inactive => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountInactive,
                 Message = "Reative a conta antes de redefinir sua credencial."
             }),
             AdministrativeCredentialResetStatus.SelfReset => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountOwnCredentialReset,
                 Message = "Use a troca autenticada para alterar a própria senha."
             }),
             AdministrativeCredentialResetStatus.ExternalAuthentication =>
                 Results.Conflict(new
                 {
+                    Code = ConflictCodes.AccountUsesGoogle,
                     Message = "A conta vinculada ao Google não utiliza credencial local."
                 }),
             _ => Results.ValidationProblem(result.Errors)
@@ -221,14 +226,17 @@ public static class UserAccountEndpoints
             AdministrativeCredentialResetStatus.NotFound => Results.NotFound(),
             AdministrativeCredentialResetStatus.AlreadyActive => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountAlreadyActive,
                 Message = "A conta já está ativa. Use a redefinição administrativa se necessário."
             }),
             AdministrativeCredentialResetStatus.SelfReset => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountOwnReactivation,
                 Message = "Não é permitido reativar a própria conta."
             }),
             AdministrativeCredentialResetStatus.ExternalAuthentication => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountUsesGoogle,
                 Message = "A conta Google deve usar a reativação sem credencial local."
             }),
             _ => Results.ValidationProblem(result.Errors)
@@ -281,22 +289,27 @@ public static class UserAccountEndpoints
             }),
             ChangeAccountProfileStatus.Inactive => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountInactive,
                 Message = "Reative a conta antes de alterar seu perfil."
             }),
             ChangeAccountProfileStatus.SelfChange => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountOwnProfileChange,
                 Message = "Um administrador não pode alterar o próprio perfil."
             }),
             ChangeAccountProfileStatus.ProfileNotFound => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountProfileUnavailable,
                 Message = "O perfil solicitado não está ativo no sistema."
             }),
             ChangeAccountProfileStatus.LastAdministrator => Results.Conflict(new
             {
+                Code = ConflictCodes.LastAdministrator,
                 Message = "A operação deixaria o sistema sem administrador ativo."
             }),
             ChangeAccountProfileStatus.Conflict => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountProfileUnchanged,
                 Message = "A conta já possui o perfil solicitado."
             }),
             _ => Results.ValidationProblem(result.Errors)
@@ -340,15 +353,20 @@ public static class UserAccountEndpoints
             }),
             ChangeUserAccountStateStatus.SelfDeactivation => Results.Conflict(new
             {
+                Code = ConflictCodes.AccountOwnDeactivation,
                 Message = "Um administrador não pode desativar a própria conta.",
                 Errors = result.Errors
             }),
             ChangeUserAccountStateStatus.LastAdministrator => Results.Conflict(new
             {
+                Code = ConflictCodes.LastAdministrator,
                 Message = "A operação deixaria o sistema sem administrador ativo."
             }),
             ChangeUserAccountStateStatus.Conflict => Results.Conflict(new
             {
+                Code = reactivate
+                    ? ConflictCodes.AccountAlreadyActive
+                    : ConflictCodes.AccountAlreadyInactive,
                 Message = reactivate
                     ? "A conta de usuário já está ativa."
                     : "A conta de usuário já está inativa."

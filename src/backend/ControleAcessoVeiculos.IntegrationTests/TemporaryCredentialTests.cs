@@ -236,7 +236,7 @@ public sealed class TemporaryCredentialTests(ApiFactory factory)
             administrator.Email,
             PermanentPassword);
         var selfReset = await administratorClient.PostAsJsonAsync($"/users/{administrator.Id}/temporary-credential", new { reason = CredentialResetReasons.Forgotten }, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, selfReset.StatusCode);
+        await ConflictAssert.HasCodeAsync(selfReset, "account_own_credential_reset");
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class TemporaryCredentialTests(ApiFactory factory)
         var body = await response.Content.ReadAsStringAsync(
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, "account_uses_google");
         Assert.Contains("Google", body, StringComparison.Ordinal);
 
         await using var verificationScope = factory.Services.CreateAsyncScope();

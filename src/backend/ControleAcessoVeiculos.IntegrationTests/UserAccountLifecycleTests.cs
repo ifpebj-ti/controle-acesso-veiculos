@@ -139,7 +139,7 @@ public sealed class UserAccountLifecycleTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, inactiveLogin.StatusCode);
 
         var reactivation = await administratorClient.PostAsync($"/users/{target.Id}/reactivation", content: null, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, reactivation.StatusCode);
+        await ConflictAssert.HasCodeAsync(reactivation, "local_reactivation_requires_credential_reset");
         Assert.False(await IsUserActiveAsync(target.Id));
         var secureReactivation = await administratorClient.PostAsJsonAsync(
             $"/users/{target.Id}/reactivation-with-reset",
@@ -218,7 +218,7 @@ public sealed class UserAccountLifecycleTests(ApiFactory factory)
 
         var response = await client.DeleteAsync($"/users/{administrator.Id}", TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, "account_own_deactivation");
         Assert.True(await IsUserActiveAsync(administrator.Id));
     }
 
@@ -411,10 +411,10 @@ public sealed class UserAccountLifecycleTests(ApiFactory factory)
         await AuthenticateClientAsync(client, administrator.Email);
         var active = await client.PostAsJsonAsync($"/users/{target.Id}/reactivation-with-reset",
             new { reason = "SuspeitaComprometimento" }, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, active.StatusCode);
+        await ConflictAssert.HasCodeAsync(active, "account_already_active");
         var self = await client.PostAsJsonAsync($"/users/{administrator.Id}/reactivation-with-reset",
             new { reason = "SuspeitaComprometimento" }, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, self.StatusCode);
+        await ConflictAssert.HasCodeAsync(self, "account_own_reactivation");
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.DeleteAsync($"/users/{target.Id}", TestContext.Current.CancellationToken)).StatusCode);
         var invalid = await client.PostAsJsonAsync($"/users/{target.Id}/reactivation-with-reset",
@@ -440,7 +440,9 @@ public sealed class UserAccountLifecycleTests(ApiFactory factory)
             client.PostAsJsonAsync($"/users/{target.Id}/reactivation-with-reset",
                 new { reason = "SuspeitaComprometimento" }, TestContext.Current.CancellationToken)));
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
-        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict),
+            "account_already_active");
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
         Assert.Equal(1, await db.Auditorias.CountAsync(audit => audit.RegistroId == target.Id &&
@@ -511,7 +513,7 @@ public sealed class UserAccountLifecycleTests(ApiFactory factory)
         await AuthenticateClientAsync(client, administrator.Email);
         var invalidReset = await client.PostAsJsonAsync($"/users/{target.Id}/reactivation-with-reset",
             new { reason = "SuspeitaComprometimento" }, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, invalidReset.StatusCode);
+        await ConflictAssert.HasCodeAsync(invalidReset, "account_uses_google");
         Assert.False(await IsUserActiveAsync(target.Id));
         var reactivation = await client.PostAsync($"/users/{target.Id}/reactivation",
             null, TestContext.Current.CancellationToken);
