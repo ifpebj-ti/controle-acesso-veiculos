@@ -17,6 +17,9 @@ O Administrador consulta as listas, inclusive a de desativados (#1104).
 | Veículo da frota desativado                      | `vehicle`       | Mostra o texto e oferece a lista de inativos    |
 | Veículo da frota ativo ou identificação repetida | `vehicle`       | Mostra o texto                                  |
 
+O campo `code` separa as situações que usam a mesma chave: veja os
+[códigos de conflito](conflict-codes.md#frota-e-viagens).
+
 A confirmação não ignora os impedimentos. Com ela, a resposta é 201 e traz o mesmo
 `id` que o veículo já tinha:
 
@@ -42,6 +45,7 @@ Se o veículo mudou depois disso, nada é gravado e a resposta é 409:
 
 ```json
 {
+  "code": "institutional_vehicle_version_changed",
   "message": "Não foi possível atualizar o veículo institucional.",
   "errors": {
     "version": [

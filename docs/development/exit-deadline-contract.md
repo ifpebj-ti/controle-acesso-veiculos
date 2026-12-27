@@ -75,7 +75,7 @@ Depois de um 409 ou de uma falha de rede, consulte `/open` antes de tentar outra
 - Linhas digitadas do papel nunca têm prazo. O campo não existe na importação, e a
   assinatura das linhas já enviadas não mudou.
 - A entrada geral não tem chave de repetição. Um envio repetido encontra o acesso aberto
-  e recebe 409, como antes.
+  e recebe 409 com `code` igual a `vehicle_has_open_access`.
 
 ## Migration
 

@@ -106,6 +106,9 @@ Vale para o pré-cadastro, para o vínculo de outro veículo e para
 | 409      | `vehicle`               | Veículo da frota, que tem edição própria                              |
 | 409      | `vehicle`               | Acesso aberto ocupa a vaga de evento de outro tipo; registrar a saída |
 
+O campo `code` do 409 separa essas causas: veja os
+[códigos de conflito](conflict-codes.md#tipo-de-veículo).
+
 - **Vaga de evento:** o acesso fica ligado à regra escolhida na entrada. Por isso a
   correção é recusada enquanto o veículo ocupa uma vaga por tipo que não combina
   com o tipo novo. Acesso sem evento ou por placa autorizada não impede a correção.
