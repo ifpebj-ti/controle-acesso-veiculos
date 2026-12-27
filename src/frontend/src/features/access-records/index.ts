@@ -19,6 +19,7 @@ export {
 export { GateScene } from "./components/GateScene";
 export { OpenAccessList } from "./components/OpenAccessList";
 export { useForgottenExit } from "./hooks/useForgottenExit";
+export { useAccessExit } from "./hooks/useAccessExit";
 export { useOpenAccessRecords } from "./hooks/useOpenAccessRecords";
 export {
   customEntryOption,

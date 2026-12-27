@@ -58,4 +58,4 @@ export function putOverdueFirst(records: AccessRecord[], now: number | null) {
 export const describeExitDeadline = (deadline: number, now: number) =>
   deadline <= now
     ? `Prazo passou há ${formatDuration(now - deadline)}`
-    : `Prazo termina em ${formatDuration(deadline - now)}`;
+    : `Prazo termina em ${Math.ceil((deadline - now) / 60_000)} min`;

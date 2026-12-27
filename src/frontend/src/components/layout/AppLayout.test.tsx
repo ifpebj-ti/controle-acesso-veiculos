@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SessionContext } from "../../features/authentication/session/SessionContext";
 import { AppearanceProvider } from "../../features/appearance";
 import type { ProfileName } from "../../features/authentication/types";
+import { api } from "../../services/api";
 import { RouteTransitionManager } from "../../routes/RouteTransitionManager";
 import { expectNoSeriousAccessibilityViolations } from "../../test/accessibility";
 import { AppLayout } from "./AppLayout";
@@ -214,6 +215,44 @@ describe("AppLayout", () => {
     expect(account).toBeVisible();
     expect(within(sidebar).getByText("Porteiro")).toBeVisible();
     expect(within(sidebar).getByText("IFPE Campus Belo Jardim")).toBeVisible();
+  });
+
+  it.each<[ProfileName, string, boolean]>([
+    ["Porteiro", "/visao-geral", true],
+    ["Vigilante", "/acessos/historico", true],
+    // This page shows its own notice, from the list it already reads.
+    ["Porteiro", "/acessos/abertos", false],
+    ["SetorTransporte", "/visao-geral", false],
+    ["Administrador", "/visao-geral", false],
+  ])("warns %s in %s about a deadline: %s", async (profile, path, warned) => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: [
+        {
+          categoryName: "Mototáxi",
+          createdById: 1,
+          driverName: "Condutor Fictício",
+          entryAtUtc: "2026-12-01T12:00:00Z",
+          exitAtUtc: null,
+          exitDeadlineAtUtc: "2026-12-01T12:10:00Z",
+          id: 1,
+          objective: "Embarque ou desembarque",
+          observation: null,
+          personId: 1,
+          plate: "ABC1D23",
+          status: "Aberto",
+          updatedById: null,
+          vehicleId: 1,
+        },
+      ],
+      headers: { "x-server-time": "2026-12-01T12:12:00Z" },
+    });
+    renderLayout(profile, null, false, path);
+    if (warned)
+      expect(
+        await screen.findByText("1 veículo passou do prazo de saída"),
+      ).toBeInTheDocument();
+    else expect(get).not.toHaveBeenCalledWith("/access-records/open");
+    get.mockRestore();
   });
 
   it("offers the shortcuts of the profile and marks the page that pins its own action", () => {

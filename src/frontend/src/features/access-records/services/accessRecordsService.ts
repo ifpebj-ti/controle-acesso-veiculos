@@ -2,6 +2,7 @@ import { api } from "../../../services/api";
 import {
   accessRecordListSchema,
   accessRecordSchema,
+  extendedAccessRecordSchema,
   pagedAccessRecordsSchema,
   serverTimeSchema,
 } from "../schemas/accessRecordSchemas";
@@ -53,12 +54,12 @@ export const listOpenAccessRecords = async () =>
 export async function extendExitDeadline(
   id: number,
   input: ExtendExitDeadlineInput,
-): Promise<AccessRecord> {
+) {
   const response = await api.post<unknown>(
     `/access-records/${id}/exit-deadline/extension`,
     input,
   );
-  return parseContract(accessRecordSchema.safeParse(response.data));
+  return parseContract(extendedAccessRecordSchema.safeParse(response.data));
 }
 
 export async function closeAccessRecord(id: number): Promise<AccessRecord> {

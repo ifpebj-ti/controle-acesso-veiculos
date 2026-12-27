@@ -4,8 +4,8 @@ import { CorrectionReviewScope } from "../../features/access-corrections/Correct
 
 import { useAuthenticatedSession } from "../../features/authentication";
 import { AppearanceSelector } from "../../features/appearance";
-import { MotorcycleTaxiMonitor } from "../../features/access-records/components/MotorcycleTaxiAlert";
-import { monitorsMotorcycleTaxis } from "../../features/access-records/model/motorcycleTaxiMonitoring";
+import { ExitDeadlineMonitor } from "../../features/access-records/components/ExitDeadlineAlert";
+import { monitorsExitDeadlines } from "../../features/access-records/model/exitDeadline";
 import {
   FullscreenInvitation,
   FullscreenControl,
@@ -198,9 +198,9 @@ function StandardAppLayout({
               mantidos; verifique a conexão antes de continuar.
             </div>
           )}
-          {monitorsMotorcycleTaxis(user.profileName) &&
+          {monitorsExitDeadlines(user.profileName) &&
             pathname.replace(/\/+$/, "") !== "/acessos/abertos" && (
-              <MotorcycleTaxiMonitor key={user.id} />
+              <ExitDeadlineMonitor key={user.id} />
             )}
           <FullscreenInvitation
             fullscreen={fullscreen}
