@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../components/ui/Button";
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { CampusVehicleFields } from "./CampusVehicleFields";
+import { focusInvalidField } from "../../../lib/focusInvalidField";
 import {
   emptyVehicle,
   vehicleErrors,
@@ -36,13 +37,18 @@ export function AddCampusVehicleForm({
   const [vehicle, setVehicle] = useState(emptyVehicle),
     [errors, setErrors] = useState<Record<string, string>>({});
   const panel = useRef<HTMLDivElement>(null),
-    sending = useRef(false);
+    sending = useRef(false),
+    wasPending = useRef(false);
   useEffect(() => {
     panel.current?.querySelector<HTMLInputElement>("input")?.focus();
     return () => {
       if (returnFocusTo?.isConnected) returnFocusTo.focus();
     };
   }, [returnFocusTo]);
+  useEffect(() => {
+    if (wasPending.current && !pending) focusInvalidField(panel.current);
+    wasPending.current = pending;
+  }, [pending]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current || pending || uncertain) return;
@@ -54,11 +60,6 @@ export function AddCampusVehicleForm({
       if (await onSubmit(vehicleInput(vehicle))) onClose();
     } finally {
       sending.current = false;
-      window.requestAnimationFrame(() =>
-        panel.current
-          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-          ?.focus(),
-      );
     }
   }
   return (

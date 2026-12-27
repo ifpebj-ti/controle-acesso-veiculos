@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -352,6 +353,8 @@ export function InstitutionalDriversPage() {
     setErrorMessage(null);
     try {
       if (!(await reactivateOnceConfirmed(driver))) {
+        // A frame may come before the render, and a disabled button takes no focus.
+        flushSync(() => setPendingAction(null));
         restoreFocus(trigger);
         return;
       }
