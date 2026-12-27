@@ -10,6 +10,7 @@ export {
 export { EntryObjectiveFieldset } from "./components/EntryObjectiveFieldset";
 export { EntryVehicleTypeField } from "./components/EntryVehicleTypeField";
 export {
+  ForgottenExitAnnouncement,
   ForgottenExitDialog,
   ForgottenExitNotice,
   forgottenExitNoticeId,

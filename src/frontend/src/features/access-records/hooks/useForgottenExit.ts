@@ -3,6 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toCampusInput } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
 import { normalizeVehiclePlate } from "../../vehicle-plates/vehiclePlate";
+import {
+  classifyOpenAccess,
+  type UncertainEntry,
+} from "../model/openAccessOrigin";
 import type { ExceptionalClosureFormValues } from "../schemas/accessRecordSchemas";
 import {
   exceptionallyCloseAccessRecord,
@@ -28,16 +32,24 @@ interface PlateState {
   lookup: "idle" | "loading" | "failed";
   /** The outcome of a closure or of a new consultation. */
   message: string | null;
+  messageTone: "success" | "error";
+  /** The server already answered that this plate was not on campus. */
+  seenClosed: boolean;
+  /** When the last consultation was answered. */
+  answeredAt: number;
   /** Kept when the closure has to be confirmed again. */
   closureValues: ExceptionalClosureFormValues;
 }
 
 const startWith = (plate: string): PlateState => ({
+  answeredAt: 0,
   closureValues: suggestedClosure,
   lookup: "idle",
   message: null,
+  messageTone: "success",
   plate,
   record: null,
+  seenClosed: false,
 });
 
 interface ForgottenExitOptions {
@@ -60,22 +72,25 @@ export function useForgottenExit({
     record: AccessRecord;
     trigger: HTMLElement;
   } | null>(null);
+  const [attempts, setAttempts] = useState<UncertainEntry[]>([]);
   const sequence = useRef(0);
 
   // Another plate never inherits the warning or the message of the previous one.
   if (state.plate !== plate) setState(startWith(plate));
 
+  // Every change names its plate, so a late answer cannot reach another one.
   const update = useCallback(
-    (change: Partial<PlateState>) =>
+    (target: string, change: Partial<PlateState>) =>
       setState((current) =>
-        current.plate === plate ? { ...current, ...change } : current,
+        current.plate === target ? { ...current, ...change } : current,
       ),
-    [plate],
+    [],
   );
 
   /** Undefined without an answer, or when a newer question replaced this one. */
   const consult = useCallback(
     async (
+      target: string,
       describe: (record: AccessRecord | null) => string | null = () => null,
       acted = false,
     ) => {
@@ -84,18 +99,25 @@ export function useForgottenExit({
         const records = await listOpenAccessRecords();
         if (request !== sequence.current) return undefined;
         const record =
-          records.find((item) => normalizeVehiclePlate(item.plate) === plate) ??
-          null;
+          records.find(
+            (item) => normalizeVehiclePlate(item.plate) === target,
+          ) ?? null;
         const message = describe(record);
-        update({ lookup: "idle", record, ...(message && { message }) });
-        if (!record) onReleased(plate, acted);
+        update(target, {
+          answeredAt: Date.now(),
+          lookup: "idle",
+          record,
+          ...(message && { message }),
+          ...(!record && { seenClosed: true }),
+        });
+        if (!record) onReleased(target, acted);
         return record;
       } catch {
-        if (request === sequence.current) update({ lookup: "failed" });
+        if (request === sequence.current) update(target, { lookup: "failed" });
         return undefined;
       }
     },
-    [onReleased, plate, update],
+    [onReleased, update],
   );
 
   useEffect(() => {
@@ -103,7 +125,7 @@ export function useForgottenExit({
     let active = true;
     void Promise.resolve().then(() => {
       if (active)
-        void consult((record) =>
+        void consult(plate, (record) =>
           knownOpen && !record
             ? "Este veículo não consta mais dentro do campus. Continue a entrada."
             : null,
@@ -111,14 +133,14 @@ export function useForgottenExit({
     });
     return () => {
       active = false;
-      sequence.current += 1;
     };
   }, [consult, knownOpen, plate]);
 
   async function retry() {
     if (state.lookup === "loading") return;
-    update({ lookup: "loading", message: null });
+    update(plate, { lookup: "loading", message: null });
     await consult(
+      plate,
       (record) =>
         record
           ? null
@@ -127,19 +149,30 @@ export function useForgottenExit({
     );
   }
 
+  /** The form was emptied behind the dialog, so the outcome names the plate. */
+  function tellEmptiedForm(message: string, messageTone: "success" | "error") {
+    update("", { message, messageTone });
+  }
+
   async function close(input: ExceptionallyCloseAccessRecordInput) {
     if (!selection) throw new Error("There is no access to close.");
     const { record } = selection;
+    const target = normalizeVehiclePlate(record.plate);
     try {
       const closed = await exceptionallyCloseAccessRecord(record.id, input);
       // An older consultation still has this access as open.
       sequence.current += 1;
-      update({
+      update(target, {
         lookup: "idle",
         message: `Saída esquecida de ${record.plate} registrada. Continue a entrada.`,
         record: null,
+        seenClosed: true,
       });
-      onReleased(plate, true);
+      tellEmptiedForm(
+        `Saída esquecida de ${record.plate} registrada.`,
+        "success",
+      );
+      onReleased(target, true);
       return closed;
     } catch (error) {
       const { status = 0 } = describeApiError(error);
@@ -148,7 +181,7 @@ export function useForgottenExit({
       if (status >= 400 && status < 500 && !changedByOthers) throw error;
 
       // The exit may be registered already, so ask before anyone repeats it.
-      update({
+      update(target, {
         closureValues: {
           observation: input.observation,
           observedExitAtLocal: input.observedExitAtUtc
@@ -157,30 +190,74 @@ export function useForgottenExit({
           reason: input.reason,
         },
       });
-      await consult((current) => {
-        if (!current)
-          return changedByOthers
-            ? "Outra pessoa já registrou a saída deste veículo. Continue a entrada."
-            : "A saída deste veículo já está registrada. Continue a entrada.";
-        return changedByOthers || current.id !== record.id
-          ? "O registro deste veículo mudou. Confira os dados abaixo."
-          : "A saída não foi registrada. Tente de novo.";
-      }, true);
+      const current = await consult(
+        target,
+        (found) => {
+          if (!found)
+            return changedByOthers
+              ? "Outra pessoa já registrou a saída deste veículo. Continue a entrada."
+              : "A saída deste veículo já está registrada. Continue a entrada.";
+          return changedByOthers || found.id !== record.id
+            ? "O registro deste veículo mudou. Confira os dados abaixo."
+            : "A saída não foi registrada. Tente de novo.";
+        },
+        true,
+      );
+      if (current === null)
+        tellEmptiedForm(
+          `A saída de ${record.plate} já está registrada.`,
+          "success",
+        );
+      else
+        tellEmptiedForm(
+          `Não foi possível confirmar a saída de ${record.plate}. Confira em Acessos em aberto.`,
+          "error",
+        );
       setSelection(null);
       throw error;
     }
   }
 
+  const attempt = attempts.find((item) => item.plate === plate);
   return {
     ...state,
     close,
     closeDialog: () => setSelection(null),
-    consult,
+    consult: () => consult(plate),
+    /** After an answer, or when the person goes on to the next vehicle. */
+    forgetAttempt: (target: string) =>
+      setAttempts((current) => current.filter((item) => item.plate !== target)),
     isOpen: Boolean(plate) && (state.record !== null || knownOpen === true),
     openDialog: (trigger: HTMLElement) => {
       if (state.record && state.lookup === "idle")
         setSelection({ record: state.record, trigger });
     },
+    origin:
+      state.record &&
+      classifyOpenAccess(state.record, {
+        answeredAt: state.answeredAt,
+        attempt,
+        seenClosed: state.seenClosed || knownOpen === false,
+      }),
+    /** The entry may have been registered, although its answer never arrived. */
+    rememberAttempt: (driverName: string, startedAt: number) =>
+      setAttempts((current) => {
+        const previous = current.find((item) => item.plate === plate);
+        return [
+          ...current.filter((item) => item.plate !== plate),
+          previous
+            ? {
+                ...previous,
+                driverNames: [...previous.driverNames, driverName],
+              }
+            : {
+                driverNames: [driverName],
+                knownClosed: state.seenClosed || knownOpen === false,
+                plate,
+                startedAt,
+              },
+        ];
+      }),
     retry,
     selection,
   };

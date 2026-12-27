@@ -29,6 +29,7 @@ import {
   EntryObjectiveFieldset,
   EntryPlateField,
   EntryVehicleTypeField,
+  ForgottenExitAnnouncement,
   ForgottenExitDialog,
   ForgottenExitNotice,
   forgottenExitNoticeId,
@@ -52,6 +53,7 @@ import {
   isValidVehiclePlate,
   normalizeVehiclePlate,
 } from "../features/vehicle-plates/vehiclePlate";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -165,6 +167,8 @@ function NewAccessWorkspace() {
     if (warnings > 0) document.getElementById(forgottenExitNoticeId)?.focus();
   }, [warnings]);
 
+  // The fields after the plate share its row from this width on.
+  const plateSharesRow = useMediaQuery("(min-width: 768px)");
   const [releasedByPerson, setReleasedByPerson] = useState(0);
   const releaseEntry = useCallback((plate: string, acted: boolean) => {
     setSelectedCandidate((current) =>
@@ -189,7 +193,8 @@ function NewAccessWorkspace() {
       "#current-driver-confirmation:not(:checked)",
     );
     const { driverName, objective } = getValues();
-    if (next) next.focus();
+    if (!getValues("plate")) document.getElementById("entry-search")?.focus();
+    else if (next) next.focus();
     else if (!driverName) setFocus("driverName");
     else if (!objective) setFocus("objective");
     else
@@ -243,6 +248,21 @@ function NewAccessWorkspace() {
     setSelectedCandidate(null);
     setKeptVehicle(false);
     setEventSectionOpen(false);
+  }
+
+  function startNextEntry() {
+    // Leave the field while its value is valid. Its blur validation would
+    // otherwise show an error on the cleared form.
+    document.getElementById("entry-search")?.focus();
+    resetEntry();
+    setAdditionalDetailsOpen(false);
+    setSearchGeneration((current) => current + 1);
+  }
+
+  function leaveRegisteredEntry() {
+    forgottenExit.forgetAttempt(forgottenExit.plate);
+    setRequestError(null);
+    startNextEntry();
   }
 
   function markManualObjective() {
@@ -394,6 +414,7 @@ function NewAccessWorkspace() {
       }
     }
     setPendingIntent(intent);
+    const startedAt = Date.now();
 
     try {
       const entryFields = {
@@ -421,6 +442,7 @@ function NewAccessWorkspace() {
         input.eventAuthorizationId = Number(values.eventAuthorizationId);
       }
       const entry = await registerAccessEntry(input);
+      forgottenExit.forgetAttempt(input.plate);
       const typeWarning = describeStoredVehicleType(
         input.vehicleType,
         entry.vehicleType,
@@ -438,12 +460,7 @@ function NewAccessWorkspace() {
         return;
       }
 
-      // Leave the field while its value is valid. Its blur validation would
-      // otherwise show an error on the cleared form.
-      document.getElementById("entry-search")?.focus();
-      resetEntry();
-      setAdditionalDetailsOpen(false);
-      setSearchGeneration((current) => current + 1);
+      startNextEntry();
       setRegistered({
         plate: formatVehiclePlateInput(input.plate),
         typeWarning,
@@ -474,13 +491,18 @@ function NewAccessWorkspace() {
 
       const description = describeApiError(error);
       // The plate may have been changed while this answer was on its way.
-      const samePlate =
+      const samePlate = () =>
         normalizeVehiclePlate(getValues("plate")) ===
         normalizeVehiclePlate(values.plate);
+      // Without a refusal, the entry may be registered already.
+      const uncertain = !description.status || description.status >= 500;
+      if (uncertain)
+        forgottenExit.rememberAttempt(values.driverName, startedAt);
       if (
-        description.kind === "conflict" &&
-        samePlate &&
-        (await forgottenExit.consult())
+        (uncertain || description.kind === "conflict") &&
+        samePlate() &&
+        (await forgottenExit.consult()) &&
+        samePlate()
       ) {
         setWarnings((current) => current + 1);
         return;
@@ -522,6 +544,14 @@ function NewAccessWorkspace() {
     // Only now are the marks of the fields on their way to the screen.
     if (invalid) refuse();
   }
+
+  const plateNotice = !selectedCandidate && (
+    <ForgottenExitNotice
+      className="col-span-full"
+      forgottenExit={forgottenExit}
+      onNextVehicle={leaveRegisteredEntry}
+    />
+  );
 
   // A known person only needs the objective, so it comes before filled fields.
   const objectiveField = (
@@ -668,7 +698,10 @@ function NewAccessWorkspace() {
                     message="Confira o objetivo anterior ou escolha outro."
                   />
                 )}
-                <ForgottenExitNotice forgottenExit={forgottenExit} />
+                <ForgottenExitNotice
+                  forgottenExit={forgottenExit}
+                  onNextVehicle={leaveRegisteredEntry}
+                />
               </div>
             )}
           </EntryCandidateSearch>
@@ -696,12 +729,7 @@ function NewAccessWorkspace() {
                 </p>
               )}
             </EntryPlateField>
-            {!selectedCandidate && (
-              <ForgottenExitNotice
-                className="col-span-full"
-                forgottenExit={forgottenExit}
-              />
-            )}
+            {!plateSharesRow && plateNotice}
 
             <EntryDriverField
               error={errors.driverName?.message}
@@ -754,6 +782,7 @@ function NewAccessWorkspace() {
               />
             </div>
 
+            {plateSharesRow && plateNotice}
             {!selectedCandidate && objectiveField}
             <EntryVehicleTypeField
               clearErrors={clearErrors}
@@ -875,6 +904,7 @@ function NewAccessWorkspace() {
         </div>
       </form>
 
+      <ForgottenExitAnnouncement forgottenExit={forgottenExit} />
       <ForgottenExitDialog forgottenExit={forgottenExit} />
 
       <p className="mt-4 text-sm text-text-muted">

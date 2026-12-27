@@ -277,6 +277,216 @@ describe("NewAccessPage with a forgotten exit", () => {
     expect(queryNotice()).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["answers", () => Promise.resolve([candidateRecord])],
+    ["fails", () => Promise.reject(apiError(503))],
+  ])(
+    "never submits a chosen person with an open access when the consultation %s",
+    async (_, answer) => {
+      vi.mocked(listOpenAccessRecords).mockImplementation(answer);
+      const { user } = renderPage();
+      await chooseCandidate(user);
+      await user.click(
+        await screen.findByRole("checkbox", {
+          name: "Confirmei quem está dirigindo agora.",
+        }),
+      );
+      await user.click(screen.getByRole("radio", { name: "Reunião" }));
+      for (const name of ["Registrar e continuar", "Registrar e ver acessos"])
+        await user.click(screen.getByRole("button", { name }));
+      expect(await notice()).toHaveFocus();
+      expect(registerAccessEntry).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not stay consulting after another person of the same vehicle is chosen", async () => {
+    vi.mocked(searchEntrySuggestions).mockResolvedValue([
+      candidate,
+      {
+        ...candidate,
+        driverName: "Outra Pessoa Fictícia",
+        hasOpenAccess: false,
+        personId: 44,
+      },
+    ]);
+    vi.mocked(listOpenAccessRecords).mockRejectedValueOnce(apiError(503));
+    const { user } = renderPage();
+    const search = screen.getByRole("combobox", {
+      name: "Buscar por placa ou nome do condutor",
+    });
+    await user.type(search, "REC");
+    await user.click(await screen.findByRole("option", { name: /Recorrente/ }));
+    const answer = pendingLookup();
+    await user.click(
+      await screen.findByRole("button", { name: "Consultar de novo" }),
+    );
+    await user.type(search, "REC");
+    await user.click(await screen.findByRole("option", { name: /Outra/ }));
+    await answer([candidateRecord]);
+    expect(await forgottenExitButton()).toBeInTheDocument();
+    expect(screen.queryByText("Consultando…")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["closed", () => Promise.resolve([]), /A saída de REC1A23 já está/],
+    [
+      "still open",
+      () => Promise.resolve([candidateRecord]),
+      /Não foi possível confirmar a saída de REC1A23/,
+    ],
+  ])(
+    "asks about the vehicle of the dialog after the suggestion expires (%s)",
+    async (_, answer, message) => {
+      vi.mocked(searchEntrySuggestions).mockResolvedValue([
+        {
+          ...candidate,
+          affiliation: null,
+          expiresAtUtc: new Date(Date.now() + 2_500).toISOString(),
+          source: "SameDayVisit" as const,
+        },
+      ]);
+      vi.mocked(listOpenAccessRecords).mockResolvedValueOnce([candidateRecord]);
+      vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValue(
+        apiError(500),
+      );
+      const { user } = renderPage();
+      await chooseCandidate(user);
+      await user.click(await forgottenExitButton());
+      await waitFor(() => expect(plateField()).toHaveValue(""), {
+        timeout: 4_000,
+      });
+      vi.mocked(listOpenAccessRecords).mockImplementation(answer);
+      await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+    10_000,
+  );
+
+  const ownRecord = () => ({
+    ...openRecord,
+    driverName: "Condutor Novo Fictício",
+    entryAtUtc: new Date().toISOString(),
+    id: 77,
+  });
+  const ownNotice = () =>
+    screen.findByRole("group", { name: /A entrada já foi registrada às/ });
+
+  it.each([
+    ["network", new AxiosError("network", "ERR_NETWORK")],
+    ["server", apiError(500)],
+    ["contract", new AccessRecordsContractError()],
+  ])(
+    "recognizes its own entry after an uncertain answer and a refusal (%s)",
+    async (_, failure) => {
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
+      vi.mocked(registerAccessEntry)
+        .mockRejectedValueOnce(failure)
+        .mockRejectedValueOnce(openAccessConflict);
+      const { user } = renderPage();
+      await fillEntry(user);
+      await user.click(registerButton());
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      // The clock of the device is far behind the one of the server.
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([
+        { ...ownRecord(), entryAtUtc: "2031-01-01T13:07:00.000Z" },
+      ]);
+      await user.click(registerButton());
+      const warning = await ownNotice();
+      expect(warning).toHaveAccessibleName(
+        "A entrada já foi registrada às 10:07.",
+      );
+      await waitFor(() => expect(warning).toHaveFocus());
+      expect(
+        screen.queryByRole("button", { name: "Registrar a saída esquecida" }),
+      ).not.toBeInTheDocument();
+      await user.click(registerButton());
+      expect(registerAccessEntry).toHaveBeenCalledTimes(2);
+
+      await user.click(
+        screen.getByRole("button", { name: "Ir para o próximo veículo" }),
+      );
+      expect(plateField()).toHaveValue("");
+      expect(
+        screen.getByRole("combobox", {
+          name: "Buscar por placa ou nome do condutor",
+        }),
+      ).toHaveFocus();
+      expect(exceptionallyCloseAccessRecord).not.toHaveBeenCalled();
+    },
+  );
+
+  it("finds its own entry without a second submission", async () => {
+    // The first consultation failed, so only driver and time are known.
+    vi.mocked(listOpenAccessRecords)
+      .mockRejectedValueOnce(apiError(503))
+      .mockImplementation(async () => [ownRecord()]);
+    vi.mocked(registerAccessEntry).mockRejectedValue(apiError(500));
+    const { user } = renderPage();
+    await fillEntry(user);
+    await user.click(registerButton());
+    expect(await ownNotice()).toBeInTheDocument();
+    expect(registerAccessEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks to check a recent entry of someone else before closing it", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([
+      {
+        ...openRecord,
+        entryAtUtc: new Date(Date.now() - 2 * 60_000).toISOString(),
+      },
+    ]);
+    const { user } = renderPage();
+    await fillEntry(user);
+    expect(await notice()).toHaveTextContent(
+      "Confira o acesso antes de continuar.",
+    );
+    expect(
+      screen.getByRole("link", { name: "Conferir acesso existente" }),
+    ).toHaveClass("ui-button--primary");
+    expect(await forgottenExitButton()).toHaveClass("ui-button--secondary");
+  });
+
+  it("announces the warning in a region that was already on the page", async () => {
+    const { user } = renderPage();
+    const regions = screen.getAllByRole("status");
+    await user.type(plateField(), "DEM1234");
+    await notice();
+    expect(
+      regions.some(
+        (region) => region.isConnected && region.textContent?.includes(title),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    [false, "driverName"],
+    [true, "objective"],
+  ])(
+    "keeps the Tab order equal to the screen (wide: %s)",
+    async (matches, next) => {
+      vi.stubGlobal("matchMedia", () => ({
+        addEventListener: vi.fn(),
+        matches,
+        removeEventListener: vi.fn(),
+      }));
+      const { user } = renderPage();
+      await user.type(plateField(), "DEM1234");
+      const warning = await notice();
+      const following = Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(warning.compareDocumentPosition(driverField()) & following).toBe(
+        next === "driverName" ? following : 0,
+      );
+      expect(
+        warning.compareDocumentPosition(
+          screen.getByRole("radio", { name: "Reunião" }),
+        ) & following,
+      ).toBe(following);
+      vi.unstubAllGlobals();
+    },
+  );
+
   it("keeps a chosen person blocked and offers a new consultation when it fails", async () => {
     vi.mocked(listOpenAccessRecords)
       .mockRejectedValueOnce(apiError(503))
@@ -378,9 +588,9 @@ describe("NewAccessPage with a forgotten exit", () => {
       { ...openRecord, driverName: "Outra Pessoa Fictícia", id: 99 },
     ]);
     await confirmExit(user);
-    expect(
-      await screen.findByText(/O registro deste veículo mudou/),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(queryNotice()).toHaveTextContent(/O registro deste veículo mudou/),
+    );
     expect(await notice()).toHaveTextContent("Outra Pessoa Fictícia");
     await confirmExit(user);
     expect(exceptionallyCloseAccessRecord).toHaveBeenLastCalledWith(
