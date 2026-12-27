@@ -51,6 +51,20 @@ const openAccesses = () =>
     observation: null,
   }));
 
+/** Left yesterday without a record and is back at the gate as ABE4D56. */
+const forgottenExit = () => ({
+  ...openAccesses()[0],
+  id: 90,
+  vehicleId: 190,
+  plate: "ABE4D56",
+  personId: 191,
+  driverName: "Condutora Fictícia da Entrada Anterior",
+  entryAtUtc: minutes(-1_500),
+});
+
+/** The entry of SEM1A23 is stored, but its answer never arrives. */
+let unansweredEntry = null;
+
 const vehicles = () =>
   [
     ["OFI1A11", "Van"],
@@ -660,7 +674,10 @@ export function respond(method, url, profileName, body) {
     "GET /auth/providers": () => ({ googleEnabled: false }),
     "GET /access-records/entry-suggestions": () => {
       const query = (url.searchParams.get("query") ?? "").toLowerCase();
-      return people
+      return [
+        ...people,
+        ["ABE4D56", "Condutor Fictício de Volta", "Aluno", 25, 190],
+      ]
         .filter(([plate, name]) =>
           `${plate} ${name}`.toLowerCase().includes(query),
         )
@@ -670,7 +687,7 @@ export function respond(method, url, profileName, body) {
           plate,
           driverName,
           vehicleType: "Automóvel",
-          hasOpenAccess: false,
+          hasOpenAccess: vehicleId === forgottenExit().vehicleId,
           // The last person came earlier today, so the entry offers a return.
           ...(personId === 24
             ? {
@@ -687,12 +704,37 @@ export function respond(method, url, profileName, body) {
               }),
         }));
     },
-    "GET /access-records/open": openAccesses,
-    // The stored type of a plate that starts with TIP is always "Van".
-    "POST /access-records/entries": () => ({
-      ...openAccesses()[0],
-      ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
+    "GET /access-records/open": () => {
+      const records = [...openAccesses(), forgottenExit()];
+      if (unansweredEntry) records.push(unansweredEntry);
+      unansweredEntry = null;
+      return records;
+    },
+    "POST /access-records/90/exceptional-closure": () => ({
+      ...forgottenExit(),
+      closureType: "Excepcional",
+      exceptionalClosureObservation: body.observation,
+      exceptionalClosureReason: body.reason,
+      exitAtUtc: body.observedExitAtUtc,
+      regularizedAtUtc: minutes(0),
+      status: "Encerrado",
     }),
+    // The stored type of a plate that starts with TIP is always "Van".
+    "POST /access-records/entries": () => {
+      const entry = {
+        ...openAccesses()[0],
+        ...(body.plate?.startsWith("TIP") && { vehicleType: "Van" }),
+      };
+      if (body.plate !== "SEM1A23") return entry;
+      unansweredEntry = {
+        ...entry,
+        id: 91,
+        plate: body.plate,
+        driverName: body.driverName,
+        entryAtUtc: minutes(0),
+      };
+      return { httpStatus: 503, body: {} };
+    },
     "GET /access-records/history": () => {
       const records = openAccesses();
       if (changedByOthers) records[2].vehicleType = "Micro-ônibus";
@@ -778,6 +820,12 @@ export function respond(method, url, profileName, body) {
         lastLineNumber: null,
       };
     },
+    "GET /paper-reconciliation/authors": () => [
+      { name: "Álvaro Fictício da Portaria Principal", profile: "Vigilante" },
+      { name: "Bruna Fictícia", profile: "Porteiro" },
+      { name: "Bruna Fictícia", profile: "Vigilante" },
+      { name: "Caio Fictício", profile: "Porteiro" },
+    ],
     "GET /paper-reconciliation/imports": () => {
       const items = paperImports(
         url.searchParams.get("status"),
@@ -786,9 +834,11 @@ export function respond(method, url, profileName, body) {
       );
       return { items, page: 1, pageSize: 25, totalCount: items.length };
     },
-    // Line 88 is taken and line 99 loses its answer, to see both messages.
+    // Line 77 asks about the exit, 88 is taken and 99 loses its answer, to see the messages.
     "POST /paper-reconciliation/imports": () => {
-      const { lineNumber } = body;
+      const { exitNotRecorded, lineNumber, observedExitAt } = body;
+      if (lineNumber === 77 && !observedExitAt && !exitNotRecorded)
+        return { httpStatus: 409, body: { code: "paper_exit_not_recorded" } };
       if (lineNumber === 88)
         return {
           httpStatus: 409,

@@ -1,17 +1,19 @@
 import type {
   FieldErrors,
-  UseFormGetValues,
   UseFormRegister,
   UseFormSetValue,
 } from "react-hook-form";
 
 import { SelectField } from "../../components/ui/SelectField";
+import { PaperAuthorField } from "./PaperAuthorField";
 import { PaperTextField, PaperTimeField } from "./PaperFields";
 import {
   emptyPaperLine,
   nextLineOf,
   periodDays,
-  suggestedJustification,
+  otherReason,
+  otherReasonLimit,
+  outageReasons,
   type PaperLineValues,
 } from "./paperLine";
 import {
@@ -19,6 +21,7 @@ import {
   type PaperIncident,
 } from "./paperReconciliationService";
 import { describePeriod, onlyDayOf } from "./paperTime";
+import type { PaperAuthors } from "./usePaperAuthors";
 
 interface LineFormProps {
   errors: FieldErrors<PaperLineValues>;
@@ -27,37 +30,42 @@ interface LineFormProps {
 
 /** What repeats on every line of the sheet. Typed once. */
 export function PaperSheetFields({
+  authors,
   errors,
-  getValues,
-  incidentId,
   incidents,
-  justification,
   onSheetChange,
   register,
   setValue,
+  values,
 }: LineFormProps & {
-  getValues: UseFormGetValues<PaperLineValues>;
-  incidentId: string;
+  authors: PaperAuthors;
   incidents: PaperIncident[];
-  justification: string;
   onSheetChange: () => void;
   setValue: UseFormSetValue<PaperLineValues>;
+  values: Pick<
+    PaperLineValues,
+    "author" | "authorIsOther" | "incidentId" | "reason"
+  >;
 }) {
-  const selected = incidents.find((item) => item.incidentId === incidentId);
-  const suggested =
-    selected && justification === suggestedJustification(selected);
+  const { incidentId } = values;
 
   function chooseSheet(nextId: string) {
+    if (nextId === incidentId) return;
     const next = incidents.find((item) => item.incidentId === nextId)!;
-    // Days and line numbers belong to the sheet chosen before.
-    for (const field of ["entryDay", "exitDay"] as const)
-      setValue(field, emptyPaperLine[field]);
+    // Days, line numbers, who wrote and why belong to the sheet chosen before.
+    // The first choice has none of them, and keeps what was already typed.
+    if (incidentId)
+      for (const field of [
+        "author",
+        "authorIsOther",
+        "entryDay",
+        "exitDay",
+        "reason",
+        "reasonOther",
+      ] as const)
+        setValue(field, emptyPaperLine[field]);
     setValue("lineNumber", nextLineOf(next), { shouldValidate: true });
     setValue("incidentId", nextId, { shouldValidate: true });
-    if (!getValues("justification") || suggested)
-      setValue("justification", suggestedJustification(next), {
-        shouldValidate: true,
-      });
     onSheetChange();
   }
 
@@ -97,22 +105,57 @@ export function PaperSheetFields({
           </p>
         )}
       </div>
-      <PaperTextField
+      <PaperAuthorField
+        authors={authors}
         error={errors.author?.message}
-        help="O nome de quem escreveu no papel, não o seu."
-        id="paper-author"
-        label="Quem anotou na folha"
-        maxLength={120}
-        {...register("author")}
+        onChange={(author, isOther) => {
+          setValue("authorIsOther", isOther);
+          setValue("author", author, { shouldValidate: Boolean(author) });
+        }}
+        other={values.authorIsOther}
+        value={values.author}
       />
-      <PaperTextField
-        error={errors.justification?.message}
-        help={suggested ? "Texto sugerido. Mude se precisar." : undefined}
-        id="paper-justification"
-        label="Motivo"
-        maxLength={500}
-        {...register("justification")}
-      />
+      <div className="min-w-0">
+        <label className="field-label" htmlFor="paper-reason">
+          Motivo <span className="text-danger-text">*</span>
+        </label>
+        <SelectField
+          aria-describedby={errors.reason ? "paper-reason-error" : undefined}
+          aria-invalid={Boolean(errors.reason)}
+          className="mt-2"
+          id="paper-reason"
+          onValueChange={(value) => {
+            setValue("reason", value as PaperLineValues["reason"], {
+              shouldValidate: true,
+            });
+          }}
+          options={[...outageReasons, otherReason].map((value) => ({
+            label: value,
+            value,
+          }))}
+          required
+          value={values.reason}
+        />
+        {errors.reason && (
+          <p
+            className="mt-1.5 text-sm text-danger-text"
+            id="paper-reason-error"
+          >
+            {errors.reason.message}
+          </p>
+        )}
+        {values.reason === otherReason && (
+          <PaperTextField
+            className="mt-4"
+            error={errors.reasonOther?.message}
+            help="Exemplo: troca do computador da portaria."
+            id="paper-reason-other"
+            label="Qual motivo?"
+            maxLength={otherReasonLimit}
+            {...register("reasonOther")}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -184,7 +227,8 @@ export function PaperLineFields({
       )}
       <p className="col-span-full text-sm text-text-muted">
         Copie os horários da folha. Se a saída não está anotada, deixe vazio: o
-        acesso fica em aberto.
+        acesso fica em aberto, a não ser que o veículo tenha outro registro
+        depois.
       </p>
     </div>
   );

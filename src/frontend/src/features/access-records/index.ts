@@ -9,8 +9,15 @@ export {
 } from "./components/EntryIdentityFields";
 export { EntryObjectiveFieldset } from "./components/EntryObjectiveFieldset";
 export { EntryVehicleTypeField } from "./components/EntryVehicleTypeField";
+export {
+  ForgottenExitAnnouncement,
+  ForgottenExitDialog,
+  ForgottenExitNotice,
+  forgottenExitNoticeId,
+} from "./components/ForgottenExitNotice";
 export { GateScene } from "./components/GateScene";
 export { OpenAccessList } from "./components/OpenAccessList";
+export { useForgottenExit } from "./hooks/useForgottenExit";
 export { useOpenAccessRecords } from "./hooks/useOpenAccessRecords";
 export {
   customEntryOption,

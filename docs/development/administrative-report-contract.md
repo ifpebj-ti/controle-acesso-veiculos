@@ -44,6 +44,16 @@ filtros textuais são parciais e não diferenciam maiúsculas de minúsculas.
 `plate` e `vehicleIdentification` são propriedades distintas e opcionais na
 resposta: uma identificação interna nunca é apresentada como se fosse placa.
 
+Nas movimentações, `exitAtUtc` null tem dois significados, e `status` os separa (#1123):
+
+| `status`    | `closureType` | `exitAtUtc` | Significado                             | Tela e PDF                          |
+| ----------- | ------------- | ----------- | --------------------------------------- | ----------------------------------- |
+| `Aberto`    | null          | null        | O veículo ainda está no campus          | "Não registrado" e "Não informado"  |
+| `Encerrado` | `Excepcional` | null        | O veículo saiu, e ninguém anotou a hora | "Não anotada", como saída, nas duas |
+
+A regra vale para todo encerramento excepcional sem hora, do papel ou do sistema.
+Nenhum campo foi acrescentado: um encerramento comum sempre tem `exitAtUtc`.
+
 A resposta informa o período escolhido e o identificador do fuso institucional.
 Um período sem dados retorna uma coleção vazia válida. Documento, credencial,
 hash, token e demais dados desnecessários não integram a resposta da consulta.
@@ -148,7 +158,8 @@ Regras de apresentação:
 - a placa tem coluna própria. Na frota, "Veículo" mostra a identificação interna;
   nas movimentações, mostra o tipo e, quando existe, a identificação com o rótulo
   "Ident.";
-- dado ausente aparece como "Não informado", inclusive a distância. Quando o km de
+- acesso encerrado sem hora de saída mostra "Não anotada" no horário de saída;
+- os demais dados ausentes aparecem como "Não informado", inclusive a distância. Quando o km de
   entrada é menor que o de saída, a distância aparece como "em revisão";
 - sem registros, a planilha mostra uma mensagem no lugar das linhas.
 

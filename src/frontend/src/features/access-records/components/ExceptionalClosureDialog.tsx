@@ -26,6 +26,8 @@ import type {
 } from "../types";
 
 interface ExceptionalClosureDialogProps {
+  /** Suggestions the person can still change. */
+  initialValues?: ExceptionalClosureFormValues;
   onCancel: () => void;
   onClosed: (record: AccessRecord) => void;
   onConfirm: (
@@ -34,6 +36,12 @@ interface ExceptionalClosureDialogProps {
   record: AccessRecord;
   returnFocusTo: HTMLElement | null;
 }
+
+const emptyValues: ExceptionalClosureFormValues = {
+  observation: "",
+  observedExitAtLocal: "",
+  reason: "",
+};
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -45,6 +53,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export function ExceptionalClosureDialog({
+  initialValues = emptyValues,
   onCancel,
   onClosed,
   onConfirm,
@@ -62,11 +71,7 @@ export function ExceptionalClosureDialog({
     register,
     setError,
   } = useForm<ExceptionalClosureFormValues>({
-    defaultValues: {
-      observation: "",
-      observedExitAtLocal: "",
-      reason: "",
-    },
+    defaultValues: initialValues,
     resolver: zodResolver(exceptionalClosureFormSchema),
   });
 

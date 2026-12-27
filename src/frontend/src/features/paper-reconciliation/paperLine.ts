@@ -21,8 +21,17 @@ import {
 export const missingDay = "Informe o dia da entrada.";
 const clock = "Digite a hora, como 07:10.";
 
-export const paperLineSchema = z.object({
+export const outageReasons = [
+  "Sistema fora do ar",
+  "Sem internet",
+  "Falta de energia",
+] as const;
+export const otherReason = "Outro";
+
+const lineFields = z.object({
   author: paperText(1, 120),
+  /** The name was typed because the person is not in the list. */
+  authorIsOther: z.boolean(),
   entryDay: z.string(),
   entryTime: z.string().refine((value) => parseTime(value) !== null, clock),
   exitDay: z.string(),
@@ -30,24 +39,47 @@ export const paperLineSchema = z.object({
     .string()
     .refine((value) => !value.trim() || parseTime(value) !== null, clock),
   incidentId: z.string().min(1, "Escolha a folha."),
-  justification: paperText(10, 500),
   lineNumber: z
     .string()
     .trim()
     .regex(/^[1-9]\d{0,5}$/u, "Digite o número da linha."),
+  reason: z.enum([...outageReasons, otherReason]),
+  reasonOther: z.string(),
 });
 
-export type PaperLineValues = z.infer<typeof paperLineSchema>;
+export type PaperLineValues = z.infer<typeof lineFields>;
+
+// Leaves room for the reference of the sheet inside the 500 letters.
+export const otherReasonLimit = 300;
+const otherReasonMinimum = 3;
+const otherReasonText = paperText(otherReasonMinimum, otherReasonLimit);
+
+export const paperLineSchema = lineFields.superRefine((values, context) => {
+  if (values.reason !== otherReason) return;
+  const result = otherReasonText.safeParse(values.reasonOther);
+  // Dots and symbols are not a reason, and the saved text drops the last dots.
+  const letters = reasonOf(values).match(/\p{L}/gu)?.length ?? 0;
+  if (!result.success || letters < otherReasonMinimum)
+    context.addIssue({
+      code: "custom",
+      message:
+        result.error?.issues[0].message ??
+        `Escreva pelo menos ${otherReasonMinimum} letras.`,
+      path: ["reasonOther"],
+    });
+});
 
 export const emptyPaperLine: PaperLineValues = {
   author: "",
+  authorIsOther: false,
   entryDay: "",
   entryTime: "",
   exitDay: "",
   exitTime: "",
   incidentId: "",
-  justification: "",
   lineNumber: "",
+  reason: outageReasons[0],
+  reasonOther: "",
 };
 
 /** Where the typing of a sheet continues. Only a suggestion, it can be changed. */
@@ -101,6 +133,7 @@ export function readObservedTimes(
 export function toPaperLineInput(
   line: PaperLineValues,
   entry: AccessEntryFormValues,
+  incident: PaperIncident,
   times: { entry: string; exit: string | null },
   selected: { personId: number; vehicleId: number } | null,
 ): PaperLineInput {
@@ -127,7 +160,7 @@ export function toPaperLineInput(
       }),
     },
     incidentId: line.incidentId,
-    justification: line.justification,
+    justification: justificationOf(line, incident),
     lineNumber: Number(line.lineNumber),
     observedEntryAt: times.entry,
     observedExitAt: times.exit,
@@ -135,11 +168,15 @@ export function toPaperLineInput(
   };
 }
 
-export const suggestedJustification = (incident: PaperIncident) =>
-  `Sistema fora do ar. Copiado do papel: ${incident.paperReference}.`.slice(
-    0,
-    500,
-  );
+export const reasonOf = ({
+  reason,
+  reasonOther,
+}: Pick<PaperLineValues, "reason" | "reasonOther">) =>
+  reason === otherReason ? reasonOther.trim().replace(/\.+$/u, "") : reason;
+
+/** The saved reason always says which sheet the line came from. */
+const justificationOf = (line: PaperLineValues, incident: PaperIncident) =>
+  `${reasonOf(line)}. Copiado do papel: ${incident.paperReference}.`;
 
 export const periodDays = (incident: PaperIncident) => ({
   max: campusDay(incident.endedAtUtc),

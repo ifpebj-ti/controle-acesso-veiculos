@@ -91,6 +91,8 @@ public sealed class ProfilePermissionMatrixTests(ApiFactory factory)
         new("GET /institutional-drivers/inactive", TransportationAndAdministrator),
         new("GET /campus-drivers", TransportationAndAdministrator),
         new("GET /paper-reconciliation/incidents", Everyone),
+        // Names of accounts, only for who types the sheet.
+        new("GET /paper-reconciliation/authors", Operation),
         new("GET /paper-reconciliation/imports", Everyone),
         new("GET /operations/daily-summary", Everyone),
         new("GET /audits", TransportationAndAdministrator),

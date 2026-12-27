@@ -92,6 +92,9 @@ public sealed class PaperIncidentServiceTests
         public Task<IReadOnlyList<PaperIncidentRecord>> ListIncidentsAsync(int page, int pageSize,
             CancellationToken ct) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<PaperAuthor>> ListAuthorsAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<PaperReconciliationPage> SearchAsync(string? status, int? importedById, Guid? incidentId,
             int page, int pageSize, CancellationToken ct) => throw new NotSupportedException();
     }

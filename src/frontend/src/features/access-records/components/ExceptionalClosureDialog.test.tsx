@@ -137,6 +137,37 @@ describe("ExceptionalClosureDialog", () => {
     await expectNoSeriousAccessibilityViolations(container);
   });
 
+  it("starts from suggestions that can be changed and never suggests a time", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue(closedRecord);
+    render(
+      <ExceptionalClosureDialog
+        initialValues={{
+          observation: "Observação sugerida.",
+          observedExitAtLocal: "",
+          reason: "RegistroDeSaidaOmitido",
+        }}
+        onCancel={vi.fn()}
+        onClosed={vi.fn()}
+        onConfirm={onConfirm}
+        record={record}
+        returnFocusTo={null}
+      />,
+    );
+
+    expect(screen.getByLabelText("Hora da saída (opcional)")).toHaveValue("");
+    expect(onConfirm).not.toHaveBeenCalled();
+    await selectFieldOption(user, screen.getByLabelText("Motivo *"), "Outro");
+    await user.type(screen.getByLabelText("Observação *"), " Alterada.");
+    await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
+
+    expect(onConfirm).toHaveBeenCalledWith({
+      observation: "Observação sugerida. Alterada.",
+      observedExitAtUtc: null,
+      reason: "Outro",
+    });
+  });
+
   it("requires a reason and observation without calling the API", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();

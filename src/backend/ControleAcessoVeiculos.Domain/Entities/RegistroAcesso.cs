@@ -85,12 +85,15 @@ public class RegistroAcesso
         DataAlteracao = DateTime.UtcNow;
     }
 
+    /// <param name="dataHoraRegularizacao">The instant that frees the vehicle when nobody saw the exit.</param>
+    /// <param name="registradoEm">When the closure was typed, if the vehicle was free before that.</param>
     public void RegistrarEncerramentoExcepcional(
         MotivoEncerramentoExcepcional motivo,
         string observacao,
         DateTime? dataHoraSaidaObservada,
         DateTime dataHoraRegularizacao,
-        int atualizadoPorId)
+        int atualizadoPorId,
+        DateTime? registradoEm = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);
         ArgumentException.ThrowIfNullOrWhiteSpace(observacao);
@@ -125,11 +128,34 @@ public class RegistroAcesso
         AtualizadoPorId = atualizadoPorId;
         EncerradoPorId = atualizadoPorId;
         Status = StatusRegistroAcesso.Encerrado;
-        DataAlteracao = dataHoraRegularizacao;
+        DataAlteracao = registradoEm ?? dataHoraRegularizacao;
     }
 
     /// <summary>The instant that freed the vehicle: the exit, or the exceptional closure when nobody saw it.</summary>
     public DateTime? DataHoraFimPermanencia => DataHoraSaida ?? DataHoraRegularizacao;
+
+    /// <summary>
+    /// Another presence shows that the vehicle had left even earlier. The exit itself stays unknown.
+    /// </summary>
+    public void AnteciparLimiteDaSaida(DateTime limite, int atualizadoPorId, DateTime registradoEm)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(atualizadoPorId);
+
+        if (Status != StatusRegistroAcesso.Encerrado || DataHoraSaida.HasValue ||
+            MotivoEncerramentoExcepcional != Enums.MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido)
+        {
+            throw new InvalidOperationException("Só um acesso encerrado sem hora de saída tem limite para antecipar.");
+        }
+
+        if (limite <= DataHoraEntrada || limite >= DataHoraRegularizacao)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limite));
+        }
+
+        DataHoraRegularizacao = limite;
+        AtualizadoPorId = atualizadoPorId;
+        DataAlteracao = registradoEm;
+    }
 
     /// <summary>
     /// The same stay typed again after its paper line was refused. The closure already happened, so it

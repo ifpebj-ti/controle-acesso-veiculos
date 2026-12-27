@@ -40,7 +40,7 @@ const writers: Record<string, number> = {
   "Authentication/PasswordConfirmationAudit.cs": 1,
   "Authentication/UserAccountStore.cs": 4,
   "CampusDrivers/CampusDriverStore.cs": 2,
-  "Contingency/PaperReconciliationStore.cs": 2,
+  "Contingency/PaperReconciliationStore.cs": 3,
   "EventAuthorizations/EventAuthorizationStore.cs": 3,
   "InstitutionalDrivers/InstitutionalDriverStore.cs": 6,
   "InstitutionalVehicleUsages/InstitutionalVehicleUsageStore.cs": 2,

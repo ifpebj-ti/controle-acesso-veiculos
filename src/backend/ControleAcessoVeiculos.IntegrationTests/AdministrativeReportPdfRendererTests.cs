@@ -97,6 +97,18 @@ public sealed class AdministrativeReportPdfRendererTests
     }
 
     [Fact]
+    public void MovementReportSeparatesAnUnrecordedExitFromAVehicleOnCampus()
+    {
+        var item = Movement(43);
+        item = item with { Movement = item.Movement with { ExitAtUtc = null, ClosureType = "Excepcional" } };
+
+        var page = Assert.Single(ReadLandscapePages(_renderer.RenderVehicleMovements(Export([item]))));
+
+        Assert.Contains("15/10/202608:05NãoanotadaEntregadematerial" +
+            "Nº43:Encerrado·Encerramento:Excepcional", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FleetReportPrintsEveryRequiredField()
     {
         var page = Assert.Single(ReadLandscapePages(_renderer.RenderInstitutionalFleet(Export([Usage(51)]))));

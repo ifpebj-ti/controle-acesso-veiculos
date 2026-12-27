@@ -5,7 +5,13 @@ import { useAuthenticatedSession } from "../features/authentication";
 import type { EntrySuggestion as AccessEntryCandidate } from "../features/person-preregistration/schemas/campusDriverSchemas";
 import { useInstitutionalDay } from "../features/person-preregistration/model/institutionalDay";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -23,12 +29,17 @@ import {
   EntryObjectiveFieldset,
   EntryPlateField,
   EntryVehicleTypeField,
+  ForgottenExitAnnouncement,
+  ForgottenExitDialog,
+  ForgottenExitNotice,
+  forgottenExitNoticeId,
   GateScene,
   generalAccessCategories,
   registerAccessEntry,
   quickAccessObjectives,
   type AccessEntryFormValues,
   type RegisterAccessEntryInput,
+  useForgottenExit,
   vehicleTypeOptions,
 } from "../features/access-records";
 import {
@@ -39,8 +50,10 @@ import {
 } from "../features/event-authorizations";
 import {
   formatVehiclePlateInput,
+  isValidVehiclePlate,
   normalizeVehiclePlate,
 } from "../features/vehicle-plates/vehiclePlate";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -95,6 +108,8 @@ function NewAccessWorkspace() {
   const [confirmationAsked, setConfirmationAsked] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [refusedSubmissions, setRefusedSubmissions] = useState(0);
+  /** Submissions stopped because the vehicle still has an open access. */
+  const [warnings, setWarnings] = useState(0);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
@@ -109,6 +124,7 @@ function NewAccessWorkspace() {
   const {
     formState: { errors, isSubmitting },
     control,
+    getValues,
     handleSubmit,
     register,
     reset,
@@ -146,6 +162,53 @@ function NewAccessWorkspace() {
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
         ?.focus();
   }, [refusedSubmissions]);
+
+  useEffect(() => {
+    if (warnings > 0) document.getElementById(forgottenExitNoticeId)?.focus();
+  }, [warnings]);
+
+  // The fields after the plate share its row from this width on.
+  const plateSharesRow = useMediaQuery("(min-width: 768px)");
+  const [releasedByPerson, setReleasedByPerson] = useState(0);
+  const releaseEntry = useCallback((plate: string, acted: boolean) => {
+    setSelectedCandidate((current) =>
+      current?.hasOpenAccess && normalizeVehiclePlate(current.plate) === plate
+        ? { ...current, hasOpenAccess: false }
+        : current,
+    );
+    if (acted) setReleasedByPerson((current) => current + 1);
+  }, []);
+  const forgottenExit = useForgottenExit({
+    knownOpen: selectedCandidate?.hasOpenAccess,
+    onReleased: releaseEntry,
+    plate: isValidVehiclePlate(currentPlate)
+      ? normalizeVehiclePlate(currentPlate)
+      : "",
+  });
+
+  // The warning is gone, so the entry goes on from what is still missing.
+  useEffect(() => {
+    if (releasedByPerson === 0) return;
+    // A late answer must not take the cursor from who is already typing.
+    const active = document.activeElement;
+    if (
+      active?.matches("input, textarea") &&
+      !active.closest('[role="dialog"]')
+    )
+      return;
+    const next = formRef.current?.querySelector<HTMLElement>(
+      "#current-driver-confirmation:not(:checked)",
+    );
+    const { driverName, objective } = getValues();
+    if (!getValues("plate")) document.getElementById("entry-search")?.focus();
+    else if (next) next.focus();
+    else if (!driverName) setFocus("driverName");
+    else if (!objective) setFocus("objective");
+    else
+      formRef.current
+        ?.querySelector<HTMLElement>('button[type="submit"]')
+        ?.focus();
+  }, [getValues, releasedByPerson, setFocus]);
 
   function missingConfirmations(
     values: Pick<AccessEntryFormValues, "objective" | "objectiveOther">,
@@ -192,6 +255,21 @@ function NewAccessWorkspace() {
     setSelectedCandidate(null);
     setKeptVehicle(false);
     setEventSectionOpen(false);
+  }
+
+  function startNextEntry() {
+    // Leave the field while its value is valid. Its blur validation would
+    // otherwise show an error on the cleared form.
+    document.getElementById("entry-search")?.focus();
+    resetEntry();
+    setAdditionalDetailsOpen(false);
+    setSearchGeneration((current) => current + 1);
+  }
+
+  function leaveRegisteredEntry() {
+    forgottenExit.forgetAttempt(forgottenExit.plate);
+    setRequestError(null);
+    startNextEntry();
   }
 
   function markManualObjective() {
@@ -336,12 +414,6 @@ function NewAccessWorkspace() {
         setRequestError("A sugestão diária expirou. Faça uma nova busca.");
         return;
       }
-      if (selectedCandidate.hasOpenAccess) {
-        setRequestError(
-          "Este veículo já tem acesso em aberto. Confira o registro existente antes de registrar outra entrada.",
-        );
-        return;
-      }
       const { driver, objective } = missingConfirmations(values);
       if (driver || objective) {
         refuse();
@@ -349,6 +421,7 @@ function NewAccessWorkspace() {
       }
     }
     setPendingIntent(intent);
+    const startedAt = Date.now();
 
     try {
       const entryFields = {
@@ -376,6 +449,7 @@ function NewAccessWorkspace() {
         input.eventAuthorizationId = Number(values.eventAuthorizationId);
       }
       const entry = await registerAccessEntry(input);
+      forgottenExit.forgetAttempt(input.plate);
       const typeWarning = describeStoredVehicleType(
         input.vehicleType,
         entry.vehicleType,
@@ -393,12 +467,7 @@ function NewAccessWorkspace() {
         return;
       }
 
-      // Leave the field while its value is valid. Its blur validation would
-      // otherwise show an error on the cleared form.
-      document.getElementById("entry-search")?.focus();
-      resetEntry();
-      setAdditionalDetailsOpen(false);
-      setSearchGeneration((current) => current + 1);
+      startNextEntry();
       setRegistered({
         plate: formatVehiclePlateInput(input.plate),
         typeWarning,
@@ -428,6 +497,23 @@ function NewAccessWorkspace() {
       }
 
       const description = describeApiError(error);
+      // The plate may have been changed while this answer was on its way.
+      const samePlate = () =>
+        normalizeVehiclePlate(getValues("plate")) ===
+        normalizeVehiclePlate(values.plate);
+      // Without a refusal, the entry may be registered already.
+      const uncertain = !description.status || description.status >= 500;
+      if (uncertain)
+        forgottenExit.rememberAttempt(values.driverName, startedAt);
+      if (
+        (uncertain || description.kind === "conflict") &&
+        samePlate() &&
+        (await forgottenExit.consult()) &&
+        samePlate()
+      ) {
+        setWarnings((current) => current + 1);
+        return;
+      }
       setRequestError(
         accessRecordError ??
           (hasFieldError
@@ -446,6 +532,13 @@ function NewAccessWorkspace() {
   }
 
   async function trySubmit(intent: SubmitIntent, event?: SyntheticEvent) {
+    if (forgottenExit.isOpen) {
+      event?.preventDefault();
+      setRequestError(null);
+      setRegistered(null);
+      setWarnings((current) => current + 1);
+      return;
+    }
     let invalid = false;
     await handleSubmit(
       (values) => submit(values, intent),
@@ -458,6 +551,14 @@ function NewAccessWorkspace() {
     // Only now are the marks of the fields on their way to the screen.
     if (invalid) refuse();
   }
+
+  const plateNotice = !selectedCandidate && (
+    <ForgottenExitNotice
+      className="col-span-full"
+      forgottenExit={forgottenExit}
+      onNextVehicle={leaveRegisteredEntry}
+    />
+  );
 
   // A known person only needs the objective, so it comes before filled fields.
   const objectiveField = (
@@ -604,18 +705,10 @@ function NewAccessWorkspace() {
                     message="Confira o objetivo anterior ou escolha outro."
                   />
                 )}
-                {selectedCandidate.hasOpenAccess && (
-                  <p role="status">
-                    Este veículo já tem acesso em aberto.{" "}
-                    <Link
-                      className="font-semibold underline"
-                      to="/acessos/abertos"
-                    >
-                      Conferir acesso existente
-                    </Link>
-                    .
-                  </p>
-                )}
+                <ForgottenExitNotice
+                  forgottenExit={forgottenExit}
+                  onNextVehicle={leaveRegisteredEntry}
+                />
               </div>
             )}
           </EntryCandidateSearch>
@@ -643,6 +736,7 @@ function NewAccessWorkspace() {
                 </p>
               )}
             </EntryPlateField>
+            {!plateSharesRow && plateNotice}
 
             <EntryDriverField
               error={errors.driverName?.message}
@@ -695,6 +789,7 @@ function NewAccessWorkspace() {
               />
             </div>
 
+            {plateSharesRow && plateNotice}
             {!selectedCandidate && objectiveField}
             <EntryVehicleTypeField
               clearErrors={clearErrors}
@@ -815,6 +910,9 @@ function NewAccessWorkspace() {
           </div>
         </div>
       </form>
+
+      <ForgottenExitAnnouncement forgottenExit={forgottenExit} />
+      <ForgottenExitDialog forgottenExit={forgottenExit} />
 
       <p className="mt-4 text-sm text-text-muted">
         Veículo do campus? Registre a saída e o retorno em{" "}

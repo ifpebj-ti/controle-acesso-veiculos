@@ -14,6 +14,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  listOpenAccessRecords,
   registerAccessEntry,
   quickAccessObjectives,
   type AccessRecord,
@@ -43,6 +44,13 @@ vi.mock("../features/access-records", async () => {
   >("../features/access-records");
   return { ...actual, registerAccessEntry: vi.fn() };
 });
+vi.mock(
+  "../features/access-records/services/accessRecordsService",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    listOpenAccessRecords: vi.fn(),
+  }),
+);
 vi.mock(
   "../features/person-preregistration/services/campusDriversService",
   async () => {
@@ -429,41 +437,6 @@ describe("NewAccessPage", () => {
     );
   });
 
-  it("directs an already open vehicle to the existing access without submitting a duplicate entry", async () => {
-    vi.mocked(searchEntrySuggestions).mockResolvedValue([
-      { ...recurringCandidate, hasOpenAccess: true },
-    ]);
-    const user = userEvent.setup();
-    renderPage();
-    await user.type(
-      screen.getByRole("combobox", {
-        name: "Buscar por placa ou nome do condutor",
-      }),
-      "REC",
-    );
-    await user.click(await screen.findByRole("option", { name: /REC1A23/ }));
-    expect(
-      screen.getByRole("link", { name: "Conferir acesso existente" }),
-    ).toHaveAttribute("href", "/acessos/abertos");
-    await user.click(
-      screen.getByRole("radio", { name: "Atendimento em setor" }),
-    );
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: "Confirmei quem está dirigindo agora.",
-      }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: "Registrar e continuar" }),
-    );
-    expect(
-      await screen.findByText(
-        "Este veículo já tem acesso em aberto. Confira o registro existente antes de registrar outra entrada.",
-      ),
-    ).toBeInTheDocument();
-    expect(registerAccessEntry).not.toHaveBeenCalled();
-  });
-
   it("clears entered personal data when the authenticated account changes", async () => {
     const user = userEvent.setup();
     const view = render(
@@ -509,6 +482,7 @@ describe("NewAccessPage", () => {
       eventPage([plateEvent, quotaEvent]),
     );
     vi.mocked(searchEntrySuggestions).mockResolvedValue([]);
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
   });
 
   afterEach(() => {

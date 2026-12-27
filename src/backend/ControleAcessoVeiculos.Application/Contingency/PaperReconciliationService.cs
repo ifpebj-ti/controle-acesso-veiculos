@@ -37,6 +37,8 @@ public sealed class PaperReconciliationService(
         if (command.ObservedExitAt is { } exit &&
             (exit == default || exit < command.ObservedEntryAt || exit > now))
             errors["observedExitAt"] = ["A saída observada deve estar entre a entrada e a digitação."];
+        if (command.ExitNotRecorded && command.ObservedExitAt.HasValue)
+            errors["exitNotRecorded"] = ["A folha tem a saída. Use a saída observada."];
         if (errors.Count > 0)
             return new(PaperReconciliationStatus.Invalid, Errors: errors);
 
@@ -51,7 +53,10 @@ public sealed class PaperReconciliationService(
                 entry.Objective.Trim(), category, Optional(entry.DocumentType)?.ToUpperInvariant(),
                 Optional(entry.DocumentNumber), Optional(entry.VehicleType), Optional(entry.Brand),
                 Optional(entry.Model), Optional(entry.Color), entry.Year, Optional(entry.Observation),
-                entry.EventAuthorizationId, entry.VehicleId, entry.PersonId));
+                entry.EventAuthorizationId, entry.VehicleId, entry.PersonId))
+        {
+            ExitNotRecorded = command.ExitNotRecorded
+        };
         return await store.TryImportAsync(data, actorUserId, now.UtcDateTime, cancellationToken);
     }
 

@@ -38,6 +38,7 @@ ficam aqui como prova do que foi feito. Eles não descrevem o sistema de hoje.
 
 ## Ensaios e investigações
 
+- [Ataque simulado em ambiente isolado - 26/12/2026](isolated-attack-2026-12-26.md)
 - [Ensaio local de observabilidade com Grafana](grafana-lab-2026-12-12.md)
 - [Ensaio k6 local - 13/11/2026](k6-local-baseline-2026-11-13.md)
 - [Dashboard, ZAP e leitura de CI - 13/11/2026](dashboard-and-ci-2026-11-13.md)

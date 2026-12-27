@@ -51,8 +51,16 @@ function recall<Body, Draft>(action: PaperAction, slot: string) {
   };
 }
 
-/** The key was taken by other values, so it no longer identifies this one. */
-const spentKeys = ["paper_incident_changed", "paper_request_changed"];
+/**
+ * The key was taken by other values, or the server asked for a different
+ * content. What is sent next is another intention.
+ */
+const spentKeys = [
+  "paper_exit_confirmation_not_needed",
+  "paper_exit_not_recorded",
+  "paper_incident_changed",
+  "paper_request_changed",
+];
 /** Refused before the server looked for an earlier attempt. */
 const inconclusive = [401, 403, 429];
 

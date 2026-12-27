@@ -12,6 +12,9 @@ namespace ControleAcessoVeiculos.Infrastructure.AccessRecords;
 public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext, TimeZoneInfo institutionalTimeZone)
     : IVehicleAccessStore
 {
+    private const string UnrecordedExitObservation =
+        "Saída não anotada na folha. O veículo já tinha saído quando apareceu em outro registro.";
+
     public async Task<VehicleAccessStoreRegistration> TryRegisterEntryAsync(
         VehicleEntryData entry,
         int actorUserId,
@@ -51,11 +54,11 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,
         DateTime? observedExitAtUtc, DateTime auditAtUtc, CancellationToken cancellationToken,
-        RegistroAcesso? closureToRepeat = null)
+        RegistroAcesso? closureToRepeat = null, DateTime? leftBeforeUtc = null)
     {
         if (dbContext.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Registration requires a caller-owned transaction.");
-        var closedAtUtc = observedExitAtUtc ?? closureToRepeat?.DataHoraFimPermanencia;
+        var closedAtUtc = observedExitAtUtc ?? closureToRepeat?.DataHoraFimPermanencia ?? leftBeforeUtc;
         await LockVehicleAsync(entry, cancellationToken);
         Veiculo? vehicle;
         Pessoa? person = null;
@@ -280,6 +283,9 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             accessRecord.RegistrarSaida(observedExitAtUtc.Value, actorUserId);
         else if (closureToRepeat is not null)
             accessRecord.RepetirEncerramento(closureToRepeat);
+        else if (leftBeforeUtc.HasValue)
+            accessRecord.RegistrarEncerramentoExcepcional(MotivoEncerramentoExcepcional.RegistroDeSaidaOmitido,
+                UnrecordedExitObservation, null, leftBeforeUtc.Value, actorUserId, auditAtUtc);
         dbContext.RegistrosAcesso.Add(accessRecord);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -691,54 +697,71 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
             }),
             detalhes: "Vehicle access exceptionally closed.");
 
+    /// <summary>
+    /// The import of each line saved without the exit that nobody recorded. RegistroId is the access. Only the
+    /// audit tells this closure from one that the system had registered and a line typed again repeated.
+    /// </summary>
+    internal IQueryable<Auditoria> UnrecordedExitImports() =>
+        dbContext.Auditorias.AsNoTracking().Where(audit =>
+            audit.Entidade == nameof(ReconciliacaoContingencia) && audit.Detalhes == "paper_imported" &&
+            audit.DadosNovos != null && EF.Functions.JsonExists(audit.DadosNovos, "exitNotRecorded"));
+
     private IQueryable<VehicleAccessRecord> ProjectRecords(
-        IQueryable<RegistroAcesso> accessRecords) =>
-        from accessRecord in accessRecords
-        join vehicle in dbContext.Veiculos.AsNoTracking()
-            on accessRecord.VeiculoId equals vehicle.Id
-        join person in dbContext.Pessoas.AsNoTracking()
-            on accessRecord.PessoaId equals person.Id
-        join category in dbContext.CategoriasAcesso.AsNoTracking()
-            on accessRecord.CategoriaAcessoId equals category.Id
-        join eventRule in dbContext.AutorizacoesVeiculosEventos.AsNoTracking()
-            on accessRecord.AutorizacaoVeiculoEventoId equals (int?)eventRule.Id
-            into eventRules
-        from eventRule in eventRules.DefaultIfEmpty()
-        join eventAuthorization in dbContext.EventosAcesso.AsNoTracking()
-            on (eventRule == null ? null : (int?)eventRule.EventoAcessoId)
-            equals (int?)eventAuthorization.Id
-            into eventAuthorizations
-        from eventAuthorization in eventAuthorizations.DefaultIfEmpty()
-        join reconciliation in dbContext.ReconciliacoesContingencia.AsNoTracking()
-            on accessRecord.Id equals reconciliation.RegistroAcessoId into reconciliations
-        from reconciliation in reconciliations.DefaultIfEmpty()
-        select new VehicleAccessRecord(
-            accessRecord.Id,
-            vehicle.Id,
-            vehicle.Placa!,
-            person.Id,
-            person.Nome,
-            category.Nome,
-            accessRecord.Objetivo,
-            accessRecord.DataHoraEntrada,
-            accessRecord.DataHoraSaida,
-            accessRecord.Status.ToString(),
-            accessRecord.CriadoPorId,
-            accessRecord.AtualizadoPorId,
-            accessRecord.Observacao,
-            eventAuthorization == null ? null : eventAuthorization.Id,
-            eventAuthorization == null ? null : eventAuthorization.Nome,
-            eventRule == null ? null : eventRule.Id,
-            accessRecord.TipoEncerramento == null
-                ? null
-                : accessRecord.TipoEncerramento.ToString(),
-            accessRecord.MotivoEncerramentoExcepcional == null
-                ? null
-                : accessRecord.MotivoEncerramentoExcepcional.ToString(),
-            accessRecord.ObservacaoEncerramentoExcepcional,
-            accessRecord.DataHoraRegularizacao,
-            vehicle.Tipo,
-            reconciliation == null ? null : reconciliation.Status.ToString());
+        IQueryable<RegistroAcesso> accessRecords)
+    {
+        var unrecordedExits = UnrecordedExitImports();
+        return from accessRecord in accessRecords
+               join vehicle in dbContext.Veiculos.AsNoTracking()
+                   on accessRecord.VeiculoId equals vehicle.Id
+               join person in dbContext.Pessoas.AsNoTracking()
+                   on accessRecord.PessoaId equals person.Id
+               join category in dbContext.CategoriasAcesso.AsNoTracking()
+                   on accessRecord.CategoriaAcessoId equals category.Id
+               join eventRule in dbContext.AutorizacoesVeiculosEventos.AsNoTracking()
+                   on accessRecord.AutorizacaoVeiculoEventoId equals (int?)eventRule.Id
+                   into eventRules
+               from eventRule in eventRules.DefaultIfEmpty()
+               join eventAuthorization in dbContext.EventosAcesso.AsNoTracking()
+                   on (eventRule == null ? null : (int?)eventRule.EventoAcessoId)
+                   equals (int?)eventAuthorization.Id
+                   into eventAuthorizations
+               from eventAuthorization in eventAuthorizations.DefaultIfEmpty()
+               join reconciliation in dbContext.ReconciliacoesContingencia.AsNoTracking()
+                   on accessRecord.Id equals reconciliation.RegistroAcessoId into reconciliations
+               from reconciliation in reconciliations.DefaultIfEmpty()
+               select new VehicleAccessRecord(
+                   accessRecord.Id,
+                   vehicle.Id,
+                   vehicle.Placa!,
+                   person.Id,
+                   person.Nome,
+                   category.Nome,
+                   accessRecord.Objetivo,
+                   accessRecord.DataHoraEntrada,
+                   accessRecord.DataHoraSaida,
+                   accessRecord.Status.ToString(),
+                   accessRecord.CriadoPorId,
+                   accessRecord.AtualizadoPorId,
+                   accessRecord.Observacao,
+                   eventAuthorization == null ? null : eventAuthorization.Id,
+                   eventAuthorization == null ? null : eventAuthorization.Nome,
+                   eventRule == null ? null : eventRule.Id,
+                   accessRecord.TipoEncerramento == null
+                       ? null
+                       : accessRecord.TipoEncerramento.ToString(),
+                   accessRecord.MotivoEncerramentoExcepcional == null
+                       ? null
+                       : accessRecord.MotivoEncerramentoExcepcional.ToString(),
+                   accessRecord.ObservacaoEncerramentoExcepcional,
+                   // An exit nobody recorded frees the vehicle before the line is typed. Readers get the typing time.
+                   reconciliation != null && accessRecord.DataHoraSaida == null &&
+                       accessRecord.DataHoraRegularizacao != null &&
+                       unrecordedExits.Any(audit => audit.RegistroId == accessRecord.Id)
+                       ? reconciliation.DigitadoEmUtc
+                       : accessRecord.DataHoraRegularizacao,
+                   vehicle.Tipo,
+                   reconciliation == null ? null : reconciliation.Status.ToString());
+    }
 
     private static VehicleAccessRecord Map(
         RegistroAcesso accessRecord,

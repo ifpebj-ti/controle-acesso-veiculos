@@ -5,7 +5,7 @@
 | Arquivo | Função |
 | --- | --- |
 | `CLAUDE.md` | Lido no início da sessão. Importa o `AGENTS.md` e aponta para as rotinas. |
-| `.claude/agents/*.md` | Papéis com contexto próprio. Fazem: `portaria-ux`, `dev-frontend`, `backend-dotnet`, `pesquisa-tcc`, `infra-homologacao`. Avaliam sem editar o produto: `revisor`, `testador`, `usuario-leigo`, `arquiteto`, `critico-visual`, `juiz-final`. |
+| `.claude/agents/*.md` | Papéis com contexto próprio. Fazem: `portaria-ux`, `dev-frontend`, `backend-dotnet`, `pesquisa-tcc`, `infra-homologacao`. Avaliam sem editar o produto: `revisor`, `testador`, `atacante`, `usuario-leigo`, `arquiteto`, `critico-visual`, `juiz-final`. |
 | `.claude/skills/*/SKILL.md` | Rotinas repetíveis: `validar-mudanca`, `testar-tela`, `compor-remessa`, `experimento-tcc`, `ciclo-equipe`, `critica-visual`, `limpar-ambiente`, `promover-homologacao`. |
 
 Skill é um procedimento. Agente é quem executa, com uma conversa separada. Regra permanente fica no `AGENTS.md`.

@@ -147,7 +147,7 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
 
         if (operation == "paper")
         {
-            await AssertPaperOverlapAsync(response, fleet);
+            await AssertPaperRefusedAsync(response, fleet, "paper_exit_not_recorded");
             Assert.Equal((1, 0), await CountOpenAsync(fleet.VehicleId));
         }
         else if (operation == "entry")
@@ -214,8 +214,8 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
     [InlineData(true, -100, null, true)]
     [InlineData(true, -150, -110, true)]
     [InlineData(false, -150, -125, false)]
-    [InlineData(false, -60, -30, true)] // The vehicle left while the paper still shows it on campus.
-    [InlineData(false, -60, null, true)]
+    [InlineData(false, -150, -110, true)]
+    [InlineData(false, -120, null, true)] // The trip was already in progress at the paper entry.
     public async Task PaperImportComparesObservedStayWithFleetUsage(
         bool closed,
         int departureMinutes,
@@ -249,7 +249,7 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
 
         if (overlaps)
         {
-            await AssertPaperOverlapAsync(response, fleet);
+            await AssertPaperRefusedAsync(response, fleet, "paper_fleet_usage_overlap");
         }
         else
         {
@@ -257,11 +257,43 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
         }
     }
 
-    private async Task AssertPaperOverlapAsync(HttpResponseMessage response, Fleet fleet)
+    [Theory]
+    [InlineData(-30)]
+    [InlineData(null)]
+    public async Task PaperLineWithoutExitEndsWhereALaterTripStarts(int? returnMinutes)
+    {
+        using var client = factory.CreateClient();
+        var userId = await LoginAsync(client, ProfileNames.Doorman);
+        var fleet = await CreateFleetAsync(userId);
+        var now = Now();
+        var incident = await CreateIncidentAsync(userId, now);
+        using var scope = factory.Services.CreateScope();
+        var db = Db(scope);
+        var usage = NewUsage(fleet, userId, now.AddMinutes(-60));
+        if (returnMinutes is { } minutes)
+            usage.RegistrarRetorno(now.AddMinutes(minutes), 1010, userId);
+        db.Add(usage);
+        await db.SaveChangesAsync(Ct);
+
+        await AssertPaperRefusedAsync(
+            await PostPaperAsync(client, incident, fleet.Plate, now.AddMinutes(-120), null),
+            fleet, "paper_exit_not_recorded");
+        var response = await PostPaperAsync(
+            client, incident, fleet.Plate, now.AddMinutes(-120), null, exitNotRecorded: true);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var access = await db.RegistrosAcesso.AsNoTracking().SingleAsync(item => item.VeiculoId == fleet.VehicleId, Ct);
+        Assert.Equal(StatusRegistroAcesso.Encerrado, access.Status);
+        Assert.Null(access.DataHoraSaida);
+        Assert.Equal(now.AddMinutes(-60), access.DataHoraRegularizacao);
+        Assert.Equal((returnMinutes is null ? 1 : 0, 0), await CountOpenAsync(fleet.VehicleId));
+    }
+
+    private async Task AssertPaperRefusedAsync(HttpResponseMessage response, Fleet fleet, string code)
     {
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(Ct);
-        Assert.Contains("\"paper_fleet_usage_overlap\"", body, StringComparison.Ordinal);
+        Assert.Contains($"\"{code}\"", body, StringComparison.Ordinal);
         Assert.DoesNotContain(fleet.Plate, body, StringComparison.OrdinalIgnoreCase);
         using var scope = factory.Services.CreateScope();
         Assert.False(await Db(scope).RegistrosAcesso.AnyAsync(item => item.VeiculoId == fleet.VehicleId, Ct));
@@ -303,7 +335,8 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
         Guid incident,
         string plate,
         DateTime observedEntry,
-        DateTime? observedExit) =>
+        DateTime? observedExit,
+        bool exitNotRecorded = false) =>
         client.PostAsJsonAsync(
             "/paper-reconciliation/imports",
             new PaperImportRequest(
@@ -315,7 +348,8 @@ public sealed class FleetAccessContradictionTests(ApiFactory factory)
                 observedExit?.ToString("O"),
                 "Transcrição da folha fictícia após indisponibilidade.",
                 new RegisterVehicleEntryCommand(
-                    "Condutor fictício", plate, "Atividade fictícia", AccessCategoryNames.Visitor)),
+                    "Condutor fictício", plate, "Atividade fictícia", AccessCategoryNames.Visitor),
+                exitNotRecorded),
             Ct);
 
     private static UsoVeiculoInstitucional NewUsage(Fleet fleet, int userId, DateTime departure) =>
