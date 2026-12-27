@@ -141,7 +141,7 @@ public sealed class VehicleAccessTests(ApiFactory factory)
         Assert.Equal(userId, entry.CreatedById);
 
         var duplicateResponse = await client.PostAsJsonAsync("/access-records/entries", request, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+        await ConflictAssert.HasCodeAsync(duplicateResponse, "vehicle_has_open_access");
 
         var openRecords = await client.GetFromJsonAsync<List<AccessRecordResponse>>("/access-records/open", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(
@@ -159,7 +159,7 @@ public sealed class VehicleAccessTests(ApiFactory factory)
         Assert.Equal(userId, closed.UpdatedById);
 
         var secondExit = await client.PostAsync($"/access-records/{entry.Id}/exit", content: null, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, secondExit.StatusCode);
+        await ConflictAssert.HasCodeAsync(secondExit, "AccessClosed");
 
         var missingExit = await client.PostAsync("/access-records/2147483647/exit", content: null, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, missingExit.StatusCode);
@@ -235,7 +235,9 @@ public sealed class VehicleAccessTests(ApiFactory factory)
             client.PostAsync($"/access-records/{entry.Id}/exit", content: null, TestContext.Current.CancellationToken));
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
-        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict),
+            "AccessClosed");
 
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -470,7 +472,7 @@ public sealed class VehicleAccessTests(ApiFactory factory)
             observation = (string?)null,
             justification = "Dados conferidos sem alteração efetiva."
         }, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Conflict, unchanged.StatusCode);
+        await ConflictAssert.HasCodeAsync(unchanged, "access_correction_unchanged");
 
         var invalid = await client.PutAsJsonAsync($"/access-records/{entry.Id}/correction", new
         {
@@ -952,7 +954,9 @@ public sealed class VehicleAccessTests(ApiFactory factory)
                 TestContext.Current.CancellationToken));
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
-        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict),
+            "AccessClosed");
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
         Assert.Equal(1, await dbContext.Auditorias.CountAsync(item =>

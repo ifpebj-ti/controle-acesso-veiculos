@@ -21,7 +21,7 @@ applyTo: "src/backend/**"
 
 - Toda rota restrita a perfis declara sua política de `AuthorizationPolicies`. Sem política, vale a `FallbackPolicy`, que exige sessão. `AllowAnonymous` é exceção justificada no PR. O usuário vem de `AuthenticatedUser`, nunca do corpo da requisição.
 - Valide tamanho, intervalo, caractere de controle e enumeração. Erro de campo responde `ValidationProblem`.
-- Conflito responde 409 com um código estável, que a tela possa reconhecer. Rotas antigas ainda sem código estão na #1135.
+- Conflito responde 409 com um código estável, que a tela possa reconhecer. A lista está em `docs/development/conflict-codes.md`.
 - Resposta com dado pessoal ou operacional leva `Cache-Control: no-store`. Devolva só os campos usados.
 - Contrato alterado é compatível com a tela publicada ou tem ordem de implantação escrita no PR.
 

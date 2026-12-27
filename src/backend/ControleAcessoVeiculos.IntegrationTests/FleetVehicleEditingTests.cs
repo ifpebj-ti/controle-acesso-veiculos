@@ -82,6 +82,27 @@ public sealed class FleetVehicleEditingTests(ApiFactory factory)
         Assert.NotNull((await FindAsync(session, vehicle.Id, "/inactive")).Updated);
     }
 
+    [Fact]
+    public async Task PlateOfAGatehouseVehicleIsRefusedWithoutBlamingTheFleet()
+    {
+        var plate = TestPlate.From(Guid.NewGuid().ToString("N"));
+        using var gatehouse = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
+        (await gatehouse.Client.PostAsJsonAsync("/access-records/entries", new
+        {
+            driverName = "Condutor Fictício",
+            plate,
+            objective = "Entrega fictícia",
+            categoryName = "Visitante",
+        }, Ct)).EnsureSuccessStatusCode();
+        using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var vehicle = await ReadAsync(await session.Client.PostAsJsonAsync(Path, Payload(NewIdentification(), "Branco"), Ct));
+
+        var refused = await session.Client.PutAsJsonAsync($"{Path}/{vehicle.Id}",
+            new { identification = vehicle.Identification, plate, color = "Branco" }, Ct);
+
+        await ConflictAssert.HasCodeAsync(refused, "vehicle_identity_already_exists");
+    }
+
     private static string NewIdentification() => $"QA-{Guid.NewGuid():N}".ToUpperInvariant();
 
     private static Dictionary<string, object?> Payload(string identification, string color) =>
@@ -96,7 +117,7 @@ public sealed class FleetVehicleEditingTests(ApiFactory factory)
 
     private static async Task AssertOutdatedAsync(HttpResponseMessage response)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, "institutional_vehicle_version_changed");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
         Assert.Equal("version", error.Name);

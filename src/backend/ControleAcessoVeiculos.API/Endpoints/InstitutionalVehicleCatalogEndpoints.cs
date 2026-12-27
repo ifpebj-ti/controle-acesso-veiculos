@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.API.Security;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.InstitutionalVehicles;
 
 namespace ControleAcessoVeiculos.API.Endpoints;
@@ -24,13 +25,13 @@ public static class InstitutionalVehicleCatalogEndpoints
             .WithName("CreateInstitutionalVehicle")
             .WithSummary("Cadastra um veículo institucional")
             .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
-                " Placa já conhecida pela portaria devolve 409 em fleetTransfer até a confirmação por confirmFleetTransfer.");
+                " Placa já conhecida pela portaria devolve 409 em fleetTransfer até a confirmação por confirmFleetTransfer. O 409 informa a causa em code.");
         group.MapPut("/{id:int}", UpdateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
             .WithName("UpdateInstitutionalVehicle")
             .WithSummary("Atualiza um veículo institucional")
             .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
-                " Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada com 409 em version.");
+                " Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada com 409 em version. O 409 informa a causa em code.");
         group.MapDelete("/{id:int}", DeactivateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalVehicleCatalog)
             .WithName("DeactivateInstitutionalVehicle")
@@ -87,6 +88,7 @@ public static class InstitutionalVehicleCatalogEndpoints
                 result.Vehicle),
             CreateInstitutionalVehicleStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível cadastrar o veículo institucional.",
                 Errors = result.Errors
             }),
@@ -129,6 +131,7 @@ public static class InstitutionalVehicleCatalogEndpoints
             }),
             UpdateInstitutionalVehicleStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível atualizar o veículo institucional.",
                 Errors = result.Errors
             }),
@@ -175,6 +178,9 @@ public static class InstitutionalVehicleCatalogEndpoints
             }),
             ChangeInstitutionalVehicleStateStatus.Conflict => Results.Conflict(new
             {
+                Code = reactivate
+                    ? ConflictCodes.FleetVehicleAlreadyActive
+                    : ConflictCodes.FleetVehicleAlreadyInactive,
                 Message = reactivate
                     ? "O veículo institucional já está ativo."
                     : "O veículo institucional já está inativo.",

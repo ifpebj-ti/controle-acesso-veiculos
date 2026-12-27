@@ -28,7 +28,7 @@ import {
 } from "../routes/routeMetadata";
 import { ExitDeadlineAlert } from "../features/access-records/components/ExitDeadlineAlert";
 import { useExitDeadlineExtension } from "../features/access-records/hooks/useExitDeadlineExtension";
-import { useServerNow } from "../features/access-records/hooks/useServerNow";
+import { useServerNow } from "../lib/useServerNow";
 import {
   monitorsExitDeadlines,
   putOverdueFirst,

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using ControleAcessoVeiculos.API.Security;
+using ControleAcessoVeiculos.Application;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using Microsoft.Extensions.Options;
 
@@ -8,7 +9,7 @@ namespace ControleAcessoVeiculos.API.Endpoints;
 
 public static class VehicleAccessEndpoints
 {
-    private const string ServerTimeHeader = "X-Server-Time";
+    internal const string ServerTimeHeader = "X-Server-Time";
 
     public static IEndpointRouteBuilder MapVehicleAccessEndpoints(
         this IEndpointRouteBuilder endpoints)
@@ -25,7 +26,8 @@ public static class VehicleAccessEndpoints
                 " Categorias aceitas: " + string.Join(", ", AccessCategoryNames.Supported) +
                 ". Federal identifica servidor federal; categoria não concede autorização." +
                 " exitDeadlineMinutes é opcional, de 1 a 120, contado da entrada oficial; null é sem prazo." +
-                " Sem o campo, Mototáxi recebe 10 minutos e as outras categorias ficam sem prazo.");
+                " Sem o campo, Mototáxi recebe 10 minutos e as outras categorias ficam sem prazo." +
+                " O 409 informa a causa em code.");
         group.MapGet("/open", ListOpenAsync)
             .RequireAuthorization(AuthorizationPolicies.ReadOperations)
             .WithName("ListOpenVehicleAccesses")
@@ -35,7 +37,8 @@ public static class VehicleAccessEndpoints
         group.MapPost("/{accessRecordId:int}/exit", RegisterExitAsync)
             .RequireAuthorization(AuthorizationPolicies.OperateAccess)
             .WithName("RegisterVehicleExit")
-            .WithSummary("Registra a saída de um veículo");
+            .WithSummary("Registra a saída de um veículo")
+            .WithDescription("Acesso já encerrado devolve 409 com code AccessClosed.");
         group.MapPost("/{accessRecordId:int}/exit-deadline/extension", ExtendExitDeadlineAsync)
             .RequireAuthorization(AuthorizationPolicies.RegisterGeneralAccessEntry)
             .WithName("ExtendVehicleExitDeadline")
@@ -50,7 +53,8 @@ public static class VehicleAccessEndpoints
         group.MapPost("/{accessRecordId:int}/exceptional-closure", CloseExceptionallyAsync)
             .RequireAuthorization(AuthorizationPolicies.ExceptionallyCloseAccessRecords)
             .WithName("ExceptionallyCloseVehicleAccess")
-            .WithSummary("Encerra um acesso excepcionalmente sem inventar horário de saída");
+            .WithSummary("Encerra um acesso excepcionalmente sem inventar horário de saída")
+            .WithDescription("Acesso já encerrado devolve 409 com code AccessClosed.");
         group.MapGet("/history", SearchHistoryAsync)
             .RequireAuthorization(AuthorizationPolicies.ReviewAccessRecords)
             .WithName("SearchVehicleAccessHistory")
@@ -105,6 +109,7 @@ public static class VehicleAccessEndpoints
                 result.AccessRecord),
             RegisterVehicleEntryStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível registrar a entrada.",
                 Errors = result.Errors
             }),
@@ -151,7 +156,7 @@ public static class VehicleAccessEndpoints
             }),
             ExtendExitDeadlineStatus.AccessClosed => Results.Conflict(new
             {
-                Code = "AccessClosed",
+                Code = ConflictCodes.AccessClosed,
                 Message = "O registro de acesso já foi encerrado."
             }),
             ExtendExitDeadlineStatus.WithoutDeadline => Results.Conflict(new
@@ -192,6 +197,7 @@ public static class VehicleAccessEndpoints
             }),
             _ => Results.Conflict(new
             {
+                Code = ConflictCodes.AccessClosed,
                 Message = "O registro de acesso já foi encerrado."
             })
         };
@@ -251,6 +257,7 @@ public static class VehicleAccessEndpoints
             }),
             _ => Results.Conflict(new
             {
+                Code = ConflictCodes.AccessClosed,
                 Message = "O registro de acesso já foi encerrado."
             })
         };
@@ -298,6 +305,7 @@ public static class VehicleAccessEndpoints
             }),
             CorrectVehicleAccessStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível corrigir o registro de acesso.",
                 Errors = result.Errors
             }),

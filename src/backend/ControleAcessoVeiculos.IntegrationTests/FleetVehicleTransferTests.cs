@@ -32,7 +32,8 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
         var request = new { plate, identification, color = "Branco" };
 
         await AssertRefusalAsync(
-            await manager.PostAsJsonAsync("/institutional-vehicles", request, Ct), "fleetTransfer", "Confirme");
+            await manager.PostAsJsonAsync("/institutional-vehicles", request, Ct), "fleetTransfer", "Confirme",
+            "fleet_transfer_not_confirmed");
         Assert.False((await FindVehicleAsync(access.VehicleId)).EhInstitucional);
 
         var response = await manager.PostAsJsonAsync("/institutional-vehicles",
@@ -75,7 +76,8 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
         var request = new { plate, confirmFleetTransfer = true };
 
         await AssertRefusalAsync(
-            await client.PostAsJsonAsync("/institutional-vehicles", request, Ct), "vehicle", "acesso aberto");
+            await client.PostAsJsonAsync("/institutional-vehicles", request, Ct), "vehicle", "acesso aberto",
+            "vehicle_has_open_access");
         Assert.False((await FindVehicleAsync(access.VehicleId)).EhInstitucional);
 
         await ExitAsync(gate, access.Id);
@@ -117,7 +119,8 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
 
         await transaction.CommitAsync(Ct);
 
-        await AssertRefusalAsync(await request, "vehicle", "acesso aberto");
+        await AssertRefusalAsync(await request, "vehicle", "acesso aberto",
+            "vehicle_has_open_access");
         Assert.False((await FindVehicleAsync(access.VehicleId)).EhInstitucional);
     }
 
@@ -141,7 +144,8 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
         var request = new { plate, confirmFleetTransfer = true };
 
         await AssertRefusalAsync(
-            await client.PostAsJsonAsync("/institutional-vehicles", request, Ct), "vehicle", "pré-cadastro");
+            await client.PostAsJsonAsync("/institutional-vehicles", request, Ct), "vehicle", "pré-cadastro",
+            "vehicle_linked_to_campus_driver");
 
         (await client.PostAsync($"/campus-drivers/{driver.PersonId}/deactivate", null, Ct)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Created,
@@ -163,7 +167,8 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
 
         Assert.Contains(await ListAsync(client, "/institutional-vehicles/inactive"), item => item.Id == vehicle.Id);
         await AssertRefusalAsync(
-            await client.PostAsJsonAsync("/institutional-vehicles", new { plate }, Ct), "vehicle", "Reative");
+            await client.PostAsJsonAsync("/institutional-vehicles", new { plate }, Ct), "vehicle", "Reative",
+            "institutional_vehicle_inactive");
 
         (await client.PostAsync($"/institutional-vehicles/{vehicle.Id}/reactivation", null, Ct)).EnsureSuccessStatusCode();
         Assert.DoesNotContain(await ListAsync(client, "/institutional-vehicles/inactive"), item => item.Id == vehicle.Id);
@@ -217,9 +222,10 @@ public sealed class FleetVehicleTransferTests(ApiFactory factory)
 
     private static string NewPlate() => TestPlate.From(Guid.NewGuid().ToString("N"));
 
-    private static async Task AssertRefusalAsync(HttpResponseMessage response, string key, string text)
+    private static async Task AssertRefusalAsync(
+        HttpResponseMessage response, string key, string text, string code)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, code);
         var body = (await response.Content.ReadFromJsonAsync<ConflictResponse>(Ct))!;
         var error = Assert.Single(body.Errors);
         Assert.Equal(key, error.Key);

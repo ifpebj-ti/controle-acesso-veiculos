@@ -219,7 +219,7 @@ export function InstitutionalUsagesPage() {
           }
           className="mt-6"
           floating
-          focusOnChange
+          focusOnChange={operations.noticeTakesFocus}
           message={operations.notice}
           onDismiss={() => operations.setNotice(null)}
           tone="success"
@@ -248,6 +248,7 @@ export function InstitutionalUsagesPage() {
           busy={operations.pendingAction !== null}
           drivers={catalogs.drivers}
           formError={operations.formError}
+          formErrorTakesFocus={operations.formErrorTakesFocus}
           onCancel={operations.closeDeparture}
           onSubmit={operations.saveDeparture}
           openUsages={operations.usages}

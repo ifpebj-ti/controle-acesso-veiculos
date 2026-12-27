@@ -1,4 +1,5 @@
 import { api } from "../../../services/api";
+import { writeTimeoutMs } from "../../../services/writeOutcome";
 import {
   institutionalVehicleUsageListSchema,
   institutionalVehicleUsagePageSchema,
@@ -34,16 +35,25 @@ export async function registerInstitutionalDeparture(
   const response = await api.post<unknown>(
     "/institutional-vehicle-usages/departures",
     input,
+    { timeout: writeTimeoutMs },
   );
   return parseContract(
     institutionalVehicleUsageSchema.safeParse(response.data),
   );
 }
 
+/** Without a limit, a check that never answers would keep the form locked. */
+const openUsagesTimeoutMs = 20_000;
+
 export async function listOpenInstitutionalUsages(): Promise<
   InstitutionalVehicleUsage[]
 > {
-  const response = await api.get<unknown>("/institutional-vehicle-usages/open");
+  const response = await api.get<unknown>(
+    "/institutional-vehicle-usages/open",
+    {
+      timeout: openUsagesTimeoutMs,
+    },
+  );
   return parseContract(
     institutionalVehicleUsageListSchema.safeParse(response.data),
   );
@@ -56,6 +66,7 @@ export async function registerInstitutionalReturn(
   const response = await api.post<unknown>(
     `/institutional-vehicle-usages/${usageId}/returns`,
     input,
+    { timeout: writeTimeoutMs },
   );
   return parseContract(
     institutionalVehicleUsageSchema.safeParse(response.data),

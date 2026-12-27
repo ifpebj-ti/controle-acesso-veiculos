@@ -1,4 +1,5 @@
 import { api } from "../../../services/api";
+import { readServerTime } from "../../../services/serverTime";
 import {
   changedAccountProfileSchema,
   createdUserAccountSchema,
@@ -41,7 +42,10 @@ export async function searchUserAccounts(
       search: filters.search.trim() || undefined,
     },
   });
-  return parseContract(userAccountPageSchema.safeParse(response.data));
+  return {
+    ...parseContract(userAccountPageSchema.safeParse(response.data)),
+    serverTime: readServerTime(response.headers),
+  };
 }
 
 export async function createUserAccount(

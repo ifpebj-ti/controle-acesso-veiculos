@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
-import { announceClosure, listenToClosures } from "../model/accessClosure";
+import { mayHaveBeenSaved } from "../../../services/writeOutcome";
+import {
+  announceClosure,
+  checkBeforeRepeating,
+  closureFindings,
+  listenToClosures,
+  UncertainClosureError,
+} from "../model/accessClosure";
 import {
   closeAccessRecord,
   exceptionallyCloseAccessRecord,
@@ -83,11 +90,11 @@ export function useOpenAccessRecords() {
       }
 
       if (preserveRecords) {
-        const context = options.exitPlate
-          ? `A saída de ${options.exitPlate} foi registrada, mas não foi possível atualizar a lista.`
-          : "Não foi possível atualizar a lista.";
+        const outdated = "Os dados exibidos podem estar desatualizados.";
         setQueryError(
-          `${context} Os dados exibidos podem estar desatualizados. Tente novamente sem repetir a saída.`,
+          options.exitPlate
+            ? `A saída de ${options.exitPlate} foi registrada, mas não foi possível atualizar a lista. ${outdated} Atualize a lista sem repetir a saída.`
+            : `Não foi possível atualizar a lista. ${outdated} ${checkBeforeRepeating}`,
         );
         setStatus("ready");
       } else {
@@ -127,6 +134,35 @@ export function useOpenAccessRecords() {
     [refresh],
   );
 
+  /**
+   * Asks the server again instead of repeating the closure. `message` is
+   * missing when the refusal itself already explains what happened.
+   */
+  const checkClosure = useCallback(
+    async (error: unknown, record: AccessRecord) => {
+      const description = describeApiError(error);
+      const uncertain = mayHaveBeenSaved(description);
+      if (!uncertain && description.kind !== "conflict")
+        return { closed: false };
+
+      const { id, plate } = record;
+      const current = await refresh({ preserveRecords: true });
+      if (current && !current.some((item) => item.id === id)) {
+        announceClosure(requestSequence);
+        setNotice(closureFindings.closed(plate));
+        return { closed: true };
+      }
+      if (!uncertain) return { closed: false };
+      return {
+        closed: false,
+        message: current
+          ? closureFindings.open(plate)
+          : closureFindings.unverified(plate),
+      };
+    },
+    [refresh],
+  );
+
   const closeRecord = useCallback(
     async (record: AccessRecord) => {
       if (closingRef.current) return false;
@@ -153,7 +189,9 @@ export function useOpenAccessRecords() {
         if (description.kind === "access-denied") {
           setStatus("denied");
         }
-        setOperationError(description.message);
+        const { closed, message } = await checkClosure(error, record);
+        if (closed) return true;
+        setOperationError(message ?? description.message);
         return false;
       } finally {
         closingRef.current = false;
@@ -161,7 +199,7 @@ export function useOpenAccessRecords() {
         setClosingOperation(null);
       }
     },
-    [refresh],
+    [checkClosure, refresh],
   );
 
   const exceptionallyCloseRecord = useCallback(
@@ -199,14 +237,16 @@ export function useOpenAccessRecords() {
       } catch (error) {
         const description = describeApiError(error);
         if (description.kind === "access-denied") setStatus("denied");
-        throw error;
+        const { closed, message } = await checkClosure(error, record);
+        if (closed) return null;
+        throw message ? new UncertainClosureError(message) : error;
       } finally {
         closingRef.current = false;
         setClosingId(null);
         setClosingOperation(null);
       }
     },
-    [refresh],
+    [checkClosure, refresh],
   );
 
   return {

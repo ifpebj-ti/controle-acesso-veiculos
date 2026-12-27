@@ -2,14 +2,11 @@ import { useEffect, useRef } from "react";
 
 import { ContentState } from "../../../components/ui/ContentState";
 import { Button } from "../../../components/ui/Button";
+import { formatCampusDate } from "../../../lib/campusTime";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { Icon } from "../../../components/ui/Icon";
 import { getVehiclePresentation } from "../../access-records/model/vehicleTypePresentation";
 import type { InstitutionalVehicle } from "../types";
-
-const createdAtFormatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-});
 
 export type InstitutionalVehicleView = "active" | "inactive";
 
@@ -265,10 +262,7 @@ function InstitutionalVehicleCard({
             <div>
               <Icon name="calendar" size={16} />
               <dt className="sr-only">Cadastrado em</dt>
-              <dd>
-                Cadastrado em{" "}
-                {createdAtFormatter.format(new Date(vehicle.createdAtUtc))}
-              </dd>
+              <dd>Cadastrado em {formatCampusDate(vehicle.createdAtUtc)}</dd>
             </div>
           </dl>
         </div>

@@ -3,7 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toCampusInput } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
 import { normalizeVehiclePlate } from "../../vehicle-plates/vehiclePlate";
-import { announceClosure, listenToClosures } from "../model/accessClosure";
+import {
+  announceClosure,
+  closureFindings,
+  listenToClosures,
+} from "../model/accessClosure";
 import {
   classifyOpenAccess,
   type UncertainEntry,
@@ -217,23 +221,30 @@ export function useForgottenExit({
         target,
         (found) => {
           if (!found)
-            return changedByOthers
-              ? "Outra pessoa já registrou a saída deste veículo. Continue a entrada."
-              : alreadyClosed;
-          return changedByOthers || found.id !== record.id
-            ? "O registro deste veículo mudou. Confira os dados abaixo."
-            : "A saída não foi registrada. Tente de novo.";
+            return `${closureFindings.closed(record.plate)} Continue a entrada.`;
+          return found.id === record.id
+            ? closureFindings.open(record.plate)
+            : "O registro deste veículo mudou. Confira os dados abaixo.";
         },
         true,
       );
-      if (current === null)
-        tellEmptiedForm(
-          `A saída de ${record.plate} já está registrada.`,
-          "success",
+      const unverified = closureFindings.unverified(record.plate);
+      if (current === undefined)
+        // A newer answer may be on screen already, and it knows more.
+        setState((latest) =>
+          latest.plate === target && latest.lookup === "failed"
+            ? { ...latest, message: unverified }
+            : latest,
         );
+      if (current === null)
+        tellEmptiedForm(closureFindings.closed(record.plate), "success");
+      else if (current?.id === record.id)
+        tellEmptiedForm(closureFindings.open(record.plate), "error");
       else
         tellEmptiedForm(
-          `Não foi possível confirmar a saída de ${record.plate}. Confira em Acessos em aberto.`,
+          current
+            ? `O registro de ${record.plate} mudou. Confira em Acessos em aberto.`
+            : unverified,
           "error",
         );
       setSelection(null);

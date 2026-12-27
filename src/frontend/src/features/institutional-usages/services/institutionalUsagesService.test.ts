@@ -70,15 +70,18 @@ describe("institutionalUsagesService", () => {
       1,
       "/institutional-vehicle-usages/departures",
       departure,
+      { timeout: 30_000 },
     );
     expect(api.get).toHaveBeenNthCalledWith(
       1,
       "/institutional-vehicle-usages/open",
+      { timeout: 20_000 },
     );
     expect(api.post).toHaveBeenNthCalledWith(
       2,
       "/institutional-vehicle-usages/12/returns",
       { returnMileage: 12540 },
+      { timeout: 30_000 },
     );
     expect(api.get).toHaveBeenNthCalledWith(
       2,

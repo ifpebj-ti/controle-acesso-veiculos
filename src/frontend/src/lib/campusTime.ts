@@ -11,6 +11,15 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
   timeZone: campusTimeZone,
 });
 
+const date = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeZone: campusTimeZone,
+});
+
+/** For an instant. A plain "2026-12-24" would show the day before. */
+export const formatCampusDate = (instant: string) =>
+  date.format(new Date(instant));
+
 export const formatCampusDateTime = (instant: string) =>
   dateTime.format(new Date(instant));
 

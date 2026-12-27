@@ -12,7 +12,7 @@ public static class VehicleTypeEndpoints
             .WithTags("Vehicles")
             .WithName("CorrectVehicleType")
             .WithSummary("Corrige o tipo gravado de um veículo fora da frota")
-            .WithDescription("Somente Transporte, com motivo. currentVehicleType deve ser o tipo exibido na tela; se ele mudou, a resposta é 409.");
+            .WithDescription("Somente Transporte, com motivo. currentVehicleType deve ser o tipo exibido na tela; se ele mudou, a resposta é 409. O 409 informa a causa em code.");
 
         return endpoints;
     }
@@ -40,6 +40,7 @@ public static class VehicleTypeEndpoints
             }),
             VehicleTypeCorrectionStatus.Conflict => Results.Conflict(new
             {
+                result.Code,
                 Message = "Não foi possível corrigir o tipo do veículo.",
                 Errors = result.Errors
             }),

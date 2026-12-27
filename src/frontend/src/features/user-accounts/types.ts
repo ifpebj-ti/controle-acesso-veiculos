@@ -21,6 +21,8 @@ export interface UserAccountPage {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+  /** Null when the server did not say what time it is. */
+  serverTime?: number | null;
 }
 
 export interface UserAccountFilters {

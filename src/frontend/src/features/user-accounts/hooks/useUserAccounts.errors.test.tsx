@@ -80,7 +80,7 @@ describe("account query error feedback", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"));
     await act(async () => cancelFirst(new CanceledError("obsolete-fixture")));
     expect(result.current.status).toBe("ready");
-    expect(result.current.page).toEqual(emptyPage);
+    expect(result.current.page).toEqual({ ...emptyPage, serverTime: null });
     expect(result.current.errorMessage).toBeNull();
     expect(result.current.draft.search).toBe("filtro fictício");
     expect(api.get).toHaveBeenCalledTimes(2);

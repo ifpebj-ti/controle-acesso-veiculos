@@ -50,6 +50,7 @@ describe("userAccountsService", () => {
           totalCount: 1,
           totalPages: 1,
         },
+        headers: { "x-server-time": "2030-06-10T11:29:00.1234567Z" },
       });
       const result = await searchUserAccounts({
         page: 1,
@@ -57,6 +58,7 @@ describe("userAccountsService", () => {
         search: "",
       });
       expect(result.items).toEqual([item]);
+      expect(result.serverTime).toBe(Date.parse("2030-06-10T11:29:00.123Z"));
     },
   );
 

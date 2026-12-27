@@ -301,7 +301,9 @@ public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
                 TestContext.Current.CancellationToken));
 
         Assert.Single(departures, response => response.StatusCode == HttpStatusCode.Created);
-        Assert.Single(departures, response => response.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(departures, response => response.StatusCode == HttpStatusCode.Conflict),
+            "vehicle_in_fleet_trip");
         var createdResponse = departures.Single(
             response => response.StatusCode == HttpStatusCode.Created);
         var usage = await createdResponse.Content
@@ -319,7 +321,9 @@ public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
                 TestContext.Current.CancellationToken));
 
         Assert.Single(returns, response => response.StatusCode == HttpStatusCode.OK);
-        Assert.Single(returns, response => response.StatusCode == HttpStatusCode.Conflict);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(returns, response => response.StatusCode == HttpStatusCode.Conflict),
+            "fleet_trip_already_returned");
 
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -556,7 +560,8 @@ public sealed class InstitutionalVehicleUsageTests(ApiFactory factory)
         string expectedKey,
         string expectedMessage)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(
+            response, expectedKey == "driverId" ? "driver_in_fleet_trip" : "vehicle_in_fleet_trip");
         var body = await response.Content
             .ReadFromJsonAsync<ConflictResponse>(cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(body);

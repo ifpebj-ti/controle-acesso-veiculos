@@ -49,7 +49,8 @@ public sealed class InstitutionalVehicleUsageService(
                             "O veículo tem um acesso aberto no campus. " +
                             "Registre a saída em Acessos em aberto antes da viagem."
                         ]
-                    }),
+                    },
+                    ConflictCodes.VehicleHasOpenAccess),
             InstitutionalVehicleDepartureStoreStatus.DriverConflict =>
                 new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
                     new Dictionary<string, string[]>
@@ -59,12 +60,14 @@ public sealed class InstitutionalVehicleUsageService(
                             "O motorista já está em uma viagem aberta. " +
                             "Registre o retorno antes de uma nova saída."
                         ]
-                    }),
+                    },
+                    ConflictCodes.DriverInFleetTrip),
             _ => new(RegisterInstitutionalVehicleDepartureStatus.Conflict, null,
                 new Dictionary<string, string[]>
                 {
                     ["vehicle"] = ["O veículo já possui um uso institucional aberto."]
-                })
+                },
+                ConflictCodes.VehicleInFleetTrip)
         };
     }
 

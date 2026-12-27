@@ -123,7 +123,7 @@ public sealed class EventEditingTests(ApiFactory factory)
         {
             var refused = await PutAsync(client, created.Id,
                 Payload(created.Name, start, end, new { responsibleEmail = Email }, Rule("Van", 1, plate)));
-            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            await ConflictAssert.HasCodeAsync(refused, "event_authorization_has_entries");
             using var body = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Ct));
             Assert.Contains("período", body.RootElement.GetProperty("errors").GetProperty("period")[0].GetString());
         }
@@ -359,7 +359,8 @@ public sealed class EventEditingTests(ApiFactory factory)
         params object[] rules)
     {
         var response = await PutAsync(client, source.Id, Payload(source, rules));
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(
+            response, key == "event" ? "event_authorization_cancelled" : "event_authorization_has_entries");
         var text = await response.Content.ReadAsStringAsync(Ct);
         Assert.DoesNotContain(hiddenValue, text, StringComparison.OrdinalIgnoreCase);
         using var body = JsonDocument.Parse(text);
@@ -371,7 +372,7 @@ public sealed class EventEditingTests(ApiFactory factory)
 
     private static async Task AssertVersionRefusedAsync(HttpResponseMessage response)
     {
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ConflictAssert.HasCodeAsync(response, "event_authorization_version_changed");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
         Assert.Equal("version", error.Name);

@@ -31,7 +31,8 @@ public enum AuthorizeInstitutionalDriverStatus
 public sealed record AuthorizeInstitutionalDriverResult(
     AuthorizeInstitutionalDriverStatus Status,
     InstitutionalDriverRecord? Driver,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null)
 {
     public static AuthorizeInstitutionalDriverResult Success(
         InstitutionalDriverRecord driver) =>
@@ -44,7 +45,7 @@ public sealed record AuthorizeInstitutionalDriverResult(
         IReadOnlyDictionary<string, string[]> errors) =>
         new(AuthorizeInstitutionalDriverStatus.Invalid, null, errors);
 
-    public static AuthorizeInstitutionalDriverResult Conflict() =>
+    public static AuthorizeInstitutionalDriverResult Conflict(string? code = null) =>
         new(
             AuthorizeInstitutionalDriverStatus.Conflict,
             null,
@@ -52,7 +53,8 @@ public sealed record AuthorizeInstitutionalDriverResult(
             {
                 ["driver"] =
                     ["A pessoa está inativa ou já possui uma autorização ativa."]
-            });
+            },
+            code);
 
     public static AuthorizeInstitutionalDriverResult PossibleDuplicate(
         bool hasActiveDriver) =>
@@ -65,7 +67,10 @@ public sealed record AuthorizeInstitutionalDriverResult(
                     [hasActiveDriver
                         ? "Já existe um motorista ativo com este nome. Confirme somente se for outra pessoa."
                         : "Já existe um motorista desativado com este nome. Reative o cadastro existente ou confirme se for outra pessoa."]
-            });
+            },
+            hasActiveDriver
+                ? ConflictCodes.DriverNameMatchesActive
+                : ConflictCodes.DriverNameMatchesInactive);
 }
 
 public enum InstitutionalDriverStoreAuthorizationStatus
@@ -78,7 +83,8 @@ public enum InstitutionalDriverStoreAuthorizationStatus
 
 public sealed record InstitutionalDriverStoreAuthorization(
     InstitutionalDriverStoreAuthorizationStatus Status,
-    InstitutionalDriverRecord? Driver);
+    InstitutionalDriverRecord? Driver,
+    string? ConflictCode = null);
 
 public enum DeactivateInstitutionalDriverStatus
 {
@@ -108,10 +114,12 @@ public enum ReactivateInstitutionalDriverStatus
 
 public sealed record ReactivateInstitutionalDriverResult(
     ReactivateInstitutionalDriverStatus Status,
-    IReadOnlyDictionary<string, string[]> Errors)
+    IReadOnlyDictionary<string, string[]> Errors,
+    string? Code = null)
 {
-    public static ReactivateInstitutionalDriverResult Conflict(string field, string message) =>
+    public static ReactivateInstitutionalDriverResult Conflict(string code, string field, string message) =>
         new(
             ReactivateInstitutionalDriverStatus.Conflict,
-            new Dictionary<string, string[]> { [field] = [message] });
+            new Dictionary<string, string[]> { [field] = [message] },
+            code);
 }
