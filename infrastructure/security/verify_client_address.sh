@@ -17,10 +17,12 @@ docker run --detach --name "${name}-api" --network "${name}" --network-alias bac
      > /tmp/stub.conf &&
    printf "pid /tmp/stub.pid; events {} http { access_log off; include /tmp/stub.conf; }" \
      > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g "daemon off;"' >/dev/null
-docker run --detach --name "${name}-web" --network "${name}" "${image}" >/dev/null
+docker run --detach --name "${name}-web" --network "${name}" \
+  --network-alias frontend "${image}" >/dev/null
 
+# The request comes from another container, as the edge proxy reaches the published port.
 ask() {
-  docker exec "${name}-web" wget -q -O - "${@:2}" "http://127.0.0.1:8080$1"
+  docker exec "${name}-api" wget -q -O - "${@:2}" "http://frontend:8080$1"
 }
 
 for _ in $(seq 1 30); do
@@ -40,6 +42,8 @@ for path in /api/ /signin-google /auth/google/complete; do
     "$(ask "${path}" --header 'X-Forwarded-For: 203.0.113.7')" 203.0.113.7
   expect "${path} with an address invented by the client" \
     "$(ask "${path}" --header 'X-Forwarded-For: 198.51.100.9, 203.0.113.7')" 203.0.113.7
-  expect "${path} without a proxy" "$(ask "${path}")" 127.0.0.1
+  # The proxy of the host adds the private address of the load balancer.
+  expect "${path} with the whole chain" \
+    "$(ask "${path}" --header 'X-Forwarded-For: 198.51.100.9, 203.0.113.7, 10.0.1.5')" 203.0.113.7
 done
 echo 'The API receives the address of the client.'
