@@ -14,8 +14,8 @@ from its first published release.
   register the forgotten exit with a justification without losing what was typed. An
   entry saved without an answer is recognised and never offered for closure
   (Refs #1124).
-- Save a paper line of a vehicle that came back later without the exit time, after a
-  confirmation. Reports and the PDF show that nobody recorded the exit
+- Save, after a confirmation, a paper line without the exit time when the vehicle
+  has a later record. Reports and the PDF show that nobody recorded the exit
   (Refs #1123).
 - Choose who wrote the paper sheet from the active gatehouse accounts and the reason
   from a list, with free text for other cases (Refs #1128).
