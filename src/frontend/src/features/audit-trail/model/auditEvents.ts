@@ -65,6 +65,13 @@ export const auditEvents: readonly AuditEvent[] = [
     icon: "wrench",
     sentence: "Dados do acesso corrigidos",
   },
+  {
+    entity: "RegistroAcesso",
+    action: "Alteracao",
+    changed: "exitDeadlineAtUtc",
+    icon: "clock",
+    sentence: "Mais tempo dado para a saída",
+  },
   ...correctionEvents("SolicitacaoCorrecaoAcesso", "do acesso"),
 
   // Fleet

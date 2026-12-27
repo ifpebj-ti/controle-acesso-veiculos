@@ -32,7 +32,7 @@ function entryOf(item: AuditInventoryItem): AuditEntry {
 /** Uses of the action type in each store that writes to the audit trail. */
 const writers: Record<string, number> = {
   "AccessRecords/AccessCorrectionReviewStore.cs": 2,
-  "AccessRecords/VehicleAccessStore.cs": 4,
+  "AccessRecords/VehicleAccessStore.cs": 5,
   "AccessRecords/VehicleTypeAudit.cs": 1,
   "AdministrativeReports/AdministrativeReportStore.cs": 2,
   "Authentication/AuthenticatedPasswordChangeStore.cs": 1,

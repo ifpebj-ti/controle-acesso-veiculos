@@ -73,6 +73,7 @@ const fieldLabels: Record<string, string> = {
   eventVehicleRuleId: "Vaga do evento (número)",
   exceptionalClosureReason: "Motivo da regularização",
   exitAtUtc: "Saída",
+  exitDeadlineAtUtc: "Prazo de saída",
   exitNotRecorded: "Saída não anotada",
   externalIdentityLinked: "Conta Google vinculada",
   hadResponsibleContact: "Contato antigo do responsável informado",
