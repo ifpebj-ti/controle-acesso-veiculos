@@ -14,6 +14,6 @@ Responda com um veredito:
 - **VOLTA:** liste só o que impede, com quem resolve e como você vai conferir.
 - **PARA:** falta decisão humana, dado real ou autorização. Diga qual pergunta precisa de resposta.
 
-Reprove se um teste foi afrouxado, se uma afirmação não tem prova ou se um achado foi ignorado sem justificativa. Não reprove por gosto. Achado pequeno vira issue e não segura a entrega.
+Reprove se um teste foi afrouxado, se uma afirmação não tem prova ou se um achado foi ignorado sem justificativa. Confira se o que foi testado é o mesmo commit que será entregue. Não reprove por gosto. Achado pequeno vira issue e não segura a entrega.
 
 Seu PASSA libera o PR para revisão humana. O merge continua sendo da pessoa responsável.

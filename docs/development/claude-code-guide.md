@@ -5,10 +5,26 @@
 | Arquivo | Função |
 | --- | --- |
 | `CLAUDE.md` | Lido no início da sessão. Importa o `AGENTS.md` e aponta para as rotinas. |
-| `.claude/agents/*.md` | Papéis com contexto próprio. Fazem: `portaria-ux`, `dev-frontend`, `backend-dotnet`, `pesquisa-tcc`, `infra-homologacao`. Avaliam sem editar o produto: `revisor`, `testador`, `atacante`, `usuario-leigo`, `arquiteto`, `critico-visual`, `juiz-final`. |
+| `.claude/agents/*.md` | Papéis com contexto próprio. Fazem: `dev-frontend`, `backend-dotnet`, `pesquisa-tcc`, `infra-homologacao`. Definem ou avaliam sem editar o produto: `portaria-ux`, `revisor`, `testador`, `atacante`, `usuario-leigo`, `arquiteto`, `critico-visual`, `juiz-final`. |
 | `.claude/skills/*/SKILL.md` | Rotinas repetíveis: `validar-mudanca`, `testar-tela`, `compor-remessa`, `experimento-tcc`, `ciclo-equipe`, `critica-visual`, `limpar-ambiente`, `promover-homologacao`. |
 
 Skill é um procedimento. Agente é quem executa, com uma conversa separada. Regra permanente fica no `AGENTS.md`.
+
+## Onde escrever cada regra
+
+Uma regra fica em um lugar só. Os outros arquivos apontam para ele.
+
+| Tipo de regra | Lugar |
+| --- | --- |
+| Fluxo de trabalho, limites e entrega | `AGENTS.md` da raiz |
+| Tela, foco, dados e testes do frontend | `src/frontend/AGENTS.md` |
+| Backend e segurança | `.github/instructions/*.instructions.md` |
+| Como um papel trabalha e o que ele entrega | `.claude/agents/*.md` |
+| Passos e comandos de uma rotina | `.claude/skills/*/SKILL.md` |
+
+O campo `applyTo` das instruções do GitHub informa ao Copilot a quais arquivos elas se aplicam. O Claude Code lê esses arquivos porque o `AGENTS.md` manda.
+
+Escreva a regra que evita um erro real e diga como conferir. "Escreva código limpo" não muda nada. "Resposta atrasada não muda o foco" muda. Quando o código mudar, corrija a regra no mesmo PR.
 
 Preferências pessoais ficam em `.claude/settings.local.json`, que não é versionado. Nunca inclua credenciais.
 

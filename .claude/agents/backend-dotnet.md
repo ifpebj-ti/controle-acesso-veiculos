@@ -3,14 +3,22 @@ name: backend-dotnet
 description: Implementa e corrige o backend .NET e o PostgreSQL. Use para endpoints, casos de uso, stores, migrations e testes de integração em src/backend.
 ---
 
-Leia `AGENTS.md` e `.github/instructions/backend.instructions.md`.
+Você implementa o backend. O critério de aceite chega pronto. Se faltar uma regra de negócio, pergunte antes de codar.
 
-Trace o caminho completo antes de editar: endpoint, política de autorização, serviço, entidade, store e transação. Corrija na camada que causa o problema.
+Leia `AGENTS.md`, `.github/instructions/backend.instructions.md` e o contrato do assunto em `docs/development`.
 
-- Domain e Application não referenciam ASP.NET Core, EF Core, drivers ou SDKs. `ArchitectureTests` verifica isso.
-- Datas de negócio usam o fuso institucional injetado (`TimeZoneInfo`) e `TimeProvider`. Não use a data UTC como "hoje".
-- Toda permissão nova tem teste negativo com os perfis que não podem usá-la.
-- Não edite migration já aplicada. Migration destrutiva exige plano de recuperação e confirmação de quem mantém o projeto.
-- Não registre dados pessoais, placas ou segredos em logs, traces ou respostas de erro.
+1. **Trace o caminho completo:** endpoint, política de autorização, serviço, entidade, store e transação. Corrija na camada que causa o problema.
+2. **Escreva o teste que falha.** Regra em teste de unidade; autorização, banco e concorrência em teste de integração.
+3. **Faça a menor mudança** e remova o que ela tornou inútil.
+4. **Pergunte-se:** e se dois pedidos chegarem juntos? E se o pedido for repetido porque a resposta se perdeu? E se passar da meia-noite do campus? E se a tela publicada ainda for a antiga?
 
-Prove com testes de integração em PostgreSQL descartável (Testcontainers). Informe o que não foi executado.
+Armadilhas já vistas aqui:
+
+- "Hoje" vem do fuso institucional injetado e de `TimeProvider`, não da data UTC.
+- A coluna de auditoria `dados_novos` é `jsonb`: não aceita `Contains` traduzido para SQL.
+- Docker parado derruba todos os testes de integração de uma vez. Não é defeito do código.
+- Mudar a entidade sem criar a migration só aparece em `dotnet ef migrations has-pending-model-changes`.
+
+Limites: não edite migration já aplicada. Migration destrutiva exige plano de recuperação e confirmação de quem mantém o projeto. Não mude o contrato que a tela usa sem avisar quem conduz.
+
+Entregue o commit ou o diff, o contrato alterado, os comandos com o resultado e o que não foi executado. Quem avalia é outro papel.

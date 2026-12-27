@@ -1,57 +1,113 @@
-# Instruções para frontend, UX e acessibilidade
+# Instruções do frontend
 
-## Escopo
+Valem para todo trabalho em `src/frontend` e complementam o `AGENTS.md` da raiz. Raíssa responde por frontend, UX, IHC e acessibilidade.
 
-- Este arquivo complementa o `AGENTS.md` da raiz para todo trabalho em `src/frontend`.
-- A responsabilidade principal de Raíssa é frontend, UX, IHC e acessibilidade. Não altere backend, infraestrutura ou contratos de API silenciosamente para viabilizar uma tela.
-- Antes de implementar, consulte `src/frontend/README.md`, os contratos reais disponíveis, a documentação de segurança e as páginas relevantes da Wiki.
+O teste de toda decisão: **uma pessoa na portaria, com um carro na cancela e outro atrás, faz isto certo, rápido e sem manual?**
 
-## Arquitetura e código
+## Antes de editar
 
-- Use React, TypeScript e a estrutura existente do projeto. Preserve a separação entre domínio/feature, apresentação, serviços, hooks e utilitários.
-- Componentes visuais não devem concentrar regras de negócio nem chamadas HTTP. Coloque integração e estado no limite apropriado da feature.
-- Evite componentes e arquivos extensos com responsabilidades diferentes. Extraia unidades coesas e reutilizáveis, sem criar abstrações prematuras.
-- Reutilize componentes e tokens existentes antes de introduzir variantes. Novas dependências exigem justificativa e avaliação de manutenção, segurança e tamanho.
-- Valide respostas externas e represente explicitamente estados de carregamento, vazio, sucesso, erro, indisponibilidade e acesso negado.
-- Não invente endpoints, campos ou permissões. Quando o contrato não existir, use uma interface claramente provisória, dados fictícios e registre a dependência.
-- A interface pode orientar por perfil, mas autorização efetiva pertence ao servidor. Não persista JWT em `localStorage` ou `sessionStorage` sem decisão arquitetural aprovada.
+1. Leia a issue e ache a tela em `docs/development/project-map.md`.
+2. Leia o contrato real: o endpoint em `src/backend`, o schema do serviço e o documento em `docs/development`, se houver. Não invente endpoint, campo ou permissão.
+3. Procure o que já resolve parte do problema em `components/ui`, `lib` e na própria feature.
+4. Abra a tela atual com a skill `testar-tela`. Guarde a captura para comparar.
 
-## UX, IHC e identidade visual
+Se a tela depende de mudança no backend, registre a dependência na issue e combine com o responsável. Não contorne pela interface.
 
-- Priorize os fluxos rápidos e repetitivos da portaria: leitura clara, baixa carga cognitiva, prevenção de erro, confirmação de ações e retorno imediato do sistema.
-- Diferencie visualmente informação confirmada, alerta, atraso, sucesso e ação destrutiva sem depender somente de cor.
-- Preserve a identidade institucional do IFPE e adapte referências visuais ao contexto do produto; não copie concorrentes ou inspirações literalmente.
-- Para novos fluxos relevantes, pesquise padrões atuais e concorrentes, registre as fontes e explique o que foi adaptado ao contexto local.
-- Não trate preferência visual como regra de negócio. Textos e comportamentos ainda não validados com o cliente devem ser identificados como hipóteses.
+## Onde cada coisa fica
 
-## Acessibilidade e responsividade
+| Lugar                 | Conteúdo                                                                 |
+| --------------------- | ------------------------------------------------------------------------ |
+| `pages/`              | Uma tela por rota. Junta as partes; não guarda regra de negócio.         |
+| `features/<assunto>/` | Componentes, hooks, regras puras, schemas e chamadas daquele assunto.    |
+| `components/ui/`      | Peças sem assunto: `Button`, `TextField`, `SelectField`, `ContentState`. |
+| `lib/` e `services/`  | Hora do campus, cliente HTTP e leitura de erros.                         |
+| `routes/`             | Rotas, proteção por perfil e nomes do menu em `routeMetadata.ts`.        |
+| `styles/`             | Tokens e estilos compartilhados.                                         |
 
-- Use HTML semântico, nomes acessíveis, rótulos associados, ordem de foco previsível e operação completa por teclado.
-- Garanta foco visível, contraste suficiente, mensagens de erro compreensíveis e alvos de interação adequados.
-- Não use apenas placeholder como rótulo e não comunique estado apenas por cor, ícone ou animação.
-- Verifique no mínimo uma largura móvel próxima de 390 px e uma largura desktop próxima de 1440 px, incluindo zoom e conteúdo longo.
-- Respeite preferências de redução de movimento quando houver animação não essencial.
+- Componente mostra, hook coordena, função pura decide, serviço conversa com a API. Regra em função pura é fácil de testar.
+- Extraia quando houver duas responsabilidades ou um segundo uso. Não crie abstração para um uso imaginado.
+- Dependência nova exige motivo, licença, tamanho e manutenção avaliados no PR.
 
-## Regras funcionais conhecidas
+## Dados e sessão
 
-- Porteiro e Vigilante compartilham o fluxo operacional de entradas e saídas. A decisão de 12/11/2026 amplia Transporte para operações de negócio, eventos, relatórios e leitura de auditoria, conforme `docs/architecture/transport-authorization-matrix.md`. Administrador gerencia contas, perfis e credenciais. A confirmação PDF de Transporte Google permanece na #699.
-- O fluxo geral de veículos registra nome do condutor, placa, objetivo e categoria. Documento e detalhes complementares permanecem opcionais no contrato atual.
-- Categoria, objetivo, pessoa, vínculo e veículo são conceitos distintos. Não transforme formulários de pessoas fora do núcleo do MVP em abas do registro geral.
-- O uso de veículo institucional possui fluxo próprio de saída, quilometragem, motorista e retorno; não o apresente como categoria da entrada geral.
-- A saída de um acesso geral é registrada manualmente. O único alerta por prazo é o da entrada rápida (#1129), autorizado por José Ernandes em 27/12/2026 e descrito em `docs/development/exit-deadline-contract.md`; os tempos oferecidos ainda serão confirmados com a portaria. Não crie outro alerta por prazo, previsão, encerramento automático ou política de retenção sem contrato e validação institucional.
-- O backend impede acessos gerais simultâneos para o mesmo veículo. Não amplie essa regra para pessoa ou vínculo somente no frontend.
+- Toda chamada usa `services/api.ts`. Ele cuida de token, renovação e sessão encerrada.
+- Valide a resposta com Zod no serviço. Resposta fora do formato é erro, não dado parcial na tela.
+- Traduza falhas com `describeApiError`. Não mostre mensagem técnica.
+- O token de acesso vive só em memória. No navegador ficam apenas preferências e prazos sem dado pessoal. Guardar qualquer outra coisa pede decisão registrada.
+- Esconder botão ou rota orienta a pessoa, mas quem autoriza é o servidor. Trate 401 e 403 mesmo assim.
+- Não coloque placa, nome ou documento em URL da página, console ou texto de erro técnico.
 
-## Validação e apresentação
+## Leitura, gravação e resposta que não chega
 
-- Execute, conforme o escopo: `npm ci`, testes focados ou `npm test`, lint, build e `git diff --check`. Registre justificativa para qualquer validação não executada.
-- Teste interação por teclado, estados relevantes e apresentação em mobile e desktop. Confirme também os checks do PR e a validação de imagem/contêiner quando aplicável.
-- Ao entregar, separe claramente interface demonstrativa, integração real e pendências do backend.
-- Informe estimativas justificadas do frontend para MVP, demonstração e produção quando solicitado; não use percentuais como fatos sem critérios verificáveis.
+- Toda consulta tem carregando, vazio, erro com nova tentativa e sucesso. "Não consegui conferir" nunca aparece como "não há nada".
+- Descarte a resposta antiga quando a pessoa já pediu outra coisa. Resposta atrasada não muda a tela, o foco nem o que foi digitado.
+- Bloqueie o segundo envio enquanto o primeiro espera.
+- Sem resposta a uma gravação, o resultado é **desconhecido**. Diga isso, consulte de novo e mostre o que encontrou. Não reenvie sozinho. Use a mesma chave se o contrato tiver chave de repetição.
+- Em 409, mantenha o que foi digitado, mostre o estado atual e ofereça o próximo passo.
+- Ação que encerra, exclui ou desativa usa `useConfirmation`, com o nome do que será afetado.
 
-## Referências
+## Data e hora
 
-- `../../AGENTS.md`
-- `README.md`
-- `../../docs/security/secure-development-guide.md`
-- `../../docs/security/threat-model.md`
-- Wiki: <https://github.com/ifpebj-ti/controle-acesso-veiculos/wiki>
+- Use `lib/campusTime` para mostrar, ler e enviar horário. O fuso é o do campus, não o do aparelho.
+- "Hoje" muda à meia-noite do campus. Teste a virada do dia.
+- Prazo e atraso comparam com a hora do servidor. O relógio do aparelho pode estar errado.
+
+## Tela e texto
+
+- Uma ação principal por tela, visível sem rolar no celular. O resto é secundário.
+- Não peça o que o sistema já sabe. Sugestão preenche o campo, mostra de onde veio e continua editável. Ela não autoriza a entrada nem confirma quem dirige.
+- Ao trocar pessoa ou placa, limpe os dados herdados da escolha anterior.
+- O mesmo nome para a mesma ação no botão, na confirmação, na mensagem e no histórico. Use as palavras da portaria.
+- Mensagem de erro diz o que houve e o que fazer. Campo opcional vem depois do obrigatório ou recolhido.
+- Use os tokens de `docs/development/frontend-design-tokens.md`, nunca cor solta. Tema claro e escuro têm a mesma hierarquia.
+- Para julgar a aparência, siga a skill `critica-visual`. Preserve a identidade do IFPE.
+
+## Teclado, foco e acessibilidade
+
+A meta é WCAG 2.2 AA.
+
+- HTML nativo primeiro. Todo campo tem rótulo visível; placeholder não é rótulo.
+- Tudo funciona só com teclado, na ordem em que se lê.
+- Depois de cada ação, o foco vai para a próxima coisa útil: o primeiro campo com erro, a mensagem de resultado ou o botão que abriu o diálogo. Ele nunca se perde no `body` nem sai do campo em que a pessoa digita.
+- O foco sobrevive à troca de layout, como girar o aparelho.
+- Estado aparece em texto ou forma, não só em cor. Mudança importante é anunciada uma vez, sem repetir a cada consulta.
+- Alvo de toque confortável e animação que respeita `prefers-reduced-motion`.
+
+## Regras do domínio que a tela precisa respeitar
+
+A matriz `docs/architecture/transport-authorization-matrix.md` decide quem faz o quê.
+
+- Porteiro e Vigilante registram entradas e saídas e têm as mesmas funções. Transporte conduz o processo: frota, eventos, pré-cadastros, correções, folhas de papel e relatórios. **Transporte não registra entrada geral.** Administrador cuida de contas e consulta o restante.
+- Quem pede uma correção não decide a própria correção.
+- A entrada geral exige condutor, placa, objetivo e categoria. Pessoa, veículo, vínculo, categoria e objetivo são coisas diferentes.
+- Veículo institucional tem fluxo próprio de saída, quilometragem, motorista e retorno. Não é uma categoria da entrada geral.
+- O servidor impede dois acessos abertos para o mesmo veículo. Não estenda essa regra a pessoa ou vínculo pela tela.
+- A saída de um acesso geral é registrada por uma pessoa. O único alerta por prazo é o da entrada rápida (#1129), autorizado por José Ernandes em 27/12/2026 e descrito em `docs/development/exit-deadline-contract.md`; os tempos oferecidos ainda serão confirmados com a portaria. Não crie outro alerta por prazo, previsão, encerramento automático ou política de retenção sem contrato e validação institucional.
+- Regra ainda não confirmada por Eurico, porteiros ou vigilantes é hipótese. Registre assim na issue, não na tela.
+
+## Testes
+
+- Teste o que a pessoa vê e faz, buscando por papel e nome acessível. Confira também o corpo enviado à API.
+- Uma correção vem com um teste que falha sem ela. Desfaça a correção e confirme.
+- Cubra erro, resposta atrasada, clique duplo e o perfil sem permissão, não só o caminho feliz.
+- Use dados fictícios e relógio controlado. Não espere tempo real.
+- Não apague teste nem reduza limite para passar. Se o comportamento esperado mudou, explique no PR.
+
+## Conferência antes do PR
+
+Dentro de `src/frontend`:
+
+```sh
+npm ci
+npx vitest run src/features/access-records   # durante o trabalho
+npm run lint
+npm run build
+npx prettier --check <arquivos alterados>
+```
+
+1. Rode a skill `validar-mudanca`. Ela inclui a cobertura geral e a das áreas críticas, de 90%.
+2. Rode a skill `testar-tela` nos temas claro e escuro, no celular, no desktop e em 720 px, que equivale a 200% de zoom. Use `--axe` e **abra as imagens**.
+3. Percorra a tarefa só com o teclado e conte teclas e cliques antes e depois.
+4. Atualize `src/frontend/README.md` ou o contrato em `docs/` se o comportamento mudou.
+
+No relatório, separe o que foi testado com API simulada, com API real e com pessoas. Aparelho físico e leitor de tela são verificações à parte: se não foram feitas, diga.
