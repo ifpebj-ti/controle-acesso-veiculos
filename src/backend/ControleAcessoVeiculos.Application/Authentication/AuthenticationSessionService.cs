@@ -10,6 +10,12 @@ public sealed class AuthenticationSessionService(
     AuthenticationSessionPolicy sessionPolicy,
     TimeProvider timeProvider)
 {
+    /// <summary>
+    /// How long a replaced token can still reach its session, for a page reloaded before the
+    /// new cookie arrived. Later than this, the same token ends the whole family.
+    /// </summary>
+    public static readonly TimeSpan LostResponseTolerance = TimeSpan.FromSeconds(30);
+
     public Task<RenewSessionResult> RenewAsync(
         string refreshToken,
         CancellationToken cancellationToken = default)
@@ -37,6 +43,19 @@ public sealed class AuthenticationSessionService(
 
                 var now = timeProvider.GetUtcNow().UtcDateTime;
                 var session = authenticationSession.Session;
+
+                var answerWasLost = false;
+
+                if (session.FoiTrocadaHaPouco(now, LostResponseTolerance))
+                {
+                    // Renewing the active session replaces it, so the family keeps a single token.
+                    var family = await sessionStore.FindFamilyForUpdateAsync(
+                        session.FamiliaId,
+                        transactionCancellationToken);
+                    var active = family.SingleOrDefault(candidate => !candidate.FoiRevogada);
+                    answerWasLost = active is not null;
+                    session = active ?? session;
+                }
 
                 if (session.FoiConsumida || session.FoiRevogada)
                 {
@@ -119,7 +138,10 @@ public sealed class AuthenticationSessionService(
                         authenticationSession.User.Id,
                         authenticationSession.User.Email,
                         authenticationSession.ProfileName,
-                        authenticationSession.User.TrocaSenhaObrigatoria));
+                        authenticationSession.User.TrocaSenhaObrigatoria)) with
+                {
+                    UsedLostResponseTolerance = answerWasLost
+                };
             },
             cancellationToken);
     }
@@ -192,6 +214,9 @@ public sealed record RenewSessionResult(
     DateTime? SessionExpiresAtUtc,
     LoginUser? User)
 {
+    /// <summary>A copied token may do the same, so its use has to leave a trace.</summary>
+    public bool UsedLostResponseTolerance { get; init; }
+
     public static RenewSessionResult Invalid() =>
         new(false, null, null, null, null, null, null, null);
 

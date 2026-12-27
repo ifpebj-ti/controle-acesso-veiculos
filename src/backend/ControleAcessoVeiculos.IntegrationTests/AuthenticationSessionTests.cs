@@ -12,9 +12,11 @@ using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
 
@@ -203,6 +205,7 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, await ReadProtectedAsync(client, originalAccess.AccessToken));
         Assert.Equal(HttpStatusCode.OK, await ReadProtectedAsync(client, refreshedLogin.AccessToken));
 
+        await LeaveTheToleranceAsync(userId);
         var replay = await SendSessionRequestAsync(
             client,
             "/auth/refresh",
@@ -373,26 +376,32 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
                 csrfCookie,
                 refreshToken));
 
-        Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.OK));
-        Assert.Equal(1, responses.Count(response =>
-            response.StatusCode == HttpStatusCode.Unauthorized));
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
 
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider
             .GetRequiredService<ControleAcessoVeiculosDbContext>();
-        var activeSuccessors = await dbContext.SessoesAutenticacao.CountAsync(item =>
-            item.UsuarioId == userId && item.RevogadaEm == null, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(0, activeSuccessors);
+        var activeHash = await dbContext.SessoesAutenticacao
+            .Where(item => item.UsuarioId == userId && item.RevogadaEm == null)
+            .Select(item => item.TokenHash)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var tokens = scope.ServiceProvider.GetRequiredService<IRefreshTokenService>();
+        Assert.Single(responses, response =>
+            tokens.ComputeHash(GetCookie(response, "cav_refresh")) == activeHash);
+        var replacedResponse = Assert.Single(responses, response =>
+            tokens.ComputeHash(GetCookie(response, "cav_refresh")) != activeHash);
 
-        var winningResponse = Assert.Single(responses, response =>
-            response.StatusCode == HttpStatusCode.OK);
-        using var winningTokenAfterReuse = await SendSessionRequestAsync(
+        // Whoever kept the replaced token ends the family, so a copy never lives along.
+        await LeaveTheToleranceAsync(userId);
+        using var replacedTokenLater = await SendSessionRequestAsync(
             client,
             "/auth/refresh",
             csrf.RequestToken,
             csrfCookie,
-            GetCookie(winningResponse, "cav_refresh"));
-        Assert.Equal(HttpStatusCode.Unauthorized, winningTokenAfterReuse.StatusCode);
+            GetCookie(replacedResponse, "cav_refresh"));
+        Assert.Equal(HttpStatusCode.Unauthorized, replacedTokenLater.StatusCode);
+        Assert.Equal(0, await dbContext.SessoesAutenticacao.CountAsync(item =>
+            item.UsuarioId == userId && item.RevogadaEm == null, TestContext.Current.CancellationToken));
         foreach (var response in responses)
         {
             response.Dispose();
@@ -400,12 +409,15 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task LostCommittedRefreshResponseRevokesStaleFamilyAndFreshLoginRecovers()
+    public async Task LostRefreshResponseKeepsTheSessionOnlyInsideTheTolerance()
     {
         const string password = "Test-only-password-123!";
         var email = await CreateUserAsync(password);
         var userId = await GetUserIdAsync(email);
-        using var transport = new DiscardFirstRefreshResponseHandler(factory.Server.CreateHandler());
+        using var logs = new AllCategoriesLogProvider();
+        using var logged = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureLogging(logging => logging.AddProvider(logs)));
+        using var transport = new DiscardFirstRefreshResponseHandler(logged.Server.CreateHandler());
         using var client = new HttpClient(transport)
         {
             BaseAddress = new Uri("http://localhost")
@@ -439,6 +451,36 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
             Assert.Single(committedFamily, item => item.RevogadaEm is null);
         }
 
+        // Reloading again and again presents the same token, because no answer arrived.
+        for (var reload = 0; reload < 3; reload++)
+        {
+            using var recovered = await SendSessionRequestAsync(
+                client, "/auth/refresh", csrf.RequestToken, csrfCookie, originalToken);
+            Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
+        }
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            Assert.Equal(1, await db.SessoesAutenticacao.CountAsync(
+                item => item.UsuarioId == userId && item.RevogadaEm == null,
+                TestContext.Current.CancellationToken));
+            var audits = await db.Auditorias.AsNoTracking()
+                .Where(item => item.RegistroId == userId)
+                .ToListAsync(TestContext.Current.CancellationToken);
+            Assert.DoesNotContain(audits, item => item.DadosNovos != null &&
+                item.DadosNovos.Contains("TokenReuseDetected", StringComparison.Ordinal));
+        }
+
+        // Each use leaves a trace that names the account and never the token.
+        var traces = logs.Messages.Where(message =>
+            message.Contains("replaced moments ago", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, traces.Count);
+        Assert.All(traces, trace => Assert.Contains($"user {userId} ", trace, StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Messages, message =>
+            message.Contains(originalToken, StringComparison.Ordinal));
+
+        await LeaveTheToleranceAsync(userId);
         using var staleRetry = await SendSessionRequestAsync(
             client, "/auth/refresh", csrf.RequestToken, csrfCookie, originalToken);
         Assert.Equal(HttpStatusCode.Unauthorized, staleRetry.StatusCode);
@@ -473,6 +515,47 @@ public sealed class AuthenticationSessionTests(ApiFactory factory)
             .Select(item => item.FamiliaId)
             .SingleAsync(TestContext.Current.CancellationToken);
         Assert.NotEqual(revokedFamily, activeFamily);
+    }
+
+    [Fact]
+    public async Task LogoutIsFinalInsideTheTolerance()
+    {
+        const string password = "Test-only-password-123!";
+        var email = await CreateUserAsync(password);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        using var csrfResponse = await client.GetAsync("/auth/csrf", TestContext.Current.CancellationToken);
+        var csrf = await csrfResponse.Content.ReadFromJsonAsync<CsrfResponse>(TestContext.Current.CancellationToken);
+        var csrfCookie = GetCookie(csrfResponse, "cav_csrf");
+        using var login = await client.PostAsJsonAsync("/auth/login", new { email, password }, TestContext.Current.CancellationToken);
+        var original = GetCookie(login, "cav_refresh");
+        using var renewed = await SendSessionRequestAsync(
+            client, "/auth/refresh", csrf!.RequestToken, csrfCookie, original);
+        renewed.EnsureSuccessStatusCode();
+        using var logout = await SendSessionRequestAsync(
+            client, "/auth/logout", csrf.RequestToken, csrfCookie, GetCookie(renewed, "cav_refresh"));
+        logout.EnsureSuccessStatusCode();
+
+        using var replay = await SendSessionRequestAsync(
+            client, "/auth/refresh", csrf.RequestToken, csrfCookie, original);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
+    }
+
+    /// <summary>Moves the rotations of this person to the past instead of waiting for the tolerance.</summary>
+    private async Task LeaveTheToleranceAsync(int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var past = AuthenticationSessionService.LostResponseTolerance + TimeSpan.FromSeconds(1);
+        await db.SessoesAutenticacao
+            .Where(item => item.UsuarioId == userId && item.ConsumidaEm != null)
+            .ExecuteUpdateAsync(
+                change => change
+                    .SetProperty(item => item.CriadaEm, item => item.CriadaEm - past)
+                    .SetProperty(item => item.UltimaAtividadeEm, item => item.UltimaAtividadeEm - past)
+                    .SetProperty(item => item.ConsumidaEm, item => item.ConsumidaEm - past)
+                    .SetProperty(item => item.RevogadaEm, item => item.RevogadaEm - past),
+                TestContext.Current.CancellationToken);
     }
 
     private static async Task<HttpStatusCode> ReadProtectedAsync(HttpClient client, string token)

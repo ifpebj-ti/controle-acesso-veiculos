@@ -789,6 +789,7 @@ app.MapPost("/auth/refresh", async (
     AuthenticationSessionService sessionService,
     AuthenticationSessionCookie sessionCookie,
     Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery,
+    ILogger<AuthenticationSessionService> logger,
     HttpContext httpContext,
     CancellationToken cancellationToken) =>
 {
@@ -813,6 +814,13 @@ app.MapPost("/auth/refresh", async (
     {
         sessionCookie.Delete(httpContext.Response);
         return Results.Unauthorized();
+    }
+
+    if (result.UsedLostResponseTolerance)
+    {
+        logger.LogWarning(
+            "Session of user {UserId} renewed with a token replaced moments ago",
+            result.User!.Id);
     }
 
     sessionCookie.Append(

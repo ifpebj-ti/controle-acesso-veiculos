@@ -63,6 +63,8 @@ from its first published release.
 
 ### Fixed
 
+- Keep the session when the page is reloaded while it is being renewed. A token
+  replaced more than 30 seconds ago still ends the whole session (Refs #1131).
 - Store two campus driver registrations sent at the same time. One of them used to
   fail with an internal error, even for unrelated people. Equal ones keep the first
   and report a conflict (Refs #1112, #1117).
