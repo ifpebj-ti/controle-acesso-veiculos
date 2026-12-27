@@ -94,6 +94,36 @@ public sealed class AccessCorrectionReviewTests(ApiFactory factory) : IAsyncLife
     }
 
     [Theory]
+    [InlineData(15)]
+    [InlineData(null)]
+    public async Task ApprovalKeepsTheExitDeadlineAndNeverCreatesOne(int? minutes)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var application = ReviewApplication();
+        var (actorId, actor) = await ClientAsync(application, ProfileNames.Doorman);
+        using var actorClient = actor;
+        var (_, reviewer) = await ClientAsync(application, ProfileNames.TransportationDepartment);
+        using var reviewerClient = reviewer;
+        var accessId = await SeedAccessAsync(actorId);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        if (minutes.HasValue)
+        {
+            (await db.RegistrosAcesso.SingleAsync(x => x.Id == accessId, ct)).DefinirPrazoSaida(minutes.Value);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var command = new SubmitAccessCorrectionCommand(
+            Guid.NewGuid(), Original, Proposed with { CategoryName = AccessCategoryNames.MotorcycleTaxi }, Reason);
+        var request = await ReadAsync(await actorClient.PostAsJsonAsync(SubmitPath(accessId), command, ct));
+        Assert.Equal("Aprovada", (await ReadAsync(await DecideAsync(reviewerClient, request.Id, "Approve"))).Status);
+
+        await AssertEffectiveAsync(accessId, Proposed.Objective);
+        var stored = await db.RegistrosAcesso.AsNoTracking().SingleAsync(x => x.Id == accessId, ct);
+        Assert.Equal(minutes.HasValue ? stored.DataHoraEntrada.AddMinutes(minutes.Value) : null, stored.PrazoSaida);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task RejectionAndCancellationPreserveEvidenceAndDoNotApplyChanges(bool cancel)
