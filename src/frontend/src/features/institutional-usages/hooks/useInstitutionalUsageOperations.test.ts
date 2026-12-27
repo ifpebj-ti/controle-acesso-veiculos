@@ -130,6 +130,7 @@ describe("useInstitutionalUsageOperations", () => {
     vi.mocked(registerInstitutionalDeparture).mockRejectedValueOnce(
       new Error("network"),
     );
+    vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([]);
     const { result } = renderHook(() => useInstitutionalUsageOperations(true));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.openDeparture());
@@ -137,7 +138,7 @@ describe("useInstitutionalUsageOperations", () => {
     await act(async () => result.current.saveDeparture(departure));
 
     expect(result.current.departureOpen).toBe(true);
-    expect(result.current.formError).toBe("Serviço indisponível.");
+    expect(result.current.formError).toMatch(/não consta em “Veículos em uso”/);
     expect(result.current.notice).toBeNull();
     expect(result.current.pendingAction).toBeNull();
   });
@@ -256,7 +257,7 @@ describe("useInstitutionalUsageOperations", () => {
     await act(async () => result.current.saveReturn({ returnMileage: 320 }));
 
     expect(result.current.returningUsage).toEqual(usage);
-    expect(result.current.formError).toBe("Serviço indisponível.");
+    expect(result.current.formError).toMatch(/continua em aberto/);
     expect(result.current.notice).toBeNull();
     expect(result.current.pendingAction).toBeNull();
   });
@@ -520,4 +521,88 @@ describe("useInstitutionalUsageOperations", () => {
     expect(registerInstitutionalReturn).toHaveBeenCalledOnce();
     expect(result.current.status).toBe("ready");
   });
+
+  it.each([
+    ["the same trip", [usage], null, /FROTA-DEMO com Condutor fictício está/],
+    [
+      "another trip of the vehicle",
+      [{ ...usage, driverId: 9, driverName: "Outra pessoa fictícia" }],
+      /outra saída em aberto: FROTA-DEMO com Outra pessoa fictícia/,
+      null,
+    ],
+    ["no trip", [], /não consta em “Veículos em uso”/, null],
+    ["no answer", null, /não foi possível conferir/, null],
+  ] as const)(
+    "after a departure without an answer, finds %s and tells it",
+    async (_, open, formError, notice) => {
+      const onMovement = vi.fn();
+      vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([]);
+      vi.mocked(registerInstitutionalDeparture).mockRejectedValue(
+        new Error("network"),
+      );
+      const { result } = renderHook(() =>
+        useInstitutionalUsageOperations(true, onMovement),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      await act(async () => result.current.openDeparture());
+      if (open)
+        vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([...open]);
+      else
+        vi.mocked(listOpenInstitutionalUsages).mockRejectedValue(
+          new Error("network"),
+        );
+
+      await act(async () => result.current.saveDeparture(departure));
+
+      expect(result.current.departureOpen).toBe(notice === null);
+      expect(result.current.formError ?? "").toMatch(formError ?? /^$/);
+      expect(result.current.notice ?? "").toMatch(notice ?? /^$/);
+      expect(onMovement).toHaveBeenCalledTimes(notice ? 1 : 0);
+      expect(registerInstitutionalDeparture).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ["a lost answer", undefined, "closed", /já está registrado, por você ou/],
+    ["a lost answer", undefined, "unreadable", /não foi possível conferir/],
+    ["a server failure", 502, "open", /continua em aberto/],
+    ["a conflict", 409, "closed", /já está registrado, por você ou/],
+    ["a conflict", 409, "unreadable", /^Mensagem fictícia\.$/],
+  ] as const)(
+    "after %s (%s) to a return, with the trip %s, tells only what was found",
+    async (_, status, trip, message) => {
+      vi.mocked(registerInstitutionalReturn).mockRejectedValue(
+        new Error("fixture"),
+      );
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: status === 409 ? "conflict" : "unexpected",
+        message: "Mensagem fictícia.",
+        status,
+      });
+      const { result } = renderHook(() =>
+        useInstitutionalUsageOperations(true),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      act(() => result.current.openReturn(usage));
+      if (trip === "closed")
+        vi.mocked(listOpenInstitutionalUsages).mockResolvedValue([]);
+      if (trip === "unreadable")
+        vi.mocked(listOpenInstitutionalUsages).mockRejectedValue(
+          new Error("fixture"),
+        );
+
+      await act(async () => result.current.saveReturn({ returnMileage: 320 }));
+
+      const closed = trip === "closed";
+      expect(result.current.returningUsage).toEqual(closed ? null : usage);
+      expect(result.current.usages).toEqual(closed ? [] : [usage]);
+      expect(closed ? result.current.notice : result.current.formError).toMatch(
+        message,
+      );
+      expect(
+        closed ? result.current.formError : result.current.notice,
+      ).toBeNull();
+      expect(registerInstitutionalReturn).toHaveBeenCalledOnce();
+    },
+  );
 });

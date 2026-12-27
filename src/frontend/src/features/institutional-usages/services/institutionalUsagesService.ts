@@ -40,10 +40,18 @@ export async function registerInstitutionalDeparture(
   );
 }
 
+/** Without a limit, a check that never answers would keep the form locked. */
+const openUsagesTimeoutMs = 20_000;
+
 export async function listOpenInstitutionalUsages(): Promise<
   InstitutionalVehicleUsage[]
 > {
-  const response = await api.get<unknown>("/institutional-vehicle-usages/open");
+  const response = await api.get<unknown>(
+    "/institutional-vehicle-usages/open",
+    {
+      timeout: openUsagesTimeoutMs,
+    },
+  );
   return parseContract(
     institutionalVehicleUsageListSchema.safeParse(response.data),
   );

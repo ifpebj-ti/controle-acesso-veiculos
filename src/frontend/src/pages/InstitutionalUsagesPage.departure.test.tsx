@@ -392,12 +392,97 @@ describe("fleet departure form", () => {
     await submit(context);
 
     const failure = await form.findByRole("alert");
-    expect(failure).toHaveTextContent("Não foi possível conectar ao sistema.");
+    expect(failure).toHaveTextContent("Esta saída não consta em");
     expect(failure).toHaveFocus();
     expect(form.getByRole("radio", { name: "Rota de alunos" })).toBeChecked();
     expect(
       form.getByRole("combobox", { name: /Motorista autorizado/ }),
     ).toHaveTextContent("Motorista Fictícia Dois");
+    expect(form.getByLabelText(/Quilometragem de saída/)).toHaveValue(12_600);
+  });
+
+  it.each(["not registered", "registered"] as const)(
+    "leaves the person typing elsewhere when a late check finds the departure %s",
+    async (outcome) => {
+      let answer!: () => void;
+      const context = await openForm("SetorTransporte");
+      const { form, user } = context;
+      await chooseVehicleAndDriver(context);
+      await typeMileage(context);
+      await user.click(form.getByRole("radio", { name: "Rota de alunos" }));
+      vi.mocked(api.post).mockRejectedValueOnce(
+        new AxiosError("fixture", "ERR_NETWORK"),
+      );
+      const get = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation(async (url, config) => {
+        if (url === open)
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+        return get(url, config);
+      });
+      await submit(context);
+      const filter = screen.getByLabelText("Início do período");
+      await user.click(filter);
+      if (outcome === "registered")
+        openUsages = [
+          {
+            ...usage,
+            departureMileage: 12_600,
+            driverId: 9,
+            driverName: "Motorista Fictícia Dois",
+            plate: "TST4B56",
+            vehicleId: 5,
+          },
+        ];
+      answer();
+
+      expect(
+        await screen.findByText(
+          outcome === "registered"
+            ? "A saída de TST4B56 com Motorista Fictícia Dois está registrada, em 10/06/2030, 08:00."
+            : /Esta saída não consta em/,
+        ),
+      ).toBeVisible();
+      expect(filter).toHaveFocus();
+      expect(api.post).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("does not take the focus from another field after a late check of a return", async () => {
+    let answer!: () => void;
+    const { user } = await openForm("SetorTransporte");
+    await user.click(screen.getByRole("button", { name: "Registrar retorno" }));
+    const mileage = screen.getByLabelText(/Quilometragem no retorno/);
+    await user.clear(mileage);
+    await user.type(mileage, "12540");
+    vi.mocked(api.post).mockRejectedValueOnce(
+      new AxiosError("fixture", "ERR_NETWORK"),
+    );
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url === open)
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+      return get(url, config);
+    });
+    await user.click(screen.getByRole("button", { name: "Confirmar retorno" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Confirmar retorno",
+      }),
+    );
+    await waitFor(() => expect(answer).toBeDefined());
+    const filter = screen.getByLabelText("Início do período");
+    await user.click(filter);
+    answer();
+
+    expect(await screen.findByText(/continua em aberto/)).toBeVisible();
+    await waitFor(() => expect(mileage).toBeEnabled());
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    expect(filter).toHaveFocus();
+    expect(mileage).toHaveValue("12540");
   });
 
   it.each([

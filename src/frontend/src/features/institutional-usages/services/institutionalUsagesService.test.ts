@@ -74,6 +74,7 @@ describe("institutionalUsagesService", () => {
     expect(api.get).toHaveBeenNthCalledWith(
       1,
       "/institutional-vehicle-usages/open",
+      { timeout: 20_000 },
     );
     expect(api.post).toHaveBeenNthCalledWith(
       2,

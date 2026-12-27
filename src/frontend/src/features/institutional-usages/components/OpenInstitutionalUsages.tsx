@@ -59,14 +59,22 @@ function ReturnForm({
   const disabled = busy || isSubmitting;
   const message = errors.returnMileage?.message ?? serverErrors.returnMileage;
   const fieldId = `usage-return-${usage.id}`;
+  const formRef = useRef<HTMLFormElement>(null);
   const wasDisabled = useRef(false);
 
   useEffect(() => {
     // Back from the question or from a refusal, the number is what to fix.
     if (wasDisabled.current && !disabled)
-      window.requestAnimationFrame(() =>
-        document.getElementById(fieldId)?.focus(),
-      );
+      window.requestAnimationFrame(() => {
+        const { activeElement, body } = document;
+        // A late answer does not take the focus from another field.
+        if (
+          activeElement === null ||
+          activeElement === body ||
+          formRef.current?.contains(activeElement)
+        )
+          document.getElementById(fieldId)?.focus();
+      });
     wasDisabled.current = disabled;
   }, [disabled, fieldId]);
 
@@ -75,6 +83,7 @@ function ReturnForm({
       className="mt-4 rounded-xl border border-line bg-surface-subtle p-4"
       noValidate
       onSubmit={handleSubmit(onSubmit)}
+      ref={formRef}
     >
       <label className="field-label" htmlFor={`usage-return-${usage.id}`}>
         Quilometragem no retorno <span className="text-danger-text">*</span>
