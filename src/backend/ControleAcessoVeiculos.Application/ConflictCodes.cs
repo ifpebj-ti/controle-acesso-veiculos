@@ -39,7 +39,7 @@ public static class ConflictCodes
     public const string DriverAlreadyInactive = "institutional_driver_already_inactive";
     public const string DriverConcurrentConflict = "institutional_driver_concurrent_conflict";
 
-    public const string FleetVehicleAlreadyExists = "institutional_vehicle_already_exists";
+    public const string VehicleIdentityAlreadyExists = "vehicle_identity_already_exists";
     public const string FleetVehicleInactive = "institutional_vehicle_inactive";
     public const string FleetTransferNotConfirmed = "fleet_transfer_not_confirmed";
     public const string VehicleLinkedToCampusDriver = "vehicle_linked_to_campus_driver";

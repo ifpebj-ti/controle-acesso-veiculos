@@ -28,7 +28,7 @@ Regras:
 | Rota                                            | Causa                                                         | `code`                                  |
 | ----------------------------------------------- | ------------------------------------------------------------- | --------------------------------------- |
 | `POST /access-records/entries`                  | O veículo já tem acesso aberto                                | `vehicle_has_open_access`               |
-|                                                 | Veículo, pessoa ou categoria inativos                         | `entry_data_inactive`                   |
+|                                                 | Veículo, pessoa, pré-cadastro ou categoria inativos           | `entry_data_inactive`                   |
 |                                                 | Outro cadastro simultâneo da mesma placa, pessoa ou categoria | `entry_concurrent_conflict`             |
 |                                                 | Veículo ou condutor escolhido não está mais disponível        | `entry_selection_unavailable`           |
 |                                                 | Veículo em viagem da frota                                    | `vehicle_in_fleet_trip`                 |
@@ -84,7 +84,7 @@ causas e continua assim; a chave de `errors` as separa. Veja o
 |                                                   | Acesso aberto no campus                         | `vehicle_has_open_access`                |
 |                                                   | Pré-cadastro de condutor ativo com o veículo    | `vehicle_linked_to_campus_driver`        |
 |                                                   | Veículo da frota desativado                     | `institutional_vehicle_inactive`         |
-| `POST` e `PUT /institutional-vehicles`            | Placa ou identificação já cadastrada            | `institutional_vehicle_already_exists`   |
+| `POST` e `PUT /institutional-vehicles`            | Placa ou identificação já cadastrada            | `vehicle_identity_already_exists`        |
 | `PUT /institutional-vehicles/{id}`                | Placa ou identificação com registros vinculados | `institutional_vehicle_identity_in_use`  |
 |                                                   | Outra pessoa alterou o veículo                  | `institutional_vehicle_version_changed`  |
 | `DELETE /institutional-vehicles/{id}`             | Já desativado                                   | `institutional_vehicle_already_inactive` |
@@ -122,3 +122,6 @@ causas e continua assim; a chave de `errors` as separa. Veja o
 
 `account_creation_conflict` reúne e-mail repetido, perfil inativo e cadastro simultâneo,
 que o servidor não separa hoje.
+
+`GET /users` envia também o cabeçalho `X-Server-Time`, em UTC, para a tela conferir a
+validade da credencial temporária sem usar o relógio do aparelho.

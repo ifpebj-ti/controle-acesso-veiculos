@@ -198,7 +198,7 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
         await ConflictAssert.HasCodeAsync(
             Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict),
-            "institutional_vehicle_already_exists");
+            "vehicle_identity_already_exists");
     }
 
     [Fact]
@@ -302,7 +302,7 @@ public sealed class InstitutionalVehicleCatalogTests(ApiFactory factory)
 
         var duplicate = await client.PutAsJsonAsync($"/institutional-vehicles/{secondVehicle.Id}", new { plate = firstPlate, identification = $"SECOND-{suffix}" }, cancellationToken: TestContext.Current.CancellationToken);
 
-        await ConflictAssert.HasCodeAsync(duplicate, "institutional_vehicle_already_exists");
+        await ConflictAssert.HasCodeAsync(duplicate, "vehicle_identity_already_exists");
     }
 
     [Fact]

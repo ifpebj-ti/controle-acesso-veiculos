@@ -69,7 +69,7 @@ public sealed record CreateInstitutionalVehicleResult(
     public static CreateInstitutionalVehicleResult Conflict(
         string field = "vehicle",
         string message = "Já existe um veículo com a placa ou identificação informada.",
-        string code = ConflictCodes.FleetVehicleAlreadyExists) =>
+        string code = ConflictCodes.VehicleIdentityAlreadyExists) =>
         new(
             CreateInstitutionalVehicleStatus.Conflict,
             null,

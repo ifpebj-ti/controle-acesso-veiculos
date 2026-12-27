@@ -142,7 +142,7 @@ public sealed class InstitutionalVehicleCatalogService(
                     ["vehicle"] =
                         ["Já existe um veículo com a placa ou identificação informada."]
                 },
-                ConflictCodes.FleetVehicleAlreadyExists)
+                ConflictCodes.VehicleIdentityAlreadyExists)
         };
     }
 
