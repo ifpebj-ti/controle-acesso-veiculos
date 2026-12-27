@@ -326,7 +326,7 @@ export function ExceptionalClosureDialog({
             />
           </div>
 
-          <ActionFeedback message={requestError} tone="error" />
+          <ActionFeedback focusOnChange message={requestError} tone="error" />
 
           <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <Button

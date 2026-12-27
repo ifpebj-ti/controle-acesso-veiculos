@@ -710,7 +710,7 @@ describe("OpenAccessPage", () => {
       await user.click(screen.getByRole("button", { name: "Confirmar saída" }));
 
       const notice = await screen.findByText(
-        /A saída já está registrada, por você ou por outra pessoa/,
+        "A saída de DEM1A23 já está registrada, por você ou por outra pessoa.",
       );
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.getByText("0 em aberto")).toBeInTheDocument();
@@ -742,12 +742,13 @@ describe("OpenAccessPage", () => {
     expect(
       await screen.findByText(/ainda consta entre os acessos em aberto/),
     ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(observation).toHaveValue("Saída fictícia conferida depois.");
 
     vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
     await user.click(confirm);
     expect(
-      await screen.findByText(/A saída já está registrada/),
+      await screen.findByText(/A saída de DEM1A23 já está registrada/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(exceptionallyCloseAccessRecord).toHaveBeenCalledTimes(2);
