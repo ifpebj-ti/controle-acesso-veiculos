@@ -5,7 +5,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import {
   ApplicationFailurePage,
-  ScreenFailure,
+  ScreenFailurePage,
 } from "../pages/ScreenFailurePage";
 import { ProfileRoute } from "./ProfileRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -101,7 +101,7 @@ export const router = createBrowserRouter([
                 children: [
                   {
                     // Below the layout: the menu and the exit deadline notice stay.
-                    errorElement: <ScreenFailure />,
+                    errorElement: <ScreenFailurePage />,
                     children: [
                       { path: "/visao-geral", lazy: loadDashboardPage },
                       { path: "/conta/senha", lazy: loadPasswordChangePage },

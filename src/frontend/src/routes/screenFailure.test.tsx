@@ -19,6 +19,9 @@ vi.mock("../pages/FleetPage", () => {
 vi.mock("../pages/InstitutionalDriversPage", () => {
   throw new TypeError("Failed to fetch dynamically imported module");
 });
+vi.mock("../pages/OpenAccessPage", () => {
+  throw new TypeError("Failed to fetch dynamically imported module");
+});
 vi.mock("../pages/HistoryPage", () => ({
   HistoryPage: () => {
     throw new Error("Cannot read properties of undefined");
@@ -113,6 +116,7 @@ describe("a screen that does not open", () => {
 
   it.each([
     ["does not load", "/frota"],
+    ["is the list that shows the notice itself", "/acessos/abertos"],
     ["fails while drawing", "/acessos/historico"],
   ])(
     "keeps the menu and the deadline notice when it %s",
@@ -129,6 +133,7 @@ describe("a screen that does not open", () => {
       expect(
         await screen.findByText("1 veículo passou do prazo"),
       ).toBeInTheDocument();
+      expect(screen.getAllByText(/passou do prazo$/)).toHaveLength(1);
       expect(menuLink("Eventos e autorizações")).toBeInTheDocument();
       expect(document.body).not.toHaveTextContent(
         /unexpected|failed to fetch|cannot read/i,

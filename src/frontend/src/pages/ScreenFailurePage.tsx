@@ -4,6 +4,9 @@ import { useLocation } from "react-router-dom";
 import { Brand } from "../components/ui/Brand";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { ExitDeadlineMonitor } from "../features/access-records/components/ExitDeadlineAlert";
+import { monitorsExitDeadlines } from "../features/access-records/model/exitDeadline";
+import { useAuthenticatedSession } from "../features/authentication";
 import { systemName } from "../routes/routeMetadata";
 
 const title = "Não foi possível mostrar esta tela";
@@ -13,7 +16,7 @@ const title = "Não foi possível mostrar esta tela";
  * the failed file, so only a reload asks for it again. The person decides when:
  * an automatic reload could repeat forever and would erase what was typed.
  */
-export function ScreenFailure() {
+function ScreenFailure() {
   const { key } = useLocation();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -54,6 +57,25 @@ export function ScreenFailure() {
         Recarregar a página
       </Button>
     </Card>
+  );
+}
+
+/**
+ * Inside the layout, which warns about exit deadlines on every screen but the
+ * open accesses, where the page does it. Without that page, the warning is here.
+ */
+export function ScreenFailurePage() {
+  const { user } = useAuthenticatedSession();
+  const { pathname } = useLocation();
+
+  return (
+    <>
+      {monitorsExitDeadlines(user.profileName) &&
+        pathname.replace(/\/+$/, "") === "/acessos/abertos" && (
+          <ExitDeadlineMonitor key={user.id} />
+        )}
+      <ScreenFailure />
+    </>
   );
 }
 
