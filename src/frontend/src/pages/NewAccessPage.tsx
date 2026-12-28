@@ -67,6 +67,7 @@ import {
 import { formatCampusDateTime } from "../lib/campusTime";
 import { focusIsFree } from "../lib/focus";
 import { plainText } from "../lib/plainText";
+import { currentInstant } from "../services/serverTime";
 import { checkAfterWrite, mayHaveBeenSaved } from "../services/writeOutcome";
 
 const fieldNames: Record<string, keyof AccessEntryFormValues> = {
@@ -269,6 +270,14 @@ function NewAccessWorkspace() {
   const selectedEvent = eventAuthorizations.events.find(
     (event) => String(event.id) === selectedEventAuthorizationId,
   );
+  // The choice is kept, so an entry never loses its event without a warning.
+  const endedEventMessage =
+    selectedEventAuthorizationId &&
+    !selectedEvent &&
+    (eventAuthorizations.status === "ready" ||
+      eventAuthorizations.status === "empty")
+      ? "A autorização escolhida não está mais em vigor. Escolha outra ou marque “Sem autorização de evento”."
+      : undefined;
 
   const categorySuggested =
     !manualCategory && Boolean(selectedCandidate?.affiliation);
@@ -463,7 +472,7 @@ function NewAccessWorkspace() {
       }
     }
     setPendingIntent(intent);
-    const startedAt = Date.now();
+    const startedAt = currentInstant();
 
     try {
       const entryFields = {
@@ -514,6 +523,8 @@ function NewAccessWorkspace() {
       }
 
       startNextEntry();
+      // This entry took one of the free slots.
+      if (input.eventAuthorizationId) void eventAuthorizations.retry();
       setRegistered({
         plate: formatVehiclePlateInput(input.plate),
         typeWarning,
@@ -549,6 +560,11 @@ function NewAccessWorkspace() {
         normalizeVehiclePlate(values.plate);
       // Without a refusal, the entry may be registered already.
       const uncertain = mayHaveBeenSaved(description);
+      if (
+        values.eventAuthorizationId &&
+        (uncertain || description.kind === "conflict")
+      )
+        void eventAuthorizations.retry();
       if (uncertain)
         forgottenExit.rememberAttempt(values.driverName, startedAt);
       const found =
@@ -887,7 +903,7 @@ function NewAccessWorkspace() {
                   aria-label={
                     eventSectionOpen
                       ? "Ocultar autorizações de evento"
-                      : selectedEvent
+                      : selectedEventAuthorizationId
                         ? "Alterar autorização vinculada"
                         : "Vincular uma autorização de evento"
                   }
@@ -899,7 +915,7 @@ function NewAccessWorkspace() {
                 >
                   {eventSectionOpen
                     ? "Ocultar"
-                    : selectedEvent
+                    : selectedEventAuthorizationId
                       ? "Alterar"
                       : "Vincular"}
                 </button>
@@ -909,20 +925,29 @@ function NewAccessWorkspace() {
                   Evento vinculado: {selectedEvent.name}
                 </p>
               )}
+              {endedEventMessage && !eventSectionOpen && (
+                <p className="pb-4 font-semibold text-danger-text">
+                  {endedEventMessage}
+                </p>
+              )}
 
               {eventSectionOpen && (
                 <div className="reveal pb-4" id="event-authorization-options">
                   <EventAuthorizationSelector
                     errorMessage={eventAuthorizations.errorMessage}
                     events={eventAuthorizations.events}
+                    isRefreshing={eventAuthorizations.isRefreshing}
                     onRetry={() => void eventAuthorizations.retry()}
                     onSelect={selectEventAuthorization}
+                    readAt={eventAuthorizations.readAt}
                     selectedId={
                       selectedEventAuthorizationId
                         ? Number(selectedEventAuthorizationId)
                         : null
                     }
-                    selectionError={errors.eventAuthorizationId?.message}
+                    selectionError={
+                      errors.eventAuthorizationId?.message ?? endedEventMessage
+                    }
                     status={eventAuthorizations.status}
                   />
                 </div>

@@ -202,4 +202,50 @@ describe("useCurrentEventAuthorizations", () => {
     await act(async () => {});
     expect(searchEventAuthorizations).not.toHaveBeenCalled();
   });
+
+  it("reads again each time the section is opened, with the list in place", async () => {
+    let answer!: (value: EventAuthorizationPage) => void;
+    const full = {
+      ...currentEvent,
+      vehicleRules: [{ ...currentEvent.vehicleRules[0], remainingQuantity: 0 }],
+    };
+    vi.mocked(searchEventAuthorizations)
+      .mockResolvedValueOnce(page([currentEvent]))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+    const { rerender, result } = renderHook(useCurrentEventAuthorizations, {
+      initialProps: true,
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    rerender(false);
+    rerender(true);
+    await waitFor(() => expect(result.current.isRefreshing).toBe(true));
+    expect(result.current).toMatchObject({
+      events: [currentEvent],
+      status: "ready",
+    });
+    await act(async () => answer(page([full])));
+    expect(result.current.events).toEqual([full]);
+    expect(result.current.isRefreshing).toBe(false);
+    expect(searchEventAuthorizations).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the last list and says so when it cannot be read again", async () => {
+    vi.mocked(searchEventAuthorizations)
+      .mockResolvedValueOnce(page([currentEvent]))
+      .mockRejectedValueOnce(new AxiosError("network", "ERR_NETWORK"));
+    const { result } = renderHook(() => useCurrentEventAuthorizations(true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => result.current.retry());
+    expect(result.current).toMatchObject({
+      errorMessage: "Não foi possível atualizar as vagas.",
+      events: [currentEvent],
+      isRefreshing: false,
+      status: "ready",
+    });
+  });
 });

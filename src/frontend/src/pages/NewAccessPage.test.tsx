@@ -1287,6 +1287,163 @@ describe("NewAccessPage", () => {
     expect(searchEventAuthorizations).toHaveBeenCalledTimes(1);
   });
 
+  describe("the free slots of an event", () => {
+    const withSlots = (remainingQuantity: number, changes = {}) =>
+      eventPage([
+        {
+          ...quotaEvent,
+          vehicleRules: [
+            {
+              ...quotaEvent.vehicleRules[0],
+              presentQuantity: 2 - remainingQuantity,
+              quantity: 2,
+              remainingQuantity,
+            },
+          ],
+          ...changes,
+        },
+      ]);
+    const section = () =>
+      screen.getByRole("button", {
+        name: /autorizaç(ão|ões).* evento|vinculada/,
+      });
+
+    beforeEach(() => {
+      vi.mocked(registerAccessEntry).mockResolvedValue(createdRecord);
+    });
+
+    async function linkEvent(user: TestUser) {
+      await user.click(section());
+      await user.click(
+        await screen.findByRole("radio", { name: /2 de 2 vagas livres/ }),
+      );
+      await fillRequiredFields(user);
+    }
+
+    it("are read again after a linked entry", async () => {
+      vi.mocked(searchEventAuthorizations)
+        .mockResolvedValueOnce(withSlots(2))
+        .mockResolvedValue(withSlots(1));
+      const user = userEvent.setup();
+      renderPage();
+      await linkEvent(user);
+      await user.click(
+        screen.getByRole("button", { name: "Registrar e continuar" }),
+      );
+      await screen.findByText(/Pronto para o próximo veículo/);
+      expect(registerAccessEntry).toHaveBeenCalledWith(
+        expect.objectContaining({ eventAuthorizationId: quotaEvent.id }),
+      );
+      expect(searchEventAuthorizations).toHaveBeenCalledTimes(2);
+      await user.click(section());
+      expect(
+        await screen.findByRole("radio", { name: /1 de 2 vagas livres/ }),
+      ).toBeInTheDocument();
+    });
+
+    it("are not read again after an entry without an event", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await fillRequiredFields(user);
+      await user.click(
+        screen.getByRole("button", { name: "Registrar e continuar" }),
+      );
+      await screen.findByText(/Pronto para o próximo veículo/);
+      expect(searchEventAuthorizations).not.toHaveBeenCalled();
+    });
+
+    it("are read again after a conflict, with what was typed in place", async () => {
+      vi.mocked(searchEventAuthorizations)
+        .mockResolvedValueOnce(withSlots(2))
+        .mockResolvedValue(withSlots(0));
+      vi.mocked(registerAccessEntry).mockRejectedValue(
+        apiError(409, {
+          message: "A cota de veículos do evento foi atingida.",
+        }),
+      );
+      const user = userEvent.setup();
+      renderPage();
+      await linkEvent(user);
+      await user.click(
+        screen.getByRole("button", { name: "Registrar e continuar" }),
+      );
+      expect(
+        await screen.findByRole("radio", { name: /Sem vagas agora/ }),
+      ).toBeChecked();
+      expect(screen.getByLabelText(/Placa do veículo/)).toHaveValue("DEM1A23");
+      expect(registerAccessEntry).toHaveBeenCalledOnce();
+    });
+
+    it("can be updated by hand, once at a time and without moving the focus", async () => {
+      let answer!: (value: ReturnType<typeof withSlots>) => void;
+      vi.mocked(searchEventAuthorizations)
+        .mockResolvedValueOnce(withSlots(2))
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        )
+        .mockRejectedValueOnce(apiError(503, {}));
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(section());
+      const update = await screen.findByRole("button", {
+        name: "Atualizar autorizações",
+      });
+      expect(screen.getByText(/^Vagas conferidas às \d\d:\d\d$/)).toBeVisible();
+      await user.click(update);
+      expect(update).toHaveTextContent("Atualizando…");
+      await user.click(update);
+      expect(searchEventAuthorizations).toHaveBeenCalledTimes(2);
+      expect(
+        screen.getByRole("radio", { name: /2 de 2 vagas livres/ }),
+      ).toBeInTheDocument();
+      answer(withSlots(1));
+      expect(
+        await screen.findByRole("radio", { name: /1 de 2 vagas livres/ }),
+      ).toBeInTheDocument();
+      expect(update).toHaveFocus();
+
+      await user.click(update);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não foi possível atualizar as vagas. O que aparece aqui é da última conferência.",
+      );
+      expect(
+        screen.getByRole("radio", { name: /1 de 2 vagas livres/ }),
+      ).toBeInTheDocument();
+    });
+
+    it("warn when the chosen event is over instead of dropping it", async () => {
+      vi.mocked(searchEventAuthorizations)
+        .mockResolvedValueOnce(withSlots(2))
+        .mockResolvedValue(eventPage([]));
+      const user = userEvent.setup();
+      renderPage();
+      await linkEvent(user);
+      await user.click(
+        screen.getByRole("button", { name: "Atualizar autorizações" }),
+      );
+      const ended = /A autorização escolhida não está mais em vigor/;
+      expect(await screen.findByText(ended)).toBeVisible();
+      await user.click(section());
+      expect(screen.getByText(ended)).toBeVisible();
+      await user.click(section());
+      await user.click(
+        screen.getByRole("radio", { name: /Sem autorização de evento/ }),
+      );
+      expect(screen.queryByText(ended)).not.toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Registrar e continuar" }),
+      );
+      await screen.findByText(/Pronto para o próximo veículo/);
+      expect(registerAccessEntry).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          eventAuthorizationId: expect.anything(),
+        }),
+      );
+    });
+  });
+
   it("distinguishes an empty event list and retries its query", async () => {
     vi.mocked(searchEventAuthorizations)
       .mockResolvedValueOnce(eventPage([]))
