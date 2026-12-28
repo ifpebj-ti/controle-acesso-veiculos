@@ -102,6 +102,16 @@ const emptyPage: EventAuthorizationPage = {
   totalPages: 0,
 };
 
+/** What the page reads from a refusal: a status and the fields. */
+function refuseWith(errors: Record<string, string>) {
+  vi.mocked(describeApiError).mockReturnValue({
+    kind: "validation",
+    message: "Revise os dados informados.",
+    status: 400,
+  });
+  vi.mocked(getApiValidationErrors).mockReturnValue(errors);
+}
+
 function renderPage(profileName: ProfileName = "SetorTransporte") {
   vi.mocked(useAuthenticatedSession).mockReturnValue({
     completePasswordChange: vi.fn(),
@@ -377,7 +387,7 @@ describe("EventsPage", () => {
     vi.mocked(createEventAuthorization).mockRejectedValue(
       new Error("validation"),
     );
-    vi.mocked(getApiValidationErrors).mockReturnValue({
+    refuseWith({
       name: "Nome fictício inválido.",
       parkingLocation: "Revise o estacionamento informado.",
       responsibleContact: "Revise o contato informado.",
@@ -418,7 +428,7 @@ describe("EventsPage", () => {
     vi.mocked(createEventAuthorization).mockRejectedValue(
       new Error("validation"),
     );
-    vi.mocked(getApiValidationErrors).mockReturnValue({
+    refuseWith({
       "vehicleRules[0]":
         "O tipo é obrigatório, deve possuir até 50 caracteres e a quantidade deve estar entre 1 e 1000.",
     });
@@ -742,7 +752,7 @@ describe("EventsPage", () => {
       vi.mocked(updateEventAuthorization).mockRejectedValueOnce(
         new Error("conflict"),
       );
-      vi.mocked(getApiValidationErrors).mockReturnValue(errors);
+      refuseWith(errors);
       const user = userEvent.setup();
       renderPage();
       await screen.findByText(authorization.name);

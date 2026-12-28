@@ -336,11 +336,12 @@ describe("useEventAuthorizations outcomes", () => {
   });
 
   it.each([
-    [403, "denied"],
-    [503, "ready"],
+    [403, "denied", 1],
+    // The second search finds out whether the cancellation happened.
+    [503, "ready", 2],
   ] as const)(
     "reports an unsuccessful cancellation with HTTP %s without repeating it",
-    async (code, status) => {
+    async (code, status, searches) => {
       const { result } = await setup();
       vi.mocked(cancelEventAuthorization).mockRejectedValueOnce(
         errorFrom(code),
@@ -356,7 +357,66 @@ describe("useEventAuthorizations outcomes", () => {
       expect(cancelEventAuthorization).toHaveBeenCalledExactlyOnceWith(
         event.id,
       );
-      expect(searchEventAuthorizations).toHaveBeenCalledOnce();
+      expect(searchEventAuthorizations).toHaveBeenCalledTimes(searches);
     },
   );
+
+  const changedEvent = { ...event, updatedAtUtc: "2026-12-09T14:00:00.000Z" };
+  const absent = { ...page, items: [], totalCount: 0 };
+  const unknown = errorFrom(503);
+
+  it.each([
+    ["created", null, page, "já está cadastrada", false],
+    ["absent", null, absent, "não consta no sistema", true],
+    ["unknown", null, unknown, "não foi possível conferir", true],
+    [
+      "edited",
+      event,
+      { ...page, items: [changedEvent] },
+      "estão salvas",
+      false,
+    ],
+    ["not edited", event, page, "não foi salva", true],
+    [
+      "edited by others",
+      event,
+      { ...page, items: [{ ...changedEvent, area: "Outra área" }] },
+      "Carregue a versão atual",
+      true,
+    ],
+    ["unknown edition", event, unknown, "não foi possível conferir", true],
+  ])(
+    "consults once instead of sending again (%s)",
+    async (_case, opened, answer, message, formOpen) => {
+      const { result } = await setup();
+      const write = opened
+        ? updateEventAuthorization
+        : createEventAuthorization;
+      vi.mocked(write).mockRejectedValueOnce(errorFrom(504));
+      if ("items" in answer)
+        vi.mocked(searchEventAuthorizations).mockResolvedValue(answer);
+      else vi.mocked(searchEventAuthorizations).mockRejectedValue(answer);
+      act(() => result.current.openForm(opened));
+      await act(async () => result.current.saveEvent(input));
+
+      expect(write).toHaveBeenCalledOnce();
+      expect(result.current).toMatchObject({ formOpen, pendingAction: null });
+      expect(
+        formOpen ? result.current.formError : result.current.notice,
+      ).toContain(message);
+    },
+  );
+
+  it("finds out that the cancellation without an answer happened", async () => {
+    const { result } = await setup();
+    vi.mocked(cancelEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    vi.mocked(searchEventAuthorizations).mockResolvedValue({
+      ...page,
+      items: [{ ...event, active: false }],
+    });
+    await act(async () => result.current.cancelAuthorization(event));
+    expect(result.current.notice).toContain("já está cancelada");
+    expect(result.current.errorMessage).toBeNull();
+    expect(cancelEventAuthorization).toHaveBeenCalledOnce();
+  });
 });
