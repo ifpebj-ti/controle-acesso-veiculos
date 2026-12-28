@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pede ao Codex um parecer somente leitura sobre o diff da worktree atual.
+# Pede ao Codex um parecer somente leitura sobre os commits da worktree atual.
 # Uso: pedir-parecer.sh [base] [arquivo-com-foco]
 set -euo pipefail
 
@@ -18,11 +18,18 @@ if [ "$merge_base" = "$head" ]; then
   exit 2
 fi
 
-# O Codex lê a pasta, então arquivo fora do commit poderia ser lido e enviado.
-if [ -n "$(git status --porcelain)" ]; then
-  echo "Há mudança fora do commit. Faça o commit ou guarde antes de pedir o parecer." >&2
+if [ -n "$focus_file" ] && [ ! -r "$focus_file" ]; then
+  echo "Não consegui ler o foco: $focus_file" >&2
   exit 2
 fi
+
+status="$(git status --porcelain)"
+[ -z "$status" ] || echo "Aviso: a mudança fora do commit não entra no parecer." >&2
+
+# Uma cópia do commit não tem .env, log nem edição em andamento de outro agente.
+copy="$(mktemp -d)"
+trap 'git -C "$root" worktree remove --force "$copy" >/dev/null 2>&1 || true' EXIT
+git worktree add --quiet --detach "$copy" "$head"
 
 {
   cat <<PROMPT
@@ -45,4 +52,4 @@ PROMPT
     printf '\nFoco pedido:\n'
     cat "$focus_file"
   fi
-} | codex exec --sandbox read-only --ephemeral --cd "$root" -
+} | codex exec --sandbox read-only --ephemeral --cd "$copy" -

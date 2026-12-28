@@ -18,14 +18,14 @@ O Codex é um segundo engenheiro de outro fornecedor. Ele erra em lugares difere
 
 ## Como pedir
 
-1. Faça o commit na worktree da tarefa. O script recusa pasta com mudança solta.
+1. Faça o commit na worktree da tarefa. O script revisa uma cópia limpa do commit, sem `.env`, log ou arquivo em edição.
 2. Execute, em segundo plano, porque leva alguns minutos:
 
    ```bash
    bash .claude/skills/segunda-opiniao/scripts/pedir-parecer.sh origin/main
    ```
 
-   O segundo argumento é um arquivo com um foco opcional. Escreva perguntas e fatos, nunca "acho que está certo".
+   O segundo argumento é um arquivo com um foco opcional. Ele vai inteiro para o Codex: escreva perguntas e fatos, sem dado real e sem "acho que está certo".
 3. Se sair com código 3, falta instalação ou login. Sem cota, o Codex falha com a própria mensagem. Nos dois casos, siga com o `revisor` e registre que não houve segunda opinião.
 
 ## O que fazer com a resposta
