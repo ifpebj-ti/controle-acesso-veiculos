@@ -12,6 +12,7 @@ ficam aqui como prova do que foi feito. Eles não descrevem o sistema de hoje.
 - [Piloto operacional acompanhado do MVP](guided-operational-pilot.md)
 - [Homologação dos relatórios administrativos](administrative-report-homologation.md)
 - [Promoção da v0.8.0 na homologação - 26/12/2026](release-080-rollout-2026-12-26.md)
+- [Pré-verificação da promoção v0.9.0](release-090-promotion-preflight.md)
 
 ## Promoções anteriores
 
