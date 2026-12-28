@@ -1,4 +1,5 @@
 ﻿import { act, renderHook } from "@testing-library/react";
+import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -371,5 +372,73 @@ describe("SessionProvider continuity outcomes", () => {
       status: "authenticated",
     });
     expect(setApiAccessToken).toHaveBeenLastCalledWith(null);
+  });
+
+  const noAnswer = new AxiosError("timeout", "ECONNABORTED");
+
+  it("repeats a restoration without an answer and recovers the session", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockResolvedValueOnce(session);
+    const view = await mountSession();
+
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    expect(view.result.current.status).toBe("authenticated");
+  });
+
+  it("lets the page be loaded again when no restoration is answered", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication).mockRejectedValue(noAnswer);
+    const view = await mountSession();
+
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: "restoration-unanswered",
+      status: "unauthenticated",
+    });
+    expect(readSessionContinuity()).not.toBeNull();
+    expect(broadcastSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it("ends the restoration when the repeated attempt is refused", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+    const view = await mountSession();
+
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: null,
+      status: "unauthenticated",
+    });
+    expect(readSessionContinuity()).toBeNull();
+  });
+
+  it("keeps the session after a renewal without an answer and tries again in time", async () => {
+    const view = await signIn();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockResolvedValueOnce(session);
+    // One minute before the end of the access token.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+    });
+    expect(refreshAuthentication).toHaveBeenCalledOnce();
+    expect(view.result.current).toMatchObject({
+      sessionNotice: "renewal-unavailable",
+      status: "authenticated",
+    });
+    expect(broadcastSessionEnded).not.toHaveBeenCalled();
+
+    // The server accepts the replaced token for 30 seconds only.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    expect(view.result.current).toMatchObject({
+      sessionNotice: null,
+      status: "authenticated",
+    });
   });
 });
