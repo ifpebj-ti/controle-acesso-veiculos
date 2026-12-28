@@ -17,8 +17,8 @@ from its first published release.
 - Refuse a numeric status in the reports, keep the order of a sheet stable between pages
   and refuse a mistyped year in the period of an outage (Refs #1151).
 - Refuse to type a refused line again with another plate while its access is open, and
-  make a paper line wait for the first entry of a new plate, so the two stays never
-  overlap (Refs #1151).
+  make a paper line wait for the first entry of a new plate, so it sees that stay
+  before it is saved (Refs #1151).
 
 ## [0.9.0] - 2026-12-28
 

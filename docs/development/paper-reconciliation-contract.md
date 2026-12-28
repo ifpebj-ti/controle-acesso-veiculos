@@ -376,7 +376,8 @@ no histórico, na fila de papel e na auditoria (#1120). O resumo do dia a conta
 só enquanto o acesso está aberto, porque o veículo ainda está no campus (#1151).
 Depois da recusa, e com o acesso encerrado, o número da linha, o horário do veículo e
 a vaga do evento ficam livres para digitar a linha certa. Se o veículo ainda está no
-campus, registre a saída quando ele sair e só então digite de novo.
+campus, registre a saída quando ele sair e só então digite de novo. Até lá a resposta é
+paper_refused_access_open, mesmo com outra placa (#1151).
 
 Quando a folha não tem saída, a linha digitada de novo repete o encerramento já
 registrado no sistema para a linha recusada da mesma placa: horário, motivo e quem

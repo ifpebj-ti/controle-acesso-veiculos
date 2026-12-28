@@ -53,7 +53,7 @@ public sealed record AuthorizeInstitutionalDriverResult(
                 ? new Dictionary<string, string[]>
                 {
                     ["documentNumber"] =
-                        ["Este documento já está cadastrado com outro nome. Confira o número e digite o nome completo."]
+                        ["Este documento já está cadastrado com outro nome. Confira o número. Se estiver certo, procure a pessoa nos motoristas desativados ou autorize sem o documento."]
                 }
                 : new Dictionary<string, string[]>
                 {

@@ -50,7 +50,7 @@ public sealed class PaperReconciliationStore(
                        where line.IncidenteId == data.IncidentId && line.NumeroLinha == data.LineNumber &&
                            record.Status == StatusRegistroAcesso.Aberto
                        select record.Id).AnyAsync(cancellationToken))
-                return Conflict("paper_access_overlap");
+                return Conflict("paper_refused_access_open");
 
             // Serialize entries and paper imports for one vehicle; ordinary open-entry uniqueness remains enforced by PostgreSQL.
             var selectedPlate = data.Entry.VehicleId is int vehicleId
@@ -72,11 +72,10 @@ public sealed class PaperReconciliationStore(
                         record.DataHoraRegularizacao >= line.DigitadoEmUtc)
                 orderby line.DigitadoEmUtc descending
                 select record.Id).FirstOrDefaultAsync(cancellationToken);
-            // The row lock waits for an exit being registered now, so the overlap below sees the same state.
+            // The row lock waits for any change in progress, so the closure repeated is the last one.
             var refusedAccess = refusedAccessId == 0 ? null : await db.RegistrosAcesso
                 .FromSqlInterpolated($"SELECT * FROM dbo.registros_acesso WHERE id = {refusedAccessId} FOR UPDATE")
                 .AsNoTracking().SingleAsync(cancellationToken);
-            if (refusedAccess?.Status == StatusRegistroAcesso.Aberto) return Conflict("paper_access_overlap");
             if (refusedAccess?.DataHoraFimPermanencia < data.ObservedEntryAtUtc)
                 return Conflict("paper_exit_before_entry");
             var shortened = await ShortenUnrecordedExitAsync(

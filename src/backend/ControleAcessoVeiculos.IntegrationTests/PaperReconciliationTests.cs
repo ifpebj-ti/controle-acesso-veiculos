@@ -203,7 +203,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             Entry = wrong.Entry with { Plate = TestPlate.From(Guid.NewGuid().ToString("N")) },
         };
 
-        await AssertRefusedAsync(client, right, "paper_access_overlap");
+        await AssertRefusedAsync(client, right, "paper_refused_access_open");
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct)).StatusCode);
         await ImportAsync(client, right);
@@ -240,7 +240,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("paper_access_overlap", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
-    // Bounded: without the lock the import does not wait here, and the assertion after it fails.
+    // Bounded: without the plate lock nothing waits here and the test fails.
     private async Task WaitForAdvisoryLockAsync()
     {
         using var scope = factory.Services.CreateScope();
@@ -252,6 +252,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
                 return;
             await Task.Delay(50, Ct);
         }
+        Assert.Fail("The import did not wait for the entry in progress.");
     }
     [Fact]
     public async Task RefusedLineLeavesTheDailySummaryWhenItsAccessCloses()
@@ -286,7 +287,12 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         var second = await ImportAsync(client, wrong with { RequestKey = Guid.NewGuid() });
         Assert.Equal(before + 1, await CountedAsync());
 
-        // Both lines have the same number: the refused one comes first on every page.
+        // Both lines have the same number: the refused one comes first on every page,
+        // even after an update moves it to the end of the table.
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>().ReconciliacoesContingencia
+                .Where(x => x.RegistroAcessoId == first.AccessRecordId)
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.MotivoConferencia, Reason + " Revista."), Ct);
         async Task<int> LineAtAsync(int page) => (await QueueAsync(manager,
             $"?incidentId={incident.IncidentId}&pageSize=1&page={page}")).Items.Single().AccessRecordId;
         Assert.Equal(first.AccessRecordId, await LineAtAsync(1));
@@ -318,7 +324,7 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await manager.PostAsJsonAsync(
             $"/paper-reconciliation/imports/{first.AccessRecordId}/review", new { accept = false, reason = Reason }, Ct)).StatusCode);
         // The vehicle still counts as inside until someone registers the exit.
-        Assert.Contains("paper_access_overlap", await RefusalAsync(), StringComparison.Ordinal);
+        Assert.Contains("paper_refused_access_open", await RefusalAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct)).StatusCode);
 
         var second = await ImportAsync(client, right);

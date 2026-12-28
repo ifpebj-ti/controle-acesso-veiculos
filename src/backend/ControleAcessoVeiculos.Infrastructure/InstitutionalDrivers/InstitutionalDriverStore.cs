@@ -33,15 +33,18 @@ public sealed class InstitutionalDriverStore(
                         item.DocumentoNumero == driver.DocumentNumber,
                     cancellationToken);
 
-            // The stored name is not returned: the document alone must not reveal who it belongs to.
-            if (person is not null && !PersonNamePolicy.AreSimilar(person.Nome, driver.Name))
-            {
-                return Conflict(ConflictCodes.DriverDocumentHasAnotherName);
-            }
-
             if (person is not null && !person.Ativo)
             {
                 return Conflict(ConflictCodes.DriverPersonInactive);
+            }
+
+            // The stored name is not returned: the document alone must not reveal who it belongs to.
+            // An active driver goes on to the more specific answer below.
+            if (person is not null && !PersonNamePolicy.AreSimilar(person.Nome, driver.Name) &&
+                !await dbContext.MotoristasInstitucionais.AnyAsync(
+                    item => item.PessoaId == person.Id && item.Ativo, cancellationToken))
+            {
+                return Conflict(ConflictCodes.DriverDocumentHasAnotherName);
             }
 
             var isKnownDriver = person is not null &&
