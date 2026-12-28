@@ -49,18 +49,15 @@ repositório. O WAF vale só na homologação hospedada.
 
 ## Riscos de disponibilidade
 
-- **Terceiro bloqueia um Administrador.** Quem sabe o e-mail pode errar a senha cinco vezes
-  a cada 15 minutos e manter a conta bloqueada para novos logins enquanto insistir. O
-  Administrador local também fica sem exportar o PDF, mesmo com a sessão aberta. São
-  poucas tentativas, então o limite por endereço não percebe. A portaria não para, porque
-  usa contas Google. A redefinição por outro Administrador libera a conta, mas ela pode ser
-  bloqueada de novo. Por isso, mantenha dois Administradores e trate bloqueios repetidos na
-  auditoria como sinal de ataque.
-- **Rede compartilhada.** Pessoas atrás do mesmo endereço público dividem a cota. Um login
-  Google gasta três das 30 requisições do WAF, o que dá cerca de dez logins por minuto no
-  campus. Alguém na mesma rede pode esgotar a cota e impedir novos logins por 5 minutos.
-  A renovação tem cota própria, de 120 por minuto por endereço, e qualquer cookie de sessão
-  não vazio conta nela. Quem a esgotar impede as renovações da mesma rede até a janela virar.
+- **Bloqueio por terceiro.** O bloqueio protege contra adivinhação da senha, mas falhas de
+  outra pessoa também o acionam. Enquanto ele dura, o Administrador local não faz novo login
+  nem exporta o PDF. A sessão aberta e a portaria, que usa contas Google, continuam. Por
+  isso, mantenha dois Administradores e trate bloqueios repetidos na auditoria como sinal de
+  ataque.
+- **Rede compartilhada.** Pessoas atrás do mesmo endereço público dividem as cotas de login e
+  de renovação. Um login Google gasta três das 30 requisições do WAF, o que dá cerca de dez
+  logins por minuto no campus. Com a cota esgotada, novos logins ou renovações esperam a
+  janela virar.
 - **Sessão roubada.** Quem controla uma sessão pode repetir a pausa e adiar a troca de senha
   do titular. A redefinição por outro Administrador encerra essa sessão.
 - **Muitos endereços.** Os limites por endereço não seguram um ataque distribuído. O
