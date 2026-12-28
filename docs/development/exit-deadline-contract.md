@@ -44,9 +44,10 @@ sem toque ou tecla, a sessão termina e aquele aparelho deixa de avisar até um 
 ou vigilante entrar. Transporte e Administrador não recebem o aviso.
 
 A tela de login só diz isso quando a própria tela, ou outra aba do mesmo navegador,
-encerrou a sessão por inatividade.
-Nos outros casos, como sair, chegar ao limite de 12 horas, recarregar depois do prazo ou
-ter a sessão recusada pelo servidor, os avisos também param, sem esse texto.
+encerrou a sessão pelo relógio local. O limite de 12 horas, quando é a tela que o
+percebe, usa o mesmo motivo e também mostra o texto de inatividade. Nos outros casos,
+como sair, recarregar depois do prazo ou ter a sessão recusada pelo servidor, os avisos
+também param, sem esse texto.
 
 O prazo continua gravado no servidor. O porteiro ou vigilante que entrar vê os
 veículos com prazo vencido. Outro aparelho com a sessão aberta continua avisando.
