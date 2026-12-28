@@ -7,6 +7,7 @@ import {
   campusToday,
   parseCampusTime,
 } from "../../../lib/campusTime";
+import { plainText } from "../../../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -66,6 +67,8 @@ function hasValidPeriod(filters: EventAuthorizationFilters) {
   );
 }
 
+const halfPeriod = 183 * 24 * 60 * 60 * 1000;
+
 /**
  * Any status, in the year around `startsAtUtc`. Undefined when it is not there.
  * Another edit may have changed the name or the dates, so `name` is optional.
@@ -76,7 +79,6 @@ async function findEvent(
   name = "",
 ) {
   const reference = Date.parse(startsAtUtc);
-  const halfPeriod = 183 * 24 * 60 * 60 * 1000;
   let found: EventAuthorization | undefined;
   let lastPage = 1;
   for (let page = 1; !found && page <= lastPage; page += 1) {
@@ -93,9 +95,6 @@ async function findEvent(
   }
   return found;
 }
-
-const plainText = (value: string | null) =>
-  (value ?? "").trim().toLocaleLowerCase("pt-BR");
 
 /** The server may change the case and the order of what was typed. */
 function hasSameData(
@@ -255,9 +254,20 @@ export function useEventAuthorizations() {
     opened: EventAuthorization | null,
   ) {
     // Absent, the event is undefined. Null means that nobody could tell.
+    const findOpened = async ({ id, startsAtUtc }: EventAuthorization) => {
+      const isOpened = (event: EventAuthorization) => event.id === id;
+      const distance = Date.parse(input.startsAtUtc) - Date.parse(startsAtUtc);
+      // It is at the new date if it was saved, and at the old one if it was not.
+      return (
+        (await findEvent(input.startsAtUtc, isOpened)) ??
+        (Math.abs(distance) < halfPeriod
+          ? undefined
+          : findEvent(startsAtUtc, isOpened))
+      );
+    };
     const found = await checkAfterWrite(() =>
       opened
-        ? findEvent(opened.startsAtUtc, ({ id }) => id === opened.id)
+        ? findOpened(opened)
         : findEvent(
             input.startsAtUtc,
             (event) => event.active && hasSameData(event, input),

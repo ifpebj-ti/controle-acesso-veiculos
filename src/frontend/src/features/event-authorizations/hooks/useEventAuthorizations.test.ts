@@ -419,4 +419,29 @@ describe("useEventAuthorizations outcomes", () => {
     expect(result.current.errorMessage).toBeNull();
     expect(cancelEventAuthorization).toHaveBeenCalledOnce();
   });
+
+  it("finds an event that was moved to a far date", async () => {
+    const { result } = await setup();
+    const moved = {
+      ...input,
+      endsAtUtc: "2027-12-10T18:00:00.000Z",
+      startsAtUtc: "2027-12-10T12:00:00.000Z",
+    };
+    vi.mocked(updateEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    vi.mocked(searchEventAuthorizations).mockImplementation(
+      async ({ fromUtc, toUtc }) =>
+        fromUtc! < moved.startsAtUtc && moved.startsAtUtc < toUtc!
+          ? {
+              ...page,
+              items: [
+                { ...changedEvent, ...moved, vehicleRules: event.vehicleRules },
+              ],
+            }
+          : absent,
+    );
+    act(() => result.current.openForm(event));
+    await act(async () => result.current.saveEvent(moved));
+    expect(result.current.formOpen).toBe(false);
+    expect(result.current.notice).toContain("estão salvas");
+  });
 });
