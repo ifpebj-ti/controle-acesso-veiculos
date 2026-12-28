@@ -1,6 +1,7 @@
 # ADR 0006 — Borda de homologação protegida pelo OCI WAF
 
-- **Status:** Aceita e implementada na homologação técnica; validação operacional pendente
+- **Status:** Aceita e em uso na homologação; ensaio do limite de tentativas e da volta de
+  uma regra pendentes (#468)
 - **Data:** 20 de outubro de 2026
 - **Issues:** #382 e #468
 - **Substitui:** ADR 0004
@@ -44,7 +45,18 @@ Adotar a topologia:
 - logs, métricas e falsos positivos devem ser revisados antes do piloto e após cada
   mudança de regra.
 
-## Estado de implementação em 25 de outubro de 2026
+## Situação em 28 de dezembro de 2026
+
+- A borda atende a v0.9.0 em `dat.ernandescosta.me`, com certificado público e renovação
+  automática desde 15/12/2026 (#509).
+- O log do WAF está ativo e foi revisado em 05/12/2026 (#468). Painel, alarmes e
+  notificação estão em operação (#500).
+- Backup externo e recuperação pontual foram ensaiados (#311 e #312).
+- Falta provocar o limite de tentativas da borda e ver outro endereço continuar entrando,
+  ensaiar a volta de uma regra do WAF e fazer o piloto acompanhado.
+- O hostname atual é temporário. O domínio institucional não foi definido.
+
+## Estado de implementação em 25 de outubro de 2026 (histórico)
 
 - VM privada, Load Balancer, OCI WAF, OCI Bastion, rede e orçamento foram
   provisionados pela configuração versionada;
@@ -72,6 +84,20 @@ homologação institucional.
 8. habilitar logs do WAF e executar smoke tests e ZAP baseline autorizados;
 9. ensaiar Google OIDC, acesso administrativo, relatórios e fluxos operacionais;
 10. revisar falsos positivos e rollback antes de convidar testadores.
+
+### Volta de uma regra do WAF
+
+Procedimento escrito, ainda não ensaiado:
+
+1. guardar a política em uso e o `etag` antes de qualquer mudança;
+2. mudar só a regra com problema, usando o `etag` para não apagar a mudança de outra
+   pessoa;
+3. conferir a tela de login, uma entrada completa pelo Google, incluindo o retorno, e uma
+   requisição fictícia que deve ser bloqueada;
+4. se algo falhar, ler a política de novo e desfazer só a regra mudada, com o `etag` atual.
+   Reaplicar a política inteira guardada apagaria uma mudança feita por outra pessoa no
+   intervalo;
+5. levar a mudança ao Terraform antes do próximo plano.
 
 Uma regra problemática deve ser desabilitada ou ajustada no WAF; a VM não pode ser
 exposta diretamente como atalho. Se o Load Balancer ou WAF não puder ser mantido

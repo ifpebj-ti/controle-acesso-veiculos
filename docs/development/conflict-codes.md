@@ -67,6 +67,7 @@ resposta. As chaves de `errors` dizem quais.
 | ---------------------------------------------------- | ---------------------------------------- | -------------------------------------------- |
 | `POST /institutional-drivers` e `/{id}/reactivation` | Nome igual ao de um motorista ativo      | `institutional_driver_name_matches_active`   |
 | `POST /institutional-drivers`                        | Nome igual ao de um motorista desativado | `institutional_driver_name_matches_inactive` |
+| `POST /institutional-drivers`                        | Documento já cadastrado com outro nome   | `institutional_driver_document_has_another_name` |
 | `POST /institutional-drivers` e `/{id}/reactivation` | Pessoa inativa                           | `institutional_driver_person_inactive`       |
 |                                                      | Motorista já ativo                       | `institutional_driver_already_active`        |
 | `POST /institutional-drivers`                        | Cadastro simultâneo da mesma pessoa      | `institutional_driver_concurrent_conflict`   |

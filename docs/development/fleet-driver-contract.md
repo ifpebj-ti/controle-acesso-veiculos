@@ -36,6 +36,10 @@ e `confirmPossibleDuplicate` não for `true`, nada é gravado e a resposta é 40
 - Um documento que já pertence a um motorista identifica a pessoa. Nesse caso não
   há aviso de nome: o desativado é reativado e o ativo devolve 409 em
   `errors.driver`.
+- Se esse documento está cadastrado com outro nome, e a pessoa não é motorista ativo, a
+  resposta é 409 `institutional_driver_document_has_another_name` em
+  `errors.documentNumber`, sem mostrar o nome guardado (#1151). Acento, maiúscula e
+  espaço repetido não contam como diferença.
 
 ## Motoristas desativados (#1098)
 

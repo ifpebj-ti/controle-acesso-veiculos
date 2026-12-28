@@ -19,6 +19,7 @@ public sealed class PaperIncidentServiceTests
     [InlineData("missing-end", "period")]
     [InlineData("inverted-period", "period")]
     [InlineData("future-end", "period")]
+    [InlineData("mistyped-year", "period")]
     public async Task RegisterRejectsInvalidInputBeforeCallingTheCatalog(string scenario, string expectedField)
     {
         var catalog = new FakeCatalog(false);
@@ -34,6 +35,7 @@ public sealed class PaperIncidentServiceTests
             "missing-end" => Command with { EndedAt = default },
             "inverted-period" => Command with { StartedAt = Command.EndedAt.AddMinutes(1) },
             "future-end" => Command with { EndedAt = Now.AddMinutes(1) },
+            "mistyped-year" => Command with { StartedAt = new DateTimeOffset(26, 11, 28, 12, 0, 0, TimeSpan.Zero) },
             _ => throw new ArgumentOutOfRangeException(nameof(scenario))
         };
 

@@ -144,6 +144,11 @@ describe("answers to a paper intention", () => {
     [404, { code: "paper_incident_not_found" }, /Escolha a folha de novo/],
     [404, {}, /versão do sistema.*Guarde a folha/],
     [409, { code: "paper_access_overlap" }, /já tem um acesso nesse horário/],
+    [
+      409,
+      { code: "paper_refused_access_open" },
+      /foi recusada, mas o acesso dela ainda está em aberto/,
+    ],
     [409, { code: "outro", message: "Conflito informado." }, /informado/],
     [409, null, /conflito/],
     [429, {}, /Espere um minuto/],

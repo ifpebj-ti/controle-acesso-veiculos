@@ -104,6 +104,11 @@ public sealed class CreateUserAccountService(
         {
             errors["name"] = ["O nome é obrigatório e deve possuir até 200 caracteres."];
         }
+        else if (command.Name.AsSpan().ContainsAny('\0', '\uFFFD'))
+        {
+            // The bootstrap reads the terminal, which can damage an accent, and skips the HTTP check.
+            errors["name"] = ["O nome tem um caractere ilegível. Digite o nome novamente."];
+        }
 
         var normalizedEmail = command.Email?.Trim() ?? string.Empty;
 

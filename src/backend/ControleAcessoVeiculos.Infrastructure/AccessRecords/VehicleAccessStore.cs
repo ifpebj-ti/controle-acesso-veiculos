@@ -44,14 +44,24 @@ public sealed class VehicleAccessStore(ControleAcessoVeiculosDbContext dbContext
 
     // General entries and fleet departures share this row lock, always taken before the event
     // row. NO KEY UPDATE keeps it compatible with foreign key checks of other transactions.
-    internal Task<int> LockVehicleAsync(VehicleEntryData entry, CancellationToken cancellationToken) =>
-        entry.VehicleId.HasValue && entry.PersonId.HasValue
-            ? dbContext.Database.ExecuteSqlAsync(
+    internal async Task LockVehicleAsync(VehicleEntryData entry, CancellationToken cancellationToken)
+    {
+        if (entry.VehicleId.HasValue && entry.PersonId.HasValue)
+        {
+            await dbContext.Database.ExecuteSqlAsync(
                 $"SELECT 1 FROM dbo.veiculos WHERE id = {entry.VehicleId.Value} FOR NO KEY UPDATE",
-                cancellationToken)
-            : dbContext.Database.ExecuteSqlAsync(
-                $"SELECT 1 FROM dbo.veiculos WHERE placa = {entry.Plate} FOR NO KEY UPDATE",
                 cancellationToken);
+            return;
+        }
+
+        // A new plate has no row to lock, so a paper line would not see an entry in progress.
+        var plateKey = $"vehicle-entry/plate/{entry.Plate}";
+        await dbContext.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({plateKey}, 0))", cancellationToken);
+        await dbContext.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM dbo.veiculos WHERE placa = {entry.Plate} FOR NO KEY UPDATE",
+            cancellationToken);
+    }
 
     internal async Task<VehicleAccessStoreRegistration> RegisterEntryInTransactionAsync(
         VehicleEntryData entry, int actorUserId, DateTime entryAtUtc,

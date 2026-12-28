@@ -52,6 +52,8 @@ const conflicts: Record<string, string> = {
     "Esta linha da folha já foi digitada. Confira o número da linha.",
   paper_outside_incident:
     "Os horários precisam ficar dentro do período da folha.",
+  paper_refused_access_open:
+    "Esta linha foi recusada, mas o acesso dela ainda está em aberto. Registre a saída em Acessos em aberto e digite a linha de novo.",
   paper_request_changed:
     "Este envio já foi salvo com outros dados. Confira a lista antes de digitar de novo.",
   paper_review_already_decided:

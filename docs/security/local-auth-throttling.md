@@ -1,91 +1,112 @@
-# Limites e recuperação da autenticação local
+# Limites e recuperação da autenticação
 
-Implementado na Issue #727. A confirmação da senha atual tem uma pausa própria,
-persistida na conta. O login local mantém a política existente. O comportamento
-da borda e o ensaio acompanhado dependem do ambiente hospedado e continuam
-pendentes.
+Política única dos limites de tentativa (Issue #727). Os valores são os padrões do
+repositório. O WAF vale só na homologação hospedada.
 
-## Controles no código atual
+## Política
 
-| Operação                                             | Controle padrão                                                                               | Resposta                                                     |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Requisição à API                                     | 300 por 60 segundos, pelo usuário autenticado ou endereço da conexão                          | HTTP 429, sem fila                                           |
-| Endpoints com política de login                      | 30 por 60 segundos, pelo endereço da conexão                                                  | HTTP 429 sem indicar se a conta existe                       |
-| Login com senha local                                | Cinco falhas consecutivas bloqueiam temporariamente a conta por 15 minutos                    | Erro genérico de autenticação                                |
-| Troca de senha e exportação PDF, por requisição      | Cinco por 60 segundos, pelo usuário autenticado, em memória e somadas                         | HTTP 429                                                     |
-| Troca de senha e exportação PDF, por senha incorreta | Cinco falhas em 15 minutos pausam as duas operações por 5 minutos, em contador único na conta | HTTP 429 com `Retry-After`; não alimenta o contador do login |
+| Controle                                                                                                               | Limiar                             | Duração                                                      | Chave                           | Resposta                        |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ | ------------------------------- | ------------------------------- |
+| WAF: login com senha e as três etapas do login Google                                                                  | 30 em 60 s                         | Bloqueio de 5 min                                            | Endereço de origem              | 429 em texto simples            |
+| API: login com senha, início e conclusão do login Google                                                               | 30 em 60 s                         | Até a janela virar                                           | Endereço de origem              | 429 com `Retry-After`           |
+| API: renovação de sessão                                                                                               | 120 em 60 s com cookie, 30 sem ele | Até a janela virar                                           | Endereço de origem              | 429 com `Retry-After`           |
+| API: demais requisições                                                                                                | 300 em 60 s                        | Até a janela virar                                           | Usuário, ou endereço sem sessão | 429 com `Retry-After`           |
+| API: troca de senha, exportação PDF, início da confirmação Google do PDF, redefinição e reativação com nova credencial | 5 em 60 s, somadas                 | Até a janela virar                                           | Usuário                         | 429 com `Retry-After`           |
+| Conta: senha de login errada                                                                                           | 5 falhas sem um acerto no meio     | Bloqueio de 15 min, que novas tentativas não prorrogam       | Conta local                     | 401 igual ao de qualquer recusa |
+| Conta: senha atual errada na troca ou na exportação                                                                    | 5 falhas em 15 min, somadas        | Pausa de 5 min nas duas operações, que recusas não prorrogam | Conta local                     | 429 com `Retry-After`           |
 
-O limitador da API inclui `Retry-After` quando a janela fornece esse valor.
-Os valores são padrões do repositório. O WAF pode negar uma requisição antes
-que ela chegue à API. Correlacione o horário e o identificador de requisição
-com registros de borda e aplicação antes de atribuir a origem de uma recusa.
-Em redes compartilhadas, o limite por endereço pode afetar vários operadores.
+- As cotas da API ficam em memória e recomeçam com ela. O bloqueio e a pausa ficam no
+  banco e resistem a reinício e a pedidos simultâneos.
+- O início do bloqueio e o da pausa geram auditoria com a conta e o prazo, sem senha,
+  e-mail ou endereço.
+- Quem não acertou a senha recebe a mesma resposta para conta inexistente, inativa,
+  bloqueada ou do Google. A conta bloqueada não é avisada, porque o aviso confirmaria que
+  ela existe.
+- Uma conta Google não tem senha local. Tentativas com senha não a bloqueiam, então
+  ninguém tranca a conta de um porteiro por esse caminho.
+- Na confirmação da senha só conta a senha verificada e errada, em sessão válida. Erro de
+  formulário e versão antiga da credencial não contam. Contas Google confirmam o PDF pelo
+  Google ([ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md)).
 
-Em 05/12/2026, a leitura da configuração OCI encontrou WAF e política ativos.
-A regra aplicada a `/auth/login` estava configurada para 30 requisições em
-60 segundos e resposta 429. A descoberta de provedores estava fora desse
-recorte. A consulta verificou a configuração da borda. A medição acompanhada
-da resposta efetiva e a atribuição do 429 entre as camadas continuam pendentes.
+## Quem respondeu 429
 
-## Política da confirmação de senha
+- **API:** `application/problem+json` com `correlationId` e `Retry-After`.
+- **WAF:** texto `Too many requests. Try again later.`, sem `correlationId` nem
+  `Retry-After`. A requisição não aparece no log da API.
+- O Nginx e o Caddy não limitam requisições. O Nginx informa à API o último endereço
+  público visto pela borda, e um endereço inventado pelo cliente é ignorado.
 
-- O login local preserva cinco falhas e 15 minutos de bloqueio.
-- Troca de senha e exportação PDF confirmam a mesma senha e usam o mesmo
-  contador (`PasswordConfirmationPolicy`). Com contadores separados, a exportação
-  serviria para continuar as tentativas durante a pausa da troca, e vice-versa.
-- Só conta a senha atual efetivamente verificada e incorreta, em uma sessão válida
-  com a versão vigente da credencial. Erros de formulário, limite por requisição e
-  versão antiga não contam.
-- Cinco falhas em 15 minutos iniciam uma pausa de cinco minutos. Durante a pausa,
-  até a senha correta é recusada com HTTP 429 e `Retry-After`. As recusas não
-  contam nem prorrogam o prazo. Os valores podem ser ajustados após o ensaio.
-- Leitura, incremento e decisão ocorrem sob o bloqueio da linha da conta. A versão
-  da credencial é conferida novamente nesse ponto.
-- Troca de senha, credencial temporária emitida por administrador e vínculo Google
-  limpam o contador. Uma exportação bem-sucedida não limpa: a janela expira sozinha.
-- A pausa não afeta login, sessão nem operação da portaria. Um bloqueio de login já
-  existente continua impedindo a exportação PDF.
-- O início da pausa gera auditoria com a conta e o prazo, sem senha nem e-mail.
-  Cada exportação recusada mantém a auditoria de falha já existente.
-- Contas Google confirmam o PDF pelo próprio Google e não usam este contador
-  ([ADR 0015](../architecture/decisions/0015-google-account-confirmation-for-pdf-export.md)).
-- Tratar a origem como defesa complementar. Verificar a cadeia de proxies de
-  confiança e os limites efetivos da borda em ambiente isolado. Usar dados
-  agregados para avaliar gargalos e falsos positivos em rede compartilhada.
+## Recuperação
 
-## Riscos residuais e recuperação
+| Situação                                         | O que fazer                                                                                                                                                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Endereço no limite                               | Esperar o tempo de `Retry-After`, ou 5 minutos se foi o WAF. No limite de login, quem já tem sessão aberta continua trabalhando. No de renovação, a sessão pode não ser renovada até a janela virar. |
+| Conta bloqueada                                  | Esperar 15 minutos. A sessão aberta continua e pode ser renovada. Só a exportação PDF com senha local é recusada até o bloqueio acabar.                                                              |
+| Conta bloqueada, com pressa                      | Outro Administrador redefine a credencial. Isso encerra as sessões da conta e libera o login com a credencial temporária.                                                                            |
+| Administrador bloqueado, com uma sessão aberta   | Trocar a própria senha nessa sessão. A troca limpa o bloqueio.                                                                                                                                       |
+| Único Administrador bloqueado, sem sessão aberta | Só esperar. Se o ataque continua, bloquear a origem no WAF. Nenhuma rota da API desbloqueia, e não se altera o banco à mão.                                                                          |
+| Confirmação de senha em pausa                    | Esperar 5 minutos. A pausa não afeta login, sessão nem portaria. A redefinição por outro Administrador também a limpa.                                                                               |
 
-- Quem não está autenticado na conta não consegue iniciar a pausa. Quem controla
-  uma sessão da conta consegue repeti-la e adiar a troca de senha do titular.
-  Outro administrador pode redefinir a credencial, o que revoga as sessões e limpa
-  a pausa. O administrador não redefine a própria credencial, o que reforça a
-  necessidade de dois administradores funcionais.
-- O login continua sujeito ao bloqueio por falhas de terceiros que conheçam o
-  e-mail da conta. Esse comportamento é anterior e não foi alterado.
-- O limite por requisição fica em memória e reinicia com a API. A pausa fica no
-  banco e permanece após reinício ou troca de instância.
+## Riscos de disponibilidade
 
-## Migration e reversão
+- **Bloqueio por terceiro.** O bloqueio protege contra adivinhação da senha, mas falhas de
+  outra pessoa também o acionam. Enquanto ele dura, o Administrador local não faz novo login
+  nem exporta o PDF. A sessão aberta e a portaria, que usa contas Google, continuam. Por
+  isso, mantenha dois Administradores e trate bloqueios repetidos na auditoria como sinal de
+  ataque.
+- **Rede compartilhada.** Pessoas atrás do mesmo endereço público dividem as cotas de login e
+  de renovação. Um login Google gasta três das 30 requisições do WAF, o que dá cerca de dez
+  logins por minuto no campus. Com a cota esgotada, novos logins ou renovações esperam a
+  janela virar.
+- **Sessão roubada.** Quem controla uma sessão pode repetir a pausa e adiar a troca de senha
+  do titular. A redefinição por outro Administrador encerra essa sessão.
+- **Muitos endereços.** Os limites por endereço não seguram um ataque distribuído. O
+  bloqueio por conta segura, e é a razão de ele não considerar a origem.
+- **Tempo de resposta.** Logins simultâneos na mesma conta esperam uns pelos outros, e os de
+  uma conta inexistente não. Uma tentativa isolada também difere: a senha errada de uma conta
+  ativa grava a falha no banco, e a de uma conta inexistente não grava nada. A diferença pode
+  indicar que a conta existe. Isso foi lido no código e não foi medido.
 
-`LimitAuthenticatedPasswordConfirmation` adiciona três colunas a `dbo.usuarios` e
-não altera dados existentes. A versão anterior da imagem funciona com as colunas
-presentes, portanto a reversão da imagem não exige downgrade. O downgrade remove
-as três colunas e perde somente falhas e pausas em curso.
+## Proposta em aberto: navegador conhecido
 
-## Critérios para o ensaio e a reversão
+Para que um terceiro não consiga manter o Administrador fora, o servidor pode marcar com um
+cookie protegido o navegador em que a conta já entrou. As falhas de um navegador conhecido
+teriam contador próprio, também de cinco, e o bloqueio causado por desconhecidos não valeria
+para ele. É o _device cookie_ descrito pela OWASP.
 
-1. Usar relógio controlado para conferir os limites, a expiração e a troca de
-   versão. Verificar que validação do formulário e bloqueio anterior à
-   aplicação não contam como senha incorreta.
-2. Conferir concorrência de falhas e sucesso, refazer a consulta após
-   resultado incerto e testar recuperação administrativa e revogação.
-3. Com contas fictícias e janela acompanhada, verificar que a portaria
-   continua operando, que a resposta é compreensível e que há correlação
-   entre a resposta e a camada que a produziu.
-4. Preparar reversão do incremento de configuração ou da imagem com o
-   operador responsável. Preservar as proteções existentes e o histórico de
-   auditoria. Registrar a política efetiva e o resultado antes de promoção.
+- **Ganho:** o ataque remoto deixa de trancar quem usa o próprio computador.
+- **Custo:** quem rouba o cookie ganha um segundo contador de cinco tentativas. A mudança
+  exige contador por navegador no banco, invalidação na troca de senha e revisão de
+  segurança. Um navegador novo continua sujeito ao bloqueio.
+- **Por que não agora:** acrescenta estado e uma exceção ao bloqueio. A decisão é de quem
+  mantém o projeto.
+
+Foram descartados reduzir ou retirar o bloqueio, contar falhas só por endereço e criar uma
+rota de desbloqueio. As duas primeiras ajudam quem tenta adivinhar a senha. A terceira
+repete a redefinição, que já existe.
+
+## Reversão
+
+As cotas da API mudam por `RateLimiting__*`, sem nova imagem
+([lista](authentication.md)). A migration `LimitAuthenticatedPasswordConfirmation` só
+acrescentou três colunas, e a imagem anterior funciona com elas. O downgrade perde somente
+as pausas em curso.
+
+## Evidência
+
+- `RateLimitingTests`: um endereço no limite e outro entrando, endereço forjado,
+  `Retry-After`, pedidos simultâneos e cotas separadas.
+- `LoginLockoutTests`: bloqueio causado por terceiro, prazo que não se estende, as três
+  recuperações, falhas simultâneas, resposta uniforme e conta Google que não bloqueia.
+- `PasswordConfirmationPauseTests`: contador único, concorrência, expiração e redefinição.
+- `infrastructure/security/verify_client_address.sh`: endereço que o proxy envia à API.
+- Homologação: a regra do WAF foi lida em 05/12/2026, e o endereço do cliente foi conferido
+  em 28/12/2026 atrás do balanceador real.
+
+**Pendente:** ensaio acompanhado na homologação, com contas fictícias, que esgote o limite de
+um endereço e confirme que outro entra. Combine a janela e a volta à configuração anterior.
 
 Referências: [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html),
+[OWASP device cookies](https://owasp.org/www-community/Slow_Down_Online_Guessing_Attacks_with_Device_Cookies),
 [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) e
 [autenticação do projeto](authentication.md).

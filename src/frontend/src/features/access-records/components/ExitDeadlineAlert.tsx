@@ -84,11 +84,14 @@ function useDeadlineChecks(access: OpenAccessMonitor, paused: boolean) {
 export function ExitDeadlineAlert({
   access,
   extension,
+  listUnavailable = false,
   onExit,
   onOpenAccessPage = false,
 }: {
   access: OpenAccessMonitor;
   extension: ReturnType<typeof useExitDeadlineExtension>;
+  /** The page of open accesses failed, so nothing sends the person there. */
+  listUnavailable?: boolean;
   onExit: (record: AccessRecord, trigger: HTMLButtonElement) => void;
   onOpenAccessPage?: boolean;
 }) {
@@ -201,7 +204,10 @@ export function ExitDeadlineAlert({
             ))}
           </ul>
         )}
-        {overdue.length > 0 && (
+        {listUnavailable && hidden > 0 && (
+          <p className="text-sm font-bold">E mais {hidden}.</p>
+        )}
+        {!listUnavailable && overdue.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 text-sm">
             <span>
               {hidden > 0 && <strong>E mais {hidden}. </strong>}
@@ -301,7 +307,11 @@ function OverdueVehicle({
   );
 }
 
-export function ExitDeadlineMonitor() {
+export function ExitDeadlineMonitor({
+  listUnavailable,
+}: {
+  listUnavailable?: boolean;
+}) {
   const { pathname } = useLocation();
   const access = useOpenAccessRecords();
   const exit = useAccessExit(access);
@@ -327,6 +337,7 @@ export function ExitDeadlineMonitor() {
       <ExitDeadlineAlert
         access={access}
         extension={extension}
+        listUnavailable={listUnavailable}
         onExit={(record, trigger) => {
           extension.clear();
           exit.request(record, trigger);

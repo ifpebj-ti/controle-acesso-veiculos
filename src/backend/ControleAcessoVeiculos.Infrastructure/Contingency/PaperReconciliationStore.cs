@@ -44,12 +44,19 @@ public sealed class PaperReconciliationStore(
             if (!incident.Contem(data.ObservedEntryAtUtc, data.ObservedExitAtUtc) || incident.FimUtc > importedAtUtc)
                 return Conflict("paper_outside_incident");
 
-            // Serialize paper imports for one vehicle; ordinary open-entry uniqueness remains enforced by PostgreSQL.
+            // The contract frees the number only after the refused access is closed, whatever its plate.
+            if (await (from line in db.ReconciliacoesContingencia
+                       join record in db.RegistrosAcesso on line.RegistroAcessoId equals record.Id
+                       where line.IncidenteId == data.IncidentId && line.NumeroLinha == data.LineNumber &&
+                           record.Status == StatusRegistroAcesso.Aberto
+                       select record.Id).AnyAsync(cancellationToken))
+                return Conflict("paper_refused_access_open");
+
+            // Serialize entries and paper imports for one vehicle; ordinary open-entry uniqueness remains enforced by PostgreSQL.
             var selectedPlate = data.Entry.VehicleId is int vehicleId
                 ? await db.Veiculos.Where(x => x.Id == vehicleId).Select(x => x.Placa).SingleOrDefaultAsync(cancellationToken)
                 : data.Entry.Plate;
             if (selectedPlate is null) return Conflict("paper_vehicle_unavailable");
-            await LockAsync($"paper/vehicle/{selectedPlate}", cancellationToken);
             await accessStore.LockVehicleAsync(data.Entry, cancellationToken);
             // The sheet had no exit, but the system may have registered it on the refused line. Another plate
             // is another vehicle, and an exit that came from the paper may be the reason of the refusal.
@@ -65,11 +72,10 @@ public sealed class PaperReconciliationStore(
                         record.DataHoraRegularizacao >= line.DigitadoEmUtc)
                 orderby line.DigitadoEmUtc descending
                 select record.Id).FirstOrDefaultAsync(cancellationToken);
-            // The row lock waits for an exit being registered now, so the overlap below sees the same state.
+            // The row lock waits for any change in progress, so the closure repeated is the last one.
             var refusedAccess = refusedAccessId == 0 ? null : await db.RegistrosAcesso
                 .FromSqlInterpolated($"SELECT * FROM dbo.registros_acesso WHERE id = {refusedAccessId} FOR UPDATE")
                 .AsNoTracking().SingleAsync(cancellationToken);
-            if (refusedAccess?.Status == StatusRegistroAcesso.Aberto) return Conflict("paper_access_overlap");
             if (refusedAccess?.DataHoraFimPermanencia < data.ObservedEntryAtUtc)
                 return Conflict("paper_exit_before_entry");
             var shortened = await ShortenUnrecordedExitAsync(
@@ -277,9 +283,9 @@ public sealed class PaperReconciliationStore(
             query = query.Where(x => x.Status == selected);
         }
         var count = await query.CountAsync(ct);
-        // A sheet is compared line by line. The whole queue starts with the oldest typing.
+        // A sheet is compared line by line; a line typed again comes after the refused one. The whole queue starts with the oldest typing.
         query = incidentId.HasValue
-            ? query.OrderBy(x => x.NumeroLinha)
+            ? query.OrderBy(x => x.NumeroLinha).ThenBy(x => x.DigitadoEmUtc).ThenBy(x => x.RegistroAcessoId)
             : query.OrderBy(x => x.DigitadoEmUtc).ThenBy(x => x.RegistroAcessoId);
         // Operators read only their own lines and do not receive the name of who reviewed them.
         var showReviewer = !importedById.HasValue;

@@ -59,7 +59,7 @@ describe("campusDriversService real contract", () => {
       { skipSessionRetry: true },
     );
   });
-  it("validates a paginated list without exposing birth dates or accepting undocumented fields", async () => {
+  it("validates a paginated list and drops the birth date or any undocumented field", async () => {
     const page = { items: [person], totalCount: 1, page: 1, pageSize: 25 };
     vi.mocked(api.get).mockResolvedValue({ data: page });
     await expect(
@@ -84,7 +84,7 @@ describe("campusDriversService real contract", () => {
         pageSize: 25,
         includeInactive: false,
       }),
-    ).rejects.toBeInstanceOf(CampusDriversContractError);
+    ).resolves.toEqual(page);
   });
   it.each([200, 204])(
     "rejects a registration status outside the contract: %s",

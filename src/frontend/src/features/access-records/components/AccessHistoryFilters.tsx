@@ -10,6 +10,7 @@ import {
   generalAccessCategoryOptions,
   getAccessCategoryLabel,
 } from "../model/accessCategories";
+import { accessSituationLabels } from "../model/accessSituation";
 import type { AccessHistoryFilters as AppliedFilters } from "../types";
 import type {
   AccessHistoryFilterDraft,
@@ -106,8 +107,8 @@ export function AccessHistoryFilters({
               <li>
                 Situação:{" "}
                 {appliedFilters.status === "Aberto"
-                  ? "Em aberto"
-                  : "Concluídos"}
+                  ? accessSituationLabels.open
+                  : accessSituationLabels.closed}
               </li>
             )}
             {appliedFilters.categoryName && (
@@ -186,8 +187,8 @@ export function AccessHistoryFilters({
               onValueChange={(value) => update({ status: value })}
               options={[
                 { label: "Todas", value: "" },
-                { label: "Em aberto", value: "Aberto" },
-                { label: "Concluídos", value: "Encerrado" },
+                { label: accessSituationLabels.open, value: "Aberto" },
+                { label: accessSituationLabels.closed, value: "Encerrado" },
               ]}
               value={draft.status}
             />

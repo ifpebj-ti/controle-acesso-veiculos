@@ -359,7 +359,7 @@ describe("reactivation mounted in authenticated account management (controlled H
   it("does not reveal invalid successful response data or repeat a mutation", async () => {
     vi.mocked(api.post).mockResolvedValue({
       status: 200,
-      data: { ...credential, unexpected: true },
+      data: { ...credential, temporaryCredentialExpiresAtUtc: "invalid" },
     });
     const user = userEvent.setup();
     render(page());

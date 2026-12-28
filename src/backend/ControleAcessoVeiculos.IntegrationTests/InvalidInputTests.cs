@@ -70,6 +70,101 @@ public sealed class InvalidInputTests(ApiFactory factory)
             Json("""{"email":"a\u0000@example.test","password":"x"}"""), Ct), "email");
     }
 
+    /// <summary>How the name is written, the encoding that the client declares, and the name.</summary>
+    public static TheoryData<string, string?, string> UnreadableName => new()
+    {
+        { "utf-8", null, "Jos\uFFFD" },
+        { "utf-8", null, @"Jos\uFFFD" },
+        { "utf-8", null, @"Jos\ufffd" },
+        { "iso-8859-1", null, "José" },
+        { "iso-8859-1", "utf-8", "José" },
+        { "iso-8859-1", "us-ascii", "José" },
+        { "utf-8", "us-ascii", "José" }
+    };
+
+    [Theory]
+    [MemberData(nameof(UnreadableName))]
+    public async Task UnreadableLetterInTheBodyIsRefusedByField(string written, string? declared, string name)
+    {
+        using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var tag = Guid.NewGuid().ToString("N");
+        var json = $$"""{"name":"{{name}} {{tag}}"}""";
+
+        await AssertInvalidAsync(await session.Client.PostAsync("/institutional-drivers",
+            Bytes(Encoding.GetEncoding(written).GetBytes(json), declared), Ct), "name");
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.False(await db.Pessoas.AnyAsync(person => person.Nome.Contains(tag), Ct));
+    }
+
+    [Fact]
+    public async Task UnreadableLetterInTheNameOfAFieldIsIgnoredWithTheField()
+    {
+        using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var json = $$"""{"name":"Motorista ficticio {{Guid.NewGuid():N}}","observação":"texto"}""";
+        using var created = await session.Client.PostAsync("/institutional-drivers",
+            Bytes(Encoding.Latin1.GetBytes(json), null), Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+    }
+
+    [Fact]
+    public async Task PasswordWithTheReplacementCharacterStillOpensTheAccount()
+    {
+        const string password = "Fictitious-\uFFFD-Test-123!";
+        using var account = await TestSession.SignInAsync(factory, ProfileNames.Administrator);
+        using var changed = await account.Client.PostAsJsonAsync("/auth/password",
+            new { currentPassword = TestSession.Password, newPassword = password }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+
+        using var client = factory.CreateClient();
+        using var login = await client.PostAsJsonAsync("/auth/login", new { email = account.Email, password }, Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        await AssertInvalidAsync(await client.PostAsJsonAsync("/auth/login",
+            new { email = "a\uFFFD@example.test", password }, Ct), "email");
+    }
+
+    [Fact]
+    public async Task HalfOfAUtf16PairIsRefusedByField()
+    {
+        using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var bytes = Encoding.Unicode.GetBytes("""{"name":"Motorista @ fictício"}""");
+        bytes[Array.IndexOf(bytes, (byte)'@') + 1] = 0xD8;
+        await AssertInvalidAsync(
+            await session.Client.PostAsync("/institutional-drivers", Bytes(bytes, "utf-16"), Ct), "name");
+    }
+
+    [Theory]
+    [InlineData("utf-8", null)]
+    [InlineData("utf-8", "utf-8")]
+    [InlineData("iso-8859-1", "iso-8859-1")]
+    [InlineData("utf-16", "utf-16")]
+    public async Task AccentsAreStoredAsTheyWereTyped(string written, string? declared)
+    {
+        using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var name = $"José Conceição Fictício {Guid.NewGuid():N}";
+        using var created = await session.Client.PostAsync("/institutional-drivers",
+            Bytes(Encoding.GetEncoding(written).GetBytes($$"""{"name":"{{name}}"}"""), declared), Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        Assert.True(await db.Pessoas.AnyAsync(person => person.Nome == name, Ct));
+    }
+
+    [Theory]
+    [InlineData("windows-1252")]
+    [InlineData("utf-7")]
+    [InlineData("invented")]
+    public async Task UnsupportedEncodingIsRefusedInsteadOfFailing(string charset)
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsync("/auth/login",
+            Bytes(Encoding.UTF8.GetBytes("""{"email":"a@example.test","password":"x"}"""), charset), Ct);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.StartsWith("application/problem+json", response.Content.Headers.ContentType?.ToString());
+    }
+
     [Fact]
     public async Task PermissionIsCheckedBeforeTheContent()
     {
@@ -204,6 +299,13 @@ public sealed class InvalidInputTests(ApiFactory factory)
     }
 
     private static StringContent Json(string content) => new(content, Encoding.UTF8, "application/json");
+
+    private static ByteArrayContent Bytes(byte[] content, string? charset)
+    {
+        var body = new ByteArrayContent(content);
+        body.Headers.ContentType = new("application/json") { CharSet = charset };
+        return body;
+    }
 
     private static async Task AssertInvalidAsync(HttpResponseMessage response, string field)
     {

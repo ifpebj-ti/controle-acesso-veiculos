@@ -484,7 +484,7 @@ public sealed class AdministrativeReportService(
         where TStatus : struct, Enum
     {
         if (string.IsNullOrWhiteSpace(status) ||
-            Enum.TryParse<TStatus>(status.Trim(), true, out _))
+            Enum.GetNames<TStatus>().Contains(status.Trim(), StringComparer.OrdinalIgnoreCase))
         {
             return currentErrors;
         }

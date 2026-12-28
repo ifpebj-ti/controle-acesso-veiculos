@@ -10,8 +10,10 @@ chaves privadas não entram no Terraform.
 
 O hostname temporário `dat.ernandescosta.me` e o certificado público confiável
 foram ativados fora do Terraform, por procedimento operacional separado. A
-renovação automática, o backup externo, a observabilidade operada e o piloto
-institucional ainda permanecem pendentes. Novos `apply` devem ocorrer somente
+renovação automática (#509), o backup externo (#311) e a observabilidade (#500) entraram em
+operação em dezembro de 2026, também fora desta configuração. A VM usa hoje um shape AMD64.
+**O pacote tem divergências com o Bastion, a VM, o listener HTTPS e o WAF em uso: não
+execute `apply` antes de reconciliá-las.** O piloto institucional continua pendente. Novos `apply` devem ocorrer somente
 depois da revisão do plano, da estimativa de custo e da confirmação explícita do
 responsável pela conta.
 

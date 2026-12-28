@@ -501,7 +501,10 @@ function NewAccessWorkspace() {
       if (intent === "review") {
         navigate("/acessos/abertos", {
           state: {
-            notice: ["Entrada registrada com sucesso.", typeWarning]
+            notice: [
+              `Entrada do veículo ${formatVehiclePlateInput(input.plate)} registrada com sucesso.`,
+              typeWarning,
+            ]
               .filter(Boolean)
               .join(" "),
             passage: { vehicleType },
