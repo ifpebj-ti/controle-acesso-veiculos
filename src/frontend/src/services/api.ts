@@ -6,7 +6,7 @@ import axios, {
 } from "axios";
 
 import { noteServerTime } from "./serverTime";
-import { writeTimeoutMs } from "./writeOutcome";
+import { checkTimeoutMs, writeTimeoutMs } from "./writeOutcome";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -50,7 +50,7 @@ const renewalEndpointPattern = /^\/?auth\/(?:csrf|refresh)(?:[/?#]|$)/;
 function defaultTimeout({ method = "get", url = "" }: AxiosRequestConfig) {
   if (renewalEndpointPattern.test(url)) return sessionRenewalTimeoutMs;
   return /^(?:get|head|options)$/i.test(method)
-    ? 0
+    ? checkTimeoutMs
     : writeTimeoutMs;
 }
 

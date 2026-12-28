@@ -9,7 +9,10 @@ import type { ApiErrorDescription } from "./api-errors";
  */
 export const writeTimeoutMs = 30_000;
 
-/** Limit of the consultation that finds out what happened to a write. */
+/**
+ * Limit of every read that does not set its own, applied by `api.ts`. Somebody
+ * waits for the screen, so it ends in an error that offers a new attempt.
+ */
 export const checkTimeoutMs = 20_000;
 
 /**
@@ -35,7 +38,7 @@ export const isTimeLimit = (error: unknown) =>
   (error.code === AxiosError.ECONNABORTED ||
     error.code === AxiosError.ETIMEDOUT);
 
-/** Ordinary reads have no limit, but one that somebody waits for needs it. */
+/** The limit of each read is not enough here: it may have several pages. */
 export async function withinCheckLimit<T>(read: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
