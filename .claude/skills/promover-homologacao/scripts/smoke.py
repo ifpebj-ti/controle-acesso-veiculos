@@ -49,7 +49,7 @@ for prof,(mail,pw) in creds().items():
 rep("login do Administrador","Administrador" in S_)
 g=S_.get("Porteiro") or S_.get("Vigilante")
 if write and g:
-    c,j,_,_=g.r("POST","/api/access-records/entries",{"driverName":"Pessoa Ficticia Conferencia","plate":"TST0A80","objective":"Conferencia ficticia da versao 0.8.0","categoryName":"Visitante","vehicleType":"Carro"})
+    c,j,_,_=g.r("POST","/api/access-records/entries",{"driverName":"Pessoa Ficticia Conferencia","plate":"TST0A80","objective":"Conferencia ficticia da versao","categoryName":"Visitante","vehicleType":"Carro"})
     rep("entrada ficticia",c==201,c if c==201 else (c,list((j or {}).get("errors",{}))))
     if c==201:
         i=(j.get("accessRecord") or j).get("id"); c,_,_,_=g.r("POST",f"/api/access-records/{i}/exit"); rep("saida ficticia",c==200,c)

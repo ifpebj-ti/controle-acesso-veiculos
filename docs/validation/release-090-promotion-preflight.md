@@ -1,7 +1,8 @@
 # Pré-verificação da promoção v0.9.0
 
 Ensaio de 28/12/2026 (#1141), feito em um ambiente isolado e com dados fictícios. A
-homologação não foi acessada.
+homologação não foi acessada neste ensaio. A promoção foi feita depois, no mesmo dia, e
+está no [registro da promoção](release-090-rollout-2026-12-28.md).
 
 - **Origem:** imagens publicadas da v0.8.0 e banco com 31 migrations.
 - **Destino:** imagens construídas do commit `83dd51ea` da `main`, com 34 migrations.

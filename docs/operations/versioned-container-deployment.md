@@ -25,9 +25,14 @@ segredos, firewall, backup protegido, monitoramento e autorização instituciona
 
 ## Estado observado na homologação
 
+### Atualização de 28/12/2026 — Issue #1145
+
+A homologação usa a `v0.9.0`, com 34 migrations. Consulte o
+[registro da promoção](../validation/release-090-rollout-2026-12-28.md).
+
 ### Atualização de 26/12/2026 — Issue #1099
 
-A homologação usa a `v0.8.0`, com 31 migrations. Consulte o
+A homologação passou para a `v0.8.0`, com 31 migrations. Consulte o
 [registro da promoção](../validation/release-080-rollout-2026-12-26.md). O roteiro
 repetível está na skill `promover-homologacao`, em `.claude/skills/`.
 

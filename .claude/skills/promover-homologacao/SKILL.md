@@ -18,6 +18,8 @@ Exige autorização de José para esta promoção e para a entrada temporária n
 
 Guarde a lista de permissão atual do Bastion, acrescente só o endereço deste computador e abra uma sessão curta. **Remova a entrada no fim, mesmo se algo falhar.** A atualização da lista substitui a lista inteira, então envie os valores antigos junto. Não use a stack do Resource Manager.
 
+Criar a sessão pode levar mais de um minuto e meio. Se o comando passar do tempo, liste as sessões do Bastion antes de criar outra, porque ela costuma existir. No fim, encerre também a sessão da Oracle com `oci session terminate`.
+
 ## 3. Ensaio na VM
 
 1. Copie os arquivos para uma pasta de `root` com modo 700.
