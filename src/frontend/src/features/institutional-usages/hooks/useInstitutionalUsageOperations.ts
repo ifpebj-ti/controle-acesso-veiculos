@@ -9,6 +9,7 @@ import {
   getApiValidationErrors,
 } from "../../../services/api-errors";
 import { formatCampusDateTime } from "../../../lib/campusTime";
+import { focusIsFree } from "../../../lib/focus";
 import { mayHaveBeenSaved } from "../../../services/writeOutcome";
 import { formatVehiclePlateInput } from "../../vehicle-plates/vehiclePlate";
 import { formatKilometres } from "../mileage-corrections/mileageFormat";
@@ -28,17 +29,6 @@ const vehicleName = (usage: InstitutionalVehicleUsage) =>
   usage.plate
     ? formatVehiclePlateInput(usage.plate)
     : (usage.vehicleIdentification ?? `veículo ${usage.vehicleId}`);
-
-/** False when the person left `origin`, where it was, for something else. */
-function focusIsFree(origin: Element | null) {
-  const { activeElement, body } = document;
-  return (
-    activeElement === null ||
-    activeElement === body ||
-    activeElement === origin ||
-    activeElement.matches(":disabled")
-  );
-}
 
 /** One question for every return, worded for what was typed. */
 function returnQuestion(

@@ -63,6 +63,8 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
+import { focusIsFree } from "../lib/focus";
+import { mayHaveBeenSaved } from "../services/writeOutcome";
 
 const fieldNames: Record<string, keyof AccessEntryFormValues> = {
   eventAuthorizationId: "eventAuthorizationId",
@@ -118,6 +120,8 @@ function NewAccessWorkspace() {
   /** Submissions stopped because the vehicle still has an open access. */
   const [warnings, setWarnings] = useState(0);
   const [requestError, setRequestError] = useState<string | null>(null);
+  /** Only after a long wait, and never from who is already typing. */
+  const [errorTakesFocus, setErrorTakesFocus] = useState(false);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
   const [registered, setRegistered] = useState<{
@@ -514,16 +518,26 @@ function NewAccessWorkspace() {
         normalizeVehiclePlate(getValues("plate")) ===
         normalizeVehiclePlate(values.plate);
       // Without a refusal, the entry may be registered already.
-      const uncertain = !description.status || description.status >= 500;
+      const uncertain = mayHaveBeenSaved(description);
       if (uncertain)
         forgottenExit.rememberAttempt(values.driverName, startedAt);
-      if (
-        (uncertain || description.kind === "conflict") &&
-        samePlate() &&
-        (await forgottenExit.consult()) &&
-        samePlate()
-      ) {
+      const found =
+        (uncertain || description.kind === "conflict") && samePlate()
+          ? await forgottenExit.consult()
+          : undefined;
+      if (found && samePlate()) {
         setWarnings((current) => current + 1);
+        return;
+      }
+      setErrorTakesFocus(uncertain && focusIsFree());
+      if (uncertain) {
+        const plate = formatVehiclePlateInput(values.plate);
+        // Undefined without an answer, null when the vehicle is not on campus.
+        setRequestError(
+          found === null
+            ? `A entrada de ${plate} não consta nos acessos em aberto. Confira os dados e registre de novo.`
+            : `A entrada de ${plate} pode ter sido registrada, mas não foi possível conferir. Verifique a rede e confira os acessos em aberto antes de registrar de novo.`,
+        );
         return;
       }
       setRequestError(
@@ -890,6 +904,7 @@ function NewAccessWorkspace() {
               {requestError && (
                 <ActionFeedback
                   className="mb-3 sm:mb-0 sm:basis-full"
+                  focusOnChange={errorTakesFocus}
                   message={requestError}
                   tone="error"
                 />

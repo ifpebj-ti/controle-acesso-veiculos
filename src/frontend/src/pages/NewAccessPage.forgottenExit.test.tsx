@@ -834,4 +834,51 @@ describe("NewAccessPage with a forgotten exit", () => {
     await user.type(plateField(), "{Backspace}");
     expect(queryNotice()).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["not there", [], /não consta nos acessos em aberto/],
+    ["unknown", apiError(503), /pode ter sido registrada, mas não foi/],
+  ])(
+    "tells an entry without an answer and keeps the form (%s)",
+    async (_case, found, message) => {
+      vi.mocked(listOpenAccessRecords).mockResolvedValue([]);
+      vi.mocked(registerAccessEntry).mockRejectedValueOnce(
+        new AxiosError("timeout", "ECONNABORTED"),
+      );
+      const { user } = renderPage();
+      await fillEntry(user);
+      if (Array.isArray(found))
+        vi.mocked(listOpenAccessRecords).mockResolvedValue(found);
+      else vi.mocked(listOpenAccessRecords).mockRejectedValue(found);
+      await user.click(registerButton());
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("A entrada de DEM-1234");
+      expect(alert).toHaveTextContent(message);
+      expect(plateField()).toHaveValue("DEM-1234");
+      expect(driverField()).toHaveValue("Condutor Novo Fictício");
+      expect(registerButton()).toBeEnabled();
+      expect(registerAccessEntry).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("forgets that it could not check once a later consultation answers", async () => {
+    vi.mocked(exceptionallyCloseAccessRecord).mockRejectedValue(apiError(500));
+    const { user } = renderPage();
+    await fillEntry(user);
+    await notice();
+    vi.mocked(listOpenAccessRecords)
+      .mockRejectedValueOnce(apiError(503))
+      .mockResolvedValue([openRecord]);
+    await confirmExit(user);
+    await waitFor(() =>
+      expect(queryNotice()).toHaveTextContent(/não foi possível conferir/),
+    );
+
+    // Another exit was registered on the same page, by the deadline notice.
+    act(() => announceClosure({}));
+    await forgottenExitButton();
+    expect(queryNotice()).not.toHaveTextContent(/não foi possível conferir/);
+    expect(queryNotice()).toHaveTextContent("Condutora Antiga Fictícia");
+  });
 });
