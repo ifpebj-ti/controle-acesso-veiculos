@@ -39,19 +39,24 @@ o resultado desconhecido. A tela nunca reenvia sozinha. Quando uma consulta pode
 responder, ela consulta de novo e conta o que encontrou. Enquanto confere, os
 botões da operação continuam bloqueados.
 
-`src/services/api.ts` faz toda gravação desistir em 30 segundos, o que também
-deixa o resultado desconhecido: o servidor ainda pode concluí-la. Uma consulta
+`src/services/api.ts` faz cada pedido de gravação desistir em 30 segundos, o que
+também deixa o resultado desconhecido: o servidor ainda pode concluí-lo. Esperar a
+renovação da sessão antes do pedido não entra nessa conta. Uma consulta
 comum não tem limite central. Um limite próprio, no pedido, vale mais que o
 central. As exceções são:
 
 - **PDF do relatório:** 5 minutos. O servidor monta o arquivo inteiro antes de
-  responder, e o pedido não altera registro. Um período longo leva mais de 30
-  segundos sem haver falha.
+  responder, e um período longo pode levar mais de 30 segundos sem haver falha. O
+  pedido não altera acessos, mas grava a auditoria da exportação e, na conta Google,
+  consome a confirmação: repetir exige confirmar de novo.
 - **Saída da conta:** 4 segundos. A sessão já terminou neste aparelho.
 - **Renovação da sessão:** 10 segundos em cada pedido. Veja "Sessão e segurança".
 
 Depois da consulta:
 
+- **Entrada:** se não está em aberto, a tela consulta também o Histórico da placa,
+  porque a saída pode já ter sido registrada. Ela mostra a data da última entrada
+  com o mesmo condutor, e a pessoa decide.
 - **Já registrado:** o formulário fecha. A mensagem não diz quem registrou, porque
   a consulta não prova isso.
 - **Ainda em aberto, ou saída da frota ausente:** o formulário fica preenchido e a
@@ -60,8 +65,11 @@ Depois da consulta:
   foi digitado. A consulta desiste em 20 segundos.
 - **Contas:** a credencial temporária aparece uma única vez, na resposta. Se ela se
   perde, a tela localiza a conta pelo e-mail e orienta a usar "Redefinir
-  credencial". Na redefinição, compara a validade para dizer se a anterior ainda
-  vale.
+  credencial". Isso só vale se nome, perfil e hora de criação no servidor confirmam
+  que é a conta nova; senão, ela diz apenas que o e-mail já tem conta. Na
+  redefinição, compara a validade para dizer se a anterior ainda vale.
+- **Motorista e pré-cadastro:** nome igual não prova que é a mesma pessoa. O
+  formulário fica aberto e a tela pede para comparar.
 - **Papel, correção do histórico e quilometragem:** o pedido guarda a chave
   `requestKey`. A pessoa confere ou tenta de novo com a mesma chave, e o servidor
   não grava duas vezes.
@@ -614,13 +622,15 @@ e não pode ser lido pelo frontend. O fluxo implementado:
 - nunca repete login, logout, falhas de rede ou uma requisição já repetida;
 - desiste de `GET /auth/csrf` e de `POST /auth/refresh` em 10 segundos cada. Isso
   significa "não sei", não "sessão inválida": a sessão continua e a renovação é
-  tentada de novo em 5 segundos, dentro dos 30 segundos em que o servidor aceita a
-  credencial recém-trocada. Só a recusa do servidor encerra a sessão;
+  tentada de novo a cada 5 segundos até haver resposta. Só uma tentativa cabe com
+  certeza nos 30 segundos em que o servidor aceita a credencial recém-trocada: se a
+  troca ocorreu e a rede fica parada por mais tempo, o servidor encerra a sessão;
 - repete uma única vez a restauração que passou do limite ao abrir a página. Sem
   resposta de novo, pede o login, mas mantém os prazos salvos para que recarregar a
-  página ainda recupere a sessão;
-- avisa que o pedido não foi feito quando o access token venceu e a renovação não
-  respondeu;
+  página ainda possa recuperar a sessão;
+- com o access token vencido, renova antes de enviar qualquer pedido. Sem resposta
+  da renovação, o pedido não é enviado e a tela diz isso, sem encerrar a sessão;
+- nunca repete, com a conta que entrou depois, um pedido feito pela conta anterior;
 - mantém formulários renderizados durante uma falha transitória de renovação, até
   a expiração efetiva do access token;
 - encerra imediatamente o estado local no logout e tenta revogar a sessão no

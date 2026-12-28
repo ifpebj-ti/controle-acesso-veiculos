@@ -156,6 +156,25 @@ seguro. O cookie `HttpOnly`, `Secure` e
 aperta F5. Guardar o token no navegador para reenviar foi rejeitado por expor a
 credencial. Não rotacionar foi rejeitado por impedir a detecção.
 
+## Renovação sem resposta no navegador — Issue #1137
+
+- **Estado:** proposta; passa a valer com a aprovação do PR da #1137
+- **Data:** 28 de dezembro de 2026
+
+O navegador desiste de `/auth/csrf` e de `/auth/refresh` em 10 segundos cada. A falta de
+resposta não prova recusa: a sessão continua e a renovação é tentada de novo a cada 5
+segundos, até o access token vencer. Só o 401 do servidor, a inatividade, o prazo absoluto
+ou uma resposta fora do contrato encerram a sessão.
+
+No pior caso, a segunda tentativa sai cerca de 25 segundos depois da primeira, dentro da
+tolerância de 30 segundos da #1131. Uma terceira pode passar dela. Se a rotação ocorreu e a
+rede continua parada, o servidor encerra a família, como antes.
+
+Ao abrir a página, a restauração sem resposta é repetida uma vez. Se falhar, a tela pede o
+login e mantém só os prazos locais, para que recarregar ainda possa recuperar a sessão. Num
+aparelho compartilhado, isso equivale a fechar e reabrir a página dentro do prazo de
+inatividade.
+
 ## Validação da família no token de acesso — Issue #647
 
 O JWT passa a incluir `sid`, com o UUID estável da família persistida. A
