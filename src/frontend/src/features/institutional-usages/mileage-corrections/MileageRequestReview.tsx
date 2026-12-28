@@ -90,7 +90,7 @@ export function MileageRequestReview({
     setError(null);
     try {
       const known = retrying
-        ? await withinCheckLimit(getMileageCorrection(request.id))
+        ? await withinCheckLimit(() => getMileageCorrection(request.id))
         : null;
       onDecided(
         known && known.status !== "Pendente"

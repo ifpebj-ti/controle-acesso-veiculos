@@ -168,7 +168,9 @@ export function useMileageCorrections(enabled: boolean, canReview: boolean) {
     try {
       const received =
         intent.phase === "uncertain"
-          ? await withinCheckLimit(findOwnMileageCorrection(payload.requestKey))
+          ? await withinCheckLimit(() =>
+              findOwnMileageCorrection(payload.requestKey),
+            )
           : null;
       const request =
         received ?? (await submitMileageCorrection(usageId, payload));

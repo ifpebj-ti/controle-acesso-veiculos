@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmationProvider } from "../components/ui/ConfirmationProvider";
 import { useAuthenticatedSession } from "../features/authentication";
 import { api } from "../services/api";
+import { checkTimeoutMs } from "../services/writeOutcome";
+import { clickAndWaitInVain } from "../test/silentClick";
 import { FleetPage } from "./FleetPage";
 
 vi.mock("../features/authentication", () => ({
@@ -237,6 +239,36 @@ describe("FleetPage real conflict contract", () => {
       ).toBeVisible();
       expect(target).toHaveValue(value);
       expect(reload()).toBeEnabled();
+    });
+
+    it("gives the form back when the current data never arrives", async () => {
+      vi.mocked(api.put).mockRejectedValueOnce(versionRefusal());
+      const { user, target, value, save } = await edit();
+      await user.click(save);
+      await screen.findByText(refusalText);
+
+      vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+      await clickAndWaitInVain(reload(), checkTimeoutMs);
+      expect(
+        screen.getByText(/Não foi possível conectar ao sistema/),
+      ).toBeVisible();
+      expect(target).toHaveValue(value);
+      expect(reload()).toBeEnabled();
+    });
+
+    it("finishes a reactivation when the new version never arrives", async () => {
+      const user = userEvent.setup();
+      show();
+      await screen.findByText("DEM1A23");
+      await user.click(screen.getByRole("button", { name: "Ver desativados" }));
+      await screen.findByText("INA1C23");
+      vi.mocked(api.post).mockResolvedValueOnce({ data: undefined });
+      vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+      await clickAndWaitInVain(
+        screen.getByRole("button", { name: /Reativar/ }),
+        checkTimeoutMs,
+      );
+      expect(screen.getByText(/reativado/)).toBeVisible();
     });
 
     it("explains when the vehicle was deactivated meanwhile", async () => {

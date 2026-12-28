@@ -507,7 +507,7 @@ export function FleetPage() {
     if (formState?.mode !== "edit" || pendingAction) return;
     setPendingAction("reload");
     try {
-      const response = await withinCheckLimit(listInstitutionalVehicles());
+      const response = await withinCheckLimit(listInstitutionalVehicles);
       const current = response.find(({ id }) => id === formState.vehicle.id);
       setVehicles(response);
       if (!current) {

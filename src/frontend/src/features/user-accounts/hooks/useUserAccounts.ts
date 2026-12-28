@@ -140,7 +140,7 @@ export function useUserAccounts() {
         // After a write, the buttons stay locked until the last read ends.
         const read = (wanted: UserAccountFilters) =>
           persistedMessage || reconcilePage
-            ? withinCheckLimit(searchUserAccounts(wanted))
+            ? withinCheckLimit(() => searchUserAccounts(wanted))
             : searchUserAccounts(wanted);
         let result = await read(filters);
         if (requestId.current !== currentRequest) return;

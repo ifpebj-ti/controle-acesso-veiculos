@@ -140,7 +140,9 @@ export function useAccountReactivation(
     setPhase("reading");
     const request = epoch.current;
     try {
-      const observed = await withinCheckLimit(readAccount(current.current));
+      const observed = await withinCheckLimit((ensureWanted) =>
+        readAccount(current.current, ensureWanted),
+      );
       if (!alive.current || closed.current || request !== epoch.current) return;
       if (
         !observed ||

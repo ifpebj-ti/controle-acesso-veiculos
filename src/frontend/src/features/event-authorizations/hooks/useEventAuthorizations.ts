@@ -15,6 +15,7 @@ import {
 import { returnFocus } from "../../../lib/focus";
 import {
   checkAfterWrite,
+  type EnsureWanted,
   mayHaveBeenSaved,
   withinCheckLimit,
 } from "../../../services/writeOutcome";
@@ -74,6 +75,7 @@ const halfPeriod = 183 * 24 * 60 * 60 * 1000;
  * Another edit may have changed the name or the dates, so `name` is optional.
  */
 async function findEvent(
+  ensureWanted: EnsureWanted,
   startsAtUtc: string,
   matches: (event: EventAuthorization) => boolean,
   name = "",
@@ -82,6 +84,7 @@ async function findEvent(
   let found: EventAuthorization | undefined;
   let lastPage = 1;
   for (let page = 1; !found && page <= lastPage; page += 1) {
+    ensureWanted();
     const result = await searchEventAuthorizations({
       active: "all",
       fromUtc: new Date(reference - halfPeriod).toISOString(),
@@ -165,11 +168,11 @@ export function useEventAuthorizations() {
       setErrorMessage(null);
       if (clearNotice) setNotice(null);
       try {
-        const read = searchEventAuthorizations(asRequestFilters(filters));
+        const read = () => searchEventAuthorizations(asRequestFilters(filters));
         // After a write, the buttons stay locked until this read ends.
         const result = await (refreshFailureMessage
           ? withinCheckLimit(read)
-          : read);
+          : read());
         if (requestId.current !== currentRequest) return false;
         setPage(result);
         setStatus("ready");
@@ -254,21 +257,25 @@ export function useEventAuthorizations() {
     opened: EventAuthorization | null,
   ) {
     // Absent, the event is undefined. Null means that nobody could tell.
-    const findOpened = async ({ id, startsAtUtc }: EventAuthorization) => {
+    const findOpened = async (
+      { id, startsAtUtc }: EventAuthorization,
+      ensureWanted: EnsureWanted,
+    ) => {
       const isOpened = (event: EventAuthorization) => event.id === id;
       const distance = Date.parse(input.startsAtUtc) - Date.parse(startsAtUtc);
       // It is at the new date if it was saved, and at the old one if it was not.
       return (
-        (await findEvent(input.startsAtUtc, isOpened)) ??
+        (await findEvent(ensureWanted, input.startsAtUtc, isOpened)) ??
         (Math.abs(distance) < halfPeriod
           ? undefined
-          : findEvent(startsAtUtc, isOpened))
+          : findEvent(ensureWanted, startsAtUtc, isOpened))
       );
     };
-    const found = await checkAfterWrite(() =>
+    const found = await checkAfterWrite((ensureWanted) =>
       opened
-        ? findOpened(opened)
+        ? findOpened(opened, ensureWanted)
         : findEvent(
+            ensureWanted,
             input.startsAtUtc,
             (event) => event.active && hasSameData(event, input),
             input.name,
@@ -299,7 +306,7 @@ export function useEventAuthorizations() {
             : "A alteração não foi salva. Confira os dados e salve de novo."
       : found === null
         ? "A autorização pode ter sido criada, mas não foi possível conferir. Verifique a rede e procure o evento na lista antes de criar de novo."
-        : "A autorização não consta no sistema. Confira os dados e crie de novo.";
+        : "A autorização ainda não consta no sistema, mas pode demorar a aparecer. Espere um instante e procure o evento na lista antes de criar de novo.";
     // About the whole event, so the message itself receives the focus.
     setServerErrors({ [changed ? "version" : "event"]: message });
     setFormError(message);
@@ -358,8 +365,9 @@ export function useEventAuthorizations() {
     setPendingAction(`reload-${selectedEvent.id}`);
     setFormError(null);
     try {
-      const current = await withinCheckLimit(
+      const current = await withinCheckLimit((ensureWanted) =>
         findEvent(
+          ensureWanted,
           selectedEvent.startsAtUtc,
           (item) => item.id === selectedEvent.id,
         ),
@@ -389,8 +397,8 @@ export function useEventAuthorizations() {
     { id, name, startsAtUtc }: EventAuthorization,
     trigger: Element | null,
   ) {
-    const found = await checkAfterWrite(() =>
-      findEvent(startsAtUtc, (item) => item.id === id),
+    const found = await checkAfterWrite((ensureWanted) =>
+      findEvent(ensureWanted, startsAtUtc, (item) => item.id === id),
     );
     if (found && !found.active) {
       const message = `A autorização “${name}” já está cancelada, por você ou por outra pessoa.`;

@@ -77,6 +77,31 @@ describe("reactivation catalog reconciliation", () => {
     expect(api.get).toHaveBeenCalledTimes(5);
     expect(api.post).not.toHaveBeenCalled();
   });
+  it("asks for no other page when the consultation is over", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        items: [],
+        page: 1,
+        pageSize: 100,
+        totalCount: 200,
+        totalPages: 2,
+      },
+    });
+    const over = new Error("over");
+    const ensureWanted = vi
+      .fn()
+      .mockReturnValueOnce(undefined)
+      .mockImplementation(() => {
+        throw over;
+      });
+    await expect(
+      readReactivationAccount(
+        { ...account, authenticationMethod: "Local" },
+        ensureWanted,
+      ),
+    ).rejects.toBe(over);
+    expect(api.get).toHaveBeenCalledOnce();
+  });
   it("rejects a noncanonical account response instead of inferring a method", async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: {
