@@ -7,6 +7,8 @@ export MSYS_NO_PATHCONV=1
 [ $# -eq 2 ] || { echo "Usage: compare_api.sh CURRENT_IMAGE CANDIDATE_IMAGE" >&2; exit 2; }
 OASDIFF='tufin/oasdiff@sha256:d318f0caab9cd2f08bc429e8f5be65cac4748dbe21e0953d04d8c840b8c8935f'
 folder="$(mktemp -d)"
+# Windows programs need a drive path, because the conversion of paths is off.
+if command -v cygpath >/dev/null; then folder="$(cygpath -m "$folder")"; fi
 name="cav-api-contract-$$"
 trap 'docker rm --force "$name" >/dev/null 2>&1 || true; rm -rf "$folder"' EXIT
 
@@ -29,10 +31,8 @@ extract() {
 
 extract "$1" current.json
 extract "$2" candidate.json
-mount="$folder"
-command -v cygpath >/dev/null && mount="$(cygpath -m "$folder")"
 diff_api() {
-  docker run --rm --network none --volume "$mount:/api:ro" "$OASDIFF" "$@"
+  docker run --rm --network none --volume "$folder:/api:ro" "$OASDIFF" "$@"
 }
 diff_api changelog /api/current.json /api/candidate.json
 echo '--- Breaking for a client of the current version:'
