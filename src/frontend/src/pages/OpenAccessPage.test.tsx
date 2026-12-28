@@ -1,7 +1,13 @@
 import { accessRecordSchema } from "../features/access-records/schemas/accessRecordSchemas";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useNavigate,
+} from "react-router-dom";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -114,7 +120,7 @@ function mockProfile(profileName: ProfileName) {
 
 function renderPage(
   profileName: ProfileName = "Porteiro",
-  state?: { plate: string },
+  state?: { notice?: string; plate?: string },
 ) {
   mockProfile(profileName);
   return render(
@@ -153,6 +159,63 @@ describe("OpenAccessPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("shows the notice of an entry once and keeps the search", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([record, secondRecord]);
+    mockProfile("Porteiro");
+    const notice = `Entrada do veículo ${record.plate} registrada com sucesso.`;
+    function OtherScreen() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Voltar</button>;
+    }
+    render(
+      <StrictMode>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: "/acessos/abertos",
+              state: { notice, passage: {}, plate: record.plate },
+            },
+          ]}
+        >
+          <Link to="/outra">Outra tela</Link>
+          <Routes>
+            <Route element={<OpenAccessPage />} path="/acessos/abertos" />
+            <Route element={<OtherScreen />} path="/outra" />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    const user = userEvent.setup();
+
+    await screen.findByTestId("open-access-cards");
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    await user.click(screen.getByRole("searchbox"));
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+
+    await user.click(screen.getByRole("link", { name: "Outra tela" }));
+    await user.click(screen.getByRole("button", { name: "Voltar" }));
+
+    await screen.findByTestId("open-access-cards");
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveValue(record.plate);
+  });
+
+  it("does not bring the entry notice back after an exit is started", async () => {
+    vi.mocked(listOpenAccessRecords).mockResolvedValue([record]);
+    renderPage("Porteiro", { notice: "Entrada fictícia registrada." });
+    const user = userEvent.setup();
+
+    await screen.findByTestId("open-access-cards");
+    expect(
+      screen.getByText("Entrada fictícia registrada."),
+    ).toBeInTheDocument();
+    await user.click(exitButton());
+
+    expect(
+      screen.queryByText("Entrada fictícia registrada."),
+    ).not.toBeInTheDocument();
   });
 
   it("opens on the vehicle chosen in the overview", async () => {
