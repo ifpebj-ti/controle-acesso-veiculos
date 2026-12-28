@@ -40,6 +40,7 @@ import {
   generalAccessCategories,
   registerAccessEntry,
   quickAccessObjectives,
+  searchAccessHistory,
   suggestExitDeadline,
   type AccessEntryFormValues,
   type ExitDeadlineOption,
@@ -63,8 +64,10 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
+import { formatCampusDateTime } from "../lib/campusTime";
 import { focusIsFree } from "../lib/focus";
-import { mayHaveBeenSaved } from "../services/writeOutcome";
+import { plainText } from "../lib/plainText";
+import { checkAfterWrite, mayHaveBeenSaved } from "../services/writeOutcome";
 
 const fieldNames: Record<string, keyof AccessEntryFormValues> = {
   eventAuthorizationId: "eventAuthorizationId",
@@ -95,6 +98,30 @@ function FieldError({ id, message }: { id: string; message?: string }) {
       {message}
     </p>
   );
+}
+
+/**
+ * Off campus, but the exit may have been registered already. The time goes on
+ * screen because the clock of the device cannot tell which visit that was.
+ */
+async function describeAbsentEntry(plate: string, driverName: string) {
+  const history = await checkAfterWrite(() =>
+    searchAccessHistory({
+      page: 1,
+      pageSize: 10,
+      plate: normalizeVehiclePlate(plate),
+    }),
+  );
+  if (!history)
+    return `A entrada de ${plate} não consta nos acessos em aberto, mas não foi possível conferir o Histórico. Confira lá antes de registrar de novo.`;
+  const last = history.items.find(
+    (item) => plainText(item.driverName) === plainText(driverName),
+  );
+  if (!last)
+    return `A entrada de ${plate} não consta no sistema. Confira os dados e registre de novo.`;
+  return last.exitAtUtc
+    ? `A entrada de ${plate} não está em aberto. A última com este condutor foi em ${formatCampusDateTime(last.entryAtUtc)} e já tem saída. Se for esta, não registre de novo.`
+    : `A entrada de ${plate} pode ter acabado de ser registrada. Confira em Acessos em aberto antes de registrar de novo.`;
 }
 
 export function NewAccessPage() {
@@ -529,17 +556,19 @@ function NewAccessWorkspace() {
         setWarnings((current) => current + 1);
         return;
       }
-      setErrorTakesFocus(uncertain && focusIsFree());
       if (uncertain) {
         const plate = formatVehiclePlateInput(values.plate);
         // Undefined without an answer, null when the vehicle is not on campus.
-        setRequestError(
-          found === null
-            ? `A entrada de ${plate} não consta nos acessos em aberto. Confira os dados e registre de novo.`
-            : `A entrada de ${plate} pode ter sido registrada, mas não foi possível conferir. Verifique a rede e confira os acessos em aberto antes de registrar de novo.`,
-        );
+        const message = !samePlate()
+          ? `A entrada de ${plate} pode ter sido registrada. Confira em Acessos em aberto e no Histórico antes de registrar ${plate} de novo.`
+          : found === null
+            ? await describeAbsentEntry(plate, values.driverName)
+            : `A entrada de ${plate} pode ter sido registrada, mas não foi possível conferir. Verifique a rede e confira os acessos em aberto antes de registrar de novo.`;
+        setErrorTakesFocus(focusIsFree());
+        setRequestError(message);
         return;
       }
+      setErrorTakesFocus(false);
       setRequestError(
         accessRecordError ??
           (hasFieldError
