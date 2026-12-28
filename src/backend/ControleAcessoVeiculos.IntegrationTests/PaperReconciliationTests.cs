@@ -187,6 +187,112 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             history.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetInt32()));
     }
     [Fact]
+    public async Task AnotherPlateDoesNotFreeTheLineWhileTheRefusedAccessIsOpen()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        var incident = await IncidentAsync(manager);
+        var wrong = Request(incident.IncidentId, false);
+        var first = await ImportAsync(client, wrong);
+        await RefuseAsync(manager, first.AccessRecordId);
+        var right = wrong with
+        {
+            RequestKey = Guid.NewGuid(),
+            Entry = wrong.Entry with { Plate = TestPlate.From(Guid.NewGuid().ToString("N")) },
+        };
+
+        await AssertRefusedAsync(client, right, "paper_access_overlap");
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct)).StatusCode);
+        await ImportAsync(client, right);
+    }
+    [Fact]
+    public async Task PaperLineWaitsForTheFirstEntryOfANewPlate()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        var actorId = await LoginAsync(client, ProfileNames.Doorman);
+        // The outage ends while the entry below, already inside it, is not committed yet.
+        var now = DateTimeOffset.UtcNow;
+        var incident = await IncidentAsync(manager);
+        var line = Request(incident.IncidentId, true);
+        var entry = new VehicleEntryData("Condutor fictício digital", line.Entry.Plate!, "Visita fictícia",
+            "Visitante", null, null, null, null, null, null, null, null, null, null, null);
+        var pause = new PauseAfterFirstSave();
+        string connection;
+        using (var scope = factory.Services.CreateScope())
+            connection = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>().Database.GetConnectionString()!;
+        await using var db = new ControleAcessoVeiculosDbContext(
+            new DbContextOptionsBuilder<ControleAcessoVeiculosDbContext>().UseNpgsql(connection).AddInterceptors(pause).Options);
+        var digital = new VehicleAccessStore(db, TimeZoneInfo.Utc).TryRegisterEntryAsync(
+            entry, actorId, now.AddMinutes(-100).UtcDateTime, null, Ct);
+        await pause.Saved.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        var import = client.PostAsJsonAsync("/paper-reconciliation/imports", line, Ct);
+        await WaitForAdvisoryLockAsync();
+        pause.Release();
+        Assert.Equal(VehicleAccessStoreRegistrationStatus.Success, (await digital).Status);
+
+        var response = await import;
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("paper_access_overlap", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+    // Bounded: without the lock the import does not wait here, and the assertion after it fails.
+    private async Task WaitForAdvisoryLockAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (await db.Database.SqlQuery<int>(
+                $"SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").SingleAsync(Ct) > 0)
+                return;
+            await Task.Delay(50, Ct);
+        }
+    }
+    [Fact]
+    public async Task RefusedLineLeavesTheDailySummaryWhenItsAccessCloses()
+    {
+        using var manager = factory.CreateClient();
+        await LoginAsync(manager, ProfileNames.TransportationDepartment);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, ProfileNames.Doorman);
+        const string category = "Permanência excepcional";
+        var incident = await IncidentAsync(manager);
+        var template = Request(incident.IncidentId, false);
+        var wrong = template with { Entry = template.Entry with { CategoryName = category } };
+        var entryAt = DateTimeOffset.Parse(wrong.ObservedEntryAt, System.Globalization.CultureInfo.InvariantCulture);
+        var day = DateOnly.FromDateTime(entryAt.ToOffset(TimeSpan.FromHours(-3)).DateTime);
+        async Task<int> CountedAsync()
+        {
+            var summary = await manager.GetFromJsonAsync<JsonElement>($"/operations/daily-summary?date={day:yyyy-MM-dd}", Ct);
+            return summary.GetProperty("accessCategories").EnumerateArray()
+                .Where(item => item.GetProperty("label").GetString() == category)
+                .Sum(item => item.GetProperty("count").GetInt32());
+        }
+
+        var before = await CountedAsync();
+        var first = await ImportAsync(client, wrong);
+        await RefuseAsync(manager, first.AccessRecordId);
+        // The vehicle is still on campus, so the day still counts it.
+        Assert.Equal(before + 1, await CountedAsync());
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/access-records/{first.AccessRecordId}/exit", null, Ct)).StatusCode);
+        Assert.Equal(before, await CountedAsync());
+
+        var second = await ImportAsync(client, wrong with { RequestKey = Guid.NewGuid() });
+        Assert.Equal(before + 1, await CountedAsync());
+
+        // Both lines have the same number: the refused one comes first on every page.
+        async Task<int> LineAtAsync(int page) => (await QueueAsync(manager,
+            $"?incidentId={incident.IncidentId}&pageSize=1&page={page}")).Items.Single().AccessRecordId;
+        Assert.Equal(first.AccessRecordId, await LineAtAsync(1));
+        Assert.Equal(second.AccessRecordId, await LineAtAsync(2));
+    }
+    [Fact]
     public async Task RefusedLineCanBeTypedAgainOnlyAfterItIsRefusedAndClosed()
     {
         using var manager = factory.CreateClient();
@@ -1529,6 +1635,20 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
                 receipt.AccessRecordId, true, Reason, reviewer, DateTime.UtcNow, Ct));
         }
         Assert.Equal(StatusConferenciaContingencia.Pendente, (await db.ReconciliacoesContingencia.SingleAsync(x => x.RegistroAcessoId == receipt.AccessRecordId, Ct)).Status);
+    }
+    private sealed class PauseAfterFirstSave : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource saved = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task Saved => saved.Task;
+        public void Release() => released.TrySetResult();
+        public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,
+            CancellationToken cancellationToken = default)
+        {
+            saved.TrySetResult();
+            await released.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            return result;
+        }
     }
     private sealed class RejectPaperAudit(string operation = "paper_imported") : SaveChangesInterceptor
     {

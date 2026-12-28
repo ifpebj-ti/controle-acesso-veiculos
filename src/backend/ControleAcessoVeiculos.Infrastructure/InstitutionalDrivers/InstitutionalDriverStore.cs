@@ -33,6 +33,12 @@ public sealed class InstitutionalDriverStore(
                         item.DocumentoNumero == driver.DocumentNumber,
                     cancellationToken);
 
+            // The stored name is not returned: the document alone must not reveal who it belongs to.
+            if (person is not null && !PersonNamePolicy.AreSimilar(person.Nome, driver.Name))
+            {
+                return Conflict(ConflictCodes.DriverDocumentHasAnotherName);
+            }
+
             if (person is not null && !person.Ativo)
             {
                 return Conflict(ConflictCodes.DriverPersonInactive);

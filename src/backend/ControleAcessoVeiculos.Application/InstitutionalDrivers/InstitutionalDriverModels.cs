@@ -49,11 +49,17 @@ public sealed record AuthorizeInstitutionalDriverResult(
         new(
             AuthorizeInstitutionalDriverStatus.Conflict,
             null,
-            new Dictionary<string, string[]>
-            {
-                ["driver"] =
-                    ["A pessoa está inativa ou já possui uma autorização ativa."]
-            },
+            code == ConflictCodes.DriverDocumentHasAnotherName
+                ? new Dictionary<string, string[]>
+                {
+                    ["documentNumber"] =
+                        ["Este documento já está cadastrado com outro nome. Confira o número e digite o nome completo."]
+                }
+                : new Dictionary<string, string[]>
+                {
+                    ["driver"] =
+                        ["A pessoa está inativa ou já possui uma autorização ativa."]
+                },
             code);
 
     public static AuthorizeInstitutionalDriverResult PossibleDuplicate(

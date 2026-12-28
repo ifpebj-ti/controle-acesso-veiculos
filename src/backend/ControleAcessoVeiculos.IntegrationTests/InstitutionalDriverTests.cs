@@ -86,6 +86,38 @@ public sealed class InstitutionalDriverTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task KnownDocumentWithAnotherNameIsRefusedWithoutRevealingTheStoredName()
+    {
+        const string password = "Test-only-password-123!";
+        var (_, email) = await CreateUserAsync(ProfileNames.TransportationDepartment, password);
+        using var manager = factory.CreateClient();
+        await AuthenticateClientAsync(manager, email, password);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var storedName = $"João Fictício {suffix}";
+        var documentNumber = $"DOC{suffix}";
+        using (var scope = factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            dbContext.Pessoas.Add(new Pessoa(storedName, "ID", documentNumber));
+            await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var refused = await manager.PostAsJsonAsync("/institutional-drivers",
+            new { name = $"Outra Pessoa {suffix}", documentType = "ID", documentNumber },
+            TestContext.Current.CancellationToken);
+
+        await ConflictAssert.HasCodeAsync(refused, "institutional_driver_document_has_another_name");
+        Assert.DoesNotContain("Fict", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
+
+        // Accents, case and repeated spaces do not make another person.
+        var accepted = await manager.PostAsJsonAsync("/institutional-drivers",
+            new { name = $"JOAO  FICTICIO {suffix}", documentType = "ID", documentNumber },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+    }
+
+    [Fact]
     public async Task DuplicateAuthorizationConflictsAndDeactivationCanBeReactivated()
     {
         const string password = "Test-only-password-123!";

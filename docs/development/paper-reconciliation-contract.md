@@ -372,7 +372,8 @@ Divergências de horário, pessoa ou placa exigem tratamento próprio acompanhad
 na #100. A revisão descritiva da #607 não altera esses campos. O módulo atual
 preserva a recusa e a evidência e não oferece uma edição irrestrita desses fatos.
 A linha recusada não entra no relatório de movimentação nem no PDF. Ela continua
-no histórico, na fila de papel e na auditoria (#1120). O resumo do dia ainda a conta.
+no histórico, na fila de papel e na auditoria (#1120). O resumo do dia a conta
+só enquanto o acesso está aberto, porque o veículo ainda está no campus (#1151).
 Depois da recusa, e com o acesso encerrado, o número da linha, o horário do veículo e
 a vaga do evento ficam livres para digitar a linha certa. Se o veículo ainda está no
 campus, registre a saída quando ele sair e só então digite de novo.
