@@ -96,39 +96,33 @@ public sealed class AuthenticatedPasswordChangeTests(ApiFactory factory)
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
-            client.PostAsJsonAsync("/auth/password", new
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(async _ =>
+        {
+            using var response = await client.PostAsJsonAsync("/auth/password", new
             {
                 currentPassword = rejectedPassword,
                 newPassword = "New-test-password-456!"
-            }, cancellationToken)));
-        try
-        {
-            Assert.Equal(4, responses.Count(response => response.StatusCode == HttpStatusCode.BadRequest));
-            var paused = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.TooManyRequests);
-            Assert.Equal(TimeSpan.FromMinutes(5), paused.Headers.RetryAfter?.Delta);
-            Assert.True(paused.Headers.CacheControl?.NoStore);
+            }, cancellationToken);
+            return (response.StatusCode, RetryAfter: response.Headers.RetryAfter?.Delta,
+                response.Headers.CacheControl?.NoStore);
+        }));
+        Assert.Equal(4, responses.Count(response => response.StatusCode == HttpStatusCode.BadRequest));
+        var paused = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.TooManyRequests);
+        Assert.Equal(TimeSpan.FromMinutes(5), paused.RetryAfter);
+        Assert.True(paused.NoStore);
 
-            using var scope = factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
-            var user = await db.Usuarios.AsNoTracking().SingleAsync(item => item.Id == userId, cancellationToken);
-            var audit = await db.Auditorias.AsNoTracking().SingleAsync(item =>
-                item.RegistroId == userId && item.Detalhes == "Password confirmation temporarily paused.", cancellationToken);
-            Assert.Equal(5, user.FalhasConfirmacaoSenha);
-            Assert.Equal(0, user.TentativasFalhas);
-            Assert.Null(user.BloqueadoAte);
-            Assert.DoesNotContain(rejectedPassword, audit.DadosNovos, StringComparison.Ordinal);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var user = await db.Usuarios.AsNoTracking().SingleAsync(item => item.Id == userId, cancellationToken);
+        var audit = await db.Auditorias.AsNoTracking().SingleAsync(item =>
+            item.RegistroId == userId && item.Detalhes == "Password confirmation temporarily paused.", cancellationToken);
+        Assert.Equal(5, user.FalhasConfirmacaoSenha);
+        Assert.Equal(0, user.TentativasFalhas);
+        Assert.Null(user.BloqueadoAte);
+        Assert.DoesNotContain(rejectedPassword, audit.DadosNovos, StringComparison.Ordinal);
 
-            using var protectedResponse = await client.GetAsync("/access-records/open", cancellationToken);
-            protectedResponse.EnsureSuccessStatusCode();
-        }
-        finally
-        {
-            foreach (var response in responses)
-            {
-                response.Dispose();
-            }
-        }
+        using var protectedResponse = await client.GetAsync("/access-records/open", cancellationToken);
+        protectedResponse.EnsureSuccessStatusCode();
     }
 
     [Fact]
