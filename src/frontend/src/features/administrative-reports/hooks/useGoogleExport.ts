@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { wasNotSent } from "../../../services/writeOutcome";
 import {
   describeConfirmation,
   toReportSelection,
@@ -33,8 +34,8 @@ function describeExportError(error: unknown, email: string): ExportProblem {
     };
   }
   const { kind, message } = describeApiError(error);
-  if (kind === "rate-limited") {
-    // The limit is applied before the confirmation is used.
+  if (kind === "rate-limited" || wasNotSent(error)) {
+    // Both happen before the confirmation is used, so it may still be valid.
     return { message, canRetry: true, tone: "error" };
   }
   if (["access-denied", "session-expired", "validation"].includes(kind)) {
