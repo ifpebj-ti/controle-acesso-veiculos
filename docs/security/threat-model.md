@@ -659,8 +659,9 @@ repetir a pausa e adiar a troca do titular; a recuperação é a redefinição p
 administrador. A borda e o ensaio acompanhado ainda dependem do ambiente hospedado.
 
 Em 28/12/2026 foi confirmado por teste que quem sabe o e-mail de um Administrador pode
-repetir o bloqueio do login a cada 15 minutos (`TM-11`). A sessão aberta e a portaria não são
-afetadas. A mitigação por navegador conhecido é uma proposta sem decisão.
+repetir o bloqueio do login a cada 15 minutos (`TM-11`). A sessão aberta e a portaria
+continuam, mas o Administrador local não exporta o PDF enquanto durar o bloqueio. A
+mitigação por navegador conhecido é uma proposta sem decisão.
 Detalhes em [limites e recuperação](local-auth-throttling.md).
 
 ## Confirmação Google da exportação PDF — #699, 26/12/2026

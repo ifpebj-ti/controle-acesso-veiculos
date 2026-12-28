@@ -5,15 +5,15 @@ repositório. O WAF vale só na homologação hospedada.
 
 ## Política
 
-| Controle                                                         | Limiar                             | Duração                                                      | Chave                           | Resposta                        |
-| ---------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ | ------------------------------- | ------------------------------- |
-| WAF: login com senha e as três etapas do login Google            | 30 em 60 s                         | Bloqueio de 5 min                                            | Endereço de origem              | 429 em texto simples            |
-| API: login com senha, início e conclusão do login Google         | 30 em 60 s                         | Até a janela virar                                           | Endereço de origem              | 429 com `Retry-After`           |
-| API: renovação de sessão                                         | 120 em 60 s com cookie, 30 sem ele | Até a janela virar                                           | Endereço de origem              | 429 com `Retry-After`           |
-| API: demais requisições                                          | 300 em 60 s                        | Até a janela virar                                           | Usuário, ou endereço sem sessão | 429 com `Retry-After`           |
-| API: troca de senha, exportação PDF e redefinição administrativa | 5 em 60 s, somadas                 | Até a janela virar                                           | Usuário                         | 429 com `Retry-After`           |
-| Conta: senha de login errada                                     | 5 falhas sem um acerto no meio     | Bloqueio de 15 min, que novas tentativas não prorrogam       | Conta local                     | 401 igual ao de qualquer recusa |
-| Conta: senha atual errada na troca ou na exportação              | 5 falhas em 15 min, somadas        | Pausa de 5 min nas duas operações, que recusas não prorrogam | Conta local                     | 429 com `Retry-After`           |
+| Controle                                                                                                               | Limiar                             | Duração                                                      | Chave                           | Resposta                        |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ | ------------------------------- | ------------------------------- |
+| WAF: login com senha e as três etapas do login Google                                                                  | 30 em 60 s                         | Bloqueio de 5 min                                            | Endereço de origem              | 429 em texto simples            |
+| API: login com senha, início e conclusão do login Google                                                               | 30 em 60 s                         | Até a janela virar                                           | Endereço de origem              | 429 com `Retry-After`           |
+| API: renovação de sessão                                                                                               | 120 em 60 s com cookie, 30 sem ele | Até a janela virar                                           | Endereço de origem              | 429 com `Retry-After`           |
+| API: demais requisições                                                                                                | 300 em 60 s                        | Até a janela virar                                           | Usuário, ou endereço sem sessão | 429 com `Retry-After`           |
+| API: troca de senha, exportação PDF, início da confirmação Google do PDF, redefinição e reativação com nova credencial | 5 em 60 s, somadas                 | Até a janela virar                                           | Usuário                         | 429 com `Retry-After`           |
+| Conta: senha de login errada                                                                                           | 5 falhas sem um acerto no meio     | Bloqueio de 15 min, que novas tentativas não prorrogam       | Conta local                     | 401 igual ao de qualquer recusa |
+| Conta: senha atual errada na troca ou na exportação                                                                    | 5 falhas em 15 min, somadas        | Pausa de 5 min nas duas operações, que recusas não prorrogam | Conta local                     | 429 com `Retry-After`           |
 
 - As cotas da API ficam em memória e recomeçam com ela. O bloqueio e a pausa ficam no
   banco e resistem a reinício e a pedidos simultâneos.
@@ -38,19 +38,20 @@ repositório. O WAF vale só na homologação hospedada.
 
 ## Recuperação
 
-| Situação                                         | O que fazer                                                                                                                 |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Endereço no limite                               | Esperar o tempo de `Retry-After`, ou 5 minutos se foi o WAF. Quem já está com a sessão aberta continua trabalhando.         |
-| Conta bloqueada                                  | Esperar 15 minutos. A sessão aberta continua e pode ser renovada.                                                           |
-| Conta bloqueada, com pressa                      | Outro Administrador redefine a credencial. Isso encerra as sessões da conta e libera o login com a credencial temporária.   |
-| Administrador bloqueado, com uma sessão aberta   | Trocar a própria senha nessa sessão. A troca limpa o bloqueio.                                                              |
-| Único Administrador bloqueado, sem sessão aberta | Só esperar. Se o ataque continua, bloquear a origem no WAF. Nenhuma rota da API desbloqueia, e não se altera o banco à mão. |
-| Confirmação de senha em pausa                    | Esperar 5 minutos. A pausa não afeta login, sessão nem portaria. A redefinição por outro Administrador também a limpa.      |
+| Situação                                         | O que fazer                                                                                                                                                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Endereço no limite                               | Esperar o tempo de `Retry-After`, ou 5 minutos se foi o WAF. No limite de login, quem já tem sessão aberta continua trabalhando. No de renovação, a sessão pode não ser renovada até a janela virar. |
+| Conta bloqueada                                  | Esperar 15 minutos. A sessão aberta continua e pode ser renovada. Só a exportação PDF com senha local é recusada até o bloqueio acabar.                                                              |
+| Conta bloqueada, com pressa                      | Outro Administrador redefine a credencial. Isso encerra as sessões da conta e libera o login com a credencial temporária.                                                                            |
+| Administrador bloqueado, com uma sessão aberta   | Trocar a própria senha nessa sessão. A troca limpa o bloqueio.                                                                                                                                       |
+| Único Administrador bloqueado, sem sessão aberta | Só esperar. Se o ataque continua, bloquear a origem no WAF. Nenhuma rota da API desbloqueia, e não se altera o banco à mão.                                                                          |
+| Confirmação de senha em pausa                    | Esperar 5 minutos. A pausa não afeta login, sessão nem portaria. A redefinição por outro Administrador também a limpa.                                                                               |
 
 ## Riscos de disponibilidade
 
 - **Terceiro bloqueia um Administrador.** Quem sabe o e-mail pode errar a senha cinco vezes
-  a cada 15 minutos e manter a conta bloqueada para novos logins enquanto insistir. São
+  a cada 15 minutos e manter a conta bloqueada para novos logins enquanto insistir. O
+  Administrador local também fica sem exportar o PDF, mesmo com a sessão aberta. São
   poucas tentativas, então o limite por endereço não percebe. A portaria não para, porque
   usa contas Google. A redefinição por outro Administrador libera a conta, mas ela pode ser
   bloqueada de novo. Por isso, mantenha dois Administradores e trate bloqueios repetidos na
@@ -58,13 +59,16 @@ repositório. O WAF vale só na homologação hospedada.
 - **Rede compartilhada.** Pessoas atrás do mesmo endereço público dividem a cota. Um login
   Google gasta três das 30 requisições do WAF, o que dá cerca de dez logins por minuto no
   campus. Alguém na mesma rede pode esgotar a cota e impedir novos logins por 5 minutos.
+  A renovação tem cota própria, de 120 por minuto por endereço, e qualquer cookie de sessão
+  não vazio conta nela. Quem a esgotar impede as renovações da mesma rede até a janela virar.
 - **Sessão roubada.** Quem controla uma sessão pode repetir a pausa e adiar a troca de senha
   do titular. A redefinição por outro Administrador encerra essa sessão.
 - **Muitos endereços.** Os limites por endereço não seguram um ataque distribuído. O
   bloqueio por conta segura, e é a razão de ele não considerar a origem.
 - **Tempo de resposta.** Logins simultâneos na mesma conta esperam uns pelos outros, e os de
-  uma conta inexistente não. A diferença pode indicar que a conta existe. Isso foi lido no
-  código e não foi medido.
+  uma conta inexistente não. Uma tentativa isolada também difere: a senha errada de uma conta
+  ativa grava a falha no banco, e a de uma conta inexistente não grava nada. A diferença pode
+  indicar que a conta existe. Isso foi lido no código e não foi medido.
 
 ## Proposta em aberto: navegador conhecido
 
