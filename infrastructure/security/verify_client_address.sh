@@ -59,8 +59,10 @@ if grep -E 'ZZZ9Z99|Pessoa-Ficticia' <<<"${logs}" >/dev/null; then
   echo 'The proxy log holds the filters of a request.' >&2
   exit 1
 fi
-if [[ "$(grep -c 'GET /api/access-records/history HTTP' <<<"${logs}")" -lt 2 ]]; then
-  echo 'The proxy log does not show the path of the requests.' >&2
-  exit 1
-fi
+for status in 200 50[24]; do
+  if ! grep -E "GET /api/access-records/history HTTP/1.1\" ${status} " <<<"${logs}" >/dev/null; then
+    echo "The proxy log does not show the path with the status ${status}." >&2
+    exit 1
+  fi
+done
 echo 'The proxy log keeps the path without the query.'
