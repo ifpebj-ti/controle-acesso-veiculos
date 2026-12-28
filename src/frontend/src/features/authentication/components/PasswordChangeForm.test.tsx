@@ -143,7 +143,11 @@ describe("PasswordChangeForm", () => {
     [429, "Muitas tentativas em pouco tempo. Aguarde e tente novamente."],
     [
       undefined,
-      "Não foi possível conectar ao sistema. Verifique a rede e tente novamente.",
+      "A senha pode ter sido alterada, mas a resposta não chegou. Saia e entre com a nova senha. Se ela não funcionar, use a senha atual.",
+    ],
+    [
+      500,
+      "A senha pode ter sido alterada, mas a resposta não chegou. Saia e entre com a nova senha. Se ela não funcionar, use a senha atual.",
     ],
   ])(
     "announces a safe recoverable failure for status %s",

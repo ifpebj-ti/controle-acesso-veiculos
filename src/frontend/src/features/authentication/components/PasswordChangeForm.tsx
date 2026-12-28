@@ -9,6 +9,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { mayHaveBeenSaved } from "../../../services/writeOutcome";
 import {
   passwordChangeFormSchema,
   type PasswordChangeFormValues,
@@ -97,7 +98,12 @@ export function PasswordChangeForm({ onSuccess }: PasswordChangeFormProps) {
       }
 
       const description = describeApiError(error);
-      setError("root.server", { message: description.message });
+      // Nothing can be consulted: only the next sign-in tells which one counts.
+      setError("root.server", {
+        message: mayHaveBeenSaved(description)
+          ? "A senha pode ter sido alterada, mas a resposta não chegou. Saia e entre com a nova senha. Se ela não funcionar, use a senha atual."
+          : description.message,
+      });
     }
   });
 

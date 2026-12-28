@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useManagedAccountReactivation } from "../reactivation/useManagedAccountReactivation";
 import { useAccountProfileChange } from "./useAccountProfileChange";
 import { profileLabels } from "../../authentication";
@@ -9,6 +10,12 @@ import {
   getApiValidationErrors,
   type ApiErrorDescription,
 } from "../../../services/api-errors";
+import { returnFocus } from "../../../lib/focus";
+import {
+  checkAfterWrite,
+  mayHaveBeenSaved,
+  withinCheckLimit,
+} from "../../../services/writeOutcome";
 import {
   createUserAccount,
   deactivateUserAccount,
@@ -48,6 +55,17 @@ function describeAccountError(error: unknown): ApiErrorDescription {
   return describeApiError(error);
 }
 
+/** Undefined when it is not there, null when nobody could tell. */
+const findAccount = (
+  email: string,
+  matches: (account: UserAccount) => boolean,
+) =>
+  checkAfterWrite(async () =>
+    (
+      await searchUserAccounts({ page: 1, pageSize: 100, search: email })
+    ).items.find(matches),
+  );
+
 interface CredentialDisclosure {
   accountId?: number;
   accountName: string;
@@ -78,6 +96,7 @@ export function useUserAccounts() {
   const [formReturnFocusTo, setFormReturnFocusTo] =
     useState<HTMLElement | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorTakesFocus, setFormErrorTakesFocus] = useState(false);
   const [serverErrors, setServerErrors] = useState<UserAccountServerErrors>({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [credentialDisclosure, setCredentialDisclosure] =
@@ -111,7 +130,9 @@ export function useUserAccounts() {
       setFilterError(null);
       if (!persistedMessage) setNotice(null);
       try {
-        let result = await searchUserAccounts(filters);
+        const read = searchUserAccounts(filters);
+        // After a write, the buttons stay locked until this read ends.
+        let result = await (persistedMessage ? withinCheckLimit(read) : read);
         if (requestId.current !== currentRequest) return;
         const lastPage = Math.max(1, result.totalPages);
         if (reconcilePage && filters.page > lastPage) {
@@ -220,9 +241,80 @@ export function useUserAccounts() {
     });
   }
 
+  /** Nothing is sent again: only what a new consultation shows is told. */
+  async function checkCreation({ email, name }: CreateUserAccountInput) {
+    const found = await findAccount(
+      email,
+      (account) => account.email.toLowerCase() === email.toLowerCase(),
+    );
+    if (!found) {
+      setFormErrorTakesFocus(true);
+      setFormError(
+        found === undefined
+          ? `A conta de ${name} não consta no sistema. Confira os dados e crie de novo.`
+          : `A conta de ${name} pode ter sido criada, mas não foi possível conferir. Verifique a rede e procure o e-mail na lista antes de criar de novo.`,
+      );
+      return;
+    }
+    setFormReturnFocusTo(null);
+    setFormOpen(false);
+    // Show the account, because the way to a new credential is on its row.
+    const filters = { ...applied, page: 1, search: found.email };
+    setApplied(filters);
+    setDraft(filters);
+    await load(
+      filters,
+      found.authenticationMethod === "Google"
+        ? `A conta de ${name} está criada. O acesso será pelo Google, sem senha local.`
+        : `A conta de ${name} está criada, mas a credencial temporária não chegou a esta tela e não pode ser exibida de novo. Use “Redefinir credencial” nesta conta para gerar outra.`,
+    );
+  }
+
+  /** A credential is shown only once, so a lost one is replaced by another. */
+  async function checkCredentialReset(account: UserAccount) {
+    const found = await findAccount(
+      account.email,
+      ({ id }) => id === account.id,
+    );
+    const replaced =
+      Boolean(found?.temporaryCredentialExpiresAtUtc) &&
+      found?.temporaryCredentialExpiresAtUtc !==
+        account.temporaryCredentialExpiresAtUtc;
+    if (found) setResetTarget(found);
+    setResetError(
+      !found
+        ? `A credencial de ${account.name} pode ter sido trocada, e a anterior pode não valer mais. Não foi possível conferir. Verifique a rede e confirme de novo para gerar outra.`
+        : replaced
+          ? `A credencial de ${account.name} foi trocada, mas a nova não chegou a esta tela e não pode ser exibida de novo. A anterior não vale mais. Confirme de novo para gerar outra.`
+          : `A credencial de ${account.name} não foi trocada, e a anterior continua valendo. Confirme de novo para gerar outra.`,
+    );
+  }
+
+  async function checkDeactivation(
+    { email, id, name }: UserAccount,
+    trigger: Element | null,
+  ) {
+    const found = await findAccount(email, (account) => account.id === id);
+    if (found && !found.active) {
+      await load(
+        applied,
+        `A conta de ${name} já está desativada, por você ou por outra pessoa.`,
+      );
+      return;
+    }
+    setErrorMessage(
+      found
+        ? `A conta de ${name} continua ativa. Tente desativar de novo.`
+        : `A conta de ${name} pode ter sido desativada, mas não foi possível conferir. Verifique a rede e consulte a lista antes de tentar de novo.`,
+    );
+    flushSync(() => setPendingAction(null));
+    returnFocus(trigger);
+  }
+
   async function saveAccount(input: CreateUserAccountInput) {
     if (!formOpen || pendingAction) return;
     setPendingAction("create");
+    setFormErrorTakesFocus(false);
     setNotice(null);
     setErrorMessage(null);
     setFormError(null);
@@ -259,6 +351,8 @@ export function useUserAccounts() {
         clearSensitiveTransientState();
         setStatus("denied");
         setErrorMessage(description.message);
+      } else if (mayHaveBeenSaved(description)) {
+        await checkCreation(input);
       } else {
         setServerErrors(fieldErrors);
         setFormError(
@@ -326,6 +420,8 @@ export function useUserAccounts() {
         clearSensitiveTransientState();
         setStatus("denied");
         setErrorMessage(description.message);
+      } else if (mayHaveBeenSaved(description)) {
+        await checkCredentialReset(account);
       } else {
         setResetError(
           description.status === 404
@@ -385,7 +481,9 @@ export function useUserAccounts() {
         clearSensitiveTransientState();
         setStatus("denied");
       }
-      setErrorMessage(description.message);
+      if (mayHaveBeenSaved(description))
+        await checkDeactivation(account, trigger ?? null);
+      else setErrorMessage(description.message);
     } finally {
       setPendingAction(null);
     }
@@ -439,6 +537,7 @@ export function useUserAccounts() {
     errorMessage,
     filterError,
     formError,
+    formErrorTakesFocus,
     formOpen,
     credentialDisclosure,
     goToPage,

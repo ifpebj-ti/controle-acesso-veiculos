@@ -392,7 +392,7 @@ describe("AdminPage", () => {
     await user.click(screen.getByRole("button", { name: "Criar conta" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível consultar as contas.",
+      /A conta de Nova Pessoa não consta no sistema/,
     );
     expect(
       screen.queryByRole("dialog", { name: "Credencial temporária criada" }),

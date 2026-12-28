@@ -12,6 +12,9 @@ import type {
   UserAccount,
 } from "../types";
 
+const lostCredential =
+  "Se o perfil mudou e a pessoa precisa de senha temporária, use “Redefinir credencial”.";
+
 interface Options {
   pendingAction: string | null;
   ready: boolean;
@@ -96,13 +99,13 @@ export function useAccountProfileChange({
         setRequiresReload(uncertain);
         setError(
           failure instanceof UserAccountsContractError
-            ? "Não foi possível confirmar o resultado. Feche esta janela e atualize a lista antes de tentar outra alteração."
+            ? `Não foi possível confirmar o resultado. Feche esta janela e atualize a lista antes de tentar outra alteração. ${lostCredential}`
             : description.status === 404
               ? "A conta não foi encontrada. Feche esta janela e atualize a lista."
               : description.kind === "network"
-                ? "A conexão foi interrompida. Confira o perfil na lista antes de confirmar novamente; a alteração pode ter sido recebida."
+                ? `A conexão foi interrompida. Confira o perfil na lista antes de confirmar novamente; a alteração pode ter sido recebida. ${lostCredential}`
                 : uncertain
-                  ? "Não foi possível confirmar o resultado; a alteração pode ter sido recebida. Feche esta janela e atualize a lista antes de tentar outra alteração."
+                  ? `Não foi possível confirmar o resultado; a alteração pode ter sido recebida. Feche esta janela e atualize a lista antes de tentar outra alteração. ${lostCredential}`
                   : description.message,
         );
       }

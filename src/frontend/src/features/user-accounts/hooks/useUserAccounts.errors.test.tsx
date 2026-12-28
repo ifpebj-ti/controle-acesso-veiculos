@@ -186,11 +186,12 @@ describe("account administration feedback", () => {
   });
 
   it.each([
-    [403, "denied"],
-    [503, "ready"],
+    [403, "denied", 1],
+    // The second search finds out whether the deactivation happened.
+    [503, "ready", 2],
   ] as const)(
     "surfaces HTTP %s on deactivation and avoids duplicate or competing mutations",
-    async (code, status) => {
+    async (code, status, searches) => {
       const { result } = await readyAccounts();
       confirm.mockResolvedValue(true);
       let reject!: (error: unknown) => void;
@@ -222,7 +223,7 @@ describe("account administration feedback", () => {
       });
       expect(result.current).toMatchObject({ pendingAction: null, status });
       expect(result.current.errorMessage).not.toBeNull();
-      expect(api.get).toHaveBeenCalledOnce();
+      expect(api.get).toHaveBeenCalledTimes(searches);
       if (code === 403) expect(result.current.resetTarget).toBeNull();
       else expect(result.current.resetTarget).toBe(account);
     },
@@ -245,5 +246,92 @@ describe("account administration feedback", () => {
       result.current.confirmCredentialReset("Esquecimento"),
     );
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  const listing = (...items: UserAccount[]) => ({
+    data: { ...emptyPage, items, totalCount: items.length, totalPages: 1 },
+  });
+  const noAnswer = new AxiosError("timeout", "ECONNABORTED");
+  const newAccount = {
+    email: account.email,
+    name: account.name,
+    profileName: account.profileName,
+  };
+
+  it.each([
+    ["Local", /credencial temporária não chegou.*Redefinir credencial/],
+    ["Google", /acesso será pelo Google/],
+  ] as const)(
+    "explains a created %s account whose answer was lost",
+    async (authenticationMethod, message) => {
+      const { result } = await readyAccounts();
+      act(() => result.current.openForm());
+      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+      vi.mocked(api.get).mockResolvedValue(
+        listing({ ...account, authenticationMethod }),
+      );
+      await act(async () => result.current.saveAccount(newAccount));
+
+      expect(result.current.notice).toMatch(message);
+      expect(result.current).toMatchObject({
+        credentialDisclosure: null,
+        draft: { search: account.email },
+        formOpen: false,
+        pendingAction: null,
+      });
+      expect(api.post).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps the form when nobody can tell if the account was created", async () => {
+    const { result } = await readyAccounts();
+    act(() => result.current.openForm());
+    vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockRejectedValue(noAnswer);
+    await act(async () => result.current.saveAccount(newAccount));
+    expect(result.current).toMatchObject({
+      formErrorTakesFocus: true,
+      formOpen: true,
+      pendingAction: null,
+    });
+    expect(result.current.formError).toMatch(/não foi possível conferir/);
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["replaced", "2026-12-28T13:00:00Z", /A anterior não vale mais/],
+    ["kept", null, /a anterior continua valendo/],
+    ["unknown", undefined, /pode não valer mais.*Não foi possível conferir/],
+  ])(
+    "guides a credential reset without an answer (%s)",
+    async (_case, temporaryCredentialExpiresAtUtc, message) => {
+      const { result } = await readyAccounts();
+      act(() => result.current.openCredentialReset(account));
+      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+      if (temporaryCredentialExpiresAtUtc === undefined)
+        vi.mocked(api.get).mockRejectedValue(noAnswer);
+      else
+        vi.mocked(api.get).mockResolvedValue(
+          listing({ ...account, temporaryCredentialExpiresAtUtc }),
+        );
+      await act(async () =>
+        result.current.confirmCredentialReset("Esquecimento"),
+      );
+      expect(result.current.resetError).toMatch(message);
+      expect(result.current.resetTarget?.id).toBe(account.id);
+      expect(api.post).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("finds out that the deactivation without an answer happened", async () => {
+    const { result } = await readyAccounts();
+    confirm.mockResolvedValue(true);
+    vi.mocked(api.delete).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockResolvedValue(
+      listing({ ...account, active: false }),
+    );
+    await act(async () => result.current.changeAccountState(account));
+    expect(result.current.notice).toMatch(/já está desativada/);
+    expect(api.delete).toHaveBeenCalledOnce();
   });
 });

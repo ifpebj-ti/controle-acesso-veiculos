@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import { CanceledError } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkTimeoutMs } from "../../../services/writeOutcome";
 import { UserAccountsContractError } from "../services/userAccountsService";
 import {
   LocalReactivationResetRequiredError,
@@ -45,6 +46,7 @@ function setup(
 }
 describe("independent reactivation orchestration", () => {
   beforeEach(() => vi.resetAllMocks());
+  afterEach(() => vi.useRealTimers());
   it("requires a Local reason and clears the disclosed credential on close", async () => {
     vi.mocked(reactivateLocalAccount).mockResolvedValue(fixtureCredential);
     const { result } = setup();
@@ -188,5 +190,20 @@ describe("independent reactivation orchestration", () => {
     await act(() => result.current.confirm());
     expect(result.current.phase).toBe("blocked");
     expect(reactivateLocalAccount).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a consultation that never answers and allows another", async () => {
+    vi.useFakeTimers();
+    vi.mocked(reactivateGoogleAccount).mockRejectedValue(
+      new CanceledError("fixture"),
+    );
+    const { result, read } = setup(google);
+    read.mockReturnValue(new Promise(() => {}));
+    await act(() => result.current.confirm());
+    act(() => void result.current.reconcile());
+    expect(result.current.phase).toBe("reading");
+    await act(() => vi.advanceTimersByTimeAsync(checkTimeoutMs));
+    expect(result.current.phase).toBe("reconcile");
+    expect(reactivateGoogleAccount).toHaveBeenCalledOnce();
   });
 });
