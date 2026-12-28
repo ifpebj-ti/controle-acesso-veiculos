@@ -65,7 +65,6 @@ describe("candidate #668 reactivation contract", () => {
     "<html>invalid</html>",
     { ...fixtureCredential, temporaryCredential: "" },
     { ...fixtureCredential, temporaryCredentialExpiresAtUtc: "invalid" },
-    { ...fixtureCredential, extra: "unexpected" },
   ])(
     "rejects incompatible Local success without exposing response contents",
     async (data) => {
@@ -80,6 +79,15 @@ describe("candidate #668 reactivation contract", () => {
       expect(api.post).toHaveBeenCalledTimes(1);
     },
   );
+  it("discards an unknown field instead of losing the credential", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      status: 200,
+      data: { ...fixtureCredential, extra: "unexpected" },
+    });
+    expect(await reactivateLocalAccount(8, "Esquecimento")).toEqual(
+      fixtureCredential,
+    );
+  });
   it("rejects incompatible HTTP success statuses for both methods", async () => {
     vi.mocked(api.post)
       .mockResolvedValueOnce({ status: 200, data: fixtureCredential })

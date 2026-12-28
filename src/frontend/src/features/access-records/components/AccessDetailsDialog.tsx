@@ -6,6 +6,10 @@ import { Icon, type IconName } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { formatCampusDateTime } from "../../../lib/campusTime";
 import {
+  accessSituation,
+  isExceptionalClosure,
+} from "../model/accessSituation";
+import {
   exceptionalClosureReasonLabels,
   exceptionalClosureReasons,
 } from "../model/exceptionalClosure";
@@ -22,20 +26,6 @@ interface AccessDetailsDialogProps {
   onCorrectType?: () => void;
   record: AccessRecord;
   returnFocusTo: HTMLElement | null;
-}
-
-function isExceptionalClosure(record: AccessRecord) {
-  return record.closureType?.toLocaleLowerCase("pt-BR") === "excepcional";
-}
-
-function statusPresentation(record: AccessRecord) {
-  if (isExceptionalClosure(record)) {
-    return { label: "Encerramento excepcional", tone: "warning" as const };
-  }
-  if (record.exitAtUtc) {
-    return { label: "Encerrado", tone: "success" as const };
-  }
-  return { label: "Em aberto", tone: "warning" as const };
 }
 
 function durationLabel(record: AccessRecord) {
@@ -129,7 +119,7 @@ export function AccessDetailsDialog({
     };
   }, [returnFocusTo]);
 
-  const status = statusPresentation(record);
+  const status = accessSituation(record);
   const reason = exceptionalReason(record);
 
   return (
@@ -245,7 +235,7 @@ export function AccessDetailsDialog({
               <p className="text-sm font-bold text-ink">
                 {record.exitAtUtc
                   ? isExceptionalClosure(record)
-                    ? "Saída registrada depois"
+                    ? "Saída observada"
                     : "Saída registrada"
                   : isExceptionalClosure(record)
                     ? "Saída sem horário conhecido"
@@ -265,7 +255,7 @@ export function AccessDetailsDialog({
 
         {isExceptionalClosure(record) && (
           <section className="mt-4 rounded-xl border border-warning-border bg-warning-surface p-4 text-sm text-warning-text">
-            <h3 className="font-bold">Saída registrada depois</h3>
+            <h3 className="font-bold">{status.label}</h3>
             {record.regularizedAtUtc && (
               <p className="mt-2">
                 Registrada em: {formatCampusDateTime(record.regularizedAtUtc)}

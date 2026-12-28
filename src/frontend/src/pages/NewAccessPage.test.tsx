@@ -987,6 +987,9 @@ describe("NewAccessPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Acessos carregados" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText("Entrada do veículo DEM1A23 registrada com sucesso."),
+    ).toBeInTheDocument();
   });
 
   describe("exit deadline", () => {

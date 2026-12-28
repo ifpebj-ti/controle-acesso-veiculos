@@ -65,7 +65,8 @@ describe("userAccountsService", () => {
   it.each([
     { ...account, authenticationMethod: "Unknown" },
     { ...account, externalIdentityLinked: "true" },
-    { ...account, unexpectedField: true },
+    { ...account, profileName: "Unknown" },
+    { ...account, active: undefined },
   ])("keeps account validation strict", async (item) => {
     vi.mocked(api.get).mockResolvedValue({
       data: {
@@ -79,6 +80,24 @@ describe("userAccountsService", () => {
     await expect(
       searchUserAccounts({ page: 1, pageSize: 25, search: "" }),
     ).rejects.toBeInstanceOf(UserAccountsContractError);
+  });
+
+  it("discards an account field that this version does not know", async () => {
+    const page = { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 };
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        ...page,
+        items: [{ ...account, passwordHash: "fictitious" }],
+        nextField: 1,
+      },
+    });
+    const result = await searchUserAccounts({
+      page: 1,
+      pageSize: 25,
+      search: "",
+    });
+    expect(result.items).toEqual([account]);
+    expect(result).not.toHaveProperty("nextField");
   });
 
   it("accepts Google creation with both credential fields null", async () => {

@@ -30,12 +30,23 @@ from its first published release.
 - Refuse to type a refused line again with another plate while its access is open, and
   make a paper line wait for the first entry of a new plate, so it sees that stay
   before it is saved (Refs #1151).
+- Show a message in Portuguese and a reload button when a screen does not load or
+  fails while drawing. The menu and the exit deadline warning stay (Refs #1147).
+- Discard unknown fields in the login, account, driver and correction responses, so a
+  newer API does not end the session of an open tab (Refs #1147).
+- Show the notice of a registered entry once, with the plate (Refs #1147).
+- Recalculate a ready period of the access history when the filters are applied or a
+  category is chosen after midnight (Refs #1147).
 
 ### Security
 
 - Keep only the path of each request in the logs of the frontend proxy and of the edge
   example. The query may hold a plate, a driver name or the code of the Google callback
   (Refs #1152).
+- Use one name for each closure in the access history. The list, the details and the
+  filter now say "Já saiu" or "Já saiu e ninguém registrou" (Refs #1147).
+- Tell, on the login screen, that the exit deadline warnings of that device stop when
+  the session ends for inactivity (Refs #1147).
 
 ## [0.9.0] - 2026-12-28
 

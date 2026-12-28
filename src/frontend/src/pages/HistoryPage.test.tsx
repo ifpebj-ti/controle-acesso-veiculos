@@ -377,10 +377,30 @@ describe("HistoryPage", () => {
       .map((element) => element.closest("article"))
       .find((element): element is HTMLElement => element !== null)!;
 
-    expect(within(normalCard).getByText("Saída normal")).toBeInTheDocument();
+    expect(within(normalCard).getByText("Já saiu")).toBeInTheDocument();
     expect(
-      within(observedCard).getByText("Encerramento excepcional"),
+      within(observedCard).getByText("Já saiu e ninguém registrou"),
     ).toBeInTheDocument();
+
+    // The details and the filter repeat the names of the list.
+    const user = userEvent.setup();
+    for (const [card, name] of [
+      [normalCard, "Já saiu"],
+      [observedCard, "Já saiu e ninguém registrou"],
+    ] as const) {
+      await user.click(
+        within(card).getByRole("button", { name: /Ver detalhes/ }),
+      );
+      const details = within(await screen.findByRole("dialog"));
+      expect(details.getAllByText(name).length).toBeGreaterThan(0);
+      await user.click(details.getByRole("button", { name: "Fechar" }));
+    }
+    await selectFieldOption(
+      user,
+      screen.getByLabelText("Situação"),
+      "Encerrado",
+    );
+    expect(screen.getByLabelText("Situação")).toHaveTextContent("Já saiu");
     expect(
       within(observedCard).getByText(/Saída observada:/),
     ).toBeInTheDocument();

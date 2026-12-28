@@ -37,6 +37,23 @@ cabeçalho `X-Server-Time`, em UTC. O prazo passou quando `exitDeadlineAtUtc` é
 igual a essa hora. Em `/history`, um acesso encerrado conserva o prazo que tinha: ele só
 gera aviso enquanto o acesso está aberto.
 
+## Quando o aviso para
+
+O aviso só existe com uma sessão aberta de Porteiro ou Vigilante. Depois de 15 minutos
+sem toque ou tecla, a sessão termina e aquele aparelho deixa de avisar até um porteiro
+ou vigilante entrar. Transporte e Administrador não recebem o aviso.
+
+A tela de login só diz isso quando a própria tela, ou outra aba do mesmo navegador,
+encerrou a sessão pelo relógio local. O limite de 12 horas, quando é a tela que o
+percebe, usa o mesmo motivo e também mostra o texto de inatividade. Nos outros casos,
+como sair, recarregar depois do prazo ou ter a sessão recusada pelo servidor, os avisos
+também param, sem esse texto.
+
+O prazo continua gravado no servidor. O porteiro ou vigilante que entrar vê os
+veículos com prazo vencido. Outro aparelho com a sessão aberta continua avisando.
+
+Mudar os 15 minutos ou criar um painel sem login pede decisão e análise de risco.
+
 ## Dar mais tempo
 
 `POST /access-records/{id}/exit-deadline/extension`, para Porteiro e Vigilante.

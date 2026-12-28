@@ -7,13 +7,11 @@ export const correctionStatuses = [
   "Cancelada",
 ] as const;
 const instant = z.string().refine((value) => !Number.isNaN(Date.parse(value)));
-export const correctionValuesSchema = z
-  .object({
-    categoryName: z.string().min(1),
-    objective: z.string().min(1).max(500),
-    observation: z.string().max(1000).nullable(),
-  })
-  .strict();
+export const correctionValuesSchema = z.object({
+  categoryName: z.string().min(1),
+  objective: z.string().min(1).max(500),
+  observation: z.string().max(1000).nullable(),
+});
 export const correctionRequestSchema = z
   .object({
     id: z.number().int().positive(),
@@ -34,7 +32,6 @@ export const correctionRequestSchema = z
     decidedAtUtc: instant.nullable(),
     decisionReason: z.string().min(10).max(500).nullable(),
   })
-  .strict()
   .refine((value) =>
     value.status === "Pendente"
       ? value.decidedByUserId === null &&
@@ -44,15 +41,13 @@ export const correctionRequestSchema = z
         value.decidedAtUtc !== null &&
         value.decisionReason !== null,
   );
-export const correctionPageSchema = z
-  .object({
-    items: z.array(correctionRequestSchema),
-    page: z.number().int().min(1).max(1000000),
-    pageSize: z.number().int().min(1).max(100),
-    totalCount: z.number().int().nonnegative(),
-    totalPages: z.number().int().nonnegative(),
-  })
-  .strict();
+export const correctionPageSchema = z.object({
+  items: z.array(correctionRequestSchema),
+  page: z.number().int().min(1).max(1000000),
+  pageSize: z.number().int().min(1).max(100),
+  totalCount: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+});
 export const correctionReasonSchema = z
   .string()
   .trim()
