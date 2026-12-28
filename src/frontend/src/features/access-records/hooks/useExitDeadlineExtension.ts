@@ -5,6 +5,7 @@ import {
   describeApiError,
   type ApiErrorKind,
 } from "../../../services/api-errors";
+import { wasNotSent } from "../../../services/writeOutcome";
 import { extendExitDeadline } from "../services/accessRecordsService";
 import type { AccessRecord } from "../types";
 import type { useOpenAccessRecords } from "./useOpenAccessRecords";
@@ -31,7 +32,7 @@ function describeFailure(
   records: AccessRecord[] | null,
 ) {
   const { kind, message } = describeApiError(error);
-  if (plainRefusals.includes(kind)) return message;
+  if (plainRefusals.includes(kind) || wasNotSent(error)) return message;
 
   const { exitDeadlineAtUtc, id, plate } = record;
   if (!records)

@@ -18,6 +18,7 @@ import {
 } from "./service";
 import { checkTimeoutMs } from "../../services/writeOutcome";
 import type { CorrectionRequest } from "./schemas";
+import { unsentRequest } from "../../test/unsentRequest";
 
 vi.mock("./service", async (original) => ({
   ...(await original<typeof import("./service")>()),
@@ -312,6 +313,39 @@ describe("correction mutation and read-only reconciliation", () => {
         reason: "Conferência fictícia da proposta.",
       });
       expect(decideCorrectionRequest).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("lets a request that was not sent go again with the same key", async () => {
+    vi.mocked(submitCorrectionRequest)
+      .mockRejectedValueOnce(unsentRequest())
+      .mockResolvedValueOnce(pendingCorrection);
+    const { result } = proposal();
+    await act(async () => void (await result.current.submit(10)));
+    expect(result.current.snapshot.proposals[10]).toMatchObject({
+      error: expect.stringContaining("o pedido não foi feito"),
+      phase: "draft",
+      requestKey: correctionKey,
+    });
+    await act(async () => void (await result.current.submit(10)));
+    expect(result.current.snapshot.proposals[10].phase).toBe("submitted");
+    const [first, second] = vi.mocked(submitCorrectionRequest).mock.calls;
+    expect(second).toEqual(first);
+  });
+
+  it("lets a decision that was not sent be confirmed again", async () => {
+    vi.mocked(decideCorrectionRequest).mockRejectedValueOnce(unsentRequest());
+    const { result } = renderHook(() => useCorrectionDecision(), {
+      wrapper: CorrectionReviewScope,
+    });
+    act(() => {
+      result.current.prepare(31, "Approve");
+      result.current.setReason(31, "Conferência fictícia da proposta.");
+    });
+    await act(async () => void (await result.current.confirm(31)));
+    expect(result.current.snapshot.decisions[31]).toMatchObject({
+      phase: "draft",
+      reason: "Conferência fictícia da proposta.",
     });
   });
 });

@@ -1,5 +1,7 @@
 import axios from "axios";
 
+import { wasNotSent } from "./writeOutcome";
+
 export type ApiErrorKind =
   | "access-denied"
   | "cancelled"
@@ -135,7 +137,7 @@ export function describeApiError(error: unknown): ApiErrorDescription {
   }
 
   // Refused before it was handled, so nothing was saved.
-  if (status === 401 && error.config?.sessionRenewalUnknown) {
+  if (wasNotSent(error)) {
     return {
       kind: "network",
       message:

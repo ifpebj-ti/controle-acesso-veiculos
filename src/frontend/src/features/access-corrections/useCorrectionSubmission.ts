@@ -1,6 +1,6 @@
 import axios from "axios";
 import { describeApiError } from "../../services/api-errors";
-import { withinCheckLimit } from "../../services/writeOutcome";
+import { wasNotSent, withinCheckLimit } from "../../services/writeOutcome";
 import {
   accessCorrectionFormSchema,
   type AccessCorrectionFormValues,
@@ -89,7 +89,7 @@ export function useCorrectionSubmission() {
         ? error.response?.status
         : undefined;
       const phase =
-        status === 400 || status === 422 || status === 429
+        status === 400 || status === 422 || status === 429 || wasNotSent(error)
           ? "draft"
           : status === 401 || status === 403
             ? "blocked"

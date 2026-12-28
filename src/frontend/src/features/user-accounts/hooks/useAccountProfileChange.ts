@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { wasNotSent } from "../../../services/writeOutcome";
 import { changeAccountProfileFormSchema } from "../schemas/userAccountSchemas";
 import {
   changeAccountProfile,
@@ -90,11 +91,12 @@ export function useAccountProfileChange({
         onDenied(description.message);
       } else {
         const uncertain =
-          failure instanceof UserAccountsContractError ||
-          description.status === 404 ||
-          !["validation", "conflict", "rate-limited"].includes(
-            description.kind,
-          );
+          !wasNotSent(failure) &&
+          (failure instanceof UserAccountsContractError ||
+            description.status === 404 ||
+            !["validation", "conflict", "rate-limited"].includes(
+              description.kind,
+            ));
         reconciliationRequired.current = uncertain;
         setRequiresReload(uncertain);
         setError(
@@ -102,7 +104,7 @@ export function useAccountProfileChange({
             ? `Não foi possível confirmar o resultado. Feche esta janela e atualize a lista antes de tentar outra alteração. ${lostCredential}`
             : description.status === 404
               ? "A conta não foi encontrada. Feche esta janela e atualize a lista."
-              : description.kind === "network"
+              : uncertain && description.kind === "network"
                 ? `A conexão foi interrompida. Confira o perfil na lista antes de confirmar novamente; a alteração pode ter sido recebida. ${lostCredential}`
                 : uncertain
                   ? `Não foi possível confirmar o resultado; a alteração pode ter sido recebida. Feche esta janela e atualize a lista antes de tentar outra alteração. ${lostCredential}`

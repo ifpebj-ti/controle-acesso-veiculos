@@ -4,6 +4,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../services/api-errors";
+import { wasNotSent } from "../../services/writeOutcome";
 
 export type PaperAction = "incident" | "line" | "review";
 
@@ -107,7 +108,7 @@ export function readPaperFailure(
   const description = describeApiError(error);
   const fields = getApiValidationErrors(error);
   const message =
-    status === 401
+    status === 401 && !wasNotSent(error)
       ? "Sua sessão terminou. Entre de novo: o que você digitou foi mantido."
       : status === 403
         ? code === "paper_self_review"

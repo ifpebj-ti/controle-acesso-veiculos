@@ -19,6 +19,15 @@ export const checkTimeoutMs = 20_000;
 export const mayHaveBeenSaved = ({ status }: ApiErrorDescription) =>
   status === undefined || status >= 500;
 
+/**
+ * The session could not be renewed now, but was not refused either. Nothing was
+ * done, so the person may send the same thing again.
+ */
+export const wasNotSent = (error: unknown) =>
+  isAxiosError(error) &&
+  error.response?.status === 401 &&
+  Boolean(error.config?.sessionRenewalUnknown);
+
 /** Nobody answered in time. What the server did is unknown. */
 export const isTimeLimit = (error: unknown) =>
   isAxiosError(error) &&

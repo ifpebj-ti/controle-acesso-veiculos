@@ -20,6 +20,7 @@ import {
 import { announceClosure } from "../model/accessClosure";
 import type { AccessRecord } from "../types";
 import { ExitDeadlineAlert, ExitDeadlineMonitor } from "./ExitDeadlineAlert";
+import { unsentRequest } from "../../../test/unsentRequest";
 
 vi.mock("../services/accessRecordsService", () => ({
   closeAccessRecord: vi.fn(),
@@ -384,6 +385,12 @@ describe("ExitDeadlineMonitor", () => {
       apiError(429, {}, { "retry-after": "30" }),
       [record],
       "Muitas tentativas em pouco tempo. Aguarde 30 segundos e tente novamente.",
+    ],
+    [
+      "a request that was not sent",
+      unsentRequest(),
+      [record],
+      "Não foi possível renovar sua sessão agora e o pedido não foi feito.",
     ],
     [
       "a lost answer of a change that was not saved",
