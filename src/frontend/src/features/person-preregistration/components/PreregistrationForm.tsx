@@ -10,6 +10,7 @@ import {
   type PreregistrationDraft,
 } from "../model/preregistrationPresentation";
 import { CampusVehicleFields } from "./CampusVehicleFields";
+import { focusInvalidField } from "../../../lib/focusInvalidField";
 import {
   emptyVehicle,
   vehicleErrors,
@@ -37,7 +38,8 @@ export function PreregistrationForm({
     nameRef = useRef<HTMLInputElement>(null),
     formRef = useRef<HTMLFormElement>(null),
     feedbackRef = useRef<HTMLDivElement>(null),
-    sending = useRef(false);
+    sending = useRef(false),
+    wasBusy = useRef(false);
   const [name, setName] = useState("");
   const [affiliation, setAffiliation] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -73,6 +75,10 @@ export function PreregistrationForm({
       </p>
     ) : null;
   }
+  useEffect(() => {
+    if (wasBusy.current && !busy) focusInvalidField(formRef.current);
+    wasBusy.current = busy;
+  }, [busy]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current || uncertain) return;
@@ -116,11 +122,6 @@ export function PreregistrationForm({
     } finally {
       sending.current = false;
       setBusy(false);
-      window.requestAnimationFrame(() =>
-        formRef.current
-          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-          ?.focus(),
-      );
     }
   }
   return (

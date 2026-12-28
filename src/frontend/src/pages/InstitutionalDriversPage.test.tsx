@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { runFramesBeforeRender } from "../test/animationFrame";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -841,6 +842,25 @@ describe("InstitutionalDriversPage", () => {
       inactiveDriver.id,
       { confirmPossibleDuplicate: true },
     );
+  });
+
+  it("returns the focus to the button even when the frame comes before the render", async () => {
+    vi.mocked(reactivateInstitutionalDriver).mockRejectedValueOnce(new Error());
+    vi.mocked(getApiValidationErrors).mockReturnValue({
+      possibleDuplicate: "Já existe um motorista ativo com este nome.",
+    });
+    const { user, reactivate } = await openInactiveList();
+    await user.click(reactivate);
+    const dialog = await screen.findByRole("alertdialog");
+    runFramesBeforeRender();
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Manter desativado" }),
+    );
+
+    await waitFor(() => expect(reactivate).toBeEnabled());
+    expect(reactivate).toHaveFocus();
+    expect(reactivateInstitutionalDriver).toHaveBeenCalledOnce();
   });
 
   it("shows the server text when the driver is already active and updates the active list", async () => {
