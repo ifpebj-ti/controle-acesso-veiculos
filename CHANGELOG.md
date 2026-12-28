@@ -21,6 +21,17 @@ from its first published release.
   (Refs #862).
 - Keep the memory used to check the text of a request proportional to its size, and
   stop the check when the client gives up (Refs #862).
+### Fixed
+
+- Refuse to authorize a fleet driver when the document already belongs to a person with
+  another name, without showing the stored name (Refs #1151).
+- Leave a refused and closed paper line out of the daily summary, so the line typed again
+  does not count the vehicle twice (Refs #1151).
+- Refuse a numeric status in the reports, keep the order of a sheet stable between pages
+  and refuse a mistyped year in the period of an outage (Refs #1151).
+- Refuse to type a refused line again with another plate while its access is open, and
+  make a paper line wait for the first entry of a new plate, so it sees that stay
+  before it is saved (Refs #1151).
 
 ## [0.9.0] - 2026-12-28
 

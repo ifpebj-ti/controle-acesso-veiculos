@@ -236,6 +236,25 @@ public sealed class AdministrativeReportTests(ApiFactory factory)
         Assert.NotEqual("application/pdf", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Theory]
+    [InlineData("vehicle-movements")]
+    [InlineData("institutional-fleet")]
+    public async Task NumericStatusIsRefusedInsteadOfReturningAnEmptyReport(string report)
+    {
+        var (_, email) = await CreateUserAsync(ProfileNames.Administrator);
+        using var client = factory.CreateClient();
+        await AuthenticateClientAsync(client, email);
+
+        foreach (var status in new[] { "99", "1" })
+        {
+            var response = await client.GetAsync(
+                $"/reports/{report}?from=2026-01-01&to=2026-01-02&status={status}",
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
     [Fact]
     public async Task InvalidReportPeriodReturnsValidationProblemWithoutAudit()
     {

@@ -1,4 +1,5 @@
 using ControleAcessoVeiculos.Application.OperationalSummaries;
+using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,10 +12,17 @@ public sealed class OperationalSummaryStore(
         OperationalSummaryCriteria criteria,
         CancellationToken cancellationToken)
     {
+        // A refused paper line is typed again after its access is closed, so counting both
+        // would show one vehicle twice. While the access is open the vehicle is on campus.
+        var countedAccesses = dbContext.RegistrosAcesso.AsNoTracking().Where(record =>
+            (record.DataHoraSaida == null && record.DataHoraRegularizacao == null) ||
+            !dbContext.ReconciliacoesContingencia.Any(paper =>
+                paper.RegistroAcessoId == record.Id &&
+                paper.Status == StatusConferenciaContingencia.Recusada));
+
         // Records closed before the day cannot count in any total. Leaving them out
         // keeps the query on the indexes instead of reading the whole history.
-        var generalAccess = await dbContext.RegistrosAcesso
-            .AsNoTracking()
+        var generalAccess = await countedAccesses
             .Where(record =>
                 record.DataHoraSaida == null ||
                 record.DataHoraSaida >= criteria.PeriodStartUtc ||
@@ -72,7 +80,7 @@ public sealed class OperationalSummaryStore(
             .SingleOrDefaultAsync(cancellationToken) ?? new(0, 0, 0, 0);
 
         var linkedEntries =
-            from accessRecord in dbContext.RegistrosAcesso.AsNoTracking()
+            from accessRecord in countedAccesses
             join vehicleRule in dbContext.AutorizacoesVeiculosEventos.AsNoTracking()
                 on accessRecord.AutorizacaoVeiculoEventoId equals (int?)vehicleRule.Id
             where accessRecord.DataHoraEntrada >= criteria.PeriodStartUtc &&
@@ -86,21 +94,18 @@ public sealed class OperationalSummaryStore(
                 .Distinct()
                 .CountAsync(cancellationToken));
 
-        var selectedDayEntries = dbContext.RegistrosAcesso
-            .AsNoTracking()
+        var selectedDayEntries = countedAccesses
             .Where(record =>
                 record.DataHoraEntrada >= criteria.PeriodStartUtc &&
                 record.DataHoraEntrada < criteria.PeriodEndUtcExclusive);
 
-        var trendEntryTimesUtc = await dbContext.RegistrosAcesso
-            .AsNoTracking()
+        var trendEntryTimesUtc = await countedAccesses
             .Where(record =>
                 record.DataHoraEntrada >= criteria.TrendStartUtc &&
                 record.DataHoraEntrada < criteria.PeriodEndUtcExclusive)
             .Select(record => record.DataHoraEntrada)
             .ToListAsync(cancellationToken);
-        var trendExitTimesUtc = await dbContext.RegistrosAcesso
-            .AsNoTracking()
+        var trendExitTimesUtc = await countedAccesses
             .Where(record =>
                 record.DataHoraSaida >= criteria.TrendStartUtc &&
                 record.DataHoraSaida < criteria.PeriodEndUtcExclusive)
