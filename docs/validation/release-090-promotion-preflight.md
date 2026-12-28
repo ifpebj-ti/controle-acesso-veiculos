@@ -44,9 +44,10 @@ estiver sobre o banco novo:
 - um Mototáxi registrado nesse período fica sem prazo, mesmo depois da nova ida;
 - uma linha recusada não pode ser digitada de novo.
 
-Reverter as migrations é uma decisão separada. A volta do índice de papel para com
-mensagem própria se alguma linha recusada já tiver sido digitada de novo. A volta do
-prazo apaga os prazos guardados.
+Não reverta as migrations como parte da volta. No ensaio, a reversão completa apagou
+primeiro os prazos guardados e só depois parou no índice de papel, porque uma linha
+recusada já tinha sido digitada de novo. O banco ficou com 33 migrations. Aplicar de
+novo o script de atualização levou o banco a 34 sem erro.
 
 ## Roteiro da janela
 
