@@ -44,8 +44,8 @@ export type EnsureWanted = () => void;
 
 /**
  * The limit of each request is not enough for a read with several of them. It
- * calls `ensureWanted` before each one. Otherwise it would
- * go on after the limit, or with the session of who signed in meanwhile.
+ * calls `ensureWanted` before each one. Otherwise it would go on after the
+ * limit, or with the session of who signed in meanwhile.
  */
 export async function withinCheckLimit<T>(
   read: (ensureWanted: EnsureWanted) => Promise<T>,
