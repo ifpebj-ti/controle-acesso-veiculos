@@ -40,12 +40,16 @@ gera aviso enquanto o acesso está aberto.
 ## Quando o aviso para
 
 O aviso só existe com uma sessão aberta de Porteiro ou Vigilante. Depois de 15 minutos
-sem toque ou tecla, a sessão termina e aquele aparelho deixa de avisar até alguém
-entrar. A tela de login diz isso. O mesmo vale para qualquer outro fim de sessão, como
-sair ou chegar ao limite de 12 horas, em que a tela de login não menciona os avisos.
+sem toque ou tecla, a sessão termina e aquele aparelho deixa de avisar até um porteiro
+ou vigilante entrar. Transporte e Administrador não recebem o aviso.
 
-O prazo continua gravado no servidor. Quem entrar de novo vê os veículos com prazo
-vencido. Outro aparelho com a sessão aberta continua avisando.
+A tela de login só diz isso quando a própria tela, ou outra aba do mesmo navegador,
+encerrou a sessão por inatividade.
+Nos outros casos, como sair, chegar ao limite de 12 horas, recarregar depois do prazo ou
+ter a sessão recusada pelo servidor, os avisos também param, sem esse texto.
+
+O prazo continua gravado no servidor. O porteiro ou vigilante que entrar vê os
+veículos com prazo vencido. Outro aparelho com a sessão aberta continua avisando.
 
 Mudar os 15 minutos ou criar um painel sem login pede decisão e análise de risco.
 
