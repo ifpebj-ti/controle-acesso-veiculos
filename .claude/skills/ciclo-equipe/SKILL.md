@@ -13,6 +13,7 @@ Quem faz não aprova. Cada papel é um agente com conversa própria e recebe os 
 | 2. Caminho | `arquiteto`, se mudar contrato, banco, permissão ou várias telas | Solução recomendada e o que ela sacrifica |
 | 3. Execução | `dev-frontend` ou `backend-dotnet` | Código com testes, em worktree própria |
 | 4. Avaliação, em paralelo | `testador`, `revisor`, `usuario-leigo`, `critico-visual` se houver tela | Falhas com prova |
+| 4b. Outro fornecedor | Codex, pela skill `segunda-opiniao`, em mudança de risco | Achados que quem conduz reproduz ou recusa |
 | 5. Decisão | `juiz-final` | PASSA, VOLTA ou PARA |
 
 - **Proporção:** correção pequena usa execução, `revisor` e a skill `validar-mudanca`. Não chame a equipe inteira para trocar um texto.
