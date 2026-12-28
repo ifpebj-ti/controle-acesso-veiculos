@@ -57,8 +57,8 @@ const overdue: AccessRecord = {
 const title = "Não foi possível mostrar esta tela";
 const reload = vi.fn();
 
-async function open(path: string) {
-  await act(() => router.navigate(path));
+async function open(path: string, state?: unknown) {
+  await act(() => router.navigate(path, { state }));
   render(
     <AppearanceProvider>
       <SessionContext.Provider
@@ -147,6 +147,46 @@ describe("a screen that does not open", () => {
       expect(reload).toHaveBeenCalledOnce();
     },
   );
+
+  it("does not send the person back to the list that failed", async () => {
+    await open("/acessos/abertos");
+    await screen.findByText("1 veículo passou do prazo");
+
+    expect(
+      screen.queryByRole("link", { name: "Resolver em Acessos em aberto" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Registrar saída de ABC1D23/ }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Dar mais tempo a ABC1D23" }),
+    ).toBeEnabled();
+  });
+
+  it("says once what was saved and keeps no plate in the browser history", async () => {
+    const notice = "Entrada do veículo DEM1A23 registrada com sucesso.";
+    const user = await open("/acessos/abertos", { notice, passage: {} });
+
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(JSON.stringify(window.history.state)).not.toContain("DEM1A23");
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    await user.click(menuLink("Frota institucional"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/frota"));
+    await waitFor(() =>
+      expect(screen.queryByText(notice)).not.toBeInTheDocument(),
+    );
+  });
+
+  it("clears the state when the screen fails while drawing, without a loop", async () => {
+    await open("/acessos/historico", {
+      historyTarget: { date: "2026-12-01", plate: "DEM1A23" },
+    });
+    await screen.findByRole("heading", { name: title });
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+  });
 
   it("opens another screen from the menu and gives the page its title back", async () => {
     const user = await open("/frota");

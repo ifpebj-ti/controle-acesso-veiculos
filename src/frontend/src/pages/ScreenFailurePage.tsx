@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
+import { ActionFeedback } from "../components/ui/ActionFeedback";
 import { Brand } from "../components/ui/Brand";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -17,8 +18,17 @@ const title = "Não foi possível mostrar esta tela";
  * an automatic reload could repeat forever and would erase what was typed.
  */
 function ScreenFailure() {
-  const { key } = useLocation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { key } = location;
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // The screen that failed did not consume its state, which can carry a plate.
+  // The login state only has the address to return to.
+  useEffect(() => {
+    if (!location.state || location.pathname === "/login") return;
+    navigate(location, { replace: true, state: null });
+  }, [location, navigate]);
 
   useEffect(() => {
     let previousTitle: string | null = null;
@@ -60,19 +70,37 @@ function ScreenFailure() {
   );
 }
 
+function readNotice(state: unknown) {
+  const notice = (state as { notice?: unknown } | null)?.notice;
+  return typeof notice === "string" ? notice : null;
+}
+
 /**
  * Inside the layout, which warns about exit deadlines on every screen but the
  * open accesses, where the page does it. Without that page, the warning is here.
  */
 export function ScreenFailurePage() {
   const { user } = useAuthenticatedSession();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  // What was saved before the screen failed is said here, once.
+  const [arrival, setArrival] = useState({
+    notice: readNotice(state),
+    pathname,
+  });
+  if (arrival.pathname !== pathname) {
+    setArrival({ notice: readNotice(state), pathname });
+  }
 
   return (
     <>
+      <ActionFeedback
+        className="mb-4"
+        message={arrival.notice}
+        tone="success"
+      />
       {monitorsExitDeadlines(user.profileName) &&
         pathname.replace(/\/+$/, "") === "/acessos/abertos" && (
-          <ExitDeadlineMonitor key={user.id} />
+          <ExitDeadlineMonitor key={user.id} listUnavailable />
         )}
       <ScreenFailure />
     </>
