@@ -3,6 +3,10 @@ import { Navigate, createBrowserRouter } from "react-router-dom";
 import { AppLayout } from "../components/layout/AppLayout";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import {
+  ApplicationFailurePage,
+  ScreenFailure,
+} from "../pages/ScreenFailurePage";
 import { ProfileRoute } from "./ProfileRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { RouteTransitionManager } from "./RouteTransitionManager";
@@ -76,6 +80,7 @@ const loadReportsPage = () =>
 export const router = createBrowserRouter([
   {
     element: <RouteTransitionManager />,
+    errorElement: <ApplicationFailurePage />,
     children: [
       {
         path: "/",
@@ -94,36 +99,42 @@ export const router = createBrowserRouter([
               {
                 element: <ProfileRoute />,
                 children: [
-                  { path: "/visao-geral", lazy: loadDashboardPage },
-                  { path: "/conta/senha", lazy: loadPasswordChangePage },
-                  { path: "/acessos/novo", lazy: loadNewAccessPage },
-                  { path: "/acessos/abertos", lazy: loadOpenAccessPage },
-                  { path: "/acessos/historico", lazy: loadHistoryPage },
                   {
-                    path: "/utilizacoes-institucionais",
-                    lazy: loadInstitutionalUsagesPage,
+                    // Below the layout: the menu and the exit deadline notice stay.
+                    errorElement: <ScreenFailure />,
+                    children: [
+                      { path: "/visao-geral", lazy: loadDashboardPage },
+                      { path: "/conta/senha", lazy: loadPasswordChangePage },
+                      { path: "/acessos/novo", lazy: loadNewAccessPage },
+                      { path: "/acessos/abertos", lazy: loadOpenAccessPage },
+                      { path: "/acessos/historico", lazy: loadHistoryPage },
+                      {
+                        path: "/utilizacoes-institucionais",
+                        lazy: loadInstitutionalUsagesPage,
+                      },
+                      {
+                        path: "/contingencia/transcricoes",
+                        lazy: loadPaperImportsPage,
+                      },
+                      {
+                        path: "/contingencia/transcricoes/nova",
+                        lazy: loadPaperTranscriptionPage,
+                      },
+                      { path: "/frota", lazy: loadFleetPage },
+                      {
+                        path: "/motoristas-institucionais",
+                        lazy: loadInstitutionalDriversPage,
+                      },
+                      { path: "/eventos", lazy: loadEventsPage },
+                      {
+                        path: "/condutores-vinculados",
+                        lazy: loadCampusDriversPage,
+                      },
+                      { path: "/administracao", lazy: loadAdminPage },
+                      { path: "/auditoria", lazy: loadAuditPage },
+                      { path: "/relatorios", lazy: loadReportsPage },
+                    ],
                   },
-                  {
-                    path: "/contingencia/transcricoes",
-                    lazy: loadPaperImportsPage,
-                  },
-                  {
-                    path: "/contingencia/transcricoes/nova",
-                    lazy: loadPaperTranscriptionPage,
-                  },
-                  { path: "/frota", lazy: loadFleetPage },
-                  {
-                    path: "/motoristas-institucionais",
-                    lazy: loadInstitutionalDriversPage,
-                  },
-                  { path: "/eventos", lazy: loadEventsPage },
-                  {
-                    path: "/condutores-vinculados",
-                    lazy: loadCampusDriversPage,
-                  },
-                  { path: "/administracao", lazy: loadAdminPage },
-                  { path: "/auditoria", lazy: loadAuditPage },
-                  { path: "/relatorios", lazy: loadReportsPage },
                 ],
               },
             ],
