@@ -331,7 +331,7 @@ describe("account administration feedback", () => {
 
   it.each([
     ["replaced", "2026-12-28T13:00:00Z", /A anterior não vale mais/],
-    ["kept", null, /a anterior continua valendo/],
+    ["kept", null, /não foi trocada\. Confirme de novo/],
     ["unknown", undefined, /pode não valer mais.*Não foi possível conferir/],
   ])(
     "guides a credential reset without an answer (%s)",
@@ -364,6 +364,21 @@ describe("account administration feedback", () => {
     await act(async () => result.current.changeAccountState(account));
     expect(result.current.notice).toMatch(/já está desativada/);
     expect(api.delete).toHaveBeenCalledOnce();
+  });
+
+  it("says that a credential still within its term keeps working", async () => {
+    const { result } = await readyAccounts();
+    const valid = {
+      ...account,
+      temporaryCredentialExpiresAtUtc: "2026-12-28T13:00:00Z",
+    };
+    act(() => result.current.openCredentialReset(valid));
+    vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockResolvedValue(listing(valid));
+    await act(async () =>
+      result.current.confirmCredentialReset("Esquecimento"),
+    );
+    expect(result.current.resetError).toMatch(/a anterior continua valendo/);
   });
 
   it("does not say that an expired credential still works", async () => {

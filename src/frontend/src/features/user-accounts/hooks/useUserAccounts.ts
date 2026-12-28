@@ -310,10 +310,9 @@ export function useUserAccounts() {
       Boolean(expiresAt) &&
       expiresAt !== account.temporaryCredentialExpiresAtUtc;
     const serverTime = answer?.serverTime ?? null;
-    // Without the server time, nothing is said about a temporary credential.
-    const previous = !expiresAt
-      ? ", e a anterior continua valendo"
-      : serverTime === null
+    // Without a term or the server time, nothing is said about the previous one.
+    const previous =
+      !expiresAt || serverTime === null
         ? ""
         : Date.parse(expiresAt) > serverTime
           ? ", e a anterior continua valendo"

@@ -118,7 +118,7 @@ async function describeAbsentEntry(plate: string, driverName: string) {
     (item) => plainText(item.driverName) === plainText(driverName),
   );
   if (!last)
-    return `A entrada de ${plate} não consta no sistema. Confira os dados e registre de novo.`;
+    return `A entrada de ${plate} ainda não consta no sistema, mas pode demorar a aparecer. Espere um instante e confira em Acessos em aberto antes de registrar de novo.`;
   return last.exitAtUtc
     ? `A entrada de ${plate} não está em aberto. A última com este condutor foi em ${formatCampusDateTime(last.entryAtUtc)} e já tem saída. Se for esta, não registre de novo.`
     : `A entrada de ${plate} pode ter acabado de ser registrada. Confira em Acessos em aberto antes de registrar de novo.`;

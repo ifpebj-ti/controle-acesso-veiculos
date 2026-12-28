@@ -846,7 +846,12 @@ describe("NewAccessPage with a forgotten exit", () => {
     totalPages: 1,
   });
   it.each([
-    ["not there", [], history(closedRecord), /não consta no sistema/],
+    [
+      "not there",
+      [],
+      history(closedRecord),
+      /Espere um instante e confira em Acessos em aberto antes de/,
+    ],
     [
       "gone already",
       [],
