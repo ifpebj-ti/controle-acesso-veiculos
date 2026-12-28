@@ -389,10 +389,7 @@ describe("FleetPage real conflict contract", () => {
     [401, "Sua sessão não é mais válida. Entre novamente."],
     [403, "Seu perfil não possui permissão para realizar esta ação."],
     [429, "Muitas tentativas em pouco tempo. Aguarde e tente novamente."],
-    [
-      500,
-      "O sistema encontrou um erro inesperado. Tente novamente mais tarde.",
-    ],
+    [500, "A alteração não foi salva. Confira os dados e salve de novo."],
   ])(
     "preserves status %s instead of applying conflict guidance",
     async (status, message) => {
@@ -422,7 +419,7 @@ describe("FleetPage real conflict contract", () => {
     await user.click(save);
     expect(
       await screen.findByText(
-        "Não foi possível conectar ao sistema. Verifique a rede e tente novamente.",
+        "A alteração não foi salva. Confira os dados e salve de novo.",
       ),
     ).toBeVisible();
     expect(target).toHaveValue(value + "A");
@@ -672,7 +669,7 @@ describe("FleetPage real conflict contract", () => {
 
   it.each([
     [409, "O veículo já está ativo.", "O veículo já está ativo."],
-    [500, undefined, /erro inesperado/],
+    [500, undefined, "O veículo INA1C23 continua desativado. Tente de novo."],
     [403, undefined, "Acesso negado"],
   ])("explains a refused reactivation (%s)", async (status, text, shown) => {
     const user = userEvent.setup();
@@ -765,4 +762,102 @@ describe("FleetPage real conflict contract", () => {
       expect(api.delete).not.toHaveBeenCalled();
     },
   );
+
+  describe("after a write without an answer", () => {
+    const noAnswer = new AxiosError("timeout", "ECONNABORTED");
+    const version = "2030-06-10T12:00:00.654321Z";
+
+    it.each([
+      [
+        "saved",
+        { identification: "Veiculo Ficticio 99", color: "PRATA FICTÍCIA" },
+        "Os dados do veículo DEM1A23 estão salvos.",
+      ],
+      ["changed by others", { color: "Azul" }, /mudou depois que você abriu/],
+    ])("tells an edition %s", async (_case, found, message) => {
+      answerGets({
+        "/institutional-vehicles": [{ ...vehicle, updatedAtUtc: null }],
+      });
+      vi.mocked(api.put).mockRejectedValueOnce(noAnswer);
+      const { user, save } = await edit();
+      answerGets({
+        "/institutional-vehicles": [
+          { ...vehicle, ...found, updatedAtUtc: version },
+        ],
+      });
+      await user.click(save);
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(
+        screen.queryAllByRole("button", { name: "Carregar dados atuais" }),
+      ).toHaveLength(_case === "saved" ? 0 : 1);
+      expect(api.put).toHaveBeenCalledOnce();
+    });
+
+    it("keeps what was typed when nobody can tell", async () => {
+      answerGets();
+      vi.mocked(api.put).mockRejectedValueOnce(noAnswer);
+      const { user, target, value, save } = await edit();
+      answerGets({ "/institutional-vehicles": noAnswer });
+      await user.click(save);
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "A alteração pode ter sido salva, mas não foi possível conferir.",
+      );
+      expect(alert).toHaveFocus();
+      expect(target).toHaveValue(value);
+      expect(save).toBeEnabled();
+      expect(api.put).toHaveBeenCalledOnce();
+    });
+
+    it("recognizes the vehicle that was registered", async () => {
+      answerGets();
+      const user = userEvent.setup();
+      show();
+      await screen.findByText("DEM1A23");
+      await user.click(screen.getByRole("button", { name: "Novo veículo" }));
+      await user.type(screen.getByLabelText("Placa"), "NOV1A23");
+      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+      answerGets({
+        "/institutional-vehicles": [
+          vehicle,
+          { ...vehicle, id: 12, plate: "NOV1A23" },
+        ],
+      });
+      await user.click(
+        screen.getByRole("button", { name: "Cadastrar veículo" }),
+      );
+      expect(
+        await screen.findByText(
+          "O veículo NOV1A23 já está cadastrado na frota. Não cadastre de novo.",
+        ),
+      ).toBeVisible();
+      expect(screen.queryByLabelText("Placa")).not.toBeInTheDocument();
+      expect(api.post).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["gone", [], /já está desativado, por você ou por outra pessoa/],
+      ["still there", [vehicle], /continua ativo/],
+      ["unknown", noAnswer, /pode ter sido desativado/],
+    ])("tells a deactivation (%s)", async (_case, found, message) => {
+      answerGets();
+      const user = userEvent.setup();
+      show();
+      await user.click(
+        await screen.findByRole("button", { name: "Desativar" }),
+      );
+      vi.mocked(api.delete).mockRejectedValueOnce(noAnswer);
+      answerGets({ "/institutional-vehicles": found });
+      await user.click(
+        await screen.findByRole("button", { name: "Desativar veículo" }),
+      );
+      expect(await screen.findByText(message)).toBeVisible();
+      if (_case !== "gone") {
+        // In view even when the vehicle is at the end of a long list.
+        expect(screen.getByRole("alert")).toHaveClass("fixed");
+        expect(screen.getByRole("button", { name: "Desativar" })).toHaveFocus();
+      }
+      expect(api.delete).toHaveBeenCalledOnce();
+    });
+  });
 });

@@ -21,6 +21,8 @@ export type InstitutionalVehicleField = keyof InstitutionalVehicleFormValues;
 
 interface InstitutionalVehicleFormProps {
   busy: boolean;
+  /** False when the person is already typing somewhere else. */
+  focusOnError?: boolean;
   formError?: string | null;
   /** What can be done next about `formError`. */
   formErrorAction?: ReactNode;
@@ -65,6 +67,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 
 export function InstitutionalVehicleForm({
   busy,
+  focusOnError = true,
   formError,
   formErrorAction,
   mode,
@@ -301,7 +304,7 @@ export function InstitutionalVehicleForm({
         <ActionFeedback
           action={formErrorAction}
           className="sm:col-span-2 lg:col-span-3"
-          focusOnChange
+          focusOnChange={focusOnError}
           message={formError}
           tone="error"
         />

@@ -16,6 +16,8 @@ export type InstitutionalDriverField = keyof InstitutionalDriverFormValues;
 
 interface InstitutionalDriverFormProps {
   busy: boolean;
+  /** False when the person is already typing somewhere else. */
+  focusOnError?: boolean;
   formError?: string | null;
   formErrorAction?: ReactNode;
   onCancel: () => void;
@@ -35,6 +37,7 @@ function optionalValue(value: string) {
 
 export function InstitutionalDriverForm({
   busy,
+  focusOnError = true,
   formError,
   formErrorAction,
   onCancel,
@@ -182,7 +185,7 @@ export function InstitutionalDriverForm({
         <ActionFeedback
           action={formErrorAction}
           className="sm:col-span-2 lg:col-span-3"
-          focusOnChange
+          focusOnChange={focusOnError}
           message={formError}
           tone="error"
         />
