@@ -54,6 +54,20 @@ public sealed class BootstrapAdministratorServiceTests
         Assert.Null(store.Audit?.ActorUserId);
     }
 
+    [Theory]
+    [InlineData("Jos\uFFFD Fictício")]
+    [InlineData("José\0 Fictício")]
+    public async Task BootstrapRefusesANameThatTheTerminalDamaged(string name)
+    {
+        var store = new FakeUserAccountStore();
+
+        var status = await CreateService(store).BootstrapAsync(
+            name, "admin@example.test", "Secure-test-password-123!", TestContext.Current.CancellationToken);
+
+        Assert.Equal(BootstrapAdministratorStatus.Invalid, status);
+        Assert.Equal(0, store.CreateCalls);
+    }
+
     [Fact]
     public async Task BootstrapMapsValidationFailureWithoutWritingAccount()
     {

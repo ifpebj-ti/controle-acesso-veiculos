@@ -8,6 +8,20 @@ from its first published release.
 
 ## [Unreleased]
 
+### Changed
+
+- Describe every attempt limit, how to recover and the availability risks in a single
+  policy, with tests for two addresses, a lock caused by another person, simultaneous
+  failures and uniform refusals (Refs #727).
+
+### Fixed
+
+- Refuse with the name of the field a JSON text that lost a letter to a wrong encoding,
+  instead of storing it damaged, and answer 415 instead of 500 to an unknown encoding
+  (Refs #862).
+- Keep the memory used to check the text of a request proportional to its size, and
+  stop the check when the client gives up (Refs #862).
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

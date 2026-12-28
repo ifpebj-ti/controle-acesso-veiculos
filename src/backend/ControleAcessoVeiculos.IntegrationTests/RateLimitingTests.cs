@@ -53,6 +53,57 @@ public sealed class RateLimitingTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task OneAddressAtItsLimitDoesNotStopAnotherFromSigningIn()
+    {
+        using var limitedFactory = CreateLimitedFactory(globalPermitLimit: 100, loginPermitLimit: 2)
+            // The published Compose file turns this on, and the proxy sends the client address.
+            .WithWebHostBuilder(builder => builder.UseSetting("ForwardedHeaders_Enabled", "true"));
+        using var account = await TestSession.SignInAsync(limitedFactory, ProfileNames.Administrator);
+        using var attacker = CreateClientAt(limitedFactory, "203.0.113.66");
+        using var gatehouse = CreateClientAt(limitedFactory, "203.0.113.7");
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await SendInvalidLoginAsync(attacker)).StatusCode);
+        }
+
+        await AssertRejectedAsync(await SendInvalidLoginAsync(attacker));
+        // At the limit, the answer is the same for an account that exists.
+        await AssertRejectedAsync(await SignInAsync(attacker, account.Email));
+        // An address invented by the client stays before the one that the proxy saw.
+        using var disguised = CreateClientAt(limitedFactory, "198.51.100.9, 203.0.113.66");
+        await AssertRejectedAsync(await SendInvalidLoginAsync(disguised));
+
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(gatehouse, account.Email)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SimultaneousLoginsDoNotPassTheLimit()
+    {
+        using var limitedFactory = CreateLimitedFactory(globalPermitLimit: 100, loginPermitLimit: 3);
+        using var client = limitedFactory.CreateClient();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => SendInvalidLoginAsync(client)));
+
+        Assert.Equal(3, responses.Count(response => response.StatusCode == HttpStatusCode.Unauthorized));
+        foreach (var rejected in responses.Where(response => response.StatusCode != HttpStatusCode.Unauthorized))
+        {
+            await AssertRejectedAsync(rejected);
+        }
+    }
+
+    private static HttpClient CreateClientAt(WebApplicationFactory<Program> application, string forwardedFor)
+    {
+        var client = application.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", forwardedFor);
+        return client;
+    }
+
+    private static Task<HttpResponseMessage> SignInAsync(HttpClient client, string email) =>
+        client.PostAsJsonAsync("/auth/login", new { email, password = TestSession.Password },
+            TestContext.Current.CancellationToken);
+
+    [Fact]
     public async Task AnonymousRefreshDoesNotSpendTheQuotaOfLoginOrOfWhoHasASession()
     {
         using var limitedFactory = CreateLimitedFactory(
