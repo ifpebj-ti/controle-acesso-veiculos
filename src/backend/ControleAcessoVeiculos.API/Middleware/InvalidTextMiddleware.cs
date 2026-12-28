@@ -1,17 +1,23 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using Microsoft.Net.Http.Headers;
 
 namespace ControleAcessoVeiculos.API.Middleware;
 
 /// <summary>
-/// Refuses the NUL character, which PostgreSQL cannot store, in the query and in the JSON body.
+/// Refuses text that would be stored damaged. NUL, which PostgreSQL cannot store, is refused in
+/// the query and in the JSON body. U+FFFD, which takes the place of a letter that some program
+/// could not read, and bytes that do not match the declared encoding are refused in the body.
 /// It runs after the authorization, so who has no permission still receives 401 or 403.
 /// </summary>
-public sealed class NullCharacterMiddleware(RequestDelegate next)
+public sealed class InvalidTextMiddleware(RequestDelegate next)
 {
     private const int MaximumErrors = 20;
     private const int MaximumFieldLength = 100;
+    private const string NullMessage = "O campo não pode conter o caractere NUL.";
+    private const string UnreadableMessage =
+        "O campo tem uma letra ilegível (\uFFFD). Digite o texto novamente.";
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -24,11 +30,19 @@ public sealed class NullCharacterMiddleware(RequestDelegate next)
         var fields = context.Request.Query
             .Where(parameter => parameter.Value.Any(value => value?.Contains('\0') == true))
             .Select(parameter => Shorten(FieldName(parameter.Key)))
-            .ToHashSet(StringComparer.Ordinal);
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(field => field, _ => NullMessage, StringComparer.Ordinal);
 
         if (context.Request.HasJsonContentType())
         {
-            await FindInBodyAsync(context, fields);
+            if (!TryGetEncoding(context.Request, out var encoding))
+            {
+                await Results.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType)
+                    .ExecuteAsync(context);
+                return;
+            }
+
+            await FindInBodyAsync(context, encoding, fields);
         }
 
         if (fields.Count == 0)
@@ -38,12 +52,13 @@ public sealed class NullCharacterMiddleware(RequestDelegate next)
         }
 
         await Results.ValidationProblem(fields.Take(MaximumErrors).ToDictionary(
-                field => field,
-                _ => new[] { "O campo não pode conter o caractere NUL." }))
+                field => field.Key,
+                field => new[] { field.Value }))
             .ExecuteAsync(context);
     }
 
-    private static async Task FindInBodyAsync(HttpContext context, HashSet<string> fields)
+    private static async Task FindInBodyAsync(
+        HttpContext context, Encoding encoding, Dictionary<string, string> fields)
     {
         var body = new MemoryStream();
         context.Response.RegisterForDispose(body);
@@ -62,8 +77,9 @@ public sealed class NullCharacterMiddleware(RequestDelegate next)
         body.Position = 0;
         context.Request.Body = body;
 
-        var content = ToUtf8(context.Request, body.GetBuffer().AsMemory(0, (int)body.Length));
-        if (content.Span.IndexOf("\\u0000"u8) < 0)
+        var content = ToUtf8(encoding, body.GetBuffer().AsMemory(0, (int)body.Length));
+        // An escape can hide either character.
+        if (content.Span.IndexOf("\\u"u8) < 0 && content.Span.IndexOf("\uFFFD"u8) < 0)
         {
             return;
         }
@@ -79,19 +95,42 @@ public sealed class NullCharacterMiddleware(RequestDelegate next)
         }
     }
 
-    private static ReadOnlyMemory<byte> ToUtf8(HttpRequest request, ReadOnlyMemory<byte> content)
+    private static bool TryGetEncoding(HttpRequest request, out Encoding encoding)
     {
-        var charset = MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
-            ? mediaType.Encoding
-            : null;
-        var utf8 = charset is null || charset.CodePage == Encoding.UTF8.CodePage
-            ? content
-            : Encoding.Convert(charset, Encoding.UTF8, content.ToArray());
+        encoding = Encoding.UTF8;
+        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType) || !mediaType.Charset.HasValue)
+        {
+            return true;
+        }
+
+        try
+        {
+            encoding = mediaType.Encoding ?? encoding;
+            return mediaType.Encoding is not null;
+        }
+        catch (NotSupportedException)
+        {
+            // The runtime knows UTF-7 but refuses to use it.
+            return false;
+        }
+    }
+
+    // What cannot be read becomes U+FFFD, so the answer can name the field.
+    private static ReadOnlyMemory<byte> ToUtf8(Encoding encoding, ReadOnlyMemory<byte> content)
+    {
+        var utf8 = content;
+        if (encoding.CodePage != Encoding.UTF8.CodePage || !Utf8.IsValid(content.Span))
+        {
+            var decoder = Encoding.GetEncoding(
+                encoding.CodePage, EncoderFallback.ReplacementFallback, new DecoderReplacementFallback("\uFFFD"));
+            utf8 = Encoding.UTF8.GetBytes(decoder.GetString(content.Span));
+        }
+
         // The binding skips the byte-order mark, but JsonDocument refuses it.
         return utf8.Span.StartsWith(Encoding.UTF8.Preamble) ? utf8[Encoding.UTF8.Preamble.Length..] : utf8;
     }
 
-    private static void FindInElement(JsonElement element, string path, HashSet<string> fields)
+    private static void FindInElement(JsonElement element, string path, Dictionary<string, string> fields)
     {
         if (fields.Count >= MaximumErrors)
         {
@@ -116,8 +155,17 @@ public sealed class NullCharacterMiddleware(RequestDelegate next)
                 }
 
                 break;
-            case JsonValueKind.String when Read(element.GetString).Contains('\0'):
-                fields.Add(Shorten(path));
+            case JsonValueKind.String:
+                var text = Read(element.GetString);
+                if (text.Contains('\0'))
+                {
+                    fields[Shorten(path)] = NullMessage;
+                }
+                else if (text.Contains('\uFFFD'))
+                {
+                    fields.TryAdd(Shorten(path), UnreadableMessage);
+                }
+
                 break;
         }
     }

@@ -13,9 +13,8 @@ de tamanho existentes. O valor rejeitado não precisa aparecer em logs ou erros.
 
 Os auxiliares de validação de campos obrigatórios/opcionais de acesso também
 protegem os pontos que já os reutilizam, mas isso não significa cobertura
-universal de todos os endpoints. Demais buscas, cadastros e justificativas
-específicas precisam de inventário e testes próprios; não se adicionou uma
-inspeção global do corpo JSON nem buffering de senhas em arquivos temporários.
+universal de todos os endpoints. Desde a #1117, o `InvalidTextMiddleware` recusa
+NUL na query e no corpo JSON de todas as rotas, com o corpo somente em memória.
 
 As regressões de aplicação verificam recusa antes do store e preservação de
 observação multilinha. As verificações HTTP usam banco descartável e conferem
@@ -35,3 +34,29 @@ já existente são preservados. A autorização dos endpoints permanece igual.
 As regressões de aplicação verificam que o store não é chamado, e os testes
 HTTP autenticados usam PostgreSQL descartável. Não constituem reteste do site
 hospedado nem cobertura de todo cadastro, justificativa ou filtro do sistema.
+
+## Letras perdidas e acentos trocados (#862)
+
+Um nome pode chegar danificado quando um programa lê o texto em uma codificação e
+o envia em outra. A API trata os casos assim:
+
+| O que chega no corpo JSON                                   | Exemplo | Antes               | Agora           |
+| ----------------------------------------------------------- | ------- | ------------------- | --------------- |
+| U+FFFD, direto ou como `\ufffd`                             | `Jos�`  | Gravado             | 400 com o campo |
+| Bytes impossíveis na codificação declarada, como `us-ascii` | `Jos?`  | Gravado com a troca | 400 com o campo |
+| Bytes que não são UTF-8, sem declarar outra codificação     | —       | 400 sem o campo     | 400 com o campo |
+| Codificação desconhecida, como `windows-1252`               | —       | 500                 | 415             |
+| Texto UTF-8 válido que já veio trocado                      | `JosÃ©` | Gravado             | Gravado         |
+| Bytes UTF-8 declarados como `iso-8859-1`                    | `JosÃ©` | Gravado             | Gravado         |
+
+Nos dois últimos casos o texto é válido, e a API não tem como saber o que a pessoa quis
+escrever. Eles nascem no cliente. O Windows PowerShell 5.1, por exemplo, lê um script UTF-8
+sem BOM na codificação antiga do Windows. O `Initialize-DemoData.ps1` monta os acentos por
+código para evitar isso. Em outro script, salve o arquivo com BOM e envie
+`charset=utf-8`.
+
+O comando `--bootstrap-admin` não passa pelo HTTP e recusa NUL e U+FFFD no nome.
+
+A query continua aceitando U+FFFD, para que a busca encontre um nome já gravado assim.
+Nada foi alterado nos dados existentes. Um campo antigo com U+FFFD precisa ser digitado de
+novo quando a tela o reenvia.
