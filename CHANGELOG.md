@@ -21,8 +21,6 @@ from its first published release.
   (Refs #862).
 - Keep the memory used to check the text of a request proportional to its size, and
   stop the check when the client gives up (Refs #862).
-### Fixed
-
 - Refuse to authorize a fleet driver when the document already belongs to a person with
   another name, without showing the stored name (Refs #1151).
 - Leave a refused and closed paper line out of the daily summary, so the line typed again
@@ -32,6 +30,7 @@ from its first published release.
 - Refuse to type a refused line again with another plate while its access is open, and
   make a paper line wait for the first entry of a new plate, so it sees that stay
   before it is saved (Refs #1151).
+
 ### Security
 
 - Keep only the path of each request in the logs of the frontend proxy and of the edge
