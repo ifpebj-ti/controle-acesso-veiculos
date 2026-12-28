@@ -13,6 +13,10 @@ from its first published release.
 - Describe every attempt limit, how to recover and the availability risks in a single
   policy, with tests for two addresses, a lock caused by another person, simultaneous
   failures and uniform refusals (Refs #727).
+- Use one name for each closure in the access history. The list, the details and the
+  filter now say "Já saiu" or "Já saiu e ninguém registrou" (Refs #1147).
+- Tell, on the login screen, that the exit deadline warnings of that device stop when
+  the session ends for inactivity (Refs #1147).
 
 ### Fixed
 
@@ -43,10 +47,6 @@ from its first published release.
 - Keep only the path of each request in the logs of the frontend proxy and of the edge
   example. The query may hold a plate, a driver name or the code of the Google callback
   (Refs #1152).
-- Use one name for each closure in the access history. The list, the details and the
-  filter now say "Já saiu" or "Já saiu e ninguém registrou" (Refs #1147).
-- Tell, on the login screen, that the exit deadline warnings of that device stop when
-  the session ends for inactivity (Refs #1147).
 
 ## [0.9.0] - 2026-12-28
 
