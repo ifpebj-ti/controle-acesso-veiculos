@@ -81,21 +81,16 @@ public sealed class RequestSafetyMiddleware(
                 context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             }
         }
-        catch (Exception exception)
+        catch (Exception exception) when (context.Response.HasStarted)
         {
-            logger.LogError(
-                "Unhandled exception of type {ExceptionTypes} at {StackFrames}",
-                ExceptionDescription.Causes(exception),
-                ExceptionDescription.Frames(exception));
-
-            if (context.Response.HasStarted)
-            {
-                // Rethrowing would make the server log the message. Aborting has the same
-                // effect for the client: the response is not taken as complete.
-                context.Abort();
-                return;
-            }
-
+            LogUnhandled(exception);
+            // Rethrowing would make the server log the message. Aborting has the same
+            // effect for the client: the response is not taken as complete.
+            context.Abort();
+        }
+        catch (Exception exception) when (!context.Response.HasStarted)
+        {
+            LogUnhandled(exception);
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
             await problemDetailsService.WriteAsync(new ProblemDetailsContext
@@ -119,6 +114,12 @@ public sealed class RequestSafetyMiddleware(
                 elapsed.TotalMilliseconds);
         }
     }
+
+    private void LogUnhandled(Exception exception) =>
+        logger.LogError(
+            "Unhandled exception of type {ExceptionTypes} at {StackFrames}",
+            ExceptionDescription.Causes(exception),
+            ExceptionDescription.Frames(exception));
 
     private static bool IsClientCancellation(HttpContext context, Exception? exception)
     {

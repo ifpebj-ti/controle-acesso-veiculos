@@ -238,7 +238,7 @@ public sealed class AdministrativeReportStore(
             rows.SelectMany(row => new int?[] { row.CreatedById, row.UpdatedById }),
             cancellationToken);
 
-        var items = rows.Select(row => new InstitutionalFleetReportItem(
+        var items = rows.Select((InstitutionalFleetProjection row) => new InstitutionalFleetReportItem(
             row.Id,
             row.Plate,
             row.VehicleIdentification,
