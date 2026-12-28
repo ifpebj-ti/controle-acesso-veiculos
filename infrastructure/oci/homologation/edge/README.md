@@ -33,6 +33,9 @@ internas do Compose. A interface administrativa do Caddy fica limitada a
   aplicação real pelo endereço privado;
 - os logs são estruturados e enviados ao `journald`; eles ainda exigem acesso,
   retenção e exportação definidos para a homologação;
+- os logs guardam o caminho, sem a consulta e sem os cabeçalhos, porque a consulta pode
+  ter placa, nome ou o código do retorno do Google. Em 28/12/2026, o servidor ainda não
+  tinha recebido esta configuração (#1152);
 - a CSP permanece responsabilidade do frontend. A borda acrescenta apenas
   cabeçalhos compatíveis e não relaxa políticas existentes.
 

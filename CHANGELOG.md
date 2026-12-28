@@ -8,6 +8,12 @@ from its first published release.
 
 ## [Unreleased]
 
+### Security
+
+- Keep only the path of each request in the logs of the frontend proxy and of the edge
+  example. The query may hold a plate, a driver name or the code of the Google callback
+  (Refs #1152).
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

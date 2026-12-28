@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prove which client address the frontend proxy sends to the API.
+# Prove which client address the frontend proxy sends to the API and what the proxy logs.
 # Usage: verify_client_address.sh FRONTEND_IMAGE. Uses throwaway containers without published ports.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -47,3 +47,20 @@ for path in /api/ /signin-google /auth/google/complete; do
     "$(ask "${path}" --header 'X-Forwarded-For: 198.51.100.9, 203.0.113.7, 10.0.1.5')" 203.0.113.7
 done
 echo 'The API receives the address of the client.'
+
+# The logs keep the path and never the filters, with the API up or down.
+probe='/api/access-records/history?plate=ZZZ9Z99&driverName=Pessoa-Ficticia'
+ask "${probe}" >/dev/null
+docker exec "${name}-web" wget -q -O /dev/null 'http://127.0.0.1:8080/accesses?plate=ZZZ9Z99'
+docker rm --force "${name}-api" >/dev/null
+docker exec "${name}-web" wget -q -O /dev/null "http://127.0.0.1:8080${probe}" 2>/dev/null || true
+logs="$(docker logs "${name}-web" 2>&1)"
+if grep -E 'ZZZ9Z99|Pessoa-Ficticia' <<<"${logs}" >/dev/null; then
+  echo 'The proxy log holds the filters of a request.' >&2
+  exit 1
+fi
+if [[ "$(grep -c 'GET /api/access-records/history HTTP' <<<"${logs}")" -lt 2 ]]; then
+  echo 'The proxy log does not show the path of the requests.' >&2
+  exit 1
+fi
+echo 'The proxy log keeps the path without the query.'
