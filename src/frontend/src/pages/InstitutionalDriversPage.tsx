@@ -32,6 +32,7 @@ import {
 } from "../features/institutional-drivers";
 import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
 import { focusIsFree } from "../lib/focus";
+import { plainText } from "../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -210,32 +211,24 @@ export function InstitutionalDriversPage() {
     }
   }
 
-  /** Nothing is sent again: only what the active list shows is told. */
+  /**
+   * Nothing is sent again. The list has no document, so an equal name does not
+   * prove who was authorized: the person compares and decides.
+   */
   async function checkAuthorization({ name }: InstitutionalDriverInput) {
-    const known = new Set(drivers.map(({ id }) => id));
-    const plainName = (value: string) =>
-      value.trim().replace(/\s+/gu, " ").toLocaleLowerCase("pt-BR");
     const current = await checkAfterWrite(listInstitutionalDrivers);
     setKeepFocus(!focusIsFree());
     if (current) setDrivers(current);
-    if (
-      !current?.some(
-        (driver) =>
-          !known.has(driver.id) && plainName(driver.name) === plainName(name),
-      )
-    ) {
-      setFormError(
-        current
+    const sameName = current?.some(
+      (driver) => plainText(driver.name) === plainText(name),
+    );
+    setFormError(
+      sameName
+        ? `Há uma autorização em nome de ${name}. Confira na lista se é a mesma pessoa antes de autorizar de novo.`
+        : current
           ? `A autorização de ${name} não consta na lista. Confira os dados e autorize de novo.`
           : `${name} pode ter sido autorizado, mas não foi possível conferir. Verifique a rede antes de autorizar de novo.`,
-      );
-      return;
-    }
-    if (view === "inactive") changeView("active");
-    setNotice(
-      `${name} já consta entre os motoristas autorizados. Não autorize de novo.`,
     );
-    setFormOpen(false);
   }
 
   /** `active` is what the action wanted. The list says if it happened. */

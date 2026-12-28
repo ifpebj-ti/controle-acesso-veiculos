@@ -1101,16 +1101,17 @@ describe("InstitutionalDriversPage", () => {
     const send = () =>
       screen.getByRole("button", { name: "Autorizar motorista" });
 
-    it("recognizes the driver that was authorized", async () => {
-      const { user } = await authorize();
+    it("asks to compare an equal name, which does not prove who it is", async () => {
+      const { name, user } = await authorize();
       vi.mocked(listInstitutionalDrivers).mockResolvedValue([
         driver,
         registered,
       ]);
       await user.click(send());
-      const notice = await screen.findByText(/Não autorize de novo/);
-      expect(notice.closest('[role="status"]')).toHaveFocus();
-      expect(screen.queryByLabelText("Nome completo")).not.toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Confira na lista se é a mesma pessoa antes de autorizar de novo.",
+      );
+      expect(name).toHaveValue("Pessoa de Teste");
       expect(authorizeInstitutionalDriver).toHaveBeenCalledOnce();
     });
 

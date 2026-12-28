@@ -265,7 +265,7 @@ describe("FleetPage", () => {
 
     expect(
       await screen.findByText(
-        "O veículo VEICULO 06 não consta na frota. Confira os dados e cadastre de novo.",
+        "O veículo VEICULO 06 não consta entre os ativos. Confira os dados e cadastre de novo.",
       ),
     ).toBeInTheDocument();
     expect(

@@ -809,31 +809,54 @@ describe("FleetPage real conflict contract", () => {
       expect(api.put).toHaveBeenCalledOnce();
     });
 
-    it("recognizes the vehicle that was registered", async () => {
-      answerGets();
-      const user = userEvent.setup();
-      show();
-      await screen.findByText("DEM1A23");
-      await user.click(screen.getByRole("button", { name: "Novo veículo" }));
-      await user.type(screen.getByLabelText("Placa"), "NOV1A23");
-      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
-      answerGets({
-        "/institutional-vehicles": [
-          vehicle,
-          { ...vehicle, id: 12, plate: "NOV1A23" },
-        ],
-      });
-      await user.click(
-        screen.getByRole("button", { name: "Cadastrar veículo" }),
-      );
-      expect(
-        await screen.findByText(
-          "O veículo NOV1A23 já está cadastrado na frota. Não cadastre de novo.",
-        ),
-      ).toBeVisible();
-      expect(screen.queryByLabelText("Placa")).not.toBeInTheDocument();
-      expect(api.post).toHaveBeenCalledOnce();
-    });
+    const typed = {
+      ...vehicle,
+      brand: null,
+      color: null,
+      id: 12,
+      identification: null,
+      model: null,
+      plate: "NOV1A23",
+      vehicleType: null,
+      year: null,
+    };
+    it.each([
+      ["the new one", [vehicle], typed, /já está cadastrado na frota/, false],
+      [
+        "there before",
+        [{ ...typed, id: 13 }],
+        { ...typed, id: 13 },
+        /Já existe um veículo NOV1A23 na frota/,
+        true,
+      ],
+      [
+        "with other data",
+        [vehicle],
+        { ...typed, color: "Azul" },
+        /Já existe um veículo NOV1A23 na frota/,
+        true,
+      ],
+    ])(
+      "tells a registered vehicle (%s)",
+      async (_case, before, found, message, formOpen) => {
+        answerGets({ "/institutional-vehicles": before });
+        const user = userEvent.setup();
+        show();
+        await screen.findByText(before[0].plate);
+        await user.click(screen.getByRole("button", { name: "Novo veículo" }));
+        await user.type(screen.getByLabelText("Placa"), "NOV1A23");
+        vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+        answerGets({ "/institutional-vehicles": [vehicle, found] });
+        await user.click(
+          screen.getByRole("button", { name: "Cadastrar veículo" }),
+        );
+        expect(await screen.findByText(message)).toBeVisible();
+        expect(screen.queryAllByLabelText("Placa")).toHaveLength(
+          formOpen ? 1 : 0,
+        );
+        expect(api.post).toHaveBeenCalledOnce();
+      },
+    );
 
     it.each([
       ["gone", [], /já está desativado, por você ou por outra pessoa/],

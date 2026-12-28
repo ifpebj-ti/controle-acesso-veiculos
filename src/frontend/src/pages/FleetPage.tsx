@@ -34,6 +34,7 @@ import {
 } from "../features/institutional-vehicles";
 import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
 import { focusIsFree, returnFocus } from "../lib/focus";
+import { plainText } from "../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
@@ -83,11 +84,6 @@ function expectedVersion({ createdAtUtc, updatedAtUtc }: InstitutionalVehicle) {
     ? {}
     : { expectedVersionUtc: updatedAtUtc ?? createdAtUtc };
 }
-
-const plainText = (value: string | number | null) =>
-  String(value ?? "")
-    .trim()
-    .toLocaleLowerCase("pt-BR");
 
 /** The server may change the case of what was typed. */
 const hasSameData = (
@@ -332,19 +328,22 @@ export function FleetPage() {
     if (current) setVehicles(current);
 
     if (operationForm.mode === "create") {
-      const created = current?.some(
-        (vehicle) =>
-          !known.has(vehicle.id) &&
-          (input.plate
-            ? vehicle.plate === input.plate
-            : plainText(vehicle.identification) ===
-              plainText(input.identification)),
+      const alike = current?.filter((vehicle) =>
+        input.plate
+          ? vehicle.plate === input.plate
+          : plainText(vehicle.identification) ===
+            plainText(input.identification),
+      );
+      const created = alike?.some(
+        (vehicle) => !known.has(vehicle.id) && hasSameData(vehicle, input),
       );
       if (!created) {
         setFormError(
-          current
-            ? `O veículo ${label} não consta na frota. Confira os dados e cadastre de novo.`
-            : `O veículo ${label} pode ter sido cadastrado, mas não foi possível conferir. Verifique a rede antes de cadastrar de novo.`,
+          alike?.length
+            ? `Já existe um veículo ${label} na frota. Confira os dados dele na lista antes de cadastrar de novo.`
+            : current
+              ? `O veículo ${label} não consta entre os ativos. Confira os dados e cadastre de novo.`
+              : `O veículo ${label} pode ter sido cadastrado, mas não foi possível conferir. Verifique a rede antes de cadastrar de novo.`,
         );
         return;
       }
