@@ -60,7 +60,8 @@ central. As exceções são:
 - **PDF do relatório:** 5 minutos. O servidor monta o arquivo inteiro antes de
   responder, e um período longo pode levar mais de 30 segundos sem haver falha. O
   pedido não altera acessos, mas grava a auditoria da exportação e, na conta Google,
-  consome a confirmação: repetir exige confirmar de novo.
+  consome a confirmação: repetir exige confirmar de novo. Se o pedido nem foi feito,
+  porque a sessão não pôde ser renovada, a confirmação não foi usada.
 - **Saída da conta:** 4 segundos. A sessão já terminou neste aparelho.
 - **Renovação da sessão:** 10 segundos em cada pedido. Veja "Sessão e segurança".
 
@@ -74,7 +75,10 @@ Depois da consulta:
 - **Ainda em aberto, ou saída da frota ausente:** o formulário fica preenchido e a
   pessoa decide se tenta de novo.
 - **Consulta sem resposta:** a tela diz que não conseguiu conferir e mantém o que
-  foi digitado. A consulta desiste em 20 segundos.
+  foi digitado. A consulta desiste em 20 segundos. A que lê várias páginas também para
+  aí, ou quando a sessão muda, e não pede a próxima.
+- **Evento novo ausente:** a tela diz que ele ainda não consta e pede para procurar na
+  lista antes de criar de novo.
 - **Contas:** a credencial temporária aparece uma única vez, na resposta. Se ela se
   perde, a tela localiza a conta pelo e-mail e orienta a usar "Redefinir
   credencial". Isso só vale se nome, perfil e hora de criação no servidor confirmam
@@ -635,11 +639,11 @@ e não pode ser lido pelo frontend. O fluxo implementado:
 - nunca repete login, logout, falhas de rede ou uma requisição já repetida;
 - desiste de `GET /auth/csrf` e de `POST /auth/refresh` em 10 segundos cada. Isso
   significa "não sei", não "sessão inválida": a sessão continua e a renovação é
-  tentada de novo a cada 5 segundos até haver resposta. Só uma tentativa cabe com
-  certeza nos 30 segundos em que o servidor aceita a credencial recém-trocada: se a
-  troca ocorreu e a rede fica parada por mais tempo, o servidor encerra a sessão;
+  tentada de novo a cada 5 segundos até haver resposta. O servidor aceita a
+  credencial recém-trocada por 30 segundos: se a troca ocorreu e a nova tentativa
+  chega depois disso, ele encerra a sessão;
 - repete uma única vez a restauração que passou do limite ao abrir a página. Sem
-  resposta de novo, pede o login, mas mantém os prazos salvos para que recarregar a
+  resposta, também por falha de rede, pede o login, mas mantém os prazos salvos para que recarregar a
   página ainda possa recuperar a sessão;
 - espera no máximo 10 segundos pelo bloqueio de outra aba, o que conta como renovação
   sem resposta;
