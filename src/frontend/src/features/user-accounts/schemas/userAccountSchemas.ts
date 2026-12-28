@@ -6,32 +6,28 @@ const validInstant = z
   .string()
   .refine((value) => !Number.isNaN(Date.parse(value)));
 
-export const userAccountSchema = z
-  .object({
-    active: z.boolean(),
-    authenticationMethod: z.enum(["Local", "Google"]),
-    externalIdentityLinked: z.boolean(),
-    createdAtUtc: validInstant,
-    email: z.email().max(254),
-    id: z.number().int().positive(),
-    lockedUntilUtc: validInstant.nullable(),
-    name: z.string().trim().min(1).max(200),
-    profileName: z.enum(profileNames),
-    requiresPasswordChange: z.boolean(),
-    temporaryCredentialExpiresAtUtc: validInstant.nullable(),
-    updatedAtUtc: validInstant.nullable(),
-  })
-  .strict();
+export const userAccountSchema = z.object({
+  active: z.boolean(),
+  authenticationMethod: z.enum(["Local", "Google"]),
+  externalIdentityLinked: z.boolean(),
+  createdAtUtc: validInstant,
+  email: z.email().max(254),
+  id: z.number().int().positive(),
+  lockedUntilUtc: validInstant.nullable(),
+  name: z.string().trim().min(1).max(200),
+  profileName: z.enum(profileNames),
+  requiresPasswordChange: z.boolean(),
+  temporaryCredentialExpiresAtUtc: validInstant.nullable(),
+  updatedAtUtc: validInstant.nullable(),
+});
 
-export const userAccountPageSchema = z
-  .object({
-    items: z.array(userAccountSchema),
-    page: z.number().int().positive(),
-    pageSize: z.number().int().positive().max(100),
-    totalCount: z.number().int().nonnegative(),
-    totalPages: z.number().int().nonnegative(),
-  })
-  .strict();
+export const userAccountPageSchema = z.object({
+  items: z.array(userAccountSchema),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive().max(100),
+  totalCount: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+});
 
 export const createdUserAccountSchema = z
   .object({
@@ -42,7 +38,6 @@ export const createdUserAccountSchema = z
     temporaryCredential: z.string().min(1).nullable(),
     temporaryCredentialExpiresAtUtc: validInstant.nullable(),
   })
-  .strict()
   .refine(consistentCredential);
 
 function consistentCredential(value: {
@@ -65,7 +60,6 @@ export const changedAccountProfileSchema = z
     temporaryCredential: z.string().min(1).nullable(),
     temporaryCredentialExpiresAtUtc: validInstant.nullable(),
   })
-  .strict()
   .refine(consistentCredential);
 
 export const changeAccountProfileFormSchema = z.object({
@@ -77,12 +71,10 @@ export const changeAccountProfileFormSchema = z.object({
     .max(500, "Informe uma justificativa de 10 a 500 caracteres."),
 });
 
-export const temporaryCredentialSchema = z
-  .object({
-    temporaryCredential: z.string().min(1),
-    temporaryCredentialExpiresAtUtc: validInstant,
-  })
-  .strict();
+export const temporaryCredentialSchema = z.object({
+  temporaryCredential: z.string().min(1),
+  temporaryCredentialExpiresAtUtc: validInstant,
+});
 
 export const createUserAccountFormSchema = z.object({
   email: z

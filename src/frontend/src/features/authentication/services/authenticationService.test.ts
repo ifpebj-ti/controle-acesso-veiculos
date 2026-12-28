@@ -50,16 +50,56 @@ describe("authentication session service", () => {
     },
   );
 
-  it.each([
-    {},
-    { googleEnabled: "true" },
-    { googleEnabled: true, role: "Admin" },
-  ])("rejects an invalid provider discovery response", async (data) => {
-    vi.spyOn(api, "get").mockResolvedValue({ data });
+  it.each([{}, { googleEnabled: "true" }])(
+    "rejects an invalid provider discovery response",
+    async (data) => {
+      vi.spyOn(api, "get").mockResolvedValue({ data });
 
-    await expect(getAuthenticationProviders()).rejects.toBeInstanceOf(
+      await expect(getAuthenticationProviders()).rejects.toBeInstanceOf(
+        AuthenticationContractError,
+      );
+    },
+  );
+
+  it("keeps the session when the API answers with a field this version does not know", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { requestToken: "test-only-csrf-token", nextField: 1 },
+    });
+    vi.spyOn(api, "post").mockResolvedValue({
+      data: {
+        ...session,
+        nextField: 1,
+        user: { ...session.user, nextField: 1 },
+      },
+      headers: sessionHeaders,
+    });
+
+    const restored = await refreshAuthentication();
+    expect(restored.user).toEqual(session.user);
+    expect(restored).not.toHaveProperty("nextField");
+  });
+
+  it.each([
+    { ...session, accessToken: undefined },
+    { ...session, user: { ...session.user, profileName: "Unknown" } },
+  ])("still requires the known fields and profiles", async (data) => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { requestToken: "test-only-csrf-token" },
+    });
+    vi.spyOn(api, "post").mockResolvedValue({ data, headers: sessionHeaders });
+
+    await expect(refreshAuthentication()).rejects.toBeInstanceOf(
       AuthenticationContractError,
     );
+  });
+
+  it("discards an unknown field of the provider discovery", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { googleEnabled: true, role: "Admin" },
+    });
+    await expect(getAuthenticationProviders()).resolves.toEqual({
+      googleEnabled: true,
+    });
   });
 
   it("builds the full-navigation Google start URL without making a request", () => {

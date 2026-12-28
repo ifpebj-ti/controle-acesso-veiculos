@@ -15,19 +15,15 @@ export const loginSchema = z.object({
     .max(1024, "A senha informada é muito longa."),
 });
 
-export const loginResponseSchema = z
-  .object({
-    accessToken: z.string().min(1),
-    expiresAtUtc: z.string().datetime({ offset: true }),
-    user: z
-      .object({
-        email: z.string().email(),
-        id: z.number().int().positive(),
-        profileName: z.enum(profileNames),
-        requiresPasswordChange: z.boolean(),
-      })
-      .strict(),
-  })
-  .strict();
+export const loginResponseSchema = z.object({
+  accessToken: z.string().min(1),
+  expiresAtUtc: z.string().datetime({ offset: true }),
+  user: z.object({
+    email: z.string().email(),
+    id: z.number().int().positive(),
+    profileName: z.enum(profileNames),
+    requiresPasswordChange: z.boolean(),
+  }),
+});
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
