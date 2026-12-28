@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon, type IconName } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { formatCampusDateTime } from "../../../lib/campusTime";
+import { currentInstant } from "../../../services/serverTime";
 import {
   accessSituation,
   isExceptionalClosure,
@@ -35,7 +36,7 @@ function durationLabel(record: AccessRecord) {
 
   const duration = formatElapsedTime(
     record.entryAtUtc,
-    record.exitAtUtc ? new Date(record.exitAtUtc) : new Date(),
+    record.exitAtUtc ? new Date(record.exitAtUtc) : new Date(currentInstant()),
   );
   return record.exitAtUtc ? duration : `Em andamento há ${duration}`;
 }

@@ -10,6 +10,7 @@ import { VehicleTypeIndicator } from "./VehicleTypeIndicator";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { TextField } from "../../../components/ui/TextField";
+import { currentInstant } from "../../../services/serverTime";
 import { searchEntrySuggestions } from "../../person-preregistration/services/campusDriversService";
 import { affiliationLabel } from "../../person-preregistration/model/preregistrationPresentation";
 import type { EntrySuggestion as AccessEntryCandidate } from "../../person-preregistration/schemas/campusDriverSchemas";
@@ -91,7 +92,7 @@ export function EntryCandidateSearch({
           "As sugestões diárias expiraram. Faça uma nova busca e confira os dados.",
         );
       },
-      Math.max(0, Math.min(...expiring) - Date.now() + 1),
+      Math.max(0, Math.min(...expiring) - currentInstant() + 1),
     );
     return () => window.clearTimeout(timer);
   }, [results, selectedCandidate, onExpire, onClear]);

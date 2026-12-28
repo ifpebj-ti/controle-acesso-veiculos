@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toCampusInput } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
+import { currentInstant } from "../../../services/serverTime";
 import { normalizeVehiclePlate } from "../../vehicle-plates/vehiclePlate";
 import {
   announceClosure,
@@ -129,7 +130,7 @@ export function useForgottenExit({
           ) ?? null;
         const message = describe(record);
         update(target, ({ unverified }) => ({
-          answeredAt: Date.now(),
+          answeredAt: currentInstant(),
           lookup: "idle",
           record,
           unverified: false,

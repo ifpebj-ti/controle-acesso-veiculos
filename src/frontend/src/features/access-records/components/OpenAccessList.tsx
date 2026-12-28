@@ -8,6 +8,7 @@ import { formatElapsedTime } from "../model/openAccessTime";
 import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 import type { AccessRecord } from "../types";
 import { formatCampusDateTime } from "../../../lib/campusTime";
+import { currentInstant } from "../../../services/serverTime";
 import { ExitDeadlineStatus } from "./ExitDeadlineStatus";
 import { PaperReviewStatusBadge } from "./PaperReviewStatusBadge";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
@@ -24,7 +25,7 @@ interface OpenAccessListProps {
     trigger: HTMLButtonElement,
   ) => void;
   records: AccessRecord[];
-  /** Only for the deadlines. Null when the server did not say its time. */
+  /** Null when the server did not say its time, so no deadline is overdue. */
   serverNow: number | null;
 }
 
@@ -43,10 +44,10 @@ export function OpenAccessList({
   const listRef = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(batchSize);
   const visible = records.slice(0, limit);
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(currentInstant);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    const timer = window.setInterval(() => setNow(currentInstant()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -54,7 +55,7 @@ export function OpenAccessList({
     `Registrar saída de ${record.plate}, condutor ${record.driverName}`;
 
   const elapsed = (record: AccessRecord) =>
-    formatElapsedTime(record.entryAtUtc, now);
+    formatElapsedTime(record.entryAtUtc, new Date(serverNow ?? now));
 
   function showMore() {
     const next = records[limit];

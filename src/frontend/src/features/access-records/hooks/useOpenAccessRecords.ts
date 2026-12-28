@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { currentInstant } from "../../../services/serverTime";
 import { mayHaveBeenSaved } from "../../../services/writeOutcome";
 import {
   announceClosure,
@@ -71,7 +72,7 @@ export function useOpenAccessRecords() {
 
       setRecords(snapshot.records);
       setServerTime(snapshot.serverTime);
-      setLastUpdatedAt(new Date());
+      setLastUpdatedAt(new Date(currentInstant()));
       setQueryError(null);
       setStatus("ready");
       hasSuccessfulResponse.current = true;

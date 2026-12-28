@@ -3,15 +3,16 @@ import {
   dayMilliseconds,
   toCampusInput,
 } from "../../../lib/campusTime";
+import { currentInstant } from "../../../services/serverTime";
 import type { InstitutionalUsageHistoryFilters } from "../types";
 
 /** Rounded up: a movement of the current minute is still inside the period. */
 export function endOfCurrentMinute() {
-  return toCampusInput(Date.now() + 60_000);
+  return toCampusInput(currentInstant() + 60_000);
 }
 
 export function initialFilters(): InstitutionalUsageHistoryFilters {
-  const now = Date.now();
+  const now = currentInstant();
   return {
     fromUtc: toCampusInput(now - 30 * dayMilliseconds),
     page: 1,
@@ -36,7 +37,7 @@ export function asRequestFilters(
 export function underReviewFilters(): InstitutionalUsageHistoryFilters {
   return {
     ...initialFilters(),
-    fromUtc: toCampusInput(Date.now() - 365 * dayMilliseconds),
+    fromUtc: toCampusInput(currentInstant() - 365 * dayMilliseconds),
     mileageUnderReview: true,
     toUtc: endOfCurrentMinute(),
   };

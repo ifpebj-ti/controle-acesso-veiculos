@@ -1,3 +1,5 @@
+import { currentInstant } from "../services/serverTime";
+
 /** The campus clock. Every device follows it, whatever its own time zone is. */
 export const campusTimeZone = "America/Recife";
 // Pernambuco keeps the same offset all year.
@@ -44,4 +46,4 @@ export const campusDay = (instant: string | number) =>
   toCampusInput(instant).slice(0, 10);
 
 export const campusToday = (offsetDays = 0) =>
-  campusDay(Date.now() + offsetDays * dayMilliseconds);
+  campusDay(currentInstant() + offsetDays * dayMilliseconds);

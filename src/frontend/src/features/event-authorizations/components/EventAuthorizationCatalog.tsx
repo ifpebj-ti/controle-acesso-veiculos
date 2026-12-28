@@ -14,6 +14,7 @@ import {
   campusTimeZone,
   formatCampusDateTime,
 } from "../../../lib/campusTime";
+import { currentInstant } from "../../../services/serverTime";
 import type { EventAuthorization, EventAuthorizationPage } from "../types";
 import { EventOrganizerContact } from "./EventOrganizerContact";
 
@@ -29,7 +30,7 @@ function eventStatus(event: EventAuthorization) {
       label: "Cancelado",
       tone: "danger" as const,
     };
-  const now = Date.now();
+  const now = currentInstant();
   if (Date.parse(event.startsAtUtc) > now)
     return {
       key: "scheduled",
