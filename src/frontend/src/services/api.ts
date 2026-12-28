@@ -6,6 +6,7 @@ import axios, {
 } from "axios";
 
 import { noteServerTime } from "./serverTime";
+import { currentSessionEpoch, startSessionEpoch } from "./sessionEpoch";
 import { checkTimeoutMs, writeTimeoutMs } from "./writeOutcome";
 
 declare module "axios" {
@@ -31,7 +32,6 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 let accessToken: string | null = null;
 let accessTokenVersion = 0;
-let sessionEpoch = 0;
 let sessionRefreshHandler: (() => Promise<string>) | null = null;
 let sessionRefreshInFlight: Promise<string> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
@@ -63,7 +63,7 @@ export const api = axios.create({
 });
 
 const belongsToAnotherSession = (config: InternalAxiosRequestConfig) =>
-  config.sessionEpoch !== sessionEpoch;
+  config.sessionEpoch !== currentSessionEpoch();
 
 /** Without a refusal the session may still be valid, only not renewed yet. */
 const isRenewalUnknown = (
@@ -96,7 +96,7 @@ api.interceptors.request.use(async (config) => {
     return config;
   }
 
-  config.sessionEpoch ??= sessionEpoch;
+  config.sessionEpoch ??= currentSessionEpoch();
   if (!accessToken && sessionRefreshHandler) {
     // The token has expired. Nothing was sent yet, so nothing is repeated.
     try {
@@ -183,7 +183,7 @@ export function setApiAccessToken(token: string | null) {
 /** What was asked before belongs to who was signed in and is not sent again. */
 export function resetApiSession() {
   setApiAccessToken(null);
-  sessionEpoch += 1;
+  startSessionEpoch();
   sessionRefreshInFlight = null;
 }
 

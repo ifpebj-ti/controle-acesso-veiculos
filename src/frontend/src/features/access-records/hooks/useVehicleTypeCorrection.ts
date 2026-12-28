@@ -140,7 +140,7 @@ export function useVehicleTypeCorrection({
   async function reload() {
     await run("reload", async () => {
       try {
-        const found = await withinCheckLimit(onReload());
+        const found = await withinCheckLimit(() => onReload());
         if (!found) {
           report(
             "O veículo não aparece mais nesta lista. Feche e consulte de novo.",

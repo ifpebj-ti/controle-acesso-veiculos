@@ -405,6 +405,21 @@ describe("SessionProvider continuity outcomes", () => {
     expect(broadcastSessionEnded).not.toHaveBeenCalled();
   });
 
+  it("keeps the restoration possible when the network is down", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication).mockRejectedValue(
+      new AxiosError("offline", "ERR_NETWORK"),
+    );
+    const view = await mountSession();
+
+    expect(refreshAuthentication).toHaveBeenCalledOnce();
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: "restoration-unanswered",
+      status: "unauthenticated",
+    });
+    expect(readSessionContinuity()).not.toBeNull();
+  });
+
   it("ends the restoration when the repeated attempt is refused", async () => {
     seedContinuity();
     vi.mocked(refreshAuthentication)

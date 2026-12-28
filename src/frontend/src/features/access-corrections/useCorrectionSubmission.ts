@@ -112,7 +112,7 @@ export function useCorrectionSubmission() {
     if (!current || current.phase === "draft" || current.reading) return null;
     store.setProposal(id, { ...current, reading: true, error: null });
     try {
-      const request = await withinCheckLimit(
+      const request = await withinCheckLimit(() =>
         findOwnCorrectionRequest(current.requestKey),
       );
       if (request) {

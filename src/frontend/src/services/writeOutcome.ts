@@ -1,6 +1,7 @@
-import { AxiosError, isAxiosError } from "axios";
+import { AxiosError, CanceledError, isAxiosError } from "axios";
 
 import type { ApiErrorDescription } from "./api-errors";
+import { currentSessionEpoch } from "./sessionEpoch";
 
 /**
  * Limit of every write that does not set its own, applied by `api.ts`. Without
@@ -38,23 +39,36 @@ export const isTimeLimit = (error: unknown) =>
   (error.code === AxiosError.ECONNABORTED ||
     error.code === AxiosError.ETIMEDOUT);
 
-/** The limit of each read is not enough here: it may have several pages. */
-export async function withinCheckLimit<T>(read: Promise<T>): Promise<T> {
+/** Throws when nobody waits for the answer any more. */
+export type EnsureWanted = () => void;
+
+/**
+ * The limit of each request is not enough for a read with several of them. It
+ * calls `ensureWanted` before each one. Otherwise it would
+ * go on after the limit, or with the session of who signed in meanwhile.
+ */
+export async function withinCheckLimit<T>(
+  read: (ensureWanted: EnsureWanted) => Promise<T>,
+): Promise<T> {
+  const session = currentSessionEpoch();
+  let expired: AxiosError | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const ensureWanted = () => {
+    if (expired) throw expired;
+    if (session !== currentSessionEpoch())
+      throw new CanceledError("The session changed.");
+  };
   try {
     return await Promise.race([
-      read,
+      read(ensureWanted),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(
-          () =>
-            reject(
-              new AxiosError(
-                "The consultation took too long.",
-                AxiosError.ECONNABORTED,
-              ),
-            ),
-          checkTimeoutMs,
-        );
+        timer = setTimeout(() => {
+          expired = new AxiosError(
+            "The consultation took too long.",
+            AxiosError.ECONNABORTED,
+          );
+          reject(expired);
+        }, checkTimeoutMs);
       }),
     ]);
   } finally {
@@ -64,10 +78,10 @@ export async function withinCheckLimit<T>(read: Promise<T>): Promise<T> {
 
 /** Consults after a write without an answer. Null when nobody could tell. */
 export async function checkAfterWrite<T>(
-  read: () => Promise<T>,
+  read: (ensureWanted: EnsureWanted) => Promise<T>,
 ): Promise<T | null> {
   try {
-    return await withinCheckLimit(read());
+    return await withinCheckLimit(read);
   } catch {
     return null;
   }
