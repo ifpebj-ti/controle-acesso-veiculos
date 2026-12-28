@@ -87,6 +87,22 @@ describe("useAccessHistory", () => {
     },
   );
 
+  it("keeps twelve months in the limit when midnight passes during the choice", async () => {
+    const { result } = renderHook(useAccessHistory);
+    await act(async () => undefined);
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.parse("2026-12-21T03:00:00.001Z"))
+      .mockReturnValueOnce(Date.parse("2026-12-21T02:59:59.999Z"));
+    try {
+      act(() => result.current.selectPeriod("365"));
+    } finally {
+      clock.mockRestore();
+    }
+    const { fromDate, toDate } = result.current.draft;
+    expect((Date.parse(toDate) - Date.parse(fromDate)) / 86_400_000).toBe(365);
+  });
+
   it("keeps the dates that the person chose", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-21T02:30:00Z") });
     try {

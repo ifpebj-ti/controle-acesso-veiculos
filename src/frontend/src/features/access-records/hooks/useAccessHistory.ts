@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { campusInstant, campusToday } from "../../../lib/campusTime";
+import {
+  campusDay,
+  campusInstant,
+  dayMilliseconds,
+} from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
 import { generalAccessCategories } from "../model/accessCategories";
 import type { HistoryTarget } from "../model/historyTarget";
@@ -27,7 +31,13 @@ export interface AccessHistoryFilterDraft {
 const pageSize = 25;
 
 function periodDates(days: number) {
-  return { fromDate: campusToday(-days), toDate: campusToday() };
+  // One reading of the clock: at midnight, two would add a day to the period and
+  // the API refuses more than 366.
+  const now = Date.now();
+  return {
+    fromDate: campusDay(now - days * dayMilliseconds),
+    toDate: campusDay(now),
+  };
 }
 
 function createInitialDraft(): AccessHistoryFilterDraft {
