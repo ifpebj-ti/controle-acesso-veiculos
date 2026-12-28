@@ -1,4 +1,5 @@
 import axios from "axios";
+import { withinCheckLimit } from "../../services/writeOutcome";
 import { useCorrectionIntentStore } from "./correctionIntentContext";
 import {
   correctionReasonSchema,
@@ -99,7 +100,7 @@ export function useCorrectionDecision() {
     if (!current || current.reading) return null;
     store.setDecision(id, { ...current, reading: true, error: null });
     try {
-      return accept(await getCorrectionRequest(id));
+      return accept(await withinCheckLimit(getCorrectionRequest(id)));
     } catch (error) {
       const latest = store.getSnapshot().decisions[id];
       if (latest.phase !== "complete")

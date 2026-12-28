@@ -4,6 +4,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { withinCheckLimit } from "../../../services/writeOutcome";
 import {
   chosenVehicleType,
   emptyVehicleTypeCorrection,
@@ -139,7 +140,7 @@ export function useVehicleTypeCorrection({
   async function reload() {
     await run("reload", async () => {
       try {
-        const found = await onReload();
+        const found = await withinCheckLimit(onReload());
         if (!found) {
           report(
             "O veículo não aparece mais nesta lista. Feche e consulte de novo.",

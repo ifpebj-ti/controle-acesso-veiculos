@@ -10,6 +10,10 @@ import {
 import { Button } from "../../../components/ui/Button";
 import { TextArea } from "../../../components/ui/TextField";
 import { formatCampusDateTime } from "../../../lib/campusTime";
+import {
+  checkAfterWrite,
+  withinCheckLimit,
+} from "../../../services/writeOutcome";
 import { MileageComparison } from "./MileageComparison";
 import { readMileageFailure } from "./mileageErrors";
 import { formatKilometres, vehicleName } from "./mileageFormat";
@@ -85,7 +89,9 @@ export function MileageRequestReview({
     setPhase("sending");
     setError(null);
     try {
-      const known = retrying ? await getMileageCorrection(request.id) : null;
+      const known = retrying
+        ? await withinCheckLimit(getMileageCorrection(request.id))
+        : null;
       onDecided(
         known && known.status !== "Pendente"
           ? known
@@ -107,7 +113,9 @@ export function MileageRequestReview({
         return;
       }
       // The answer is about the present state, so it is shown to the reviewer.
-      const latest = await getMileageCorrection(request.id).catch(() => null);
+      const latest = await checkAfterWrite(() =>
+        getMileageCorrection(request.id),
+      );
       if (latest) setRequest(latest);
       setAction(null);
       setError(

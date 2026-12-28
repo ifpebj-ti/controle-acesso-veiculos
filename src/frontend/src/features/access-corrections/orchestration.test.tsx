@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { CanceledError } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   correctionAccess,
   correctionKey,
@@ -16,6 +16,7 @@ import {
   getCorrectionRequest,
   submitCorrectionRequest,
 } from "./service";
+import { checkTimeoutMs } from "../../services/writeOutcome";
 import type { CorrectionRequest } from "./schemas";
 
 vi.mock("./service", async (original) => ({
@@ -262,5 +263,55 @@ describe("correction mutation and read-only reconciliation", () => {
       await result.current.confirm(31);
     });
     expect(decideCorrectionRequest).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a consultation that never answers", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      const silence = new Promise<never>(() => {});
+      vi.mocked(findOwnCorrectionRequest).mockReturnValue(silence);
+      vi.mocked(getCorrectionRequest).mockReturnValue(silence);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("gives the request back with the same key", async () => {
+      vi.mocked(submitCorrectionRequest).mockRejectedValue(
+        new CanceledError("fixture"),
+      );
+      const { result } = proposal();
+      await act(async () => void (await result.current.submit(10)));
+      act(() => void result.current.reconcile(10));
+      expect(result.current.snapshot.proposals[10].reading).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(checkTimeoutMs));
+      expect(result.current.snapshot.proposals[10]).toMatchObject({
+        phase: "uncertain",
+        reading: false,
+        requestKey: correctionKey,
+      });
+      expect(submitCorrectionRequest).toHaveBeenCalledOnce();
+    });
+
+    it("gives the decision back with its reason", async () => {
+      vi.mocked(decideCorrectionRequest).mockRejectedValue(
+        new CanceledError("fixture"),
+      );
+      const { result } = renderHook(() => useCorrectionDecision(), {
+        wrapper: CorrectionReviewScope,
+      });
+      act(() => {
+        result.current.prepare(31, "Approve");
+        result.current.setReason(31, "Conferência fictícia da proposta.");
+      });
+      await act(async () => void (await result.current.confirm(31)));
+      act(() => void result.current.reconcile(31));
+      expect(result.current.snapshot.decisions[31].reading).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(checkTimeoutMs));
+      expect(result.current.snapshot.decisions[31]).toMatchObject({
+        phase: "uncertain",
+        reading: false,
+        reason: "Conferência fictícia da proposta.",
+      });
+      expect(decideCorrectionRequest).toHaveBeenCalledOnce();
+    });
   });
 });

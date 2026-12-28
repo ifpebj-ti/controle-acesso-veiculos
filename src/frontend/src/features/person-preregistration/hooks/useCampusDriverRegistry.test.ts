@@ -104,6 +104,12 @@ describe("useCampusDriverRegistry", () => {
                   name: kind,
                 });
       vi.mocked(registerCampusDriver).mockRejectedValueOnce(error);
+      // Finding the registration would end the doubt (#1137).
+      vi.mocked(searchCampusDrivers).mockResolvedValue({
+        ...page,
+        items: [],
+        totalCount: 0,
+      });
       const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
       await act(async () => {
         await result.current.register(input);
@@ -251,4 +257,30 @@ describe("useCampusDriverRegistry", () => {
     );
     expect(result.current.uncertain).toBe(false);
   });
+
+  it.each(["register", "addVehicle", "deactivate"] as const)(
+    "ends the doubt when the consultation finds the result of %s",
+    async (action) => {
+      const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      const lost = rejection(504);
+      vi.mocked(registerCampusDriver).mockRejectedValueOnce(lost);
+      vi.mocked(addCampusDriverVehicle).mockRejectedValueOnce(lost);
+      vi.mocked(deactivateCampusDriver).mockRejectedValueOnce(lost);
+      vi.mocked(searchCampusDrivers).mockResolvedValue({
+        ...page,
+        items: [{ ...person, active: action !== "deactivate" }],
+      });
+      await act(async () => {
+        const done = {
+          addVehicle: () => result.current.addVehicle(1, input),
+          deactivate: () => result.current.deactivate(1),
+          register: () => result.current.register(input),
+        }[action]();
+        expect(await done).toBe(true);
+      });
+      expect(result.current.uncertain).toBe(false);
+      expect(result.current.notice).toMatch(/já (?:consta|está)/);
+    },
+  );
 });
