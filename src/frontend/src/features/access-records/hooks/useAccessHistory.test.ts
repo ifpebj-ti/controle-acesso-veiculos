@@ -63,6 +63,57 @@ describe("useAccessHistory", () => {
     }
   });
 
+  it.each(["applyFilters", "selectCategory"] as const)(
+    "moves a ready period to the new campus day in %s",
+    async (action) => {
+      vi.useFakeTimers({ now: new Date("2026-12-21T02:30:00Z") });
+      try {
+        const { result } = renderHook(useAccessHistory);
+        await act(async () => undefined);
+        // Midnight at the campus passes with the screen open.
+        vi.setSystemTime(new Date("2026-12-21T03:30:00Z"));
+        await act(async () => result.current[action]("Visitante"));
+
+        expect(searchAccessHistory).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            from: "2026-11-21T03:00:00.000Z",
+            to: "2026-12-22T02:59:59.999Z",
+          }),
+        );
+        expect(result.current.draft.toDate).toBe("2026-12-21");
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("keeps the dates that the person chose", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-21T02:30:00Z") });
+    try {
+      const { result } = renderHook(useAccessHistory);
+      await act(async () => undefined);
+      act(() =>
+        result.current.setDraft({
+          ...result.current.draft,
+          fromDate: "2026-12-10",
+          period: "custom",
+          toDate: "2026-12-20",
+        }),
+      );
+      vi.setSystemTime(new Date("2026-12-21T03:30:00Z"));
+      await act(async () => result.current.applyFilters());
+
+      expect(searchAccessHistory).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          from: "2026-12-10T03:00:00.000Z",
+          to: "2026-12-21T02:59:59.999Z",
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["success", "error"] as const)(
     "keeps the current category counts after a stale %s",
     async (outcome) => {
