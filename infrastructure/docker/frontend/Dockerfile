@@ -7,7 +7,7 @@ COPY src/frontend/ .
 ARG IMAGE_VERSION=dev
 RUN VITE_APP_VERSION="$IMAGE_VERSION" npm run build
 
-FROM ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine-slim@sha256:9a8911e851d2d43483d4972312b9b46da6f05afb5ac5d28e77ddcf0710d829dc AS final
+FROM ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine-slim@sha256:cc3bcf44f7965b903393e26c316d84b253471d26e62a85cb9c99d27e6f5a547c AS final
 # Local builds are explicitly unidentified; CI supplies validated application metadata.
 ARG IMAGE_VERSION=dev
 ARG IMAGE_REVISION=unknown
