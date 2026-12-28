@@ -87,7 +87,7 @@ public sealed class InvalidTextMiddleware(RequestDelegate next)
         try
         {
             using var document = JsonDocument.Parse(content);
-            FindInElement(document.RootElement, string.Empty, fields);
+            FindInElement(document.RootElement, [], fields, context.RequestAborted);
         }
         catch (JsonException)
         {
@@ -130,8 +130,14 @@ public sealed class InvalidTextMiddleware(RequestDelegate next)
         return utf8.Span.StartsWith(Encoding.UTF8.Preamble) ? utf8[Encoding.UTF8.Preamble.Length..] : utf8;
     }
 
-    private static void FindInElement(JsonElement element, string path, Dictionary<string, string> fields)
+    // The path stays in segments, and only a refused field turns it into text.
+    private static void FindInElement(
+        JsonElement element,
+        List<PathSegment> path,
+        Dictionary<string, string> fields,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (fields.Count >= MaximumErrors)
         {
             return;
@@ -142,8 +148,9 @@ public sealed class InvalidTextMiddleware(RequestDelegate next)
             case JsonValueKind.Object:
                 foreach (var property in element.EnumerateObject())
                 {
-                    var name = FieldName(Read(() => property.Name));
-                    FindInElement(property.Value, path.Length == 0 ? name : $"{path}.{name}", fields);
+                    path.Add(new(Shorten(FieldName(Read(() => property.Name))), 0));
+                    FindInElement(property.Value, path, fields, cancellationToken);
+                    path.RemoveAt(path.Count - 1);
                 }
 
                 break;
@@ -151,7 +158,9 @@ public sealed class InvalidTextMiddleware(RequestDelegate next)
                 var index = 0;
                 foreach (var item in element.EnumerateArray())
                 {
-                    FindInElement(item, $"{path}[{index++}]", fields);
+                    path.Add(new(null, index++));
+                    FindInElement(item, path, fields, cancellationToken);
+                    path.RemoveAt(path.Count - 1);
                 }
 
                 break;
@@ -159,15 +168,42 @@ public sealed class InvalidTextMiddleware(RequestDelegate next)
                 var text = Read(element.GetString);
                 if (text.Contains('\0'))
                 {
-                    fields[Shorten(path)] = NullMessage;
+                    fields[Describe(path)] = NullMessage;
                 }
-                else if (text.Contains('\uFFFD'))
+                else if (text.Contains('\uFFFD') && !IsPassword(path))
                 {
-                    fields.TryAdd(Shorten(path), UnreadableMessage);
+                    fields.TryAdd(Describe(path), UnreadableMessage);
                 }
 
                 break;
         }
+    }
+
+    // A password is compared and never shown. Refusing it would close the account that uses it.
+    private static bool IsPassword(List<PathSegment> path) =>
+        path.Count > 0 && path[^1].Name?.EndsWith("password", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string Describe(List<PathSegment> path)
+    {
+        var field = new StringBuilder();
+        foreach (var (name, index) in path)
+        {
+            if (field.Length >= MaximumFieldLength)
+            {
+                break;
+            }
+
+            if (name is null)
+            {
+                field.Append('[').Append(index).Append(']');
+            }
+            else
+            {
+                field.Append(field.Length == 0 ? string.Empty : ".").Append(name);
+            }
+        }
+
+        return Shorten(field.ToString());
     }
 
     // An incomplete surrogate cannot be read. The binding refuses it when the field exists.
@@ -187,4 +223,6 @@ public sealed class InvalidTextMiddleware(RequestDelegate next)
         field.Length > MaximumFieldLength ? field[..MaximumFieldLength] : field;
 
     private static string FieldName(string name) => JsonNamingPolicy.CamelCase.ConvertName(name);
+
+    private readonly record struct PathSegment(string? Name, int Index);
 }

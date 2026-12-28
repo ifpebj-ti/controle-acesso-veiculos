@@ -99,6 +99,32 @@ public sealed class InvalidInputTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task UnreadableLetterInTheNameOfAFieldIsIgnoredWithTheField()
+    {
+        using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var json = $$"""{"name":"Motorista ficticio {{Guid.NewGuid():N}}","observação":"texto"}""";
+        using var created = await session.Client.PostAsync("/institutional-drivers",
+            Bytes(Encoding.Latin1.GetBytes(json), null), Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+    }
+
+    [Fact]
+    public async Task PasswordWithTheReplacementCharacterStillOpensTheAccount()
+    {
+        const string password = "Fictitious-\uFFFD-Test-123!";
+        using var account = await TestSession.SignInAsync(factory, ProfileNames.Administrator);
+        using var changed = await account.Client.PostAsJsonAsync("/auth/password",
+            new { currentPassword = TestSession.Password, newPassword = password }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+
+        using var client = factory.CreateClient();
+        using var login = await client.PostAsJsonAsync("/auth/login", new { email = account.Email, password }, Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        await AssertInvalidAsync(await client.PostAsJsonAsync("/auth/login",
+            new { email = "a\uFFFD@example.test", password }, Ct), "email");
+    }
+
+    [Fact]
     public async Task HalfOfAUtf16PairIsRefusedByField()
     {
         using var session = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);

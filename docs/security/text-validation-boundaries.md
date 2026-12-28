@@ -57,6 +57,14 @@ código para evitar isso. Em outro script, salve o arquivo com BOM e envie
 
 O comando `--bootstrap-admin` não passa pelo HTTP e recusa NUL e U+FFFD no nome.
 
+A verificação vale para o valor do campo. Uma letra ilegível no nome de um campo não é
+recusada: o campo fica desconhecido e é ignorado, como qualquer outro que a API não conhece.
+
+A senha é a exceção. Ela pode conter U+FFFD, porque é comparada e nunca exibida, e recusá-la
+deixaria sem entrar a conta que já a usa. O NUL continua recusado.
+
 A query continua aceitando U+FFFD, para que a busca encontre um nome já gravado assim.
+A exportação PDF recebe os filtros no corpo. Por isso, o filtro com U+FFFD que funciona na
+tela é recusado com 400 no PDF.
 Nada foi alterado nos dados existentes. Um campo antigo com U+FFFD precisa ser digitado de
 novo quando a tela o reenvia.

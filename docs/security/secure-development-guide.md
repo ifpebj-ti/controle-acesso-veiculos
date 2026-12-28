@@ -73,7 +73,7 @@ Consulte o
 
 O `InvalidTextMiddleware` recusa o caractere NUL, que o PostgreSQL não grava, na
 query e no corpo JSON. No corpo, recusa também o U+FFFD (`\uFFFD`), que ocupa o lugar de uma
-letra perdida, e bytes que não correspondem à codificação declarada. A resposta é 400 com o
+letra perdida (menos em senha), e bytes que não correspondem à codificação declarada. A resposta é 400 com o
 nome do campo, como em `vehicleRules[1].vehicleType`. Codificação desconhecida recebe 415.
 Ele roda depois da autorização, então 401 e 403 vêm antes.
 
