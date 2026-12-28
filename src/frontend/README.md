@@ -25,12 +25,24 @@ substitui o da #820.
   próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
   Enquanto uma saída ou um pedido de mais tempo espera resposta, a releitura fica
   parada. A saída e o pedido de mais tempo desistem em 30 segundos.
+- **Sessão:** o aviso para quando a sessão termina, inclusive por 15 minutos sem
+  uso. A tela de login informa isso no fim por inatividade.
 - **Falha:** consulta sem resposta mostra "Monitoramento indisponível", diferente
   de não haver veículo com prazo vencido.
 - **Mais tempo:** depois de qualquer resposta, inclusive recusa ou queda de rede, a
   tela consulta de novo e conta o que encontrou. Ela nunca reenvia sozinha.
 
 Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
+
+## Tela que não abre (Refs #1147)
+
+Quando o arquivo de uma tela não carrega, ou a tela falha ao ser desenhada, o lugar
+dela mostra "Não foi possível mostrar esta tela" e o botão "Recarregar a página". O
+menu e o aviso de prazo continuam. Se a falha é fora do menu, a mesma mensagem ocupa a
+página inteira. Só a pessoa recarrega: o sistema nunca faz isso sozinho.
+
+As respostas de login, contas, condutores e correções descartam um campo que esta
+versão não conhece. Campos obrigatórios, perfis e situações continuam conferidos.
 
 ## Gravação sem resposta (Refs #1135)
 
@@ -391,9 +403,10 @@ Porteiro, Vigilante e Setor de Transporte podem regularizar excepcionalmente uma
 que não foi registrada no momento real. Essa ação permanece secundária à saída
 normal e exige motivo e observação. O horário observado é opcional e só deve ser
 informado quando existir fonte confiável; quando estiver vazio, o frontend envia
-`observedExitAtUtc: null` e não cria estimativas. O histórico distingue a saída
-normal, a saída excepcional observada, o horário de saída desconhecido e o
-momento posterior da regularização. O Administrador somente consulta, e a
+`observedExitAtUtc: null` e não cria estimativas. O histórico chama a saída
+normal de "Já saiu" e a excepcional de "Já saiu e ninguém registrou", na lista e nos
+detalhes. O filtro "Já saiu" traz as duas. A excepcional mostra o horário observado
+ou desconhecido e o momento posterior da regularização. O Administrador somente consulta, e a
 visibilidade da interface não substitui a autorização da API.
 
 Quando necessário, o operador pode abrir a seção opcional de eventos, consultar

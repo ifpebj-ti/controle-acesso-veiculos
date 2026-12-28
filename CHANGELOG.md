@@ -8,6 +8,23 @@ from its first published release.
 
 ## [Unreleased]
 
+### Changed
+
+- Use one name for each closure in the access history. The list, the details and the
+  filter now say "Já saiu" or "Já saiu e ninguém registrou" (Refs #1147).
+- Tell, on the login screen, that the exit deadline warnings of that device stop when
+  the session ends for inactivity (Refs #1147).
+
+### Fixed
+
+- Show a message in Portuguese and a reload button when a screen does not load or
+  fails while drawing. The menu and the exit deadline warning stay (Refs #1147).
+- Discard unknown fields in the login, account, driver and correction responses, so a
+  newer API does not end the session of an open tab (Refs #1147).
+- Show the notice of a registered entry once, with the plate (Refs #1147).
+- Recalculate a ready period of the access history when the filters are applied or a
+  category is chosen after midnight (Refs #1147).
+
 ## [0.9.0] - 2026-12-28
 
 ### Added
