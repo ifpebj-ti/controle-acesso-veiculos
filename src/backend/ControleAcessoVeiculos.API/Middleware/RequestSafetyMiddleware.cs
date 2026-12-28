@@ -81,13 +81,6 @@ public sealed class RequestSafetyMiddleware(
                 context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             }
         }
-        catch (Exception exception) when (context.Response.HasStarted)
-        {
-            LogUnhandled(exception);
-            // Rethrowing would make the server log the message. Aborting has the same
-            // effect for the client: the response is not taken as complete.
-            context.Abort();
-        }
         catch (Exception exception) when (!context.Response.HasStarted)
         {
             LogUnhandled(exception);
@@ -102,6 +95,14 @@ public sealed class RequestSafetyMiddleware(
                     Title = "Ocorreu um erro inesperado."
                 }
             });
+        }
+        // Second, because a response may only go from not started to started: nothing escapes.
+        catch (Exception exception) when (context.Response.HasStarted)
+        {
+            LogUnhandled(exception);
+            // Rethrowing would make the server log the message. Aborting has the same
+            // effect for the client: the response is not taken as complete.
+            context.Abort();
         }
         finally
         {
