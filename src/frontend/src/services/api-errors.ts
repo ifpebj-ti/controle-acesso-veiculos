@@ -134,6 +134,16 @@ export function describeApiError(error: unknown): ApiErrorDescription {
     };
   }
 
+  // Refused before it was handled, so nothing was saved.
+  if (status === 401 && error.config?.sessionRenewalUnknown) {
+    return {
+      kind: "network",
+      message:
+        "Não foi possível renovar sua sessão agora e o pedido não foi feito. Verifique a rede e tente de novo.",
+      status,
+    };
+  }
+
   if (status === 401) {
     return {
       kind: "session-expired",

@@ -1,4 +1,10 @@
-import axios, { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosHeaders,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from "axios";
+
+import { writeTimeoutMs } from "./writeOutcome";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -10,6 +16,8 @@ declare module "axios" {
   interface InternalAxiosRequestConfig {
     sessionRetryAttempted?: boolean;
     skipSessionRetry?: boolean;
+    /** The session could not be renewed now, which does not end it. */
+    sessionRenewalUnknown?: boolean;
     sessionTokenVersion?: number;
     skipSessionRefresh?: boolean;
   }
@@ -26,6 +34,19 @@ let unauthorizedHandler: (() => void) | null = null;
 const sessionEndpointPattern =
   /^\/?auth\/(?:csrf|login|refresh|logout)(?:[/?#]|$)/;
 
+/**
+ * Limit of each of the two requests of a renewal. The server accepts the
+ * replaced token for 30 seconds (#1131), so a new attempt has to fit in there.
+ */
+export const sessionRenewalTimeoutMs = 10_000;
+const renewalEndpointPattern = /^\/?auth\/(?:csrf|refresh)(?:[/?#]|$)/;
+
+/** Zero, the axios default, waits forever. Ordinary reads keep it. */
+function defaultTimeout({ method = "get", url = "" }: AxiosRequestConfig) {
+  if (renewalEndpointPattern.test(url)) return sessionRenewalTimeoutMs;
+  return /^(?:get|head|options)$/i.test(method) ? 0 : writeTimeoutMs;
+}
+
 export const api = axios.create({
   baseURL: apiBaseUrl,
   headers: {
@@ -35,6 +56,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  config.timeout ||= defaultTimeout(config);
   if (
     !accessToken ||
     config.skipSessionRefresh ||
@@ -69,7 +91,6 @@ api.interceptors.response.use(
       !config ||
       config.skipSessionRefresh ||
       isSessionEndpoint ||
-      !accessToken ||
       !sessionRefreshHandler
     ) {
       return Promise.reject(error);
@@ -93,7 +114,11 @@ api.interceptors.response.use(
       config.headers = headers;
       config.sessionTokenVersion = accessTokenVersion;
       return api.request(config);
-    } catch {
+    } catch (renewalError) {
+      // Without a refusal the session may still be valid, only not renewed yet.
+      config.sessionRenewalUnknown =
+        axios.isAxiosError(renewalError) &&
+        renewalError.response?.status !== 401;
       return Promise.reject(error);
     }
   },

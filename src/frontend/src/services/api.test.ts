@@ -1,4 +1,8 @@
-import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import {
+  AxiosError,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,6 +11,8 @@ import {
   setApiSessionRefreshHandler,
   setApiUnauthorizedHandler,
 } from "./api";
+import { describeApiError } from "./api-errors";
+import { mayHaveBeenSaved } from "./writeOutcome";
 
 function unauthorized(config: InternalAxiosRequestConfig) {
   return {
@@ -181,5 +187,72 @@ describe("authenticated API requests", () => {
 
     expect(refresh).not.toHaveBeenCalled();
     expect(attempts).toBe(1);
+  });
+
+  it.each([
+    ["post", "/institutional-drivers", undefined, 30_000],
+    ["put", "/users/7/profile", undefined, 30_000],
+    ["delete", "/event-authorizations/7", undefined, 30_000],
+    ["post", "/reports/vehicle-movements/pdf", 300_000, 300_000],
+    ["get", "/institutional-drivers", undefined, 0],
+    ["get", "/access-records/open", 20_000, 20_000],
+    ["get", "/auth/csrf", undefined, 10_000],
+    ["get", "/auth/csrf", 4_000, 4_000],
+    ["post", "/auth/refresh", undefined, 10_000],
+  ])("waits the right time for %s %s (%s)", async (method, url, own, limit) => {
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) =>
+      success(config),
+    );
+    await api.request({ adapter, method, timeout: own, url });
+    expect(adapter.mock.calls[0][0].timeout).toBe(limit);
+  });
+
+  it.each([
+    [
+      "had no answer",
+      new AxiosError("timeout", "ECONNABORTED"),
+      /renovar sua sessão agora e o pedido não foi feito/,
+    ],
+    ["was refused", unauthorized({} as never), /não é mais válida/],
+  ])(
+    "tells what happened to a write when the renewal %s",
+    async (_case, failure, message) => {
+      setApiAccessToken("expired-test-token");
+      const unauthorizedHandler = vi.fn();
+      setApiUnauthorizedHandler(unauthorizedHandler);
+      setApiSessionRefreshHandler(() => Promise.reject(failure));
+      const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+        throw new AxiosError("401", undefined, config, null, {
+          ...success(config),
+          status: 401,
+        });
+      });
+
+      const error = await api
+        .post("/access-records/10/exit", undefined, { adapter })
+        .catch((reason: unknown) => reason);
+
+      const description = describeApiError(error);
+      expect(description.message).toMatch(message);
+      expect(mayHaveBeenSaved(description)).toBe(false);
+      expect(adapter).toHaveBeenCalledOnce();
+      expect(unauthorizedHandler).not.toHaveBeenCalled();
+    },
+  );
+
+  it("waits for the renewal when the access token has already expired", async () => {
+    setApiSessionRefreshHandler(async () => {
+      setApiAccessToken("renewed-test-token");
+      return "renewed-test-token";
+    });
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      if (!config.headers.Authorization) throw unauthorized(config);
+      return success(config);
+    });
+
+    await expect(
+      api.post("/access-records/10/exit", undefined, { adapter }),
+    ).resolves.toMatchObject({ status: 200 });
+    expect(adapter).toHaveBeenCalledTimes(2);
   });
 });

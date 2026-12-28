@@ -1,10 +1,16 @@
+import { AxiosError, isAxiosError } from "axios";
+
 import type { ApiErrorDescription } from "./api-errors";
 
 /**
- * Limit of an exit or a return. Without it, an answer that never comes would
- * lock the dialog and pause the deadline checks. The write may still happen.
+ * Limit of every write that does not set its own, applied by `api.ts`. Without
+ * it, an answer that never comes would lock the form and the dialog. The write
+ * may still happen after it.
  */
 export const writeTimeoutMs = 30_000;
+
+/** Limit of the consultation that finds out what happened to a write. */
+export const checkTimeoutMs = 20_000;
 
 /**
  * True when nobody answered, the server failed or the answer was unreadable:
@@ -12,3 +18,45 @@ export const writeTimeoutMs = 30_000;
  */
 export const mayHaveBeenSaved = ({ status }: ApiErrorDescription) =>
   status === undefined || status >= 500;
+
+/** Nobody answered in time. What the server did is unknown. */
+export const isTimeLimit = (error: unknown) =>
+  isAxiosError(error) &&
+  !error.response &&
+  (error.code === AxiosError.ECONNABORTED ||
+    error.code === AxiosError.ETIMEDOUT);
+
+/** Ordinary reads have no limit, but one that somebody waits for needs it. */
+export async function withinCheckLimit<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new AxiosError(
+                "The consultation took too long.",
+                AxiosError.ECONNABORTED,
+              ),
+            ),
+          checkTimeoutMs,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Consults after a write without an answer. Null when nobody could tell. */
+export async function checkAfterWrite<T>(
+  read: () => Promise<T>,
+): Promise<T | null> {
+  try {
+    return await withinCheckLimit(read());
+  } catch {
+    return null;
+  }
+}
