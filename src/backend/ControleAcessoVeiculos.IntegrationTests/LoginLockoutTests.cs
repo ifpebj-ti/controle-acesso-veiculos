@@ -17,6 +17,8 @@ public sealed class LoginLockoutTests(ApiFactory factory)
 {
     private const string WrongPassword = "Wrong-Fictitious-Test-123!";
     private const string NewPassword = "New-Fictitious-Test-456!";
+    // The number of the written policy, so that changing the code alone fails here.
+    private const int FailuresThatLock = 5;
     private const string LockAudit = "Account temporarily locked after failed authentication attempts.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -40,7 +42,12 @@ public sealed class LoginLockoutTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await administrator.Client.GetAsync("/users", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, await RefreshAsync(administrator.Client));
 
+        // After the deadline the count starts again, so one mistake does not lock.
         await ExpireLockAsync(administrator.UserId);
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(outsider, administrator.Email, WrongPassword));
+        var released = await ReadUserAsync(administrator.UserId);
+        Assert.Equal(1, released.TentativasFalhas);
+        Assert.Null(released.BloqueadoAte);
         Assert.Equal(HttpStatusCode.OK, await LoginAsync(outsider, administrator.Email, TestSession.Password));
 
         // Residual risk, written in docs/security/local-auth-throttling.md: the lock can be repeated.
@@ -95,7 +102,7 @@ public sealed class LoginLockoutTests(ApiFactory factory)
             .Select(_ => LoginAsync(outsider, account.Email, WrongPassword)));
 
         Assert.All(statuses, status => Assert.Equal(HttpStatusCode.Unauthorized, status));
-        Assert.Equal(LoginService.MaximumFailedAttempts, (await ReadUserAsync(account.UserId)).TentativasFalhas);
+        Assert.Equal(FailuresThatLock, (await ReadUserAsync(account.UserId)).TentativasFalhas);
         Assert.Equal(1, await CountLocksAsync(account.UserId));
         Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(outsider, account.Email, TestSession.Password));
     }
@@ -106,29 +113,25 @@ public sealed class LoginLockoutTests(ApiFactory factory)
         using var active = await TestSession.SignInAsync(factory, ProfileNames.Administrator);
         using var locked = await TestSession.SignInAsync(factory, ProfileNames.Administrator);
         using var inactive = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
+        using var google = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
         using var outsider = factory.CreateClient();
         await FailFiveTimesAsync(outsider, locked.Email);
+        await LinkGoogleAsync(google.UserId);
         await UpdateAsync($"UPDATE dbo.usuarios SET ativo = false WHERE id = {inactive.UserId}");
 
         var unknown = await DescribeRefusalAsync(outsider, $"{Guid.NewGuid():N}@example.test", TestSession.Password);
         Assert.Equal(unknown, await DescribeRefusalAsync(outsider, active.Email, WrongPassword));
         Assert.Equal(unknown, await DescribeRefusalAsync(outsider, locked.Email, TestSession.Password));
         Assert.Equal(unknown, await DescribeRefusalAsync(outsider, inactive.Email, TestSession.Password));
+        Assert.Equal(unknown, await DescribeRefusalAsync(outsider, google.Email, TestSession.Password));
     }
 
     [Fact]
     public async Task GoogleAccountCannotBeLockedByWrongPasswords()
     {
         using var doorman = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
-            var user = await db.Usuarios.SingleAsync(item => item.Id == doorman.UserId, Ct);
-            user.VincularIdentidadeGoogle($"fictitious-{Guid.NewGuid():N}", DateTime.UtcNow);
-            await db.SaveChangesAsync(Ct);
-        }
-
         using var outsider = factory.CreateClient();
+        await LinkGoogleAsync(doorman.UserId);
         await FailFiveTimesAsync(outsider, doorman.Email);
 
         var untouched = await ReadUserAsync(doorman.UserId);
@@ -152,7 +155,7 @@ public sealed class LoginLockoutTests(ApiFactory factory)
 
     private static async Task FailFiveTimesAsync(HttpClient client, string email)
     {
-        for (var attempt = 0; attempt < LoginService.MaximumFailedAttempts; attempt++)
+        for (var attempt = 0; attempt < FailuresThatLock; attempt++)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(client, email, WrongPassword));
         }
@@ -171,6 +174,15 @@ public sealed class LoginLockoutTests(ApiFactory factory)
         request.Headers.Add("X-CSRF-TOKEN", csrf.RootElement.GetProperty("requestToken").GetString());
         using var response = await client.SendAsync(request, Ct);
         return response.StatusCode;
+    }
+
+    private async Task LinkGoogleAsync(int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        var user = await db.Usuarios.SingleAsync(item => item.Id == userId, Ct);
+        user.VincularIdentidadeGoogle($"fictitious-{Guid.NewGuid():N}", DateTime.UtcNow);
+        await db.SaveChangesAsync(Ct);
     }
 
     private Task ExpireLockAsync(int userId) =>
