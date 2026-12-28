@@ -11,6 +11,7 @@ import {
   type ApiErrorDescription,
 } from "../../../services/api-errors";
 import { returnFocus } from "../../../lib/focus";
+import { plainText } from "../../../lib/plainText";
 import {
   checkAfterWrite,
   mayHaveBeenSaved,
@@ -55,16 +56,22 @@ function describeAccountError(error: unknown): ApiErrorDescription {
   return describeApiError(error);
 }
 
-/** Undefined when it is not there, null when nobody could tell. */
+/** Without `account` it is not there. Null when nobody could tell. */
 const findAccount = (
   email: string,
   matches: (account: UserAccount) => boolean,
 ) =>
-  checkAfterWrite(async () =>
-    (
-      await searchUserAccounts({ page: 1, pageSize: 100, search: email })
-    ).items.find(matches),
-  );
+  checkAfterWrite(async () => {
+    const { items, serverTime = null } = await searchUserAccounts({
+      page: 1,
+      pageSize: 100,
+      search: email,
+    });
+    return { account: items.find(matches), serverTime };
+  });
+
+/** More than the wait for the write and for the consultation together. */
+const justCreatedMs = 2 * 60_000;
 
 interface CredentialDisclosure {
   accountId?: number;
@@ -130,16 +137,19 @@ export function useUserAccounts() {
       setFilterError(null);
       if (!persistedMessage) setNotice(null);
       try {
-        const read = searchUserAccounts(filters);
-        // After a write, the buttons stay locked until this read ends.
-        let result = await (persistedMessage ? withinCheckLimit(read) : read);
+        // After a write, the buttons stay locked until the last read ends.
+        const read = (wanted: UserAccountFilters) =>
+          persistedMessage || reconcilePage
+            ? withinCheckLimit(searchUserAccounts(wanted))
+            : searchUserAccounts(wanted);
+        let result = await read(filters);
         if (requestId.current !== currentRequest) return;
         const lastPage = Math.max(1, result.totalPages);
         if (reconcilePage && filters.page > lastPage) {
           const corrected = { ...filters, page: lastPage };
           setApplied(corrected);
           setDraft((current) => ({ ...current, page: lastPage }));
-          result = await searchUserAccounts(corrected);
+          result = await read(corrected);
           if (requestId.current !== currentRequest) return;
         }
         setPage(result);
@@ -242,24 +252,42 @@ export function useUserAccounts() {
   }
 
   /** Nothing is sent again: only what a new consultation shows is told. */
-  async function checkCreation({ email, name }: CreateUserAccountInput) {
-    const found = await findAccount(
+  async function checkCreation({
+    email,
+    name,
+    profileName,
+  }: CreateUserAccountInput) {
+    const answer = await findAccount(
       email,
       (account) => account.email.toLowerCase() === email.toLowerCase(),
     );
-    if (!found) {
+    const found = answer?.account;
+    const isTheNewOne =
+      found &&
+      found.active &&
+      found.profileName === profileName &&
+      plainText(found.name) === plainText(name) &&
+      answer.serverTime !== null &&
+      answer.serverTime - Date.parse(found.createdAtUtc) < justCreatedMs;
+    if (!isTheNewOne) {
       setFormErrorTakesFocus(true);
       setFormError(
-        found === undefined
-          ? `A conta de ${name} não consta no sistema. Confira os dados e crie de novo.`
-          : `A conta de ${name} pode ter sido criada, mas não foi possível conferir. Verifique a rede e procure o e-mail na lista antes de criar de novo.`,
+        found
+          ? "Já existe uma conta com este e-mail. Procure o e-mail na lista e confira de quem ela é."
+          : answer
+            ? `A conta de ${name} não consta no sistema. Confira os dados e crie de novo.`
+            : `A conta de ${name} pode ter sido criada, mas não foi possível conferir. Verifique a rede e procure o e-mail na lista antes de criar de novo.`,
       );
       return;
     }
     setFormReturnFocusTo(null);
     setFormOpen(false);
     // Show the account, because the way to a new credential is on its row.
-    const filters = { ...applied, page: 1, search: found.email };
+    const filters = {
+      page: 1,
+      pageSize: applied.pageSize,
+      search: found.email,
+    };
     setApplied(filters);
     setDraft(filters);
     await load(
@@ -272,21 +300,31 @@ export function useUserAccounts() {
 
   /** A credential is shown only once, so a lost one is replaced by another. */
   async function checkCredentialReset(account: UserAccount) {
-    const found = await findAccount(
+    const answer = await findAccount(
       account.email,
       ({ id }) => id === account.id,
     );
+    const found = answer?.account;
+    const expiresAt = found?.temporaryCredentialExpiresAtUtc;
     const replaced =
-      Boolean(found?.temporaryCredentialExpiresAtUtc) &&
-      found?.temporaryCredentialExpiresAtUtc !==
-        account.temporaryCredentialExpiresAtUtc;
+      Boolean(expiresAt) &&
+      expiresAt !== account.temporaryCredentialExpiresAtUtc;
+    const serverTime = answer?.serverTime ?? null;
+    // Without the server time, nothing is said about a temporary credential.
+    const previous = !expiresAt
+      ? ", e a anterior continua valendo"
+      : serverTime === null
+        ? ""
+        : Date.parse(expiresAt) > serverTime
+          ? ", e a anterior continua valendo"
+          : ", e a validade da anterior já terminou";
     if (found) setResetTarget(found);
     setResetError(
       !found
         ? `A credencial de ${account.name} pode ter sido trocada, e a anterior pode não valer mais. Não foi possível conferir. Verifique a rede e confirme de novo para gerar outra.`
         : replaced
           ? `A credencial de ${account.name} foi trocada, mas a nova não chegou a esta tela e não pode ser exibida de novo. A anterior não vale mais. Confirme de novo para gerar outra.`
-          : `A credencial de ${account.name} não foi trocada, e a anterior continua valendo. Confirme de novo para gerar outra.`,
+          : `A credencial de ${account.name} não foi trocada${previous}. Confirme de novo para gerar outra.`,
     );
   }
 
@@ -294,7 +332,8 @@ export function useUserAccounts() {
     { email, id, name }: UserAccount,
     trigger: Element | null,
   ) {
-    const found = await findAccount(email, (account) => account.id === id);
+    const answer = await findAccount(email, (account) => account.id === id);
+    const found = answer?.account;
     if (found && !found.active) {
       await load(
         applied,
