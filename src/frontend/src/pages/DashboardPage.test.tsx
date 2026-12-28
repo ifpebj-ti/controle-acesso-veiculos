@@ -18,6 +18,7 @@ import {
   getDailyOperationalSummary,
 } from "../features/operational-summary";
 import { listOpenAccessRecords } from "../features/access-records/services/accessRecordsService";
+import { announceClosure } from "../features/access-records/model/accessClosure";
 import type { AccessRecord } from "../features/access-records/types";
 import { describeApiError } from "../services/api-errors";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
@@ -707,5 +708,176 @@ describe("DashboardPage", () => {
     const { container } = renderPage("Administrador");
     await screen.findByRole("heading", { name: "Fluxo de acessos" });
     await expectNoSeriousAccessibilityViolations(container);
+  });
+
+  describe("with the date of today", () => {
+    const minute = 60_000;
+    const start = Date.parse("2030-06-10T13:32:00Z");
+    const totals = (openAtEnd: number, localDate = "2030-06-10") => ({
+      ...summary,
+      generalAccess: { ...summary.generalAccess, openAtEnd },
+      localDate,
+    });
+    const wait = (milliseconds: number) =>
+      act(() => vi.advanceTimersByTimeAsync(milliseconds));
+    const onCampus = () =>
+      screen.getAllByText("No campus agora")[0].nextElementSibling;
+
+    async function openToday(profile: ProfileName = "Porteiro", at = start) {
+      vi.useFakeTimers();
+      vi.setSystemTime(at);
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(totals(4));
+      renderPage(profile);
+      await wait(0);
+      expect(onCampus()).toHaveTextContent("4");
+    }
+
+    it.each<ProfileName>(["Porteiro", "SetorTransporte", "Administrador"])(
+      "follows for %s what other computers register, without a click",
+      async (profile) => {
+        await openToday(profile);
+        expect(screen.getByText("10:32")).toBeInTheDocument();
+        vi.mocked(getDailyOperationalSummary).mockResolvedValue(totals(5));
+        await wait(minute);
+        expect(getDailyOperationalSummary).toHaveBeenCalledTimes(2);
+        expect(onCampus()).toHaveTextContent("5");
+        expect(screen.getByText("10:33")).toBeInTheDocument();
+      },
+    );
+
+    it("reads again when the tab is shown and never while hidden", async () => {
+      await openToday();
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      act(() => document.dispatchEvent(new Event("visibilitychange")));
+      await wait(10 * minute);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(1);
+      expect(listOpenAccessRecords).toHaveBeenCalledTimes(1);
+      hidden.mockRestore();
+      act(() => document.dispatchEvent(new Event("visibilitychange")));
+      await wait(0);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(2);
+      expect(listOpenAccessRecords).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts an exit registered in the notice and discards the older answer", async () => {
+      await openToday();
+      let answerOlder!: (value: DailyOperationalSummary) => void;
+      vi.mocked(getDailyOperationalSummary)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            answerOlder = resolve;
+          }),
+        )
+        .mockResolvedValue(totals(3));
+      await wait(minute);
+      act(() => announceClosure({}));
+      await wait(0);
+      expect(onCampus()).toHaveTextContent("3");
+      answerOlder(totals(4));
+      await wait(0);
+      expect(onCampus()).toHaveTextContent("3");
+    });
+
+    it("moves to the new day at midnight, with the date of the field", async () => {
+      await openToday("Porteiro", Date.parse("2030-06-11T02:59:30Z"));
+      const date = screen.getByLabelText("Data do resumo");
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(
+        totals(2, "2030-06-11"),
+      );
+      await wait(31_000);
+      expect(getDailyOperationalSummary).toHaveBeenLastCalledWith(undefined);
+      expect(onCampus()).toHaveTextContent("2");
+      expect(date).toHaveValue("11/06/2030");
+    });
+
+    it("says that the numbers of last night are not the end of the day", async () => {
+      await openToday("Porteiro", Date.parse("2030-06-11T02:59:30Z"));
+      vi.mocked(getDailyOperationalSummary).mockRejectedValue(
+        new Error("offline"),
+      );
+      await wait(31_000);
+      expect(screen.getByText(/10\/06\/2030, 23:59/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Não foi possível atualizar\. Os n/),
+      ).toBeVisible();
+    });
+
+    it("keeps the numbers, the typed date and the focus when it fails", async () => {
+      await openToday();
+      const date = screen.getByLabelText<HTMLInputElement>("Data do resumo");
+      act(() => date.focus());
+      fireEvent.change(date, { target: { value: "09/0" } });
+      vi.mocked(getDailyOperationalSummary).mockRejectedValue(
+        new Error("offline"),
+      );
+      vi.mocked(listOpenAccessRecords).mockRejectedValue(new Error("offline"));
+      await wait(minute);
+      expect(onCampus()).toHaveTextContent("4");
+      expect(date).toHaveFocus();
+      expect(date).toHaveValue("09/0");
+      const failure = screen.getByText(/Não foi possível atualizar\. Os n/);
+      expect(failure).toHaveAttribute("role", "status");
+      expect(
+        screen.getByText(/Não foi possível atualizar\. Esta lista é das 10:32/),
+      ).toBeInTheDocument();
+      const announced = failure.textContent;
+      await wait(minute);
+      expect(failure.textContent).toBe(announced);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(3);
+
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(totals(6));
+      const again = screen.getByRole("button", { name: "Atualizar números" });
+      act(() => again.focus());
+      fireEvent.click(again);
+      fireEvent.click(again);
+      await wait(0);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(4);
+      expect(onCampus()).toHaveTextContent("6");
+      expect(failure).toBeEmptyDOMElement();
+      expect(again).toHaveFocus();
+      expect(date).toHaveValue("09/0");
+    });
+
+    it("announces nothing when a consultation succeeds", async () => {
+      await openToday();
+      const regions = () =>
+        screen.getAllByRole("status").map((region) => region.textContent);
+      const before = regions();
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(totals(5));
+      const changes: unknown[] = [];
+      const observer = new MutationObserver((list) => changes.push(...list));
+      for (const region of screen.getAllByRole("status"))
+        observer.observe(region, {
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+      await wait(2 * minute);
+      expect(onCampus()).toHaveTextContent("5");
+      expect(regions()).toEqual(before);
+      expect(changes).toEqual([]);
+      observer.disconnect();
+    });
+
+    it("leaves a past date alone until today is chosen again", async () => {
+      await openToday();
+      const date = screen.getByLabelText("Data do resumo");
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(
+        totals(1, "2030-06-09"),
+      );
+      fireEvent.change(date, { target: { value: "09/06/2030" } });
+      await wait(10 * minute);
+      act(() => announceClosure({}));
+      await wait(0);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(/Última atualização/)).not.toBeInTheDocument();
+
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(totals(4));
+      fireEvent.change(date, { target: { value: "10/06/2030" } });
+      await wait(0);
+      await wait(minute);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(4);
+      expect(getDailyOperationalSummary).toHaveBeenLastCalledWith(undefined);
+    });
   });
 });

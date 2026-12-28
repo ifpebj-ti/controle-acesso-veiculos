@@ -1,11 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { campusToday } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
+import { currentInstant } from "../../../services/serverTime";
+import { listenToClosures } from "../../access-records/model/accessClosure";
+import { useAutomaticRefresh } from "../../authentication/hooks/useAutomaticRefresh";
+import { nextInstitutionalMidnight } from "../../person-preregistration/model/institutionalDay";
 import { getDailyOperationalSummary } from "../services/operationalSummaryService";
 import { formatSummaryDate, parseSummaryDate } from "../summaryDate";
 import type { DailyOperationalSummary } from "../types";
 
 type SummaryStatus = "loading" | "ready" | "error" | "denied";
+
+const refreshIntervalMs = 60_000;
+
+/** A second after midnight, so that the server is already on the new day. */
+const nextRefresh = () => {
+  const now = currentInstant();
+  return Math.min(
+    refreshIntervalMs,
+    nextInstitutionalMidnight(now) - now + 1_000,
+  );
+};
 
 export function useOperationalSummary() {
   const requestId = useRef(0);
@@ -15,40 +31,81 @@ export function useOperationalSummary() {
   const [dateError, setDateError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [status, setStatus] = useState<SummaryStatus>("loading");
+  /** The day in progress was asked for, so the numbers follow it. */
+  const [followsToday, setFollowsToday] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [readAt, setReadAt] = useState<number | null>(null);
+  /** The date of the numbers, as the field shows it. */
+  const shownDate = useRef<string | null>(null);
 
-  const load = useCallback((date?: string) => {
+  const load = useCallback((date?: string, keepNumbers = false) => {
     const currentRequest = ++requestId.current;
-    void getDailyOperationalSummary(date).then(
-      (result) => {
-        if (requestId.current !== currentRequest) return;
-        setSummary(result);
-        setAppliedDate(result.localDate);
-        setDateInput(
-          (current) => current ?? formatSummaryDate(result.localDate),
-        );
-        setStatus("ready");
-      },
-      (error: unknown) => {
-        if (requestId.current !== currentRequest) return;
-        const description = describeApiError(error);
-        setStatus(description.kind === "access-denied" ? "denied" : "error");
-        setErrorMessage(description.message);
-      },
-    );
+    return getDailyOperationalSummary(date)
+      .then(
+        (result) => {
+          if (requestId.current !== currentRequest) return;
+          const previous = shownDate.current;
+          const next = formatSummaryDate(result.localDate);
+          shownDate.current = next;
+          setSummary(result);
+          setAppliedDate(result.localDate);
+          // At midnight the field follows the day, unless somebody is typing.
+          setDateInput((current) =>
+            current === null || current === previous ? next : current,
+          );
+          setReadAt(currentInstant());
+          setRefreshFailed(false);
+          setStatus("ready");
+        },
+        (error: unknown) => {
+          if (requestId.current !== currentRequest) return;
+          const description = describeApiError(error);
+          if (keepNumbers && description.kind !== "access-denied") {
+            setRefreshFailed(true);
+            return;
+          }
+          setStatus(description.kind === "access-denied" ? "denied" : "error");
+          setErrorMessage(description.message);
+        },
+      )
+      .finally(() => {
+        if (requestId.current === currentRequest) setIsRefreshing(false);
+      });
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
     return () => {
       requestId.current += 1;
     };
   }, [load]);
 
+  /** Reads today again behind the numbers. The server says which day it is. */
+  const refresh = useCallback(() => {
+    setIsRefreshing(true);
+    return load(undefined, true);
+  }, [load]);
+
+  const showsToday = followsToday && status === "ready";
+  useAutomaticRefresh({
+    nextDelay: nextRefresh,
+    paused: !showsToday || isRefreshing,
+    refresh,
+  });
+
+  // What was asked before the exit may not count it, so ask again.
+  useEffect(() => {
+    if (showsToday) return listenToClosures(requestId, () => void refresh());
+  }, [refresh, showsToday]);
+
   function requestSummary(date?: string) {
     setStatus("loading");
     setErrorMessage(null);
+    setIsRefreshing(false);
+    setRefreshFailed(false);
     setAppliedDate(date);
-    load(date);
+    void load(date);
   }
 
   function changeDate(value: string) {
@@ -57,7 +114,10 @@ export function useOperationalSummary() {
     setDateError(
       value.length >= 10 && !date ? "Informe uma data válida." : null,
     );
-    if (date && date !== appliedDate) requestSummary(date);
+    if (date && date !== appliedDate) {
+      setFollowsToday(date === campusToday());
+      requestSummary(date);
+    }
   }
 
   function validateDate() {
@@ -71,7 +131,14 @@ export function useOperationalSummary() {
     dateError,
     dateInput: dateInput ?? "",
     errorMessage,
+    isRefreshing,
+    readAt,
+    refresh: () => {
+      if (!isRefreshing) void refresh();
+    },
+    refreshFailed,
     retry: () => requestSummary(appliedDate),
+    showsToday,
     status,
     summary,
     validateDate,
