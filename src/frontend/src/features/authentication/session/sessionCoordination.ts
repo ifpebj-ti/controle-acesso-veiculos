@@ -1,3 +1,7 @@
+import { AxiosError } from "axios";
+
+import { sessionRenewalTimeoutMs } from "../../../services/api";
+
 const refreshLockName = "controle-acesso-veiculos:session-refresh";
 const channelName = "controle-acesso-veiculos:session-events";
 
@@ -26,11 +30,27 @@ export async function runWithSessionRefreshLock<T>(
     throw new SessionCoordinationUnavailableError();
   }
 
-  return navigator.locks.request(
-    refreshLockName,
-    { mode: "exclusive" },
-    operation,
-  );
+  // A frozen tab may never release the lock. Only the wait for it is limited.
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), sessionRenewalTimeoutMs);
+  try {
+    return await navigator.locks.request(
+      refreshLockName,
+      { mode: "exclusive", signal: wait.signal },
+      () => {
+        clearTimeout(timer);
+        return operation();
+      },
+    );
+  } catch (error) {
+    if (!wait.signal.aborted) throw error;
+    throw new AxiosError(
+      "The session renewal waited too long for another tab.",
+      AxiosError.ECONNABORTED,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function broadcastHumanActivity(occurredAtEpochMilliseconds: number) {

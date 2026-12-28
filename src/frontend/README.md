@@ -628,6 +628,10 @@ e não pode ser lido pelo frontend. O fluxo implementado:
 - repete uma única vez a restauração que passou do limite ao abrir a página. Sem
   resposta de novo, pede o login, mas mantém os prazos salvos para que recarregar a
   página ainda possa recuperar a sessão;
+- espera no máximo 10 segundos pelo bloqueio de outra aba, o que conta como renovação
+  sem resposta;
+- se a renovação devolve outra conta, porque alguém entrou em outra aba, encerra só a
+  sessão desta aba, sem enviar os pedidos que esperavam;
 - com o access token vencido, renova antes de enviar qualquer pedido. Sem resposta
   da renovação, o pedido não é enviado e a tela diz isso, sem encerrar a sessão;
 - nunca repete, com a conta que entrou depois, um pedido feito pela conta anterior;

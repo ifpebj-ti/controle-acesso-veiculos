@@ -337,4 +337,17 @@ describe("authenticated API requests", () => {
       expect(unauthorizedHandler).not.toHaveBeenCalled();
     },
   );
+
+  it("does not send what was waiting when the renewal ends the session", async () => {
+    setApiSessionRefreshHandler(async () => {
+      resetApiSession();
+      throw new Error("another account");
+    });
+    const adapter = vi.fn();
+    const error = await api
+      .post("/access-records/10/exit", undefined, { adapter })
+      .catch((reason: unknown) => reason);
+    expect(adapter).not.toHaveBeenCalled();
+    expect(describeApiError(error).kind).toBe("session-expired");
+  });
 });

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { sessionRenewalTimeoutMs } from "../../../services/api";
+import { isTimeLimit } from "../../../services/writeOutcome";
 import {
   SessionCoordinationUnavailableError,
   broadcastSessionEnded,
@@ -8,7 +10,10 @@ import {
   subscribeToSessionEvents,
 } from "./sessionCoordination";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("cross-tab session coordination", () => {
   it("uses an exclusive browser lock for refresh", async () => {
@@ -27,9 +32,47 @@ describe("cross-tab session coordination", () => {
     );
     expect(request).toHaveBeenCalledWith(
       "controle-acesso-veiculos:session-refresh",
-      { mode: "exclusive" },
-      operation,
+      { mode: "exclusive", signal: expect.any(AbortSignal) },
+      expect.any(Function),
     );
+  });
+
+  it("stops waiting for a tab that never releases the lock", async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: (_name: string, { signal }: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) =>
+            signal.addEventListener("abort", () => reject(signal.reason)),
+          ),
+      },
+    });
+    const operation = vi.fn();
+    const renewal = runWithSessionRefreshLock(operation).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(sessionRenewalTimeoutMs);
+    expect(isTimeLimit(await renewal)).toBe(true);
+    expect(operation).not.toHaveBeenCalled();
+  });
+
+  it("does not limit the renewal itself", async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: (_name: string, _options: object, run: () => unknown) => run(),
+      },
+    });
+    const renewal = runWithSessionRefreshLock(
+      () =>
+        new Promise<string>((resolve) =>
+          setTimeout(() => resolve("renewed"), 2 * sessionRenewalTimeoutMs),
+        ),
+    );
+    await vi.advanceTimersByTimeAsync(2 * sessionRenewalTimeoutMs);
+    await expect(renewal).resolves.toBe("renewed");
   });
 
   it("fails closed when the browser cannot coordinate refreshes", async () => {

@@ -477,4 +477,79 @@ describe("SessionProvider continuity outcomes", () => {
     expect(refreshAuthentication).toHaveBeenCalledTimes(3);
     expect(view.result.current.status).toBe("authenticated");
   });
+
+  const otherSession = {
+    ...session,
+    accessToken: "other-account-token",
+    user: { ...session.user, email: "other@example.test", id: 2 },
+  };
+  const renew = () =>
+    vi.mocked(setApiSessionRefreshHandler).mock.lastCall![0]!();
+  const refusal = { isAxiosError: true, response: { status: 401 } };
+
+  it("leaves a renewed session of another account to the tab that opened it", async () => {
+    const view = await signIn();
+    vi.mocked(refreshAuthentication).mockResolvedValueOnce(otherSession);
+    await act(async () => {
+      await expect(renew()).rejects.toThrow("another account");
+    });
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: "unauthorized",
+      status: "unauthenticated",
+      user: null,
+    });
+    expect(setApiAccessToken).not.toHaveBeenCalledWith(
+      otherSession.accessToken,
+    );
+    expect(broadcastSessionEnded).not.toHaveBeenCalled();
+    expect(readSessionContinuity()).not.toBeNull();
+  });
+
+  it("does not share or obey a renewal of the previous account", async () => {
+    const view = await signIn();
+    const old = deferred<AuthenticatedSession>();
+    vi.mocked(refreshAuthentication)
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValueOnce(otherSession);
+    const oldRenewal = renew().catch(() => undefined);
+    vi.mocked(authenticate).mockResolvedValueOnce(otherSession);
+    await act(async () => {
+      await view.result.current.login(credentials);
+    });
+    await act(async () => {
+      await expect(renew()).resolves.toBe(otherSession.accessToken);
+    });
+    await act(async () => {
+      old.reject(refusal);
+      await oldRenewal;
+    });
+    expect(view.result.current).toMatchObject({
+      sessionNotice: null,
+      status: "authenticated",
+      user: { id: 2 },
+    });
+  });
+
+  it("keeps a new sign-in when the old restoration fails late", async () => {
+    seedContinuity();
+    const old = deferred<AuthenticatedSession>();
+    vi.mocked(refreshAuthentication).mockReturnValueOnce(old.promise);
+    const view = await signIn();
+    await act(async () => old.reject(refusal));
+    expect(view.result.current.status).toBe("authenticated");
+    expect(readSessionContinuity()).not.toBeNull();
+    expect(setApiAccessToken).toHaveBeenLastCalledWith(session.accessToken);
+  });
+
+  it("schedules a single new attempt after two failed renewals", async () => {
+    await signIn();
+    vi.mocked(refreshAuthentication).mockRejectedValue(
+      new AxiosError("offline", "ERR_NETWORK"),
+    );
+    await act(async () => void (await renew().catch(() => undefined)));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    await act(async () => void (await renew().catch(() => undefined)));
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(refreshAuthentication).toHaveBeenCalledTimes(3);
+  });
 });
