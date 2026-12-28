@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   api,
+  resetApiSession,
   setApiAccessToken,
   setApiSessionRefreshHandler,
   setApiUnauthorizedHandler,
@@ -240,19 +241,100 @@ describe("authenticated API requests", () => {
     },
   );
 
-  it("waits for the renewal when the access token has already expired", async () => {
-    setApiSessionRefreshHandler(async () => {
+  it.each([false, true])(
+    "waits for the renewal before sending without a token (sensitive: %s)",
+    async (skipSessionRetry) => {
+      const unauthorizedHandler = vi.fn();
+      setApiUnauthorizedHandler(unauthorizedHandler);
+      setApiSessionRefreshHandler(async () => {
+        setApiAccessToken("renewed-test-token");
+        return "renewed-test-token";
+      });
+      const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+        if (!config.headers.Authorization) throw unauthorized(config);
+        return success(config);
+      });
+
+      await expect(
+        api.post("/access-records/10/exit", undefined, {
+          adapter,
+          skipSessionRetry,
+        }),
+      ).resolves.toMatchObject({ status: 200 });
+      expect(adapter).toHaveBeenCalledOnce();
+      expect(unauthorizedHandler).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    "does not send or end the session when that renewal has no answer (sensitive: %s)",
+    async (skipSessionRetry) => {
+      const unauthorizedHandler = vi.fn();
+      setApiUnauthorizedHandler(unauthorizedHandler);
+      setApiSessionRefreshHandler(() =>
+        Promise.reject(new AxiosError("offline", "ERR_NETWORK")),
+      );
+      const adapter = vi.fn();
+      const error = await api
+        .post("/auth/password", {}, { adapter, skipSessionRetry })
+        .catch((reason: unknown) => reason);
+
+      expect(describeApiError(error).message).toMatch(/o pedido não foi feito/);
+      expect(mayHaveBeenSaved(describeApiError(error))).toBe(false);
+      expect(adapter).not.toHaveBeenCalled();
+      expect(unauthorizedHandler).not.toHaveBeenCalled();
+    },
+  );
+
+  it("renews instead of reusing a token that expired during the request", async () => {
+    setApiAccessToken("expired-test-token");
+    const refresh = vi.fn(async () => {
       setApiAccessToken("renewed-test-token");
       return "renewed-test-token";
     });
-    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
-      if (!config.headers.Authorization) throw unauthorized(config);
-      return success(config);
-    });
+    setApiSessionRefreshHandler(refresh);
+    const unauthorizedHandler = vi.fn();
+    setApiUnauthorizedHandler(unauthorizedHandler);
+    const sent: unknown[] = [];
+    const adapter = async (config: InternalAxiosRequestConfig) => {
+      sent.push(config.headers.Authorization);
+      if (sent.length > 1) return success(config);
+      setApiAccessToken(null);
+      throw unauthorized(config);
+    };
 
-    await expect(
-      api.post("/access-records/10/exit", undefined, { adapter }),
-    ).resolves.toMatchObject({ status: 200 });
-    expect(adapter).toHaveBeenCalledTimes(2);
+    await api.post("/access-records/10/exit", undefined, { adapter });
+    expect(sent).toEqual([
+      "Bearer expired-test-token",
+      "Bearer renewed-test-token",
+    ]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(unauthorizedHandler).not.toHaveBeenCalled();
   });
+
+  it.each([false, true])(
+    "never repeats a write as the person who signed in after it (sensitive: %s)",
+    async (skipSessionRetry) => {
+      setApiAccessToken("first-account-token");
+      const refresh = vi.fn();
+      setApiSessionRefreshHandler(refresh);
+      const unauthorizedHandler = vi.fn();
+      setApiUnauthorizedHandler(unauthorizedHandler);
+      const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+        resetApiSession();
+        setApiAccessToken("second-account-token");
+        throw unauthorized(config);
+      });
+
+      await expect(
+        api.post("/access-records/10/exit", undefined, {
+          adapter,
+          skipSessionRetry,
+        }),
+      ).rejects.toBeDefined();
+      expect(adapter).toHaveBeenCalledOnce();
+      expect(refresh).not.toHaveBeenCalled();
+      expect(unauthorizedHandler).not.toHaveBeenCalled();
+    },
+  );
 });

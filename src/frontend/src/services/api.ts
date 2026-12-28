@@ -1,4 +1,5 @@
 import axios, {
+  AxiosError,
   AxiosHeaders,
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
@@ -18,6 +19,8 @@ declare module "axios" {
     skipSessionRetry?: boolean;
     /** The session could not be renewed now, which does not end it. */
     sessionRenewalUnknown?: boolean;
+    /** The session that asked for it. Another person may sign in meanwhile. */
+    sessionEpoch?: number;
     sessionTokenVersion?: number;
     skipSessionRefresh?: boolean;
   }
@@ -27,6 +30,7 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 let accessToken: string | null = null;
 let accessTokenVersion = 0;
+let sessionEpoch = 0;
 let sessionRefreshHandler: (() => Promise<string>) | null = null;
 let sessionRefreshInFlight: Promise<string> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
@@ -55,15 +59,51 @@ export const api = axios.create({
   withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
+const belongsToAnotherSession = (config: InternalAxiosRequestConfig) =>
+  config.sessionEpoch !== sessionEpoch;
+
+/** Without a refusal the session may still be valid, only not renewed yet. */
+const isRenewalUnknown = (
+  config: InternalAxiosRequestConfig,
+  renewalError: unknown,
+) =>
+  !belongsToAnotherSession(config) &&
+  !(axios.isAxiosError(renewalError) && renewalError.response?.status === 401);
+
+/** Refused here, like a 401, because the server would refuse it anyway. */
+class UnsentRequestError extends AxiosError {
+  constructor(config: InternalAxiosRequestConfig, renewalError?: unknown) {
+    config.sessionRenewalUnknown = isRenewalUnknown(config, renewalError);
+    super(
+      "The request was not sent without a session.",
+      AxiosError.ERR_BAD_REQUEST,
+      config,
+      null,
+      { config, data: null, headers: {}, status: 401, statusText: "" },
+    );
+  }
+}
+
+api.interceptors.request.use(async (config) => {
   config.timeout ||= defaultTimeout(config);
   if (
-    !accessToken ||
     config.skipSessionRefresh ||
     sessionEndpointPattern.test(config.url ?? "")
   ) {
     return config;
   }
+
+  config.sessionEpoch ??= sessionEpoch;
+  if (!accessToken && sessionRefreshHandler) {
+    // The token has expired. Nothing was sent yet, so nothing is repeated.
+    try {
+      await refreshSessionOnce();
+    } catch (renewalError) {
+      throw new UnsentRequestError(config, renewalError);
+    }
+  }
+  if (belongsToAnotherSession(config)) throw new UnsentRequestError(config);
+  if (!accessToken) return config;
 
   const headers = AxiosHeaders.from(config.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
@@ -79,8 +119,15 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    if (error instanceof UnsentRequestError) return Promise.reject(error);
+
     const config = error.config as InternalAxiosRequestConfig | undefined;
     const isSessionEndpoint = sessionEndpointPattern.test(config?.url ?? "");
+
+    // It says nothing about the session of who signed in after it.
+    if (config?.sessionEpoch !== undefined && belongsToAnotherSession(config)) {
+      return Promise.reject(error);
+    }
 
     if (config?.skipSessionRetry) {
       unauthorizedHandler?.();
@@ -104,21 +151,19 @@ api.interceptors.response.use(
     config.sessionRetryAttempted = true;
 
     try {
-      const token =
+      const renewedMeanwhile =
         config.sessionTokenVersion !== undefined &&
-        config.sessionTokenVersion !== accessTokenVersion
-          ? accessToken
-          : await refreshSessionOnce();
+        config.sessionTokenVersion !== accessTokenVersion;
+      const token =
+        (renewedMeanwhile && accessToken) || (await refreshSessionOnce());
+      if (belongsToAnotherSession(config)) return Promise.reject(error);
       const headers = AxiosHeaders.from(config.headers);
       headers.set("Authorization", `Bearer ${token}`);
       config.headers = headers;
       config.sessionTokenVersion = accessTokenVersion;
       return api.request(config);
     } catch (renewalError) {
-      // Without a refusal the session may still be valid, only not renewed yet.
-      config.sessionRenewalUnknown =
-        axios.isAxiosError(renewalError) &&
-        renewalError.response?.status !== 401;
+      config.sessionRenewalUnknown = isRenewalUnknown(config, renewalError);
       return Promise.reject(error);
     }
   },
@@ -127,6 +172,13 @@ api.interceptors.response.use(
 export function setApiAccessToken(token: string | null) {
   accessToken = token;
   accessTokenVersion += 1;
+}
+
+/** What was asked before belongs to who was signed in and is not sent again. */
+export function resetApiSession() {
+  setApiAccessToken(null);
+  sessionEpoch += 1;
+  sessionRefreshInFlight = null;
 }
 
 export function setApiSessionRefreshHandler(

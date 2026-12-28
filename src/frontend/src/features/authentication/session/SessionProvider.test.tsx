@@ -26,11 +26,15 @@ import {
 import { SessionProvider } from "./SessionProvider";
 import { useSession } from "./useSession";
 
-vi.mock("../../../services/api", () => ({
-  setApiAccessToken: vi.fn(),
-  setApiSessionRefreshHandler: vi.fn(),
-  setApiUnauthorizedHandler: vi.fn(),
-}));
+vi.mock("../../../services/api", () => {
+  const setApiAccessToken = vi.fn();
+  return {
+    resetApiSession: vi.fn(() => setApiAccessToken(null)),
+    setApiAccessToken,
+    setApiSessionRefreshHandler: vi.fn(),
+    setApiUnauthorizedHandler: vi.fn(),
+  };
+});
 
 vi.mock("../services/authenticationService", async (importOriginal) => ({
   ...(await importOriginal<
@@ -440,5 +444,37 @@ describe("SessionProvider continuity outcomes", () => {
       sessionNotice: null,
       status: "authenticated",
     });
+  });
+
+  it.each([
+    ["network", new AxiosError("offline", "ERR_NETWORK")],
+    ["503", { isAxiosError: true, response: { status: 503 } }],
+  ])(
+    "keeps the restoration possible when the repeated attempt fails by %s",
+    async (_case, failure) => {
+      seedContinuity();
+      vi.mocked(refreshAuthentication)
+        .mockRejectedValueOnce(noAnswer)
+        .mockRejectedValueOnce(failure);
+      const view = await mountSession();
+      expect(view.result.current.sessionEndReason).toBe(
+        "restoration-unanswered",
+      );
+      expect(readSessionContinuity()).not.toBeNull();
+    },
+  );
+
+  it("keeps the short wait until a lost renewal is answered", async () => {
+    const view = await signIn();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockRejectedValueOnce(new AxiosError("offline", "ERR_NETWORK"))
+      .mockResolvedValueOnce(session);
+    await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(refreshAuthentication).toHaveBeenCalledTimes(3);
+    expect(view.result.current.status).toBe("authenticated");
   });
 });
