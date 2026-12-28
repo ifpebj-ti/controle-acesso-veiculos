@@ -32,13 +32,25 @@ substitui o da #820.
 
 Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
 
-## Gravação sem resposta (Refs #1135)
+## Gravação sem resposta (Refs #1135 e #1137)
 
-Na saída geral, na saída esquecida e na saída e no retorno da frota, a falta de
-resposta, um erro 5xx ou uma resposta ilegível deixam o resultado desconhecido. A
-tela consulta de novo os registros em aberto, conta o que encontrou e nunca
-reenvia sozinha. Essas gravações desistem em 30 segundos, o que também deixa o
-resultado desconhecido: o servidor ainda pode concluí-las. Enquanto confere, os botões da operação continuam bloqueados.
+Em toda gravação, a falta de resposta, um erro 5xx ou uma resposta ilegível deixam
+o resultado desconhecido. A tela nunca reenvia sozinha. Quando uma consulta pode
+responder, ela consulta de novo e conta o que encontrou. Enquanto confere, os
+botões da operação continuam bloqueados.
+
+`src/services/api.ts` faz toda gravação desistir em 30 segundos, o que também
+deixa o resultado desconhecido: o servidor ainda pode concluí-la. Uma consulta
+comum não tem limite central. Um limite próprio, no pedido, vale mais que o
+central. As exceções são:
+
+- **PDF do relatório:** 5 minutos. O servidor monta o arquivo inteiro antes de
+  responder, e o pedido não altera registro. Um período longo leva mais de 30
+  segundos sem haver falha.
+- **Saída da conta:** 4 segundos. A sessão já terminou neste aparelho.
+- **Renovação da sessão:** 10 segundos em cada pedido. Veja "Sessão e segurança".
+
+Depois da consulta:
 
 - **Já registrado:** o formulário fecha. A mensagem não diz quem registrou, porque
   a consulta não prova isso.
@@ -46,6 +58,19 @@ resultado desconhecido: o servidor ainda pode concluí-las. Enquanto confere, os
   pessoa decide se tenta de novo.
 - **Consulta sem resposta:** a tela diz que não conseguiu conferir e mantém o que
   foi digitado. A consulta desiste em 20 segundos.
+- **Contas:** a credencial temporária aparece uma única vez, na resposta. Se ela se
+  perde, a tela localiza a conta pelo e-mail e orienta a usar "Redefinir
+  credencial". Na redefinição, compara a validade para dizer se a anterior ainda
+  vale.
+- **Papel, correção do histórico e quilometragem:** o pedido guarda a chave
+  `requestKey`. A pessoa confere ou tenta de novo com a mesma chave, e o servidor
+  não grava duas vezes.
+- **Troca de senha:** nenhuma consulta responde. A tela orienta a entrar com a nova
+  senha e, se ela não funcionar, com a atual.
+
+Entrada, evento, motorista, veículo e conta não têm chave no servidor. A consulta
+compara o conteúdo e não prova quem gravou. Uma gravação que o servidor conclua
+depois da consulta ainda pode aparecer mais tarde.
 
 O 409 da saída geral, da saída esquecida e do retorno da frota também atualiza a
 lista. A regra que separa recusa de resultado desconhecido está em
@@ -586,7 +611,16 @@ e não pode ser lido pelo frontend. O fluxo implementado:
   o caminho `/api/auth` no navegador;
 - compartilha uma única renovação em andamento entre requisições concorrentes e
   permite no máximo uma repetição depois de HTTP 401;
-- nunca repete login, refresh, logout, falhas de rede ou uma requisição já repetida;
+- nunca repete login, logout, falhas de rede ou uma requisição já repetida;
+- desiste de `GET /auth/csrf` e de `POST /auth/refresh` em 10 segundos cada. Isso
+  significa "não sei", não "sessão inválida": a sessão continua e a renovação é
+  tentada de novo em 5 segundos, dentro dos 30 segundos em que o servidor aceita a
+  credencial recém-trocada. Só a recusa do servidor encerra a sessão;
+- repete uma única vez a restauração que passou do limite ao abrir a página. Sem
+  resposta de novo, pede o login, mas mantém os prazos salvos para que recarregar a
+  página ainda recupere a sessão;
+- avisa que o pedido não foi feito quando o access token venceu e a renovação não
+  respondeu;
 - mantém formulários renderizados durante uma falha transitória de renovação, até
   a expiração efetiva do access token;
 - encerra imediatamente o estado local no logout e tenta revogar a sessão no

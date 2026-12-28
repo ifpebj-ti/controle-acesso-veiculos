@@ -8,6 +8,19 @@ from its first published release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Give every write a time limit and treat a missing answer as an unknown result:
+  the screen consults again when it can, tells what it found, keeps what was typed
+  and never sends again by itself. The report PDF keeps a longer limit
+  (Refs #1137).
+- Limit the session renewal and keep a valid session when it is not answered
+  (Refs #1137).
+- Guide the Administrator when the answer with a temporary credential is lost
+  (Refs #1137).
+- Remove the "could not check" sentence of the forgotten exit once a later
+  consultation answers (Refs #1137).
+
 ## [0.9.0] - 2026-12-28
 
 ### Added
