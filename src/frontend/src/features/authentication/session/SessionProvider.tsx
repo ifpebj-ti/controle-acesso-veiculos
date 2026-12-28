@@ -427,7 +427,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setApiAccessToken(null);
           // Nobody refused the session, so loading the page again may find it.
           const unanswered =
-            isTimeLimit(error) ||
+            (axios.isAxiosError(error) && !error.response) ||
             error instanceof BackgroundSessionRefreshError;
           if (!unanswered) clearSessionContinuity();
           setState({
