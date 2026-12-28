@@ -14,9 +14,10 @@ Use quando o ambiente fica parado por um tempo.
 
 1. Avise quem usa o site e registre a data.
 2. Confira que não há veículo nem viagem em aberto.
-3. Execute o backup protegido e confirme o resultado, como no
-   [guia de implantação](versioned-container-deployment.md).
-4. Pare frontend e API. Mantenha o PostgreSQL e o arquivamento do WAL até o último envio.
+3. Pare frontend e API, para ninguém gravar depois da cópia.
+4. Execute o backup protegido e confirme o resultado, como no
+   [guia de implantação](versioned-container-deployment.md). Mantenha o PostgreSQL até o
+   último envio do WAL.
 5. Pare a VM.
 
 Disco, balanceador, NAT, bucket e chaves podem continuar gerando custo com a VM parada.
@@ -30,17 +31,22 @@ Use no fim do projeto ou na mudança para o ambiente institucional.
 1. Registre a decisão, o motivo e o destino dos dados. A
    [política de retenção](data-retention-and-continuity.md) continua valendo: desligar o
    servidor não encerra a guarda.
-2. Faça o backup final e **restaure-o em um ambiente isolado** antes de apagar qualquer
-   coisa. Compare as contagens.
-3. Guarde fora da VM o que a restauração exige: a cópia cifrada, o acesso à chave e o
-   certificado do key ring. Uma cópia sem a chave não serve.
-4. Revogue o cliente Google da homologação, os tokens do DNS e os acessos do Bastion.
-5. Retire o registro DNS e só depois o balanceador e o WAF, para o nome não apontar para um
+2. Pare frontend e API. Uma entrada aceita depois do início do backup ficaria fora da cópia
+   final.
+3. Faça o backup final e **restaure-o em um ambiente isolado** antes de apagar qualquer
+   coisa. Compare as contagens com o banco parado.
+4. Leve a cópia final para um destino durável aprovado pelo responsável pelo processo, com o
+   que a restauração exige: a cópia cifrada, o acesso à chave e o certificado do key ring.
+   **O bucket de backup não serve como destino final:** ele apaga os objetos depois de 36
+   dias, e a guarda dos registros é de cinco anos. Confirme a restauração a partir do novo
+   destino.
+5. Revogue o cliente Google da homologação, os tokens do DNS e os acessos do Bastion.
+6. Retire o registro DNS e só depois o balanceador e o WAF, para o nome não apontar para um
    endereço de outra pessoa.
-6. Encerre a VM. Trate o volume de inicialização à parte, porque ele pode ser preservado.
-7. **Mantenha o bucket e a chave do Vault** enquanto a retenção exigir. Agendar a exclusão da
+7. Encerre a VM. Trate o volume de inicialização à parte, porque ele pode ser preservado.
+8. **Mantenha a chave do Vault** enquanto existir cópia cifrada com ela. Agendar a exclusão da
    chave torna as cópias ilegíveis.
-8. Procure recursos restantes no compartimento: volumes, endereços IP, NAT, logs, APM,
+9. Procure recursos restantes no compartimento: volumes, endereços IP, NAT, logs, APM,
    alarmes, tópicos e políticas.
 
 Não use `terraform destroy`. O pacote do Resource Manager diverge do ambiente real e pode
@@ -49,6 +55,6 @@ apagar ou recriar o que não representa.
 ## Conferência
 
 - O nome público não responde e não resolve para um endereço antigo.
-- A restauração do passo 2 tem data, contagens e responsável registrados.
+- As restaurações dos passos 3 e 4 têm data, contagens e responsável registrados.
 - A análise de custos do mês seguinte mostra só o que foi mantido de propósito.
 - Os alertas de orçamento continuam ativos até essa conferência.

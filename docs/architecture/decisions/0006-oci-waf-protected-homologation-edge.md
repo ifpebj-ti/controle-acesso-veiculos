@@ -92,9 +92,11 @@ Procedimento escrito, ainda não ensaiado:
 1. guardar a política em uso e o `etag` antes de qualquer mudança;
 2. mudar só a regra com problema, usando o `etag` para não apagar a mudança de outra
    pessoa;
-3. conferir a tela de login, o início do Google e uma requisição fictícia que deve ser
-   bloqueada;
-4. se algo falhar, reaplicar a política guardada e repetir a conferência;
+3. conferir a tela de login, uma entrada completa pelo Google, incluindo o retorno, e uma
+   requisição fictícia que deve ser bloqueada;
+4. se algo falhar, ler a política de novo e desfazer só a regra mudada, com o `etag` atual.
+   Reaplicar a política inteira guardada apagaria uma mudança feita por outra pessoa no
+   intervalo;
 5. levar a mudança ao Terraform antes do próximo plano.
 
 Uma regra problemática deve ser desabilitada ou ajustada no WAF; a VM não pode ser

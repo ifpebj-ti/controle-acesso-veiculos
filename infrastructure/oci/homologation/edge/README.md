@@ -4,7 +4,7 @@
 
 Estes arquivos definem a borda interna descrita na ADR 0006 e nas Issues #437 e
 #468. Em 25 de outubro de 2026, a topologia foi implantada na homologação técnica:
-VM privada, Load Balancer, WAF e Caddy encaminham tráfego para a stack `v0.4.0`.
+VM privada, Load Balancer, WAF e Caddy passaram a encaminhar tráfego, na época para a stack `v0.4.0`.
 
 O hostname temporário `dat.ernandescosta.me` resolve para o Load Balancer e usa
 certificado público confiável com HSTS. Ele permite o piloto controlado, mas não
