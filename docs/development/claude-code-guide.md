@@ -6,7 +6,7 @@
 | --- | --- |
 | `CLAUDE.md` | Lido no início da sessão. Importa o `AGENTS.md` e aponta para as rotinas. |
 | `.claude/agents/*.md` | Papéis com contexto próprio. Fazem: `dev-frontend`, `backend-dotnet`, `pesquisa-tcc`, `infra-homologacao`. Definem ou avaliam sem editar o produto: `portaria-ux`, `revisor`, `testador`, `atacante`, `usuario-leigo`, `arquiteto`, `critico-visual`, `juiz-final`. |
-| `.claude/skills/*/SKILL.md` | Rotinas repetíveis: `validar-mudanca`, `testar-tela`, `compor-remessa`, `experimento-tcc`, `ciclo-equipe`, `critica-visual`, `limpar-ambiente`, `promover-homologacao`. |
+| `.claude/skills/*/SKILL.md` | Rotinas repetíveis: `validar-mudanca`, `testar-tela`, `compor-remessa`, `experimento-tcc`, `ciclo-equipe`, `critica-visual`, `limpar-ambiente`, `promover-homologacao`, `segunda-opiniao`. |
 
 Skill é um procedimento. Agente é quem executa, com uma conversa separada. Regra permanente fica no `AGENTS.md`.
 
@@ -58,4 +58,4 @@ Crie quando o trabalho precisar de contexto separado ou de permissão menor. O `
 
 ## Plugins externos
 
-Nenhum plugin é necessário. Antes de instalar um, leia o código e verifique se ele executa hooks, comandos de shell ou servidores MCP, porque essas partes rodam com as suas permissões. Confira também a licença. O diretório oficial é `anthropics/claude-plugins-official`, e a própria Anthropic avisa que não garante o comportamento de cada plugin. A opção oficial avaliada como útil é a `frontend-design`, que na consulta de 24/12/2026 continha apenas instruções em Markdown.
+Nenhum plugin é necessário. A skill `segunda-opiniao` usa o Codex CLI de quem o tiver instalado e continua opcional: sem ele, a revisão fica com o agente `revisor`. Antes de instalar um, leia o código e verifique se ele executa hooks, comandos de shell ou servidores MCP, porque essas partes rodam com as suas permissões. Confira também a licença. O diretório oficial é `anthropics/claude-plugins-official`, e a própria Anthropic avisa que não garante o comportamento de cada plugin. A opção oficial avaliada como útil é a `frontend-design`, que na consulta de 24/12/2026 continha apenas instruções em Markdown.

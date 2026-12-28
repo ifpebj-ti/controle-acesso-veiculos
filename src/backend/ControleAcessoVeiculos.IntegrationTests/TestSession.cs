@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ControleAcessoVeiculos.IntegrationTests;
 
 /// <summary>Signs in a new fictitious account, so a test does not depend on another one.</summary>
-internal sealed record TestSession(int UserId, string Name, HttpClient Client) : IDisposable
+internal sealed record TestSession(int UserId, string Name, string Email, HttpClient Client) : IDisposable
 {
     public const string Password = "Fictitious-Test-Only-123!";
 
@@ -42,7 +42,7 @@ internal sealed record TestSession(int UserId, string Name, HttpClient Client) :
         using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync(ct));
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
-        return new(user.Id, person.Nome, client);
+        return new(user.Id, person.Nome, email, client);
     }
 
     public void Dispose() => Client.Dispose();

@@ -8,6 +8,46 @@ from its first published release.
 
 ## [Unreleased]
 
+### Changed
+
+- Describe every attempt limit, how to recover and the availability risks in a single
+  policy, with tests for two addresses, a lock caused by another person, simultaneous
+  failures and uniform refusals (Refs #727).
+- Use one name for each closure in the access history. The list, the details and the
+  filter now say "Já saiu" or "Já saiu e ninguém registrou" (Refs #1147).
+- Tell, on the login screen, that the exit deadline warnings of that device stop when
+  the session ends for inactivity (Refs #1147).
+
+### Fixed
+
+- Refuse with the name of the field a JSON text that lost a letter to a wrong encoding,
+  instead of storing it damaged, and answer 415 instead of 500 to an unknown encoding
+  (Refs #862).
+- Keep the memory used to check the text of a request proportional to its size, and
+  stop the check when the client gives up (Refs #862).
+- Refuse to authorize a fleet driver when the document already belongs to a person with
+  another name, without showing the stored name (Refs #1151).
+- Leave a refused and closed paper line out of the daily summary, so the line typed again
+  does not count the vehicle twice (Refs #1151).
+- Refuse a numeric status in the reports, keep the order of a sheet stable between pages
+  and refuse a mistyped year in the period of an outage (Refs #1151).
+- Refuse to type a refused line again with another plate while its access is open, and
+  make a paper line wait for the first entry of a new plate, so it sees that stay
+  before it is saved (Refs #1151).
+- Show a message in Portuguese and a reload button when a screen does not load or
+  fails while drawing. The menu and the exit deadline warning stay (Refs #1147).
+- Discard unknown fields in the login, account, driver and correction responses, so a
+  newer API does not end the session of an open tab (Refs #1147).
+- Show the notice of a registered entry once, with the plate (Refs #1147).
+- Recalculate a ready period of the access history when the filters are applied or a
+  category is chosen after midnight (Refs #1147).
+
+### Security
+
+- Keep only the path of each request in the logs of the frontend proxy and of the edge
+  example. The query may hold a plate, a driver name or the code of the Google callback
+  (Refs #1152).
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

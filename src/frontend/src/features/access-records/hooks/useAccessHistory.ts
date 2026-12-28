@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { campusInstant, campusToday } from "../../../lib/campusTime";
+import {
+  campusDay,
+  campusInstant,
+  dayMilliseconds,
+} from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
 import { generalAccessCategories } from "../model/accessCategories";
 import type { HistoryTarget } from "../model/historyTarget";
@@ -27,7 +31,13 @@ export interface AccessHistoryFilterDraft {
 const pageSize = 25;
 
 function periodDates(days: number) {
-  return { fromDate: campusToday(-days), toDate: campusToday() };
+  // One reading of the clock: at midnight, two would add a day to the period and
+  // the API refuses more than 366.
+  const now = Date.now();
+  return {
+    fromDate: campusDay(now - days * dayMilliseconds),
+    toDate: campusDay(now),
+  };
 }
 
 function createInitialDraft(): AccessHistoryFilterDraft {
@@ -39,6 +49,15 @@ function createInitialDraft(): AccessHistoryFilterDraft {
     status: "",
     ...periodDates(30),
   };
+}
+
+/** A ready period ends today, even when the screen stayed open past midnight. */
+function withCurrentPeriod(
+  draft: AccessHistoryFilterDraft,
+): AccessHistoryFilterDraft {
+  return draft.period === "custom"
+    ? draft
+    : { ...draft, ...periodDates(Number(draft.period)) };
 }
 
 function toApiFilters(
@@ -173,22 +192,14 @@ export function useAccessHistory(target?: HistoryTarget) {
   }
 
   function selectPeriod(period: PeriodPreset) {
-    if (period === "custom") {
-      setDraft((current) => ({ ...current, period }));
-      return;
-    }
-
-    setDraft((current) => ({
-      ...current,
-      period,
-      ...periodDates(Number(period)),
-    }));
+    setDraft((current) => withCurrentPeriod({ ...current, period }));
   }
 
   function applyFilters() {
-    const nextFilters = toApiFilters(draft, 1);
+    const next = withCurrentPeriod(draft);
+    setDraft(next);
     refreshCategoryCounts();
-    startRequest(nextFilters);
+    startRequest(toApiFilters(next, 1));
   }
 
   function clearFilters() {
@@ -198,7 +209,7 @@ export function useAccessHistory(target?: HistoryTarget) {
   }
 
   function selectCategory(categoryName: string) {
-    const next = { ...draft, categoryName };
+    const next = withCurrentPeriod({ ...draft, categoryName });
     setDraft(next);
     startRequest(toApiFilters(next, 1));
   }

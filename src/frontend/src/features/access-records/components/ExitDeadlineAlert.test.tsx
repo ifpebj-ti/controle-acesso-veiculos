@@ -325,7 +325,10 @@ describe("ExitDeadlineMonitor", () => {
     const message = await screen.findByText(
       "ABC1D23 tem mais 10 minutos, até 09:21.",
     );
-    expect(message.closest('[role="status"]')).toHaveFocus();
+    // The focus moves in an effect, right after the message is on the screen.
+    await waitFor(() =>
+      expect(message.closest('[role="status"]')).toHaveFocus(),
+    );
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
     expect(readOpenAccess).toHaveBeenCalledTimes(2);
   });

@@ -34,6 +34,7 @@ public static class ConflictCodes
 
     public const string DriverNameMatchesActive = "institutional_driver_name_matches_active";
     public const string DriverNameMatchesInactive = "institutional_driver_name_matches_inactive";
+    public const string DriverDocumentHasAnotherName = "institutional_driver_document_has_another_name";
     public const string DriverPersonInactive = "institutional_driver_person_inactive";
     public const string DriverAlreadyActive = "institutional_driver_already_active";
     public const string DriverAlreadyInactive = "institutional_driver_already_inactive";

@@ -548,7 +548,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseAuthorization();
-app.UseMiddleware<NullCharacterMiddleware>();
+app.UseMiddleware<InvalidTextMiddleware>();
 app.UseAntiforgery();
 
 var livenessOptions = new HealthCheckOptions

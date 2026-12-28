@@ -9,6 +9,10 @@ import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { formatCampusDateTime } from "../../../lib/campusTime";
 import type { AccessHistoryRequestStatus } from "../hooks/useAccessHistory";
 import {
+  accessSituation,
+  isExceptionalClosure,
+} from "../model/accessSituation";
+import {
   exceptionalClosureReasonLabels,
   exceptionalClosureReasons,
 } from "../model/exceptionalClosure";
@@ -44,20 +48,6 @@ function stayDuration(record: AccessRecord) {
   return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function isExceptionalClosure(record: AccessRecord) {
-  return record.closureType?.toLocaleLowerCase("pt-BR") === "excepcional";
-}
-
-function closureStatus(record: AccessRecord) {
-  if (isExceptionalClosure(record)) {
-    return { label: "Encerramento excepcional", tone: "warning" as const };
-  }
-  if (record.exitAtUtc) {
-    return { label: "Saída normal", tone: "success" as const };
-  }
-  return { label: "Em aberto", tone: "warning" as const };
-}
-
 function exceptionalReasonLabel(record: AccessRecord) {
   const reason = record.exceptionalClosureReason;
   if (!reason) return null;
@@ -76,8 +66,7 @@ function ExceptionalClosureDetails({ record }: { record: AccessRecord }) {
 
   return (
     <div className="mt-3 rounded-xl border border-warning-border bg-warning-surface p-3 text-xs leading-5 text-warning-text">
-      <p className="font-bold">Saída registrada depois</p>
-      <p className="mt-1">
+      <p>
         {record.exitAtUtc
           ? `Saída observada: ${formatCampusDateTime(record.exitAtUtc)}`
           : "Saída observada: horário desconhecido"}
@@ -172,7 +161,7 @@ export function AccessHistoryResults({
                       </span>
                     </div>
                   </div>
-                  <StatusBadge {...closureStatus(record)} />
+                  <StatusBadge {...accessSituation(record)} />
                 </div>
                 <p className="mt-3 text-lg font-bold leading-snug text-text [overflow-wrap:anywhere]">
                   {record.driverName}
@@ -307,7 +296,7 @@ export function AccessHistoryResults({
                       <ExceptionalClosureDetails record={record} />
                     </td>
                     <td className="px-3 py-4">
-                      <StatusBadge {...closureStatus(record)} />
+                      <StatusBadge {...accessSituation(record)} />
                       <PaperReviewStatusBadge
                         status={record.paperReviewStatus}
                       />

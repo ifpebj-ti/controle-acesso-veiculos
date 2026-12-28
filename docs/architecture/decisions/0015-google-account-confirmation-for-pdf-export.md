@@ -1,6 +1,8 @@
 # ADR 0015 — Confirmação da exportação PDF pela conta Google
 
-- **Estado:** implementada na API e na interface; validação HTTPS com titular consentido pendente
+- **Estado:** implementada na API e na interface; em uso na homologação. José
+  relatou em 26/12/2026 que baixou um PDF com a confirmação do Google (#699). A conferência
+  do conteúdo dos relatórios com o Transporte continua na #443, e o ensaio de cancelamento e troca de conta por um titular segue pendente
 - **Data:** 26/12/2026
 - **Rastreabilidade:** Issue #699, com dependências #441, #693 e #727
 - **Relacionada:** o rascunho do PR #940 propõe chave de acesso (WebAuthn) e usa o

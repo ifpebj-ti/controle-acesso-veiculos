@@ -1,18 +1,16 @@
 import { z } from "zod";
 
 export const affiliationSchema = z.enum(["Aluno", "Terceirizado", "Federal"]);
-export const campusDriverSchema = z
-  .object({
-    personId: z.number().int().positive(),
-    vehicleId: z.number().int().positive(),
-    name: z.string().trim().min(1),
-    affiliation: affiliationSchema,
-    plate: z.string().min(1),
-    vehicleType: z.string().nullable(),
-    active: z.boolean(),
-    verifiedAtUtc: z.string().datetime({ offset: true }),
-  })
-  .strict();
+export const campusDriverSchema = z.object({
+  personId: z.number().int().positive(),
+  vehicleId: z.number().int().positive(),
+  name: z.string().trim().min(1),
+  affiliation: affiliationSchema,
+  plate: z.string().min(1),
+  vehicleType: z.string().nullable(),
+  active: z.boolean(),
+  verifiedAtUtc: z.string().datetime({ offset: true }),
+});
 export const campusDriverPageSchema = z
   .object({
     items: z.array(campusDriverSchema),
@@ -20,7 +18,6 @@ export const campusDriverPageSchema = z
     page: z.number().int().positive(),
     pageSize: z.number().int().min(1).max(100),
   })
-  .strict()
   .refine(
     (page) =>
       page.items.length <= page.pageSize &&
@@ -64,7 +61,6 @@ export const entrySuggestionSchema = z
     hasOpenAccess: z.boolean(),
     expiresAtUtc: z.string().datetime({ offset: true }).nullable(),
   })
-  .strict()
   .refine((item) =>
     item.source === "SameDayVisit"
       ? item.expiresAtUtc !== null && item.affiliation === null

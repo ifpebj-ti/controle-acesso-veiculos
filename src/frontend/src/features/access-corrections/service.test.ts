@@ -105,12 +105,11 @@ describe("candidate #607 correction review contract", () => {
   });
   it.each([
     { ...pendingCorrection, status: "Unknown" },
-    { ...pendingCorrection, document: "unexpected-fixture" },
     { ...pendingCorrection, status: "Aprovada" },
     { ...pendingCorrection, requestedAtUtc: "invalid" },
     { ...pendingCorrection, id: 32 },
   ])(
-    "rejects unknown, inconsistent or incorrectly bound responses",
+    "rejects unknown statuses, inconsistent or incorrectly bound responses",
     async (request) => {
       vi.mocked(api.get).mockResolvedValue({ data: request });
       await expect(getCorrectionRequest(31)).rejects.toBeInstanceOf(
@@ -118,6 +117,16 @@ describe("candidate #607 correction review contract", () => {
       );
     },
   );
+  it("discards a field that this version does not know", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        ...pendingCorrection,
+        document: "unexpected-fixture",
+        proposed: { ...pendingCorrection.proposed, nextField: 1 },
+      },
+    });
+    await expect(getCorrectionRequest(31)).resolves.toEqual(pendingCorrection);
+  });
   it("rejects a response bound to a different key before announcing success", async () => {
     vi.mocked(api.post).mockResolvedValue({
       data: {

@@ -1,6 +1,6 @@
 import { getAccessCategoryLabel } from "../features/access-records/model/accessCategories";
-import { useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
 import { ActionFeedback } from "../components/ui/ActionFeedback";
@@ -61,6 +61,7 @@ const updateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
 export function OpenAccessPage() {
   const { user } = useAuthenticatedSession();
   const location = useLocation();
+  const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(
     () => (location.state as LocationState | null)?.plate ?? "",
@@ -88,6 +89,17 @@ export function OpenAccessPage() {
     user.profileName,
     "exceptionally-close-general-access",
   );
+
+  // The browser keeps the state of each history entry. Without this, the notice
+  // would come back with the back button or a reload. The search stays.
+  useEffect(() => {
+    const state = location.state as LocationState | null;
+    if (!state?.notice) return;
+    navigate(location, {
+      replace: true,
+      state: state.plate ? { plate: state.plate } : null,
+    });
+  }, [location, navigate]);
 
   const availableCategories = useMemo(
     () => [
@@ -141,6 +153,7 @@ export function OpenAccessPage() {
 
   function openExitDialog(record: AccessRecord, trigger: HTMLButtonElement) {
     setPassage(null);
+    setNavigationNotice(null);
     extension.clear();
     exit.request(record, trigger);
   }
@@ -151,6 +164,7 @@ export function OpenAccessPage() {
   ) {
     if (!canExceptionallyClose || accessRecords.closingId !== null) return;
     setPassage(null);
+    setNavigationNotice(null);
     setExceptionalSelection({ record, trigger });
   }
 

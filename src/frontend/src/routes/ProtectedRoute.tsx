@@ -12,7 +12,14 @@ export function ProtectedRoute() {
   }
 
   if (!user) {
-    return <Navigate replace state={{ from: location }} to="/login" />;
+    // The state of the screen can carry a plate and stays out of the login.
+    return (
+      <Navigate
+        replace
+        state={{ from: { ...location, state: null } }}
+        to="/login"
+      />
+    );
   }
 
   if (

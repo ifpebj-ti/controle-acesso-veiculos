@@ -7,12 +7,8 @@ import type {
 } from "../types";
 import { z } from "zod";
 
-const csrfResponseSchema = z
-  .object({ requestToken: z.string().min(1) })
-  .strict();
-const authenticationProvidersSchema = z
-  .object({ googleEnabled: z.boolean() })
-  .strict();
+const csrfResponseSchema = z.object({ requestToken: z.string().min(1) });
+const authenticationProvidersSchema = z.object({ googleEnabled: z.boolean() });
 
 const sessionRequestConfig = {
   skipSessionRefresh: true,

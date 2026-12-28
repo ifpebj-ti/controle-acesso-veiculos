@@ -1,6 +1,8 @@
 # ADR 0005 — Google OIDC com autorização local e acesso de emergência
 
-- **Estado:** aceita para implementação; credenciais e homologação pendentes
+- **Estado:** implementada e em uso na homologação desde novembro de 2026. José relatou o
+  login real dos três perfis operacionais em 26/12/2026 (#448). O cancelamento no próprio
+  Google ainda não foi ensaiado por um titular (#593)
 - **Data:** 14 de outubro de 2026; revisada em 20 de outubro de 2026
 - **Rastreabilidade:** Issues #448, #449 e #441
 
