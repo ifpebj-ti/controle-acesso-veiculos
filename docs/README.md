@@ -36,7 +36,7 @@ requisitos e o projeto acadêmico. Em caso de diferença, vale o código da `mai
 
 ## Operação
 
-- **Versões:** [cadência](operations/release-cadence.md), [automação](operations/release-automation.md), [notas](releases/README.md) e [implantação e volta](operations/versioned-container-deployment.md)
+- **Versões:** [cadência](operations/release-cadence.md), [automação](operations/release-automation.md), [notas](releases/README.md), [implantação e volta](operations/versioned-container-deployment.md) e [desligamento](operations/homologation-shutdown.md)
 - **Homologação:** [preparação da OCI](operations/oci-homologation-preflight.md), [Terraform](../infrastructure/oci/homologation/terraform/README.md) e [borda HTTPS](../infrastructure/oci/homologation/edge/README.md)
 - **Certificado:** [renovação](operations/tls-certificate-renewal.md) e [verificação pública](operations/public-tls-verification.md)
 - **Google:** [configuração](operations/google-oidc-setup.md) e [o que fazer se ele cair](operations/google-identity-contingency.md)

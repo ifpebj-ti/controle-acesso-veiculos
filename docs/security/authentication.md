@@ -23,11 +23,11 @@ A fundação técnica da Issue #29 implementa login individual, provisionamento 
 
 Em 14/10/2026 foi aceita a substituição do login cotidiano por Google OIDC,
 registrada na [ADR 0005](../architecture/decisions/0005-google-oidc-and-emergency-access.md)
-e na Issue #448. O texto abaixo descreve o contrato local atualmente
-implementado; ele permanece funcional até a migração segura e não deve ser
-interpretado como estado final do login. Perfis, autorização, sessão da
-aplicação e auditoria continuarão locais. Senha será mantida apenas para contas
-locais do perfil Administrador depois da transição.
+e na Issue #448. A transição está em uso na homologação: Porteiro, Vigilante e Setor de
+Transporte entram pelo Google, e a senha existe só para contas locais do perfil
+Administrador. Perfis, autorização, sessão da aplicação e auditoria continuam locais. O
+texto abaixo descreve o contrato local, que vale para o Administrador, e a sessão, que vale
+para todos.
 
 ## Decisões implementadas
 
@@ -331,7 +331,7 @@ função está na [matriz de autorização](../architecture/transport-authorizat
 - validar o resumo operacional diário durante a homologação e definir se haverá conferência formal ou exportação;
 - observar a entrega direta da credencial temporária e calibrar sua validade durante a homologação da Issue #162;
 - decidir se haverá integração com identidade institucional;
-- concluir no frontend a política de inatividade compartilhada da Issue #268 e validá-la no tablet da portaria;
+- validar no tablet da portaria a política de inatividade da Issue #268, já implementada;
 - definir retenção e limpeza operacional das sessões revogadas e expiradas;
 - validar com o provedor real a promoção, a remoção de perfil e o novo vínculo Google depois de uma mudança administrativa;
 - proteger os endpoints de negócio com as políticas validadas.
@@ -360,7 +360,8 @@ ou criar a sessão operacional. Não há chamadas externas nem acesso ao banco.
 
 Esses cenários não comprovam troca de código com um provedor real,
 replay de código bem-sucedido ou interoperabilidade com o Google.
-O ensaio HTTPS com contas pré-autorizadas continua obrigatório na Issue #448.
+O login real em HTTPS com contas autorizadas foi relatado pelo titular em 26/12/2026 na
+Issue #448. Esse relato não substitui o ensaio do cancelamento no Google (#593).
 As falhas retornam mensagem genérica em português, sem incluir state, código ou
 segredo. O acesso administrativo local e as regras de perfil não são alterados.
 

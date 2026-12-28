@@ -9,8 +9,9 @@ VM privada, Load Balancer, WAF e Caddy encaminham tráfego para a stack `v0.4.0`
 O hostname temporário `dat.ernandescosta.me` resolve para o Load Balancer e usa
 certificado público confiável com HSTS. Ele permite o piloto controlado, mas não
 é o domínio institucional definitivo e não autoriza produção ou operação com
-dados reais. A renovação automática do certificado permanece pendente na Issue
-#509.
+dados reais. O certificado é renovado de forma automática desde 15/12/2026 (#509).
+A versão em uso está no
+[guia de implantação](../../../../docs/operations/versioned-container-deployment.md).
 
 O OCI Flexible Load Balancer encerra TLS e aplica o OCI WAF. A VM não possui IP
 público. O Caddy executa como serviço do host privado, recebe HTTP apenas do NSG
