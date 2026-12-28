@@ -13,6 +13,7 @@ Exige autorização de José para esta promoção e para a entrada temporária n
 2. `gh attestation verify oci://IMAGEM@DIGEST -R ifpebj-ti/controle-acesso-veiculos` sai com 0 e aponta para a tag. Confira o código de saída, porque sem terminal o comando não escreve nada.
 3. Gere o SQL idempotente no commit da tag, a partir da última migration instalada, com `dotnet ef migrations script ORIGEM --idempotent`. Leia o SQL e guarde o SHA-256.
 4. Suba as imagens oficiais em ambiente local com dados fictícios e rode `scripts/smoke.py URL CONTAS --write`.
+5. `scripts/compare_api.sh IMAGEM_ATUAL IMAGEM_CANDIDATA`, com os digests do backend. Sai com 1 se a API retirou ou apertou algo. Confira se está no changelog e se uma aba aberta com a versão antiga ainda funciona. Se não, avise para recarregar o site.
 
 ## 2. Acesso temporário
 
