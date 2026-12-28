@@ -6,6 +6,15 @@
 		client_ip_headers X-Forwarded-For
 		trusted_proxies_strict
 	}
+	# Errors of the proxy use this logger and also carry the request.
+	log {
+		output stderr
+		format filter {
+			request>uri regexp \?.* ""
+			request>headers delete
+			resp_headers delete
+		}
+	}
 }
 
 :8088 {
@@ -27,6 +36,11 @@
 
 	log {
 		output stdout
-		format json
+		# The query may hold a plate, a name or the code of the Google callback.
+		format filter {
+			request>uri regexp \?.* ""
+			request>headers delete
+			resp_headers delete
+		}
 	}
 }

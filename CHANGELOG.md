@@ -32,6 +32,11 @@ from its first published release.
 - Refuse to type a refused line again with another plate while its access is open, and
   make a paper line wait for the first entry of a new plate, so it sees that stay
   before it is saved (Refs #1151).
+### Security
+
+- Keep only the path of each request in the logs of the frontend proxy and of the edge
+  example. The query may hold a plate, a driver name or the code of the Google callback
+  (Refs #1152).
 
 ## [0.9.0] - 2026-12-28
 
