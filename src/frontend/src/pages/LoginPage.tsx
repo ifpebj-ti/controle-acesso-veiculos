@@ -32,7 +32,7 @@ function sessionEndMessage(reason: SessionEndReason) {
     case "expired":
       return "Sua sessão expirou. Entre novamente para continuar.";
     case "inactive":
-      return "Sua sessão terminou por inatividade. Entre novamente para continuar.";
+      return "Sua sessão terminou por inatividade. Neste aparelho, os avisos de prazo de saída ficam parados até alguém entrar.";
     case "logout-unconfirmed":
       return "A sessão foi encerrada neste dispositivo, mas não foi possível confirmar a saída no servidor.";
     case "password-changed":

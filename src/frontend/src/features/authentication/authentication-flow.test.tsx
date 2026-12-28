@@ -1291,7 +1291,7 @@ describe("authentication flow", () => {
     act(() => humanActivityHarness.onResume?.());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Sua sessão terminou por inatividade. Entre novamente para continuar.",
+      "Sua sessão terminou por inatividade. Neste aparelho, os avisos de prazo de saída ficam parados até alguém entrar.",
     );
     expect(window.localStorage).toHaveLength(0);
   });
@@ -1342,7 +1342,7 @@ describe("authentication flow", () => {
 
       expect(
         screen.getByText(
-          "Sua sessão terminou por inatividade. Entre novamente para continuar.",
+          "Sua sessão terminou por inatividade. Neste aparelho, os avisos de prazo de saída ficam parados até alguém entrar.",
         ),
       ).toHaveAttribute("role", "alert");
       fireEvent.click(
@@ -1417,7 +1417,7 @@ describe("authentication flow", () => {
 
       expect(
         screen.getByText(
-          "Sua sessão terminou por inatividade. Entre novamente para continuar.",
+          "Sua sessão terminou por inatividade. Neste aparelho, os avisos de prazo de saída ficam parados até alguém entrar.",
         ),
       ).toHaveAttribute("role", "alert");
       expect(
