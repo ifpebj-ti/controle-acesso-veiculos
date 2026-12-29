@@ -25,14 +25,14 @@ pelos filtros dos workflows existentes e confirmação dos resultados do mesmo P
 SHA e base. O [procedimento de ativação](required-quality-gate.md) registra a
 proteção consultada, os testes e a configuração ainda necessária na main.
 
-| Workflow                | Gatilho                                                                                   | Verificações                                                                                                                                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CI - Backend            | Alterações do backend, do runner, do verificador de cobertura e de suas regras de formato | restore, `dotnet format`, build Release com warnings como erros, suíte xUnit v3 na Microsoft Testing Platform, resultados TRX, cobertura Cobertura e piso contra regressão nos assemblies críticos               |
-| CI - Frontend           | Alterações do frontend                                                                    | `npm ci`, ESLint, testes Vitest com cobertura reproduzível, artefatos de cobertura por 14 dias e build Vite                                                                                                      |
-| CI - Containers         | Código, Dockerfiles, Compose, contexto Docker ou tag `vMAJOR.MINOR.PATCH`                 | build isolado, Trivy e SBOM de frontend e backend em `linux/amd64` e `linux/arm64`; smoke test integrado e baseline DAST passiva com OWASP ZAP; publicação, atestação e tag semântica somente em tags de release |
-| CI - Database recovery  | Scripts de backup ou configuração local do PostgreSQL                                     | dump lógico, manifesto SHA-256, restauração completa em banco isolado, rejeição de adulteração e limpeza dos recursos temporários                                                                                |
-| Dependency Review       | Toda Pull Request                                                                         | bloqueio de novas dependências com vulnerabilidade alta ou crítica                                                                                                                                               |
-| Closed PR cache cleanup | Fechamento de Pull Request                                                                | exclusão somente dos caches associados à referência efêmera `refs/pull/<número>/merge`                                                                                                                           |
+| Workflow                | Gatilho                                                                                   | Verificações                                                                                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI - Backend            | Alterações do backend, do runner, do verificador de cobertura e de suas regras de formato | restore, `dotnet format`, build Release com warnings como erros, suíte xUnit v3 na Microsoft Testing Platform, resultados TRX, cobertura Cobertura e piso contra regressão nos assemblies críticos                                       |
+| CI - Frontend           | Alterações do frontend                                                                    | `npm ci`, ESLint, testes Vitest com cobertura reproduzível, artefatos de cobertura por 14 dias e build Vite                                                                                                                              |
+| CI - Containers         | Código, Dockerfiles, Compose, contexto Docker ou tag `vMAJOR.MINOR.PATCH`                 | build isolado, Trivy e SBOM de frontend e backend em `linux/amd64` e `linux/arm64`; smoke test integrado, baseline DAST passiva com OWASP ZAP e percursos no navegador; publicação, atestação e tag semântica somente em tags de release |
+| CI - Database recovery  | Scripts de backup ou configuração local do PostgreSQL                                     | dump lógico, manifesto SHA-256, restauração completa em banco isolado, rejeição de adulteração e limpeza dos recursos temporários                                                                                                        |
+| Dependency Review       | Toda Pull Request                                                                         | bloqueio de novas dependências com vulnerabilidade alta ou crítica                                                                                                                                                                       |
+| Closed PR cache cleanup | Fechamento de Pull Request                                                                | exclusão somente dos caches associados à referência efêmera `refs/pull/<número>/merge`                                                                                                                                                   |
 
 Todas as actions de terceiros estão fixadas por SHA de commit e acompanhadas do
 número da release auditada. Os jobs de validação usam apenas `contents: read`. O
@@ -154,13 +154,28 @@ PostgreSQL, API e frontend em conjunto. O job:
 3. valida a configuração sem imprimir os valores resolvidos;
 4. constrói e inicia os três serviços;
 5. exige resposta `Healthy` de `/health/ready` e o HTML esperado do frontend;
-6. mostra estado e logs somente quando há falha;
-7. remove containers, rede e volume descartáveis mesmo após erro.
+6. depois do ZAP, aplica as migrations, cria contas fictícias e percorre as telas
+   no Chromium;
+7. mostra estado e logs somente quando há falha;
+8. remove containers, rede e volume descartáveis mesmo após erro.
 
-O job não aplica migrations, não cria usuário, não usa dados institucionais e não
-substitui testes funcionais ou homologação. A publicação no GHCR depende do smoke
+O job não usa dados institucionais e não substitui a homologação. A publicação no GHCR depende do smoke
 test, impedindo a distribuição automática de uma revisão cuja stack integrada
 não inicia.
+
+### Percursos no navegador
+
+Os testes de `tests/browser` usam o conjunto que o job já subiu. O tempo de cada
+etapa fica no resumo da execução. Em 29/12/2026, em uma máquina de desenvolvimento
+Windows, as etapas levaram 91,5 s com o conjunto já no ar: 52,8 s nas migrations,
+8,0 s nas contas e 30,2 s nos quatro percursos. O tempo no runner do GitHub, com a
+instalação do Chromium, ainda precisa ser lido na primeira execução.
+
+Quando um percurso falha, o artefato `browser-failure-*` guarda por três dias as
+mensagens, com senhas e tokens ocultos, e as capturas. O trace e o relatório HTML
+do Playwright ficam desligados, porque guardam a senha digitada e as requisições.
+O [guia do ambiente local](local-environment.md#percursos-no-navegador) mostra como
+rodar na própria máquina.
 
 ## Análise dinâmica passiva
 

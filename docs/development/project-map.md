@@ -52,6 +52,17 @@ A sugestão preenche campos. Autorização, unicidade de acesso aberto e horári
 | Relatórios e auditoria | `features/administrative-reports`, `features/audit-trail` | `AdministrativeReportEndpoints`, `AuditTrailEndpoints` |
 | Sessão e contas | `features/authentication`, `features/user-accounts` | autenticação na API, `UserAccountEndpoints` |
 
+## Teste da tela com a API e o banco
+
+`tests/browser` percorre as telas no Chromium com o conjunto real. É um projeto Node separado, fora das imagens.
+
+| Assunto | Onde |
+| --- | --- |
+| Percursos da portaria e da conexão que cai | `tests/gatehouse.spec.ts` |
+| Percursos do Transporte e do Administrador | `tests/profiles.spec.ts` |
+| Login, axe, sobra lateral e consulta direta à API | `tests/support.ts` |
+| Conjunto isolado, migrations, contas e ocultação de senhas | `scripts/` |
+
 ## Gates
 
 O merge exige `Quality Gate`, branch atualizada e uma aprovação. O gate agrega os workflows que se aplicam aos arquivos do PR.
@@ -60,6 +71,7 @@ O merge exige `Quality Gate`, branch atualizada e uma aprovação. O gate agrega
 | --- | --- | --- |
 | Frontend crítico | 90% de linhas e branches por família | `infrastructure/ci/assert_frontend_critical_coverage.py` |
 | Backend | limites em `backend-coverage-gate.md` | testes com Docker em execução |
+| Percursos no navegador | todos passam, sem nova tentativa | `npm test` em `tests/browser`, com Docker em execução |
 | Formatação | sem diferença | `dotnet format --verify-no-changes`, `npm run lint` |
 | Segurança | CodeQL, revisão de dependências, varredura de imagens | somente no GitHub |
 

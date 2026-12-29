@@ -182,6 +182,38 @@ Containers:
 docker compose -f infrastructure/docker/docker-compose.yml config --quiet
 ```
 
+### Percursos no navegador
+
+Os testes de `tests/browser` percorrem as telas no Chromium com o frontend, a API
+e o PostgreSQL reais. Precisam de Docker em execução e Node.js 24:
+
+```bash
+cd tests/browser
+npm ci
+npm test
+```
+
+O `npm test` baixa o Chromium do Playwright na primeira vez, sobe um conjunto só
+dele, aplica as migrations, cria contas fictícias, percorre as telas e remove o
+que criou. O projeto do Compose se chama `cav-browser-<código>`, usa portas livres
+e só atende nesta máquina, então não interfere no ambiente de desenvolvimento. As
+senhas são sorteadas a cada execução e não aparecem na saída. O que vem depois de
+`--` vai para o Playwright:
+
+```bash
+npm test -- --grep "Porteiro"
+```
+
+- Quando um percurso falha, `artifacts/browser` guarda as mensagens e as capturas.
+- Não publique um trace do Playwright. Ele guarda senha, cookie e token.
+- Todos os perfis entram pelo formulário de e-mail e senha, que a API aceita. Em
+  produção, Porteiro e Setor de Transporte usam o Google, que fica fora do teste.
+- O Compose local usa o ambiente `LocalContainer`, em que os cookies não levam
+  `Secure`. O teste confere a sessão e o Web Locks, que `localhost` permite, mas não
+  o atributo `Secure`.
+- Se a execução for encerrada à força, remova o conjunto pelo nome mostrado no início:
+  `docker compose -p cav-browser-<código> down --volumes --rmi local`.
+
 ## Números de versão
 
 Não confunda versões diferentes:

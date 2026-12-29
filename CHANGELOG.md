@@ -8,6 +8,12 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Test the main journeys in a real browser with the frontend, the API and PostgreSQL,
+  on the machine and in the container workflow, with accessibility and side overflow
+  checks in four widths (Refs #1162).
+
 ### Changed
 
 - Describe every attempt limit, how to recover and the availability risks in a single
