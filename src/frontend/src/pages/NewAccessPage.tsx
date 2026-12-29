@@ -925,11 +925,15 @@ function NewAccessWorkspace() {
                   Evento vinculado: {selectedEvent.name}
                 </p>
               )}
-              {endedEventMessage && !eventSectionOpen && (
-                <p className="pb-4 font-semibold text-danger-text">
-                  {endedEventMessage}
-                </p>
-              )}
+              {/* Always on the page, so a screen reader says it once. */}
+              <p
+                className={
+                  endedEventMessage ? "pb-4 font-semibold text-danger-text" : ""
+                }
+                role="status"
+              >
+                {endedEventMessage}
+              </p>
 
               {eventSectionOpen && (
                 <div className="reveal pb-4" id="event-authorization-options">
@@ -945,9 +949,7 @@ function NewAccessWorkspace() {
                         ? Number(selectedEventAuthorizationId)
                         : null
                     }
-                    selectionError={
-                      errors.eventAuthorizationId?.message ?? endedEventMessage
-                    }
+                    selectionError={errors.eventAuthorizationId?.message}
                     status={eventAuthorizations.status}
                   />
                 </div>

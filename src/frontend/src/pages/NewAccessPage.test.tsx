@@ -1374,6 +1374,23 @@ describe("NewAccessPage", () => {
       expect(registerAccessEntry).toHaveBeenCalledOnce();
     });
 
+    it("are read again when the entry got no answer", async () => {
+      vi.mocked(searchEventAuthorizations)
+        .mockResolvedValueOnce(withSlots(2))
+        .mockResolvedValue(withSlots(1));
+      vi.mocked(registerAccessEntry).mockRejectedValue({ isAxiosError: true });
+      const user = userEvent.setup();
+      renderPage();
+      await linkEvent(user);
+      await user.click(
+        screen.getByRole("button", { name: "Registrar e continuar" }),
+      );
+      expect(
+        await screen.findByRole("radio", { name: /1 de 2 vagas livres/ }),
+      ).toBeChecked();
+      expect(registerAccessEntry).toHaveBeenCalledOnce();
+    });
+
     it("can be updated by hand, once at a time and without moving the focus", async () => {
       let answer!: (value: ReturnType<typeof withSlots>) => void;
       vi.mocked(searchEventAuthorizations)
@@ -1420,13 +1437,30 @@ describe("NewAccessPage", () => {
       const user = userEvent.setup();
       renderPage();
       await linkEvent(user);
+      const regions = screen.getAllByRole("status");
       await user.click(
         screen.getByRole("button", { name: "Atualizar autorizações" }),
       );
       const ended = /A autorização escolhida não está mais em vigor/;
-      expect(await screen.findByText(ended)).toBeVisible();
+      const notice = await screen.findByText(ended);
+      expect(notice).toBeVisible();
+      // The region was there before its text and is never written again.
+      expect(notice).toHaveAttribute("role", "status");
+      expect(regions).toContain(notice);
+      const changes: unknown[] = [];
+      const observer = new MutationObserver((list) => changes.push(...list));
+      observer.observe(notice, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      await user.click(
+        screen.getByRole("button", { name: "Atualizar autorizações" }),
+      );
       await user.click(section());
-      expect(screen.getByText(ended)).toBeVisible();
+      expect(screen.getByText(ended)).toBe(notice);
+      expect(changes).toEqual([]);
+      observer.disconnect();
       await user.click(section());
       await user.click(
         screen.getByRole("radio", { name: /Sem autorização de evento/ }),
