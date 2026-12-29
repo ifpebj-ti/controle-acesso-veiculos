@@ -853,6 +853,25 @@ describe("PaperTranscriptionPage", () => {
       expect(author()).toHaveValue("Bruna Fictícia");
     });
 
+    it("asks for the list again and keeps what was typed meanwhile", async () => {
+      const opened = authors;
+      authors = networkFailure();
+      const user = userEvent.setup();
+      renderPage();
+      const again = await screen.findByRole("button", {
+        name: "Tentar de novo",
+      });
+      await user.type(author(), "Bru");
+      authors = opened;
+      await user.click(again);
+      await waitFor(() => expect(author()).toHaveRole("combobox"));
+      expect(author()).toHaveFocus();
+      expect(author()).toHaveValue("Bru");
+      expect(
+        screen.queryByRole("button", { name: "Tentar de novo" }),
+      ).not.toBeInTheDocument();
+    });
+
     it("keeps the text field when the list does not open", async () => {
       authors = networkFailure();
       vi.mocked(api.post).mockResolvedValueOnce(receipt());

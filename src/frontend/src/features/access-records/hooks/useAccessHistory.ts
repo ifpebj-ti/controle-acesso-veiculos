@@ -6,6 +6,7 @@ import {
   dayMilliseconds,
 } from "../../../lib/campusTime";
 import { describeApiError } from "../../../services/api-errors";
+import { currentInstant } from "../../../services/serverTime";
 import { generalAccessCategories } from "../model/accessCategories";
 import type { HistoryTarget } from "../model/historyTarget";
 import {
@@ -33,7 +34,7 @@ const pageSize = 25;
 function periodDates(days: number) {
   // One reading of the clock: at midnight, two would add a day to the period and
   // the API refuses more than 366.
-  const now = Date.now();
+  const now = currentInstant();
   return {
     fromDate: campusDay(now - days * dayMilliseconds),
     toDate: campusDay(now),

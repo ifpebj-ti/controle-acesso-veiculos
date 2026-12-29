@@ -10,6 +10,7 @@ import {
   registerPaperIncident,
   reviewPaperImport,
 } from "./paperReconciliationService";
+import { unsentRequest } from "../../test/unsentRequest";
 
 vi.mock("../../services/api", () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 
@@ -157,5 +158,11 @@ describe("answers to a paper intention", () => {
       message: expect.stringMatching(message),
       status,
     });
+  });
+
+  it("does not say that the session ended when the line was only not sent", () => {
+    const { kind, message } = readPaperFailure("line", unsentRequest());
+    expect(kind).toBe("refused");
+    expect(message).toMatch(/o pedido não foi feito/);
   });
 });

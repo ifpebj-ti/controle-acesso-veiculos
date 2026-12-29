@@ -332,7 +332,7 @@ public sealed class PaperReconciliationStore(
             .Select(x => new { x.RegistroId, x.DadosNovos }).ToListAsync(ct);
         var approved = await db.SolicitacoesCorrecaoAcesso.AsNoTracking()
             .Where(x => accessRecordIds.Contains(x.RegistroAcessoId) && x.Status == StatusSolicitacaoCorrecao.Aprovada)
-            .Select(x => new
+            .Select((SolicitacaoCorrecaoAcesso x) => new
             {
                 x.RegistroAcessoId,
                 Category = x.Original.CategoriaAcessoId != x.Proposto.CategoriaAcessoId,

@@ -22,7 +22,8 @@ substitui o da #820.
   lista mostra a hora do prazo e o aviso diz que não foi possível conferir.
 - **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
   consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
-  próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
+  próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora. Se a
+  sessão precisava ser renovada, a consulta é refeita assim que ela é renovada.
   Enquanto uma saída ou um pedido de mais tempo espera resposta, a releitura fica
   parada. A saída e o pedido de mais tempo desistem em 30 segundos.
 - **Sessão:** o aviso para quando a sessão termina, inclusive por 15 minutos sem
@@ -34,6 +35,35 @@ substitui o da #820.
 
 Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
 
+## Dados e hora atuais (Refs #1148)
+
+- **Visão geral:** com a data de hoje, os números são relidos a cada minuto, ao voltar à
+  aba, depois de uma saída registrada na tela, quando a sessão é renovada e na virada do
+  dia. A data passada escolhida pela pessoa fica parada. Os números continuam na tela
+  durante a leitura e em uma falha, que é avisada uma vez. "Última atualização" mostra a
+  hora da leitura e, se ela foi de outro dia, também a data. A lista de veículos no
+  campus segue as mesmas ocasiões. Se uma resposta com os números de ontem chega depois
+  da meia-noite, a tela consulta de novo em 3 segundos, uma vez só.
+- **Autorizações de evento:** em Registrar entrada, são relidas ao abrir a seção, depois
+  de uma entrada vinculada e depois de um conflito ou de uma gravação sem resposta. A
+  lista tem "Atualizar autorizações". Se a autorização escolhida saiu de vigor, a tela
+  avisa, uma vez, e mantém a escolha até a pessoa trocar.
+- **Uma consulta por vez:** `useAutomaticRefresh` não consulta com a aba oculta nem antes
+  da resposta anterior. A leitura automática não é atividade humana e não adia o fim da
+  sessão sem uso.
+- **Hora:** `services/serverTime.ts` guarda a hora do servidor, lida de `X-Server-Time` e
+  de `X-Session-Server-Time`. `currentInstant` serve ao tempo no campus, à hora da saída
+  esquecida, à validade das sugestões e aos períodos do dia. Antes da primeira resposta,
+  vale o relógio do aparelho. Os prazos da sessão têm controle próprio.
+- **Limite da hora:** cada resposta corrige a hora conhecida, e o tempo que o pedido levou
+  evita que uma resposta lenta a atrase. Se o relógio do aparelho é adiantado com a tela
+  aberta, isso se confunde com um tablet que dormiu, e a hora fica adiantada até a próxima
+  resposta. O aviso de prazo e a lista de contas usam `useServerNow`, que ignora esse
+  acerto, mas pode parar enquanto o tablet dorme. Na volta à aba, só o aviso de prazo do
+  Porteiro e do Vigilante consulta de novo.
+- **Consulta que falhou:** a busca da entrada, os pedidos de quilometragem e a lista de
+  quem anotou no papel têm "Tentar de novo". Os campos continuam livres para digitar.
+
 ## Tela que não abre (Refs #1147)
 
 Quando o arquivo de uma tela não carrega, ou a tela falha ao ser desenhada, o lugar
@@ -44,20 +74,57 @@ página inteira. Só a pessoa recarrega: o sistema nunca faz isso sozinho.
 As respostas de login, contas, condutores e correções descartam um campo que esta
 versão não conhece. Campos obrigatórios, perfis e situações continuam conferidos.
 
-## Gravação sem resposta (Refs #1135)
+## Gravação sem resposta (Refs #1135 e #1137)
 
-Na saída geral, na saída esquecida e na saída e no retorno da frota, a falta de
-resposta, um erro 5xx ou uma resposta ilegível deixam o resultado desconhecido. A
-tela consulta de novo os registros em aberto, conta o que encontrou e nunca
-reenvia sozinha. Essas gravações desistem em 30 segundos, o que também deixa o
-resultado desconhecido: o servidor ainda pode concluí-las. Enquanto confere, os botões da operação continuam bloqueados.
+Em toda gravação, a falta de resposta, um erro 5xx ou uma resposta ilegível deixam
+o resultado desconhecido. A tela nunca reenvia sozinha. Quando uma consulta pode
+responder, ela consulta de novo e conta o que encontrou. Enquanto confere, os
+botões da operação continuam bloqueados.
 
+`src/services/api.ts` faz cada pedido de gravação desistir em 30 segundos, o que
+também deixa o resultado desconhecido: o servidor ainda pode concluí-lo. Esperar a
+renovação da sessão antes do pedido não entra nessa conta. Uma consulta desiste em
+20 segundos e termina em erro, com nova tentativa. Um limite próprio, no pedido, vale
+mais que o central. As exceções são:
+
+- **PDF do relatório:** 5 minutos. O servidor monta o arquivo inteiro antes de
+  responder, e um período longo pode levar mais de 30 segundos sem haver falha. O
+  pedido não altera acessos, mas grava a auditoria da exportação e, na conta Google,
+  consome a confirmação: repetir exige confirmar de novo. Se o pedido nem foi feito,
+  porque a sessão não pôde ser renovada, a confirmação não foi usada.
+- **Saída da conta:** 4 segundos. A sessão já terminou neste aparelho.
+- **Renovação da sessão:** 10 segundos em cada pedido. Veja "Sessão e segurança".
+
+Depois da consulta:
+
+- **Entrada:** se não está em aberto, a tela consulta também o Histórico da placa,
+  porque a saída pode já ter sido registrada. Ela mostra a data da última entrada
+  com o mesmo condutor, e a pessoa decide.
 - **Já registrado:** o formulário fecha. A mensagem não diz quem registrou, porque
   a consulta não prova isso.
 - **Ainda em aberto, ou saída da frota ausente:** o formulário fica preenchido e a
   pessoa decide se tenta de novo.
 - **Consulta sem resposta:** a tela diz que não conseguiu conferir e mantém o que
-  foi digitado. A consulta desiste em 20 segundos.
+  foi digitado. A consulta desiste em 20 segundos. A que lê várias páginas também para
+  aí, ou quando a sessão muda, e não pede a próxima.
+- **Evento novo ausente:** a tela diz que ele ainda não consta e pede para procurar na
+  lista antes de criar de novo.
+- **Contas:** a credencial temporária aparece uma única vez, na resposta. Se ela se
+  perde, a tela localiza a conta pelo e-mail e orienta a usar "Redefinir
+  credencial". Isso só vale se nome, perfil e hora de criação no servidor confirmam
+  que é a conta nova; senão, ela diz apenas que o e-mail já tem conta. Na
+  redefinição, compara a validade para dizer se a anterior ainda vale.
+- **Motorista e pré-cadastro:** nome igual não prova que é a mesma pessoa. O
+  formulário fica aberto e a tela pede para comparar.
+- **Papel, correção do histórico e quilometragem:** o pedido guarda a chave
+  `requestKey`. A pessoa confere ou tenta de novo com a mesma chave, e o servidor
+  não grava duas vezes.
+- **Troca de senha:** nenhuma consulta responde. A tela orienta a entrar com a nova
+  senha e, se ela não funcionar, com a atual.
+
+Entrada, evento, motorista, veículo e conta não têm chave no servidor. A consulta
+compara o conteúdo e não prova quem gravou. Uma gravação que o servidor conclua
+depois da consulta ainda pode aparecer mais tarde.
 
 O 409 da saída geral, da saída esquecida e do retorno da frota também atualiza a
 lista. A regra que separa recusa de resultado desconhecido está em
@@ -264,7 +331,10 @@ rota, e posiciona o foco no e-mail. “Voltar” desmonta o formulário, apaga a
 e devolve o foco à ação que o abriu. Contas Google podem ser pessoais ou
 institucionais, desde que estejam ativas e previamente autorizadas pelo
 Administrador; identidade Google não concede acesso nem perfil.
-No logout explícito, a navegação de entrada é substituída sem intenção de retorno.
+No logout explícito, a navegação de entrada é substituída sem intenção de retorno: quem
+entra em seguida começa pela Visão geral. Isso vale também para as outras abas abertas.
+Uma sessão que termina sozinha guarda a tela. O botão Voltar do navegador ainda pode
+levar ao caminho da tela anterior, sem dado pessoal: é um limite conhecido.
 Login local, restauração e callback Google conferem o destino pela matriz de
 rotas e pelo perfil recebido da API: páginas incompatíveis, desconhecidas ou
 externas levam à Visão geral. A troca obrigatória de senha tem prioridade.
@@ -599,7 +669,22 @@ e não pode ser lido pelo frontend. O fluxo implementado:
   o caminho `/api/auth` no navegador;
 - compartilha uma única renovação em andamento entre requisições concorrentes e
   permite no máximo uma repetição depois de HTTP 401;
-- nunca repete login, refresh, logout, falhas de rede ou uma requisição já repetida;
+- nunca repete login, logout, falhas de rede ou uma requisição já repetida;
+- desiste de `GET /auth/csrf` e de `POST /auth/refresh` em 10 segundos cada. Isso
+  significa "não sei", não "sessão inválida": a sessão continua e a renovação é
+  tentada de novo a cada 5 segundos até haver resposta. O servidor aceita a
+  credencial recém-trocada por 30 segundos: se a troca ocorreu e a nova tentativa
+  chega depois disso, ele encerra a sessão;
+- repete uma única vez a restauração que passou do limite ao abrir a página. Sem
+  resposta, também por falha de rede, pede o login, mas mantém os prazos salvos para que recarregar a
+  página ainda possa recuperar a sessão;
+- espera no máximo 10 segundos pelo bloqueio de outra aba, o que conta como renovação
+  sem resposta;
+- se a renovação devolve outra conta, porque alguém entrou em outra aba, encerra só a
+  sessão desta aba, sem enviar os pedidos que esperavam;
+- com o access token vencido, renova antes de enviar qualquer pedido. Sem resposta
+  da renovação, o pedido não é enviado e a tela diz isso, sem encerrar a sessão;
+- nunca repete, com a conta que entrou depois, um pedido feito pela conta anterior;
 - mantém formulários renderizados durante uma falha transitória de renovação, até
   a expiração efetiva do access token;
 - encerra imediatamente o estado local no logout e tenta revogar a sessão no

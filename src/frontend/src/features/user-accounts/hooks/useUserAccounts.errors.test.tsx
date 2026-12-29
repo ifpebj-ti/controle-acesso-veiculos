@@ -3,6 +3,7 @@ import { AxiosError, CanceledError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../services/api";
+import { checkTimeoutMs } from "../../../services/writeOutcome";
 import type { UserAccount } from "../types";
 import { useUserAccounts } from "./useUserAccounts";
 
@@ -186,11 +187,12 @@ describe("account administration feedback", () => {
   });
 
   it.each([
-    [403, "denied"],
-    [503, "ready"],
+    [403, "denied", 1],
+    // The second search finds out whether the deactivation happened.
+    [503, "ready", 2],
   ] as const)(
     "surfaces HTTP %s on deactivation and avoids duplicate or competing mutations",
-    async (code, status) => {
+    async (code, status, searches) => {
       const { result } = await readyAccounts();
       confirm.mockResolvedValue(true);
       let reject!: (error: unknown) => void;
@@ -222,7 +224,7 @@ describe("account administration feedback", () => {
       });
       expect(result.current).toMatchObject({ pendingAction: null, status });
       expect(result.current.errorMessage).not.toBeNull();
-      expect(api.get).toHaveBeenCalledOnce();
+      expect(api.get).toHaveBeenCalledTimes(searches);
       if (code === 403) expect(result.current.resetTarget).toBeNull();
       else expect(result.current.resetTarget).toBe(account);
     },
@@ -246,4 +248,180 @@ describe("account administration feedback", () => {
     );
     expect(api.post).not.toHaveBeenCalled();
   });
+
+  const serverTime = "2026-12-28T12:00:00Z";
+  const listing = (...items: UserAccount[]) => ({
+    data: { ...emptyPage, items, totalCount: items.length, totalPages: 1 },
+    headers: { "x-server-time": serverTime },
+  });
+  const createdAtUtc = "2026-12-28T11:59:20Z";
+  const noAnswer = new AxiosError("timeout", "ECONNABORTED");
+  const newAccount = {
+    email: account.email,
+    name: account.name,
+    profileName: account.profileName,
+  };
+
+  it.each([
+    ["Local", /credencial temporária não chegou.*Redefinir credencial/],
+    ["Google", /acesso será pelo Google/],
+  ] as const)(
+    "explains a created %s account whose answer was lost",
+    async (authenticationMethod, message) => {
+      const { result } = await readyAccounts();
+      act(() =>
+        result.current.setDraft({ ...result.current.draft, active: false }),
+      );
+      act(() => result.current.applyFilters());
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      act(() => result.current.openForm());
+      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+      vi.mocked(api.get).mockResolvedValue(
+        listing({ ...account, authenticationMethod, createdAtUtc }),
+      );
+      await act(async () => result.current.saveAccount(newAccount));
+
+      expect(result.current.notice).toMatch(message);
+      expect(result.current).toMatchObject({
+        credentialDisclosure: null,
+        draft: { search: account.email },
+        formOpen: false,
+        pendingAction: null,
+      });
+      // An inactive filter would hide the account and its way out.
+      expect(result.current.draft.active).toBeUndefined();
+      expect(api.post).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ["older", { createdAtUtc: "2026-12-28T11:00:00Z" }],
+    ["of another person", { createdAtUtc, name: "Outra Pessoa Fictícia" }],
+    ["with another profile", { createdAtUtc, profileName: "Vigilante" }],
+  ] as const)(
+    "does not take an account that is %s for the new one",
+    async (_case, change) => {
+      const { result } = await readyAccounts();
+      act(() => result.current.openForm());
+      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+      vi.mocked(api.get).mockResolvedValue(listing({ ...account, ...change }));
+      await act(async () =>
+        result.current.saveAccount({ ...newAccount, profileName: "Porteiro" }),
+      );
+      expect(result.current.formOpen).toBe(true);
+      expect(result.current.formError).toMatch(/Já existe uma conta/);
+      expect(result.current.formError).not.toMatch(/Redefinir/);
+    },
+  );
+
+  it("keeps the form when nobody can tell if the account was created", async () => {
+    const { result } = await readyAccounts();
+    act(() => result.current.openForm());
+    vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockRejectedValue(noAnswer);
+    await act(async () => result.current.saveAccount(newAccount));
+    expect(result.current).toMatchObject({
+      formErrorTakesFocus: true,
+      formOpen: true,
+      pendingAction: null,
+    });
+    expect(result.current.formError).toMatch(/não foi possível conferir/);
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["replaced", "2026-12-28T13:00:00Z", /A anterior não vale mais/],
+    ["kept", null, /não foi trocada\. Confirme de novo/],
+    ["unknown", undefined, /pode não valer mais.*Não foi possível conferir/],
+  ])(
+    "guides a credential reset without an answer (%s)",
+    async (_case, temporaryCredentialExpiresAtUtc, message) => {
+      const { result } = await readyAccounts();
+      act(() => result.current.openCredentialReset(account));
+      vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+      if (temporaryCredentialExpiresAtUtc === undefined)
+        vi.mocked(api.get).mockRejectedValue(noAnswer);
+      else
+        vi.mocked(api.get).mockResolvedValue(
+          listing({ ...account, temporaryCredentialExpiresAtUtc }),
+        );
+      await act(async () =>
+        result.current.confirmCredentialReset("Esquecimento"),
+      );
+      expect(result.current.resetError).toMatch(message);
+      expect(result.current.resetTarget?.id).toBe(account.id);
+      expect(api.post).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("finds out that the deactivation without an answer happened", async () => {
+    const { result } = await readyAccounts();
+    confirm.mockResolvedValue(true);
+    vi.mocked(api.delete).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockResolvedValue(
+      listing({ ...account, active: false }),
+    );
+    await act(async () => result.current.changeAccountState(account));
+    expect(result.current.notice).toMatch(/já está desativada/);
+    expect(api.delete).toHaveBeenCalledOnce();
+  });
+
+  it("says that a credential still within its term keeps working", async () => {
+    const { result } = await readyAccounts();
+    const valid = {
+      ...account,
+      temporaryCredentialExpiresAtUtc: "2026-12-28T13:00:00Z",
+    };
+    act(() => result.current.openCredentialReset(valid));
+    vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockResolvedValue(listing(valid));
+    await act(async () =>
+      result.current.confirmCredentialReset("Esquecimento"),
+    );
+    expect(result.current.resetError).toMatch(/a anterior continua valendo/);
+  });
+
+  it("does not say that an expired credential still works", async () => {
+    const { result } = await readyAccounts();
+    const expired = {
+      ...account,
+      temporaryCredentialExpiresAtUtc: "2026-12-28T11:00:00Z",
+    };
+    act(() => result.current.openCredentialReset(expired));
+    vi.mocked(api.post).mockRejectedValueOnce(noAnswer);
+    vi.mocked(api.get).mockResolvedValue(listing(expired));
+    await act(async () =>
+      result.current.confirmCredentialReset("Esquecimento"),
+    );
+    expect(result.current.resetError).toMatch(/validade da anterior já/);
+    expect(result.current.resetError).not.toMatch(/continua valendo/);
+  });
+
+  it.each([
+    ["first", "uncertain", 0],
+    ["second", "uncertain", 1],
+    ["second", "confirmed", 1],
+  ] as const)(
+    "gives up on the %s reading after a reactivation that was %s",
+    async (_case, outcome, answered) => {
+      const { result } = await readyAccounts();
+      act(() => result.current.goToPage(2));
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      act(() =>
+        result.current.reactivation.open({ ...account, active: false }),
+      );
+      if (answered) vi.mocked(api.get).mockResolvedValueOnce(listing(account));
+      vi.mocked(api.get).mockReturnValueOnce(new Promise(() => {}));
+      vi.useFakeTimers();
+      try {
+        act(() => result.current.reactivation.close(outcome));
+        expect(result.current.pendingAction).not.toBeNull();
+        await act(() => vi.advanceTimersByTimeAsync(checkTimeoutMs));
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(result.current.status).toBe("error");
+      expect(result.current.pendingAction).toBeNull();
+    },
+  );
 });

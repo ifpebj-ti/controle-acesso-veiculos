@@ -87,6 +87,25 @@ describe("EntryCandidateSearch", () => {
     ).toBeInTheDocument();
   });
 
+  it("searches again after a failure, with the cursor in the field", async () => {
+    vi.mocked(searchEntrySuggestions)
+      .mockReset()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([candidate]);
+    const user = userEvent.setup();
+    render(<Harness />);
+    const search = screen.getByRole("combobox");
+    await user.type(search, "REC");
+    await user.click(
+      await screen.findByRole("button", { name: "Tentar de novo" }),
+    );
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("REC");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await screen.findByRole("option")).toBeVisible();
+    expect(searchEntrySuggestions).toHaveBeenCalledTimes(2);
+  });
+
   it("expires a daily result and selection at its API deadline without making another request", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(new Date("2030-06-10T20:00:00Z"));

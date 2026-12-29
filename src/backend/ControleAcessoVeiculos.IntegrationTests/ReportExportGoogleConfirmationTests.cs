@@ -526,11 +526,11 @@ public sealed class ReportExportGoogleConfirmationTests : IDisposable
     }
 
     private Task<Account> CreateGoogleAccountAsync(string profile = ProfileNames.TransportationDepartment) =>
-        CreateAccountAsync(profile, google: true);
+        CreateAccountAsync(profile, usesGoogle: true);
 
-    private Task<Account> CreatePasswordAccountAsync(string profile) => CreateAccountAsync(profile, google: false);
+    private Task<Account> CreatePasswordAccountAsync(string profile) => CreateAccountAsync(profile, usesGoogle: false);
 
-    private async Task<Account> CreateAccountAsync(string profileName, bool google)
+    private async Task<Account> CreateAccountAsync(string profileName, bool usesGoogle)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
@@ -539,12 +539,12 @@ public sealed class ReportExportGoogleConfirmationTests : IDisposable
         var person = new Pessoa($"Pessoa Exportação {suffix}");
         db.Pessoas.Add(person);
         await db.SaveChangesAsync(Ct);
-        var user = google
+        var user = usesGoogle
             ? new Usuario($"export-{suffix}@example.test", null, person.Id, profile.Id,
                 metodoAutenticacao: MetodoAutenticacao.Google)
             : new Usuario($"export-{suffix}@example.test",
                 scope.ServiceProvider.GetRequiredService<IPasswordHashService>().Hash(Password), person.Id, profile.Id);
-        if (google)
+        if (usesGoogle)
         {
             user.VincularIdentidadeGoogle($"fictional-subject-{suffix}", DateTime.UtcNow);
         }

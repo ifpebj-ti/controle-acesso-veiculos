@@ -1,4 +1,13 @@
-import axios, { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from "axios";
+
+import { noteServerTime, startStopwatch } from "./serverTime";
+import { currentSessionEpoch, startSessionEpoch } from "./sessionEpoch";
+import { checkTimeoutMs, writeTimeoutMs } from "./writeOutcome";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -10,8 +19,14 @@ declare module "axios" {
   interface InternalAxiosRequestConfig {
     sessionRetryAttempted?: boolean;
     skipSessionRetry?: boolean;
+    /** The session could not be renewed now, which does not end it. */
+    sessionRenewalUnknown?: boolean;
+    /** The session that asked for it. Another person may sign in meanwhile. */
+    sessionEpoch?: number;
     sessionTokenVersion?: number;
     skipSessionRefresh?: boolean;
+    /** How long ago it was requested. */
+    elapsedMs?: () => number;
   }
 }
 
@@ -26,6 +41,21 @@ let unauthorizedHandler: (() => void) | null = null;
 const sessionEndpointPattern =
   /^\/?auth\/(?:csrf|login|refresh|logout)(?:[/?#]|$)/;
 
+/**
+ * Limit of each of the two requests of a renewal. The server accepts the
+ * replaced token for 30 seconds (#1131), so a new attempt has to fit in there.
+ */
+export const sessionRenewalTimeoutMs = 10_000;
+const renewalEndpointPattern = /^\/?auth\/(?:csrf|refresh)(?:[/?#]|$)/;
+
+/** Zero, the axios default, waits forever. */
+function defaultTimeout({ method = "get", url = "" }: AxiosRequestConfig) {
+  if (renewalEndpointPattern.test(url)) return sessionRenewalTimeoutMs;
+  return /^(?:get|head|options)$/i.test(method)
+    ? checkTimeoutMs
+    : writeTimeoutMs;
+}
+
 export const api = axios.create({
   baseURL: apiBaseUrl,
   headers: {
@@ -34,14 +64,52 @@ export const api = axios.create({
   withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
+const belongsToAnotherSession = (config: InternalAxiosRequestConfig) =>
+  config.sessionEpoch !== currentSessionEpoch();
+
+/** Without a refusal the session may still be valid, only not renewed yet. */
+const isRenewalUnknown = (
+  config: InternalAxiosRequestConfig,
+  renewalError: unknown,
+) =>
+  !belongsToAnotherSession(config) &&
+  !(axios.isAxiosError(renewalError) && renewalError.response?.status === 401);
+
+/** Refused here, like a 401, because the server would refuse it anyway. */
+class UnsentRequestError extends AxiosError {
+  constructor(config: InternalAxiosRequestConfig, renewalError?: unknown) {
+    config.sessionRenewalUnknown = isRenewalUnknown(config, renewalError);
+    super(
+      "The request was not sent without a session.",
+      AxiosError.ERR_BAD_REQUEST,
+      config,
+      null,
+      { config, data: null, headers: {}, status: 401, statusText: "" },
+    );
+  }
+}
+
+api.interceptors.request.use(async (config) => {
+  config.timeout ||= defaultTimeout(config);
+  config.elapsedMs = startStopwatch();
   if (
-    !accessToken ||
     config.skipSessionRefresh ||
     sessionEndpointPattern.test(config.url ?? "")
   ) {
     return config;
   }
+
+  config.sessionEpoch ??= currentSessionEpoch();
+  if (!accessToken && sessionRefreshHandler) {
+    // The token has expired. Nothing was sent yet, so nothing is repeated.
+    try {
+      await refreshSessionOnce();
+    } catch (renewalError) {
+      throw new UnsentRequestError(config, renewalError);
+    }
+  }
+  if (belongsToAnotherSession(config)) throw new UnsentRequestError(config);
+  if (!accessToken) return config;
 
   const headers = AxiosHeaders.from(config.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
@@ -51,14 +119,24 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    noteServerTime(response.headers, response.config.elapsedMs?.());
+    return response;
+  },
   async (error: unknown) => {
     if (!axios.isAxiosError(error) || error.response?.status !== 401) {
       return Promise.reject(error);
     }
 
+    if (error instanceof UnsentRequestError) return Promise.reject(error);
+
     const config = error.config as InternalAxiosRequestConfig | undefined;
     const isSessionEndpoint = sessionEndpointPattern.test(config?.url ?? "");
+
+    // It says nothing about the session of who signed in after it.
+    if (config?.sessionEpoch !== undefined && belongsToAnotherSession(config)) {
+      return Promise.reject(error);
+    }
 
     if (config?.skipSessionRetry) {
       unauthorizedHandler?.();
@@ -69,7 +147,6 @@ api.interceptors.response.use(
       !config ||
       config.skipSessionRefresh ||
       isSessionEndpoint ||
-      !accessToken ||
       !sessionRefreshHandler
     ) {
       return Promise.reject(error);
@@ -83,17 +160,19 @@ api.interceptors.response.use(
     config.sessionRetryAttempted = true;
 
     try {
-      const token =
+      const renewedMeanwhile =
         config.sessionTokenVersion !== undefined &&
-        config.sessionTokenVersion !== accessTokenVersion
-          ? accessToken
-          : await refreshSessionOnce();
+        config.sessionTokenVersion !== accessTokenVersion;
+      const token =
+        (renewedMeanwhile && accessToken) || (await refreshSessionOnce());
+      if (belongsToAnotherSession(config)) return Promise.reject(error);
       const headers = AxiosHeaders.from(config.headers);
       headers.set("Authorization", `Bearer ${token}`);
       config.headers = headers;
       config.sessionTokenVersion = accessTokenVersion;
       return api.request(config);
-    } catch {
+    } catch (renewalError) {
+      config.sessionRenewalUnknown = isRenewalUnknown(config, renewalError);
       return Promise.reject(error);
     }
   },
@@ -102,6 +181,13 @@ api.interceptors.response.use(
 export function setApiAccessToken(token: string | null) {
   accessToken = token;
   accessTokenVersion += 1;
+}
+
+/** What was asked before belongs to who was signed in and is not sent again. */
+export function resetApiSession() {
+  setApiAccessToken(null);
+  startSessionEpoch();
+  sessionRefreshInFlight = null;
 }
 
 export function setApiSessionRefreshHandler(

@@ -1,6 +1,6 @@
 import { api } from "../../../services/api";
 import { readServerTime } from "../../../services/serverTime";
-import { writeTimeoutMs } from "../../../services/writeOutcome";
+import { checkTimeoutMs } from "../../../services/writeOutcome";
 import {
   accessRecordListSchema,
   accessRecordSchema,
@@ -40,11 +40,9 @@ export async function registerAccessEntry(
 }
 
 /** Without a limit, a connection that never answers would stop the notices. */
-const openAccessTimeoutMs = 20_000;
-
 export async function readOpenAccess(): Promise<OpenAccessSnapshot> {
   const response = await api.get<unknown>("/access-records/open", {
-    timeout: openAccessTimeoutMs,
+    timeout: checkTimeoutMs,
   });
   return {
     records: parseContract(accessRecordListSchema.safeParse(response.data)),
@@ -62,7 +60,6 @@ export async function extendExitDeadline(
   const response = await api.post<unknown>(
     `/access-records/${id}/exit-deadline/extension`,
     input,
-    { timeout: writeTimeoutMs },
   );
   return parseContract(extendedAccessRecordSchema.safeParse(response.data));
 }
@@ -71,7 +68,6 @@ export async function closeAccessRecord(id: number): Promise<AccessRecord> {
   const response = await api.post<unknown>(
     `/access-records/${id}/exit`,
     undefined,
-    { timeout: writeTimeoutMs },
   );
   return parseContract(accessRecordSchema.safeParse(response.data));
 }
@@ -83,7 +79,7 @@ export async function exceptionallyCloseAccessRecord(
   const response = await api.post<unknown>(
     `/access-records/${id}/exceptional-closure`,
     input,
-    { skipSessionRetry: true, timeout: writeTimeoutMs },
+    { skipSessionRetry: true },
   );
   return parseContract(accessRecordSchema.safeParse(response.data));
 }

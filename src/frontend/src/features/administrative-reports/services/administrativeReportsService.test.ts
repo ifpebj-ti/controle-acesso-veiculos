@@ -198,7 +198,7 @@ describe("administrativeReportsService", () => {
         page: expect.anything(),
         pageSize: expect.anything(),
       }),
-      { responseType: "blob", skipSessionRetry: true },
+      { responseType: "blob", skipSessionRetry: true, timeout: 300_000 },
     );
     expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({
       currentPassword: "temporary-secret",

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { wasNotSent, withinCheckLimit } from "../../services/writeOutcome";
 import { useCorrectionIntentStore } from "./correctionIntentContext";
 import {
   correctionReasonSchema,
@@ -78,7 +79,7 @@ export function useCorrectionDecision() {
         ? error.response?.status
         : undefined;
       const phase =
-        status === 400 || status === 422 || status === 429
+        status === 400 || status === 422 || status === 429 || wasNotSent(error)
           ? "draft"
           : status === 401 || status === 403
             ? "blocked"
@@ -99,7 +100,7 @@ export function useCorrectionDecision() {
     if (!current || current.reading) return null;
     store.setDecision(id, { ...current, reading: true, error: null });
     try {
-      return accept(await getCorrectionRequest(id));
+      return accept(await withinCheckLimit(() => getCorrectionRequest(id)));
     } catch (error) {
       const latest = store.getSnapshot().decisions[id];
       if (latest.phase !== "complete")

@@ -60,7 +60,6 @@ describe("accessRecordsService", () => {
       2,
       "/access-records/10/exit",
       undefined,
-      { timeout: 30_000 },
     );
   });
 
@@ -86,7 +85,7 @@ describe("accessRecordsService", () => {
     expect(api.post).toHaveBeenCalledWith(
       "/access-records/10/exceptional-closure",
       input,
-      { skipSessionRetry: true, timeout: 30_000 },
+      { skipSessionRetry: true },
     );
     expect(result).toEqual(closedRecord);
   });
@@ -315,7 +314,6 @@ describe("accessRecordsService", () => {
     expect(api.post).toHaveBeenLastCalledWith(
       "/access-records/10/exit-deadline/extension",
       input,
-      { timeout: 30_000 },
     );
   });
 

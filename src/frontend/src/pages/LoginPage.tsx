@@ -37,6 +37,8 @@ function sessionEndMessage(reason: SessionEndReason) {
       return "A sessão foi encerrada neste dispositivo, mas não foi possível confirmar a saída no servidor.";
     case "password-changed":
       return "Senha alterada com segurança. Entre novamente usando a nova senha.";
+    case "restoration-unanswered":
+      return "O sistema não respondeu e não deu para recuperar sua sessão. Recarregar a página agora ainda pode funcionar. Se não funcionar, entre novamente.";
     case "restoration-unavailable":
       return "Não foi possível verificar uma sessão anterior. Você ainda pode entrar novamente.";
     case "unauthorized":

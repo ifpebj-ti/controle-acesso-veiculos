@@ -1,8 +1,11 @@
+import { useCallback } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "../../../components/ui/Button";
 import { ContentState } from "../../../components/ui/ContentState";
 import { Icon } from "../../../components/ui/Icon";
+import { campusDay, formatReadingTime } from "../../../lib/campusTime";
+import { useAutomaticRefresh } from "../../authentication/hooks/useAutomaticRefresh";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { useOpenAccessRecords } from "../hooks/useOpenAccessRecords";
 import { formatElapsedTime } from "../model/openAccessTime";
@@ -11,10 +14,23 @@ import { getVehiclePresentation } from "../model/vehicleTypePresentation";
 /** Two rows on a computer. Phones show the first four, see yard.css. */
 const visibleVehicles = 8;
 const visibleOnPhones = 4;
+const refreshIntervalMs = 60_000;
+const nextDelay = () => refreshIntervalMs;
 
 /** Vehicles inside the campus. Each one leads to its own exit. */
 export function CampusYard({ now }: { now: Date }) {
   const access = useOpenAccessRecords();
+  const { isRefreshing, refresh, status } = access;
+  useAutomaticRefresh({
+    nextDelay,
+    paused: status !== "ready" || isRefreshing,
+    refresh: useCallback(
+      () => refresh({ keepQueryErrorUntilSuccess: true }),
+      [refresh],
+    ),
+  });
+  const readAt = access.lastUpdatedAt?.getTime() ?? null;
+  const today = campusDay(now.getTime());
   const total = access.status === "ready" ? access.records.length : 0;
 
   return (
@@ -22,6 +38,13 @@ export function CampusYard({ now }: { now: Date }) {
       <h2 className="mb-3 text-2xl font-bold" id="campus-yard-title">
         Veículos no campus{total > 0 && ` (${total})`}
       </h2>
+      {status === "ready" && access.queryError && readAt !== null && (
+        <p className="mb-3 text-warning-text">
+          Não foi possível atualizar. Esta lista é{" "}
+          {campusDay(readAt) === today ? "das" : "de"}{" "}
+          {formatReadingTime(readAt, today)}.
+        </p>
+      )}
       <YardVehicles access={access} now={now} />
     </section>
   );

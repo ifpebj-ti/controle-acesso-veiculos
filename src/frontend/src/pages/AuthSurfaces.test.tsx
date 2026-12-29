@@ -58,6 +58,7 @@ describe("Modernized authentication surfaces", () => {
     "inactive",
     "logout-unconfirmed",
     "password-changed",
+    "restoration-unanswered",
     "restoration-unavailable",
     "unauthorized",
   ])(

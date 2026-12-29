@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { withinCheckLimit } from "../../../services/writeOutcome";
 import {
   credentialResetReasons,
   type CredentialResetReason,
@@ -139,7 +140,9 @@ export function useAccountReactivation(
     setPhase("reading");
     const request = epoch.current;
     try {
-      const observed = await readAccount(current.current);
+      const observed = await withinCheckLimit((ensureWanted) =>
+        readAccount(current.current, ensureWanted),
+      );
       if (!alive.current || closed.current || request !== epoch.current) return;
       if (
         !observed ||

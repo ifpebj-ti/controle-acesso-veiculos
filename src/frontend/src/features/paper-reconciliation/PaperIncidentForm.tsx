@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { Button } from "../../components/ui/Button";
 import { campusToday } from "../../lib/campusTime";
+import { currentInstant } from "../../services/serverTime";
 import { PaperTextField, PaperTimeField } from "./PaperFields";
 import { PaperIntentFeedback } from "./PaperIntentFeedback";
 import {
@@ -35,7 +36,7 @@ const schema = z
     const message =
       Date.parse(end) < Date.parse(start)
         ? "O fim ficou antes do começo. Confira o dia e a hora."
-        : Date.parse(end) > Date.now()
+        : Date.parse(end) > currentInstant()
           ? "O fim não pode ser no futuro."
           : null;
     if (message)

@@ -3,7 +3,10 @@ import { Icon } from "../../../components/ui/Icon";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { eventParkingLocationLabel } from "../model/parkingLocations";
 import { sumOccupancy, vehicleRuleName } from "../model/vehicleRules";
-import { formatCampusDateTime } from "../../../lib/campusTime";
+import {
+  formatCampusDateTime,
+  formatCampusTime,
+} from "../../../lib/campusTime";
 import type { EventAuthorization } from "../types";
 import type { CurrentEventAuthorizationsStatus } from "../hooks/useCurrentEventAuthorizations";
 import { EventOrganizerContact } from "./EventOrganizerContact";
@@ -11,8 +14,11 @@ import { EventOrganizerContact } from "./EventOrganizerContact";
 interface EventAuthorizationSelectorProps {
   errorMessage: string | null;
   events: EventAuthorization[];
+  isRefreshing?: boolean;
   onRetry: () => void;
   onSelect: (event: EventAuthorization | null) => void;
+  /** When the free slots were read. Absent for a sheet of paper of the past. */
+  readAt?: number | null;
   selectedId: number | null;
   selectionError?: string;
   status: CurrentEventAuthorizationsStatus;
@@ -35,8 +41,10 @@ function fullRuleReason(rule: VehicleRule) {
 export function EventAuthorizationSelector({
   errorMessage,
   events,
+  isRefreshing = false,
   onRetry,
   onSelect,
+  readAt = null,
   selectedId,
   selectionError,
   status,
@@ -96,23 +104,52 @@ export function EventAuthorizationSelector({
     );
   }
 
-  if (status === "empty") {
+  const reading = readAt !== null && (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p className="text-sm text-text-muted">
+        Vagas conferidas às {formatCampusTime(readAt)}
+      </p>
+      <Button
+        onClick={() => {
+          if (!isRefreshing) onRetry();
+        }}
+        variant="secondary"
+      >
+        <Icon
+          className={
+            isRefreshing ? "animate-spin motion-reduce:animate-none" : ""
+          }
+          name="refresh"
+          size={18}
+        />
+        {isRefreshing ? "Atualizando…" : "Atualizar autorizações"}
+      </Button>
+      {errorMessage && (
+        <p
+          className="basis-full text-sm font-semibold text-danger-text"
+          role="alert"
+        >
+          {errorMessage} O que aparece aqui é da última conferência.
+        </p>
+      )}
+    </div>
+  );
+
+  // With one chosen, the list stays, because that is where the choice is undone.
+  if (status === "empty" && selectedId === null) {
     return (
       <div className="rounded-xl border border-dashed border-line bg-surface-subtle p-5 text-sm text-text-muted">
         <p className="font-bold text-text">
           Nenhuma autorização vigente disponível
         </p>
-        <p className="mt-1">
+        <p className="mb-3 mt-1">
           Registre a entrada normalmente ou atualize a consulta.
         </p>
-        <Button
-          className="mt-3"
-          onClick={onRetry}
-          type="button"
-          variant="secondary"
-        >
-          Atualizar autorizações
-        </Button>
+        {reading || (
+          <Button onClick={onRetry} type="button" variant="secondary">
+            Atualizar autorizações
+          </Button>
+        )}
       </div>
     );
   }
@@ -128,6 +165,7 @@ export function EventAuthorizationSelector({
         Nenhuma autorização é selecionada automaticamente. O sistema confere a
         autorização escolhida no momento do registro.
       </p>
+      {reading}
       {selectionError && (
         <p className="text-sm text-danger-text" id="eventAuthorizationId-error">
           {selectionError}

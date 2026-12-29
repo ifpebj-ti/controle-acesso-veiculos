@@ -139,7 +139,7 @@ public sealed class InstitutionalVehicleUsageStore(
 
         if (criteria.MileageUnderReview is { } underReview)
         {
-            usages = usages.Where(item =>
+            usages = usages.Where((UsoVeiculoInstitucional item) =>
                 (item.QuilometragemEntrada != null &&
                     item.QuilometragemEntrada < item.QuilometragemSaida) == underReview);
         }

@@ -190,6 +190,12 @@ function errorCode(body: unknown) {
     : "";
 }
 
+/**
+ * The server writes the whole file before it answers and nothing is recorded in
+ * the operation, so an export may take longer than a write (#1137).
+ */
+const exportTimeoutMs = 5 * 60_000;
+
 async function exportPdf(
   endpoint: string,
   filters: AdministrativeReportFilters,
@@ -200,7 +206,11 @@ async function exportPdf(
     const response = await api.post<Blob>(
       endpoint,
       exportBody(filters, password, kind),
-      { responseType: "blob", skipSessionRetry: true },
+      {
+        responseType: "blob",
+        skipSessionRetry: true,
+        timeout: exportTimeoutMs,
+      },
     );
     const blob = validatePdfResponse(
       response.data,

@@ -1,5 +1,6 @@
 import axios from "axios";
 import { describeApiError } from "../../services/api-errors";
+import { wasNotSent, withinCheckLimit } from "../../services/writeOutcome";
 import {
   accessCorrectionFormSchema,
   type AccessCorrectionFormValues,
@@ -88,7 +89,7 @@ export function useCorrectionSubmission() {
         ? error.response?.status
         : undefined;
       const phase =
-        status === 400 || status === 422 || status === 429
+        status === 400 || status === 422 || status === 429 || wasNotSent(error)
           ? "draft"
           : status === 401 || status === 403
             ? "blocked"
@@ -111,7 +112,9 @@ export function useCorrectionSubmission() {
     if (!current || current.phase === "draft" || current.reading) return null;
     store.setProposal(id, { ...current, reading: true, error: null });
     try {
-      const request = await findOwnCorrectionRequest(current.requestKey);
+      const request = await withinCheckLimit(() =>
+        findOwnCorrectionRequest(current.requestKey),
+      );
       if (request) {
         if (request.accessRecordId !== id)
           throw new CorrectionReviewContractError();
