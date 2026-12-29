@@ -27,6 +27,7 @@ const input = {
   documentNumber: "DOC-FICTICIO",
   documentType: "ID",
   name: driver.name,
+  requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
 };
 
 describe("institutionalDriversService", () => {

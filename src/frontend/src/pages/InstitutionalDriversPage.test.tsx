@@ -160,6 +160,7 @@ describe("InstitutionalDriversPage", () => {
         documentNumber: "DOC-FICTICIO",
         documentType: "ID",
         name: created.name,
+        requestKey: expect.any(String),
       }),
     );
     expect(
@@ -722,7 +723,12 @@ describe("InstitutionalDriversPage", () => {
       documentNumber: null,
       documentType: null,
       name: driver.name,
+      requestKey: expect.any(String),
     });
+    // The confirmation changes the content, and the first one was refused.
+    const [[refused], [confirmed]] = vi.mocked(authorizeInstitutionalDriver)
+      .mock.calls;
+    expect(confirmed.requestKey).not.toBe(refused.requestKey);
     expect(screen.getAllByText(driver.name)).toHaveLength(2);
   });
 
@@ -1039,6 +1045,7 @@ describe("InstitutionalDriversPage", () => {
       documentNumber: null,
       documentType: null,
       name: "motorista desativada ficticia",
+      requestKey: expect.any(String),
     });
   });
 
@@ -1109,10 +1116,143 @@ describe("InstitutionalDriversPage", () => {
       ]);
       await user.click(send());
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Confira na lista se é a mesma pessoa antes de autorizar de novo.",
+        "Para saber se é a mesma pessoa, autorize de novo: nada será gravado duas vezes.",
       );
       expect(name).toHaveValue("Pessoa de Teste");
       expect(authorizeInstitutionalDriver).toHaveBeenCalledOnce();
+    });
+
+    const sentBodies = () =>
+      vi.mocked(authorizeInstitutionalDriver).mock.calls.map(([body]) => body);
+    /** What the server answers with a code. */
+    function refuseWithCode(code: string) {
+      vi.mocked(authorizeInstitutionalDriver).mockImplementationOnce(() => {
+        vi.mocked(describeApiError).mockReturnValue({
+          kind: "conflict",
+          message: "Não foi possível autorizar o motorista institucional.",
+          status: 409,
+        });
+        return Promise.reject({
+          isAxiosError: true,
+          response: { data: { code }, status: 409 },
+        });
+      });
+    }
+
+    it("repeats the same request and lists the driver once", async () => {
+      const { user } = await authorize();
+      vi.mocked(listInstitutionalDrivers).mockResolvedValue([
+        driver,
+        registered,
+      ]);
+      await user.click(send());
+      await screen.findByRole("alert");
+      vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce(registered);
+      await user.click(send());
+      expect(
+        await screen.findByText(
+          "Motorista institucional autorizado com sucesso.",
+        ),
+      ).toBeVisible();
+      const [first, second] = sentBodies();
+      expect(second).toEqual(first);
+      expect(screen.getAllByText(/Pessoa\s+de TESTE/)).toHaveLength(1);
+    });
+
+    it("repeats the confirmation of another person without asking again", async () => {
+      const { dialog, user } = await submitRepeatedName();
+      vi.mocked(authorizeInstitutionalDriver).mockRejectedValueOnce(
+        new Error("no answer"),
+      );
+      vi.mocked(describeApiError).mockReturnValue({
+        kind: "network",
+        message: "Sem resposta.",
+      });
+      vi.mocked(getApiValidationErrors).mockReturnValue({});
+      await user.click(
+        within(dialog).getByRole("button", {
+          name: "É outra pessoa, autorizar",
+        }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "nada será gravado duas vezes",
+      );
+      vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce(registered);
+      await user.click(send());
+      await screen.findByText(
+        "Motorista institucional autorizado com sucesso.",
+      );
+      const [, confirmed, repeated] = sentBodies();
+      expect(confirmed.confirmPossibleDuplicate).toBe(true);
+      expect(repeated).toEqual(confirmed);
+    });
+
+    it("tells that the first values were saved when the name changed meanwhile", async () => {
+      const { name, user } = await authorize();
+      await user.click(send());
+      await screen.findByRole("alert");
+      await user.type(name, " Silva");
+      vi.mocked(listInstitutionalDrivers).mockResolvedValue([
+        driver,
+        registered,
+      ]);
+      refuseWithCode("institutional_driver_request_key_reused");
+      await user.click(send());
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "O envio anterior foi salvo, com os dados de antes da alteração.",
+      );
+      expect(alert).toHaveFocus();
+      expect(await screen.findByText(/Pessoa\s+de TESTE/)).toBeVisible();
+      expect(name).toHaveValue("Pessoa de Teste Silva");
+
+      vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce({
+        ...registered,
+        id: 9,
+      });
+      await user.click(send());
+      await waitFor(() => expect(sentBodies()).toHaveLength(3));
+      const [first, second, third] = sentBodies();
+      expect(second.requestKey).toBe(first.requestKey);
+      expect(third.requestKey).not.toBe(first.requestKey);
+    });
+
+    it("leads to the deactivated list when the driver was deactivated meanwhile", async () => {
+      const { user } = await authorize();
+      await user.click(send());
+      await screen.findByRole("alert");
+      refuseWithCode("institutional_driver_already_inactive");
+      await user.click(send());
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Pessoa de Teste já tinha sido autorizado e depois foi desativado.",
+      );
+      expect(screen.queryByText(/com sucesso/)).not.toBeInTheDocument();
+      await user.click(
+        within(alert).getByRole("button", { name: "Ver motorista desativado" }),
+      );
+      expect(
+        screen.getByRole("heading", { name: "Motoristas desativados" }),
+      ).toHaveFocus();
+      expect(sentBodies()).toHaveLength(2);
+    });
+
+    it("uses another key for another driver after the form is closed", async () => {
+      const { user } = await authorize();
+      await user.click(send());
+      await screen.findByRole("alert");
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      await user.click(
+        screen.getByRole("button", { name: "Nova autorização" }),
+      );
+      vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce(registered);
+      await user.type(
+        screen.getByLabelText("Nome completo"),
+        "Outra Pessoa{Enter}",
+      );
+      await waitFor(() => expect(sentBodies()).toHaveLength(2));
+      const [first, second] = sentBodies();
+      expect(second.requestKey).not.toBe(first.requestKey);
     });
 
     it("keeps what was typed, and the cursor of who is searching, when nobody can tell", async () => {

@@ -1,4 +1,5 @@
 import { api } from "../../../services/api";
+import type { RequestKey } from "../../../services/requestKey";
 import {
   institutionalDriverListSchema,
   institutionalDriverSchema,
@@ -35,8 +36,9 @@ export async function listInactiveInstitutionalDrivers(): Promise<
   return parseContract(institutionalDriverListSchema.safeParse(response.data));
 }
 
+/** The same key and values answer the stored driver, if it is still active. */
 export async function authorizeInstitutionalDriver(
-  input: InstitutionalDriverInput,
+  input: InstitutionalDriverInput & RequestKey,
 ): Promise<InstitutionalDriver> {
   const response = await api.post<unknown>("/institutional-drivers", input);
   return parseContract(institutionalDriverSchema.safeParse(response.data));
