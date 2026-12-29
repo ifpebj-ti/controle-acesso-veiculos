@@ -207,6 +207,10 @@ mesma regra das correções, da quilometragem e do papel. Os testes ficam em `Re
 
 A tela deve ler o estado do registro antes de anunciar sucesso em uma resposta 200.
 
+Enquanto o resultado de um envio é desconhecido, a tela repete a chave mesmo que a pessoa
+mude um campo. Assim, `..._request_key_reused` significa que o primeiro envio foi gravado
+com os dados anteriores. Veja o [README do frontend](../../src/frontend/README.md).
+
 ### Banco
 
 `AddCreationRequestKeys` acrescenta `chave_requisicao` e `assinatura_requisicao`, nulas, a
