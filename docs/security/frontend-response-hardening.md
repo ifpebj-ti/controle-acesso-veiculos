@@ -22,6 +22,10 @@ selecionados, sem publicar cookies ou corpo do CSRF.
   acrescentado aos códigos de resposta elegíveis da diretiva `add_header`.
 - Os headers de segurança continuam no nível do servidor e são herdados pelas
   locations. O mapa de cache usa valor vazio para os endpoints dinâmicos.
+- A CSP não aceita estilo embutido. A biblioteca da caixa de seleção (Radix) tenta
+  inserir dois, para esconder a barra de rolagem da lista e travar a rolagem do fundo.
+  O navegador os recusa e mostra um aviso no console. A seleção funciona sem eles, e a
+  política não deve ser afrouxada por isso (visto em 29/12/2026, #1160).
 
 ## Validação reproduzível
 
