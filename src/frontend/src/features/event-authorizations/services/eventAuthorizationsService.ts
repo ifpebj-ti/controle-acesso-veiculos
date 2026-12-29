@@ -1,4 +1,5 @@
 import { api } from "../../../services/api";
+import type { RequestKey } from "../../../services/requestKey";
 import {
   eventAuthorizationPageSchema,
   eventAuthorizationSchema,
@@ -44,8 +45,9 @@ export async function searchEventAuthorizations(
   return parseContract(eventAuthorizationPageSchema.safeParse(response.data));
 }
 
+/** The same key and values answer the stored event, which may be cancelled. */
 export async function createEventAuthorization(
-  input: EventAuthorizationInput,
+  input: EventAuthorizationInput & RequestKey,
 ): Promise<EventAuthorization> {
   const response = await api.post<unknown>("/event-authorizations", input);
   return parseContract(eventAuthorizationSchema.safeParse(response.data));

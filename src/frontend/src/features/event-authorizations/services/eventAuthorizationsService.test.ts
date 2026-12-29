@@ -53,6 +53,7 @@ const input = {
   parkingLocation: event.parkingLocation,
   responsible: event.responsible,
   responsibleEmail: event.responsibleEmail,
+  requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
   responsiblePhone: event.responsiblePhone,
   startsAtUtc: event.startsAtUtc,
   vehicleRules: [{ plate: null, quantity: 3, vehicleType: "Automóvel" }],
