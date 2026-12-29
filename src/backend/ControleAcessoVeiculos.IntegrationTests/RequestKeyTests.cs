@@ -190,6 +190,56 @@ public sealed class RequestKeyTests(ApiFactory factory)
         Assert.Equal(1, await CountAsync(Drivers, request));
     }
 
+    /// <summary>A known document reactivates the driver, so a late repetition could undo a later decision.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task KeyThatReactivatedADriverNeverUndoesALaterDeactivation(bool repeatedWhileActive)
+    {
+        using var author = await SignInAsync();
+        using var other = await SignInAsync();
+        var (id, request) = await SeedInactiveDriverAsync(other);
+
+        var first = await PostAsync(author, Drivers, request);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var stored = await ReadAsync(first);
+        Assert.Equal(id, IdOf(stored));
+
+        if (repeatedWhileActive)
+        {
+            var repeated = await PostAsync(author, Drivers, request);
+            Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+            AssertSameRecord(stored, await ReadAsync(repeated));
+        }
+
+        (await other.Client.DeleteAsync($"{Drivers}/{id}", Ct)).EnsureSuccessStatusCode();
+        await AssertRefusedAsync(
+            await PostAsync(author, Drivers, request), "institutional_driver_already_inactive", "driver");
+        await AssertRefusedAsync(await PostAsync(author, Drivers, Copy(request, "confirmPossibleDuplicate", false)),
+            "institutional_driver_request_key_reused", "requestKey");
+
+        Assert.False(await IsActiveDriverAsync(id));
+        Assert.Equal(1, await CountAuditsAsync(author));
+    }
+
+    [Fact]
+    public async Task SimultaneousRequestsWithTheSameKeyReactivateADriverOnce()
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            using var author = await SignInAsync();
+            using var other = await SignInAsync();
+            var (id, request) = await SeedInactiveDriverAsync(other);
+
+            var responses = await Task.WhenAll(PostAsync(author, Drivers, request), PostAsync(author, Drivers, request));
+
+            Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Created],
+                responses.Select(response => response.StatusCode).Order());
+            Assert.True(await IsActiveDriverAsync(id));
+            Assert.Equal(1, await CountAuditsAsync(author));
+        }
+    }
+
     [Fact]
     public async Task KeyOfAChangedPreRegistrationReturnsTheFirstVehicleAndTheCurrentState()
     {
@@ -207,6 +257,23 @@ public sealed class RequestKeyTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
         Assert.False((await ReadAsync(repeated)).GetProperty("active").GetBoolean());
         Assert.Equal(1, await CountAsync(CampusDrivers, request));
+    }
+
+    private static async Task<(int Id, JsonObject Request)> SeedInactiveDriverAsync(TestSession session)
+    {
+        var request = Request(Drivers, Guid.NewGuid());
+        request["documentType"] = "TESTE";
+        request["documentNumber"] = Guid.NewGuid().ToString("N")[..20];
+        var id = IdOf(await ReadAsync(await PostAsync(session, Drivers, request)));
+        (await session.Client.DeleteAsync($"{Drivers}/{id}", Ct)).EnsureSuccessStatusCode();
+        return (id, Copy(request, "requestKey", Guid.NewGuid()));
+    }
+
+    private async Task<bool> IsActiveDriverAsync(int id)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>()
+            .MotoristasInstitucionais.Where(driver => driver.Id == id).Select(driver => driver.Ativo).SingleAsync(Ct);
     }
 
     private Task<TestSession> SignInAsync() =>

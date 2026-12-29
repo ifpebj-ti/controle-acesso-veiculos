@@ -22,6 +22,8 @@ public class ControleAcessoVeiculosDbContext(
         Set<SolicitacaoCorrecaoQuilometragem>();
     public DbSet<MotoristaInstitucional> MotoristasInstitucionais =>
         Set<MotoristaInstitucional>();
+    public DbSet<ChaveAutorizacaoMotorista> ChavesAutorizacaoMotorista =>
+        Set<ChaveAutorizacaoMotorista>();
     public DbSet<EventoAcesso> EventosAcesso => Set<EventoAcesso>();
     public DbSet<AutorizacaoVeiculoEvento> AutorizacoesVeiculosEventos =>
         Set<AutorizacaoVeiculoEvento>();

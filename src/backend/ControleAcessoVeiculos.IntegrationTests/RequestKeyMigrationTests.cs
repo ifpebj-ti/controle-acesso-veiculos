@@ -56,10 +56,12 @@ public sealed class RequestKeyMigrationTests(ApiFactory factory)
             Assert.Equal(before, await RowsAsync(db, ct));
             Assert.Equal(indexes, await IndexesAsync(db, ct));
             Assert.Equal(0, await CountColumnsAsync(db, ct));
+            Assert.Equal(0, await CountKeyTablesAsync(db, ct));
 
             await migrator.MigrateAsync(migrations[index], ct);
             Assert.Equal(before, await RowsAsync(db, ct));
-            Assert.Equal(6, await CountColumnsAsync(db, ct));
+            Assert.Equal(4, await CountColumnsAsync(db, ct));
+            Assert.Equal(1, await CountKeyTablesAsync(db, ct));
         }
         finally
         {
@@ -93,7 +95,6 @@ public sealed class RequestKeyMigrationTests(ApiFactory factory)
         foreach (var (table, actor, unique) in new[]
         {
             ("eventos_acesso", "criado_por_id", "ux_eventos_acesso_criador_chave"),
-            ("motoristas_institucionais", "criado_por_id", "ux_motoristas_institucionais_criador_chave"),
             ("pessoas", "cadastro_campus_conferido_por_id", "ux_pessoas_conferente_chave")
         })
         {
@@ -102,6 +103,22 @@ public sealed class RequestKeyMigrationTests(ApiFactory factory)
             Assert.Equal($"ck_{table}_requisicao",
                 await RefusedByAsync(table, actor, "'00000000-0000-0000-0000-000000000000'", "repeat('a', 64)"));
         }
+
+        // A driver keeps one row for each accepted request: another key is stored, the same one is refused.
+        var repeated = Guid.NewGuid();
+        await AddDriverKeyAsync(Guid.NewGuid());
+        await AddDriverKeyAsync(repeated);
+        Assert.Equal("pk_chaves_autorizacao_motorista",
+            (await Assert.ThrowsAsync<PostgresException>(() => AddDriverKeyAsync(repeated))).ConstraintName);
+        Assert.Equal("ck_chaves_autorizacao_motorista_chave",
+            (await Assert.ThrowsAsync<PostgresException>(() => AddDriverKeyAsync(Guid.Empty))).ConstraintName);
+
+        Task<int> AddDriverKeyAsync(Guid key) => db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO dbo.chaves_autorizacao_motorista
+                (autor_id, chave_requisicao, assinatura_requisicao, motorista_institucional_id, registrada_em_utc)
+            SELECT {userId}, {key}, repeat('a', 64), min(id), now() FROM dbo.motoristas_institucionais
+            """, ct);
 
         async Task<string?> RefusedByAsync(string table, string actor, string key, string signature)
         {
@@ -129,6 +146,13 @@ public sealed class RequestKeyMigrationTests(ApiFactory factory)
             SELECT indexdef AS "Value" FROM pg_indexes
             WHERE schemaname = 'dbo' AND tablename = ANY ({Tables}) ORDER BY indexdef
             """).ToListAsync(ct);
+
+    private static async Task<int> CountKeyTablesAsync(ControleAcessoVeiculosDbContext db, CancellationToken ct) =>
+        (await db.Database.SqlQuery<int>(
+            $"""
+            SELECT count(*)::int AS "Value" FROM pg_tables
+            WHERE schemaname = 'dbo' AND tablename = 'chaves_autorizacao_motorista'
+            """).ToListAsync(ct)).Single();
 
     private static async Task<int> CountColumnsAsync(ControleAcessoVeiculosDbContext db, CancellationToken ct) =>
         (await db.Database.SqlQuery<int>(

@@ -100,11 +100,6 @@ public sealed class InstitutionalDriverStore(
                     person.Id,
                     actorUserId,
                     occurredAtUtc);
-                if (driver.RequestKey is { } requestKey)
-                {
-                    authorization.IdentificarRequisicao(requestKey, signature!);
-                }
-
                 dbContext.MotoristasInstitucionais.Add(authorization);
             }
             else if (authorization.Ativo)
@@ -118,6 +113,12 @@ public sealed class InstitutionalDriverStore(
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
+            if (driver.RequestKey is { } requestKey)
+            {
+                dbContext.ChavesAutorizacaoMotorista.Add(new ChaveAutorizacaoMotorista(
+                    actorUserId, requestKey, signature!, authorization.Id, occurredAtUtc));
+            }
+
             dbContext.Auditorias.Add(CreateAuthorizationAudit(
                 authorization,
                 actorUserId,
@@ -253,8 +254,9 @@ public sealed class InstitutionalDriverStore(
     }
 
     /// <summary>
-    /// What this person already authorized with the key, or null. The caller holds the authorization
-    /// lock, so the first of two simultaneous requests is visible here; the unique index backs it up.
+    /// What this person already authorized with the key, by creating or reactivating the driver, or null.
+    /// The caller holds the authorization lock, so the first of two simultaneous requests is visible here;
+    /// the primary key backs it up.
     /// </summary>
     private async Task<InstitutionalDriverStoreAuthorization?> FindAuthorizedAsync(
         Guid? requestKey, string? signature, int actorUserId, CancellationToken cancellationToken)
@@ -265,17 +267,19 @@ public sealed class InstitutionalDriverStore(
         }
 
         var stored = await (
-            from authorization in dbContext.MotoristasInstitucionais.AsNoTracking()
+            from request in dbContext.ChavesAutorizacaoMotorista.AsNoTracking()
+            join authorization in dbContext.MotoristasInstitucionais.AsNoTracking()
+                on request.MotoristaInstitucionalId equals authorization.Id
             join person in dbContext.Pessoas.AsNoTracking() on authorization.PessoaId equals person.Id
-            where authorization.CriadoPorId == actorUserId && authorization.ChaveRequisicao == requestKey
-            select new { Authorization = authorization, Person = person })
+            where request.AutorId == actorUserId && request.ChaveRequisicao == requestKey
+            select new { request.AssinaturaRequisicao, Authorization = authorization, Person = person })
             .SingleOrDefaultAsync(cancellationToken);
         if (stored is null)
         {
             return null;
         }
 
-        if (stored.Authorization.AssinaturaRequisicao != signature)
+        if (stored.AssinaturaRequisicao != signature)
         {
             return Conflict(ConflictCodes.DriverRequestKeyReused);
         }

@@ -17,11 +17,18 @@ public sealed class RequestKeyTests
     }
 
     [Fact]
-    public void Driver_ShouldKeepTheKeyAndTheSignatureOfItsCreation()
+    public void DriverKey_ShouldKeepTheAcceptedRequestAndRefuseIncompleteData()
     {
-        var entity = new MotoristaInstitucional(10, 7, CreatedAtUtc);
+        var key = Guid.NewGuid();
+        var entity = new ChaveAutorizacaoMotorista(7, key, "assinatura", 10, CreatedAtUtc);
 
-        AssertKeyRules(entity.IdentificarRequisicao, () => (entity.ChaveRequisicao, entity.AssinaturaRequisicao));
+        Assert.Equal((7, key, "assinatura", 10, CreatedAtUtc), (entity.AutorId, entity.ChaveRequisicao,
+            entity.AssinaturaRequisicao, entity.MotoristaInstitucionalId, entity.RegistradaEmUtc));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChaveAutorizacaoMotorista(0, key, "assinatura", 10, CreatedAtUtc));
+        Assert.Throws<ArgumentException>(() => new ChaveAutorizacaoMotorista(7, Guid.Empty, "assinatura", 10, CreatedAtUtc));
+        Assert.Throws<ArgumentException>(() => new ChaveAutorizacaoMotorista(7, key, " ", 10, CreatedAtUtc));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChaveAutorizacaoMotorista(7, key, "assinatura", 0, CreatedAtUtc));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChaveAutorizacaoMotorista(7, key, "assinatura", 10, default));
     }
 
     [Fact]
