@@ -1,12 +1,16 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ControleAcessoVeiculos.Application.Authentication;
 using ControleAcessoVeiculos.Application.Authorization;
+using ControleAcessoVeiculos.Application.OperationalSummaries;
 using ControleAcessoVeiculos.Domain.Entities;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
+using ControleAcessoVeiculos.Infrastructure.OperationalSummaries;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ControleAcessoVeiculos.IntegrationTests;
@@ -126,6 +130,46 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task EveryNumberOfTheSummaryIsFromTheSameInstant()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (actorUserId, _) = await CreateUserAsync(ProfileNames.Administrator, Password);
+        // A day of its own, before the records that other tests create now.
+        var start = new DateTime(2011, 3, 10, 3, 0, 0, DateTimeKind.Utc);
+        var criteria = new OperationalSummaryCriteria(start, start.AddDays(1), start.AddDays(-13));
+        using var scope = factory.Services.CreateScope();
+        var entries = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+        await AddEntryAsync();
+        var betweenQueries = new AfterFirstQuery(AddEntryAsync);
+        await using var dbContext = new ControleAcessoVeiculosDbContext(
+            new DbContextOptionsBuilder<ControleAcessoVeiculosDbContext>()
+                .UseNpgsql(entries.Database.GetConnectionString()).AddInterceptors(betweenQueries).Options);
+
+        var summary = await new OperationalSummaryStore(dbContext).GetAsync(criteria, cancellationToken);
+
+        Assert.True(betweenQueries.Ran);
+        Assert.Equal(1, summary.GeneralAccess.Entries);
+        Assert.Single(summary.Aggregates.SelectedDayEntryTimesUtc);
+        Assert.Equal(1, summary.Aggregates.AccessCategories.Sum(item => item.Count));
+        Assert.Equal(1, summary.Aggregates.VehicleTypes.Sum(item => item.Count));
+        var next = await new OperationalSummaryStore(dbContext).GetAsync(criteria, cancellationToken);
+        Assert.Equal(2, next.GeneralAccess.Entries);
+
+        async Task AddEntryAsync()
+        {
+            var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            var person = new Pessoa($"Pessoa Resumo {suffix}");
+            var category = new CategoriaAcesso($"Instante {suffix}");
+            var vehicle = new Veiculo(TestPlate.From(suffix), "Automóvel", null, false);
+            entries.AddRange(person, category, vehicle);
+            await entries.SaveChangesAsync(cancellationToken);
+            entries.Add(new RegistroAcesso(
+                vehicle.Id, person.Id, category.Id, start.AddHours(8), "Teste de resumo diário", actorUserId));
+            await entries.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task InvalidDateReturnsBadRequest()
     {
         using var client = await CreateAuthenticatedClientAsync(ProfileNames.Doorman);
@@ -133,6 +177,24 @@ public sealed class OperationalSummaryTests(ApiFactory factory)
         var response = await client.GetAsync("/operations/daily-summary?date=not-a-date", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>Runs once, when the first query of the summary has already been answered.</summary>
+    private sealed class AfterFirstQuery(Func<Task> action) : DbCommandInterceptor
+    {
+        public bool Ran { get; private set; }
+
+        public override async ValueTask<InterceptionResult> DataReaderClosingAsync(
+            DbCommand command, DataReaderClosingEventData eventData, InterceptionResult result)
+        {
+            if (!Ran)
+            {
+                Ran = true;
+                await action();
+            }
+
+            return result;
+        }
     }
 
     private async Task SeedSummaryRecordsAsync(
