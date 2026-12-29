@@ -31,13 +31,12 @@ public sealed class AdministrativeReportPdfRendererTests
     [Fact]
     public void EmptyReportsAreValidLandscapeSheetsWithoutRows()
     {
-        foreach (var content in new[]
+        foreach (var page in new[]
         {
             _renderer.RenderVehicleMovements(Export<VehicleMovementExportItem>([])),
             _renderer.RenderInstitutionalFleet(Export<InstitutionalFleetReportItem>([]))
-        })
+        }.Select(content => Assert.Single(ReadLandscapePages(content))))
         {
-            var page = Assert.Single(ReadLandscapePages(content));
             Assert.Contains("Nenhumregistroencontradoparaosfiltrosinformados.", page, StringComparison.Ordinal);
             Assert.Contains("Totalderegistros:0", page, StringComparison.Ordinal);
             Assert.Contains("Filtros:nenhum", page, StringComparison.Ordinal);
