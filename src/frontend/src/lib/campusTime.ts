@@ -45,5 +45,11 @@ export const formatCampusTime = (instant: string | number) =>
 export const campusDay = (instant: string | number) =>
   toCampusInput(instant).slice(0, 10);
 
+/** An hour of another day, alone, would pass for one of today. */
+export const formatReadingTime = (readAt: number, today: string) =>
+  campusDay(readAt) === today
+    ? formatCampusTime(readAt)
+    : `${formatCampusDate(new Date(readAt).toISOString())}, ${formatCampusTime(readAt)}`;
+
 export const campusToday = (offsetDays = 0) =>
   campusDay(currentInstant() + offsetDays * dayMilliseconds);

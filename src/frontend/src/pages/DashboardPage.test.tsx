@@ -790,13 +790,43 @@ describe("DashboardPage", () => {
       expect(date).toHaveValue("11/06/2030");
     });
 
+    it("asks again soon, and once, when the answer is from before midnight", async () => {
+      await openToday("Porteiro", Date.parse("2030-06-11T02:59:30Z"));
+      await wait(31_000);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(2);
+      await wait(3_000);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(3);
+      // The server still answers yesterday, so there is no hurry any more.
+      await wait(50_000);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(3);
+      vi.mocked(getDailyOperationalSummary).mockResolvedValue(
+        totals(2, "2030-06-11"),
+      );
+      await wait(10_000);
+      expect(onCampus()).toHaveTextContent("2");
+    });
+
+    it("does not hurry after a failure that follows a late answer", async () => {
+      await openToday("Porteiro", Date.parse("2030-06-11T02:59:30Z"));
+      await wait(31_000);
+      vi.mocked(getDailyOperationalSummary).mockRejectedValue(
+        new Error("offline"),
+      );
+      await wait(50_000);
+      expect(getDailyOperationalSummary).toHaveBeenCalledTimes(3);
+    });
+
     it("says that the numbers of last night are not the end of the day", async () => {
       await openToday("Porteiro", Date.parse("2030-06-11T02:59:30Z"));
       vi.mocked(getDailyOperationalSummary).mockRejectedValue(
         new Error("offline"),
       );
-      await wait(31_000);
-      expect(screen.getByText(/10\/06\/2030, 23:59/)).toBeInTheDocument();
+      vi.mocked(listOpenAccessRecords).mockRejectedValue(new Error("offline"));
+      await wait(61_000);
+      expect(screen.getByText("10/06/2030, 23:59")).toBeInTheDocument();
+      expect(
+        screen.getByText(/Esta lista é de 10\/06\/2030, 23:59\./),
+      ).toBeInTheDocument();
       expect(
         screen.getByText(/Não foi possível atualizar\. Os n/),
       ).toBeVisible();

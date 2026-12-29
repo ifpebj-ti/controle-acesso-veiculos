@@ -1,10 +1,6 @@
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
-import {
-  campusDay,
-  formatCampusDate,
-  formatCampusTime,
-} from "../../../lib/campusTime";
+import { formatReadingTime } from "../../../lib/campusTime";
 
 interface SummaryReadingProps {
   isRefreshing: boolean;
@@ -23,19 +19,13 @@ export function SummaryReading({
   today,
 }: SummaryReadingProps) {
   if (readAt === null) return null;
-  // After midnight, the hour alone would pass for the end of the day.
-  const day =
-    campusDay(readAt) === today
-      ? ""
-      : `${formatCampusDate(new Date(readAt).toISOString())}, `;
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       <p className="text-text-muted">
         Última atualização:{" "}
         <span className="font-semibold tabular-nums text-text">
-          {day}
-          {formatCampusTime(readAt)}
+          {formatReadingTime(readAt, today)}
         </span>
       </p>
       <Button onClick={onRefresh} variant="secondary">

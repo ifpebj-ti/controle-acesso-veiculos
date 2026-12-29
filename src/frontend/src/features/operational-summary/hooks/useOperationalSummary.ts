@@ -5,7 +5,7 @@ import { describeApiError } from "../../../services/api-errors";
 import { currentInstant } from "../../../services/serverTime";
 import { listenToClosures } from "../../access-records/model/accessClosure";
 import { useAutomaticRefresh } from "../../authentication/hooks/useAutomaticRefresh";
-import { nextInstitutionalMidnight } from "../../person-preregistration/model/institutionalDay";
+import { untilNextInstitutionalDay } from "../../person-preregistration/model/institutionalDay";
 import { getDailyOperationalSummary } from "../services/operationalSummaryService";
 import { formatSummaryDate, parseSummaryDate } from "../summaryDate";
 import type { DailyOperationalSummary } from "../types";
@@ -13,15 +13,7 @@ import type { DailyOperationalSummary } from "../types";
 type SummaryStatus = "loading" | "ready" | "error" | "denied";
 
 const refreshIntervalMs = 60_000;
-
-/** A second after midnight, so that the server is already on the new day. */
-const nextRefresh = () => {
-  const now = currentInstant();
-  return Math.min(
-    refreshIntervalMs,
-    nextInstitutionalMidnight(now) - now + 1_000,
-  );
-};
+const overnightRetryMs = 3_000;
 
 export function useOperationalSummary() {
   const requestId = useRef(0);
@@ -38,6 +30,8 @@ export function useOperationalSummary() {
   const [readAt, setReadAt] = useState<number | null>(null);
   /** The date of the numbers, as the field shows it. */
   const shownDate = useRef<string | null>(null);
+  /** An answer from before midnight arrived after it. Asks early only once. */
+  const answeredOvernight = useRef(false);
 
   const load = useCallback((date?: string, keepNumbers = false) => {
     const currentRequest = ++requestId.current;
@@ -48,6 +42,8 @@ export function useOperationalSummary() {
           const previous = shownDate.current;
           const next = formatSummaryDate(result.localDate);
           shownDate.current = next;
+          answeredOvernight.current =
+            !answeredOvernight.current && result.localDate < campusToday();
           setSummary(result);
           setAppliedDate(result.localDate);
           // At midnight the field follows the day, unless somebody is typing.
@@ -60,6 +56,7 @@ export function useOperationalSummary() {
         },
         (error: unknown) => {
           if (requestId.current !== currentRequest) return;
+          answeredOvernight.current = false;
           const description = describeApiError(error);
           if (keepNumbers && description.kind !== "access-denied") {
             setRefreshFailed(true);
@@ -89,7 +86,13 @@ export function useOperationalSummary() {
 
   const showsToday = followsToday && status === "ready";
   useAutomaticRefresh({
-    nextDelay: nextRefresh,
+    nextDelay: useCallback(
+      () =>
+        answeredOvernight.current
+          ? overnightRetryMs
+          : Math.min(refreshIntervalMs, untilNextInstitutionalDay()),
+      [],
+    ),
     paused: !showsToday || isRefreshing,
     refresh,
   });
