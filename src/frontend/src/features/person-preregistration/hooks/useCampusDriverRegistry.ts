@@ -219,7 +219,9 @@ export function useCampusDriverRegistry(scope: string) {
       setKeepFocus(!focusIsFree());
       if (repeating && certainRejection && !stillUnknown) {
         endDoubt();
-        setRetryRefusal(Object.values(errors)[0] ?? null);
+        // These two have their own message, which says that something was saved.
+        if (!savedBefore && !inactive)
+          setRetryRefusal(Object.values(errors)[0] ?? null);
       }
       if (!certainRejection) {
         const page = await checkAfterWrite(() =>
@@ -252,7 +254,7 @@ export function useCampusDriverRegistry(scope: string) {
       } else if (inactive || savedBefore) {
         setMutationError(
           inactive
-            ? "Este pré-cadastro já tinha sido gravado e depois foi desativado. Nada novo foi gravado. Esta tela não reativa um pré-cadastro. Se você enviar de novo, o sistema vai apontar este cadastro anterior."
+            ? "Este pré-cadastro já tinha sido gravado e depois foi desativado. Nada novo foi gravado. Antes de enviar de novo, confira por que ele foi desativado: esta tela não reativa um pré-cadastro, e o sistema vai apontar este cadastro anterior."
             : "O envio anterior foi salvo, com os dados de antes da alteração. Confira esse cadastro na lista. Se você enviar de novo com o mesmo nome e nascimento, o sistema vai apontar o cadastro anterior.",
         );
         refresh();

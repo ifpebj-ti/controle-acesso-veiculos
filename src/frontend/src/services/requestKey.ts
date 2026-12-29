@@ -41,7 +41,9 @@ export const wasDeactivatedLater = (error: unknown) =>
  * no doubt, what is sent after a refusal or a success has a new key.
  *
  * In another form only the same content finds its key. The smallest difference,
- * or a reloaded page, is another registration.
+ * or a reloaded page, is another registration. With two doubts at once, a form
+ * edited into the content of the other doubt uses the key of that one, so both
+ * may be saved.
  */
 export function createRequestKeys() {
   /** What was sent without a known result, by content. */

@@ -386,7 +386,7 @@ describe("useCampusDriverRegistry", () => {
     expect(result.current.notice).toBeNull();
     expect(result.current.uncertain).toBe(false);
     expect(result.current.mutationError).toMatch(
-      /já tinha sido gravado e depois foi desativado\. Nada novo foi gravado\. Esta tela não reativa um pré-cadastro\. .*vai apontar este cadastro anterior/,
+      /já tinha sido gravado e depois foi desativado\. Nada novo foi gravado\. Antes de enviar de novo, confira por que ele foi desativado: esta tela não reativa .*vai apontar este cadastro anterior/,
     );
   });
 
@@ -406,6 +406,25 @@ describe("useCampusDriverRegistry", () => {
     expect(result.current.mutationError).toMatch(
       /O envio anterior foi salvo, com os dados de antes da alteração.*vai apontar o cadastro anterior/,
     );
+  });
+
+  it("does not say that nothing was saved when the first values were", async () => {
+    const result = await loseAnswer();
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        data: {
+          code: "campus_driver_request_key_reused",
+          errors: { requestKey: ["Esta chave já foi usada."] },
+        },
+        status: 409,
+      },
+    });
+    await act(async () => {
+      await result.current.retryRegistration!();
+    });
+    expect(result.current.retryRefusal).toBeNull();
+    expect(result.current.mutationError).toMatch(/^O envio anterior foi salvo/);
   });
 
   it("offers no new attempt for a write without a key", async () => {

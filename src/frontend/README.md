@@ -146,7 +146,10 @@ log, e se perde ao sair da tela ou recarregar a página.
 - **Confirmação já dada:** ao repetir o mesmo conteúdo sem resposta, a confirmação vai
   junto e a tela não pergunta de novo.
 - **Formulário novo:** só um conteúdo idêntico encontra a chave do envio sem resposta.
-  Qualquer diferença, até uma letra, leva outra chave.
+  Qualquer diferença, até uma letra, leva outra chave. Com dois envios sem resposta, editar
+  um até ficar igual ao outro pode gravar os dois.
+- **Motorista sem documento:** um homônimo real enviado logo depois de um envio sem
+  resposta, com o mesmo nome, recebe o cadastro do primeiro. O documento distingue os dois.
 - **Registro já alterado, cancelado ou desativado:** a tela não anuncia sucesso. Diz o
   que aconteceu e o próximo passo. A chave do motorista desativado continua ligada
   àquele conteúdo, porque uma nova desfaria a desativação.
