@@ -253,6 +253,14 @@ const authorizeUnlessNamesake = (body) =>
   !body.confirmPossibleDuplicate
     ? namesake()
     : { ...drivers()[0], id: 5, personId: 60, name: body.name };
+/** The start of the name chooses how a registration with a key ends (#1160). */
+const register = (body, reusedCode, saved, inactive) => {
+  if (body.name.startsWith("Sem resposta"))
+    return { httpStatus: 503, body: {} };
+  if (body.name.startsWith("Alterado"))
+    return { httpStatus: 409, body: { code: reusedCode } };
+  return body.name.startsWith("Desfeito") ? inactive : saved();
+};
 /** The next history query shows the type that someone else has saved. */
 let changedByOthers = false;
 /** Each stored vehicle refuses the correction in a different way. */
@@ -782,7 +790,16 @@ export function respond(method, url, profileName, body) {
       return pageOf(records);
     },
     "GET /institutional-drivers": drivers,
-    "POST /institutional-drivers": () => authorizeDriver(body),
+    "POST /institutional-drivers": () =>
+      register(
+        body,
+        "institutional_driver_request_key_reused",
+        () => authorizeDriver(body),
+        {
+          httpStatus: 409,
+          body: { code: "institutional_driver_already_inactive" },
+        },
+      ),
     "GET /institutional-drivers/inactive": inactiveDrivers,
     "POST /institutional-drivers/8/reactivation": () => null,
     "POST /institutional-drivers/9/reactivation": () =>
@@ -829,6 +846,20 @@ export function respond(method, url, profileName, body) {
       current: body.original,
     }),
     "GET /event-authorizations": () => pageOf(events()),
+    "POST /event-authorizations": () =>
+      register(
+        body,
+        "event_authorization_request_key_reused",
+        () => events()[0],
+        { ...events()[0], active: false },
+      ),
+    "POST /campus-drivers": () =>
+      register(
+        body,
+        "campus_driver_request_key_reused",
+        () => campusDrivers()[0],
+        { ...campusDrivers()[0], active: false },
+      ),
     "GET /campus-drivers": () => ({
       items: campusDrivers(),
       page: 1,
