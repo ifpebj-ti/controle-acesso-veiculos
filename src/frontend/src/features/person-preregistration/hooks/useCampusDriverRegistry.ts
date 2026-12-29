@@ -63,6 +63,8 @@ export function useCampusDriverRegistry(scope: string) {
     useState<RegisterCampusDriverInput | null>(null);
   /** A late result must not take the cursor from who is already typing. */
   const [keepFocus, setKeepFocus] = useState(false);
+  /** Why the server refused a new attempt, for when the form is closed. */
+  const [retryRefusal, setRetryRefusal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [revision, setRevision] = useState(0);
   const readSequence = useRef(0),
@@ -84,6 +86,7 @@ export function useCampusDriverRegistry(scope: string) {
     setPossibleDuplicate(false);
     setUncertain(false);
     setUnanswered(null);
+    setRetryRefusal(null);
     setPending(false);
   }
   useEffect(() => {
@@ -139,6 +142,12 @@ export function useCampusDriverRegistry(scope: string) {
     setFieldErrors({});
     setPossibleDuplicate(false);
     setMutationError(null);
+    setRetryRefusal(null);
+  }
+  /** What was typed has personal data and is not kept without a reason. */
+  function endDoubt() {
+    setUncertain(false);
+    setUnanswered(null);
   }
   /**
    * `outcome` tells how to find what was sent. Only its presence is a proof:
@@ -162,6 +171,7 @@ export function useCampusDriverRegistry(scope: string) {
     sending.current = true;
     setPending(true);
     setMutationError(null);
+    setRetryRefusal(null);
     setNotice(null);
     setFieldErrors({});
     setPossibleDuplicate(false);
@@ -170,7 +180,7 @@ export function useCampusDriverRegistry(scope: string) {
     try {
       await operation();
       if (!isActive() || sequence !== mutationSequence.current) return false;
-      setUncertain(false);
+      endDoubt();
       setNotice(success);
       refresh();
       return true;
@@ -207,7 +217,10 @@ export function useCampusDriverRegistry(scope: string) {
         inactive ||
         Boolean(vehicleConflict);
       setKeepFocus(!focusIsFree());
-      if (repeating && certainRejection && !stillUnknown) setUncertain(false);
+      if (repeating && certainRejection && !stillUnknown) {
+        endDoubt();
+        setRetryRefusal(Object.values(errors)[0] ?? null);
+      }
       if (!certainRejection) {
         const page = await checkAfterWrite(() =>
           searchCampusDrivers({
@@ -239,8 +252,8 @@ export function useCampusDriverRegistry(scope: string) {
       } else if (inactive || savedBefore) {
         setMutationError(
           inactive
-            ? "Este pré-cadastro já tinha sido gravado e depois foi desativado. Nada novo foi gravado. Se ainda precisar dele, envie de novo."
-            : "O envio anterior foi salvo, com os dados de antes da alteração. Se ele está errado, desative-o na lista. Depois, envie este de novo.",
+            ? "Este pré-cadastro já tinha sido gravado e depois foi desativado. Nada novo foi gravado. Esta tela não reativa um pré-cadastro. Se você enviar de novo, o sistema vai apontar este cadastro anterior."
+            : "O envio anterior foi salvo, com os dados de antes da alteração. Confira esse cadastro na lista. Se você enviar de novo com o mesmo nome e nascimento, o sistema vai apontar o cadastro anterior.",
         );
         refresh();
       } else if (duplicate) {
@@ -322,6 +335,7 @@ export function useCampusDriverRegistry(scope: string) {
     uncertain,
     pending,
     keepFocus,
+    retryRefusal,
     refresh,
     clearFormErrors,
     search: (query: string, includeInactive: boolean) => {
@@ -338,8 +352,9 @@ export function useCampusDriverRegistry(scope: string) {
     },
     register: (input: RegisterCampusDriverInput) => register(input),
     /** Sends the unanswered registration again, with the same key and values. */
-    retryRegistration:
-      uncertain && unanswered ? () => register(unanswered, true) : undefined,
+    retryRegistration: unanswered
+      ? () => register(unanswered, true)
+      : undefined,
     startRegistration: () => {
       clearFormErrors();
       requestKeys.current.startOver();

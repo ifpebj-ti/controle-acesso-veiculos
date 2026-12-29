@@ -249,6 +249,33 @@ describe("CampusDriversPage route scope", () => {
     ).toBeEnabled();
   });
 
+  it.each(["vehicle", "possibleDuplicate"])(
+    "tells why the new attempt was refused with the form closed (%s)",
+    async (field) => {
+      const { operator } = await loseRegistration();
+      await operator.click(screen.getByRole("button", { name: "Cancelar" }));
+      vi.mocked(registerCampusDriver).mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          data: { errors: { [field]: ["Motivo fictício da recusa."] } },
+          status: 409,
+        },
+      });
+      await operator.click(
+        screen.getByRole("button", { name: "Tentar de novo" }),
+      );
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Motivo fictício da recusa. O pré-cadastro não foi gravado. Para continuar, abra um novo pré-cadastro e preencha de novo.",
+      );
+      expect(alert).toHaveFocus();
+      await operator.click(
+        screen.getByRole("button", { name: "Novo pré-cadastro" }),
+      );
+      expect(alert).not.toBeInTheDocument();
+    },
+  );
+
   it("uses another key for another person after the doubt ends in a refusal", async () => {
     const { form, operator } = await loseRegistration();
     vi.mocked(registerCampusDriver)

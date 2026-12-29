@@ -386,7 +386,7 @@ describe("useCampusDriverRegistry", () => {
     expect(result.current.notice).toBeNull();
     expect(result.current.uncertain).toBe(false);
     expect(result.current.mutationError).toMatch(
-      /já tinha sido gravado e depois foi desativado\. Nada novo foi gravado/,
+      /já tinha sido gravado e depois foi desativado\. Nada novo foi gravado\. Esta tela não reativa um pré-cadastro\. .*vai apontar este cadastro anterior/,
     );
   });
 
@@ -404,7 +404,7 @@ describe("useCampusDriverRegistry", () => {
     });
     expect(result.current.uncertain).toBe(false);
     expect(result.current.mutationError).toMatch(
-      /O envio anterior foi salvo, com os dados de antes da alteração/,
+      /O envio anterior foi salvo, com os dados de antes da alteração.*vai apontar o cadastro anterior/,
     );
   });
 

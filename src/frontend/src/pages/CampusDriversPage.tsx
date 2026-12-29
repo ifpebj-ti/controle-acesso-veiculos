@@ -108,6 +108,7 @@ function CampusDriversWorkspace({
         onEdit={registry.clearFormErrors}
         onOpenForm={registry.startRegistration}
         onRetryRegistration={registry.retryRegistration}
+        retryRefusal={registry.retryRefusal}
         onPageChange={registry.goToPage}
         onRetry={registry.refresh}
         onSearch={(filters) =>

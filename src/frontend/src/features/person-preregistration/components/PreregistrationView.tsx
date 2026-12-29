@@ -33,6 +33,8 @@ interface Props {
   onOpenForm?: () => void;
   /** Present when an unanswered registration can be sent again safely. */
   onRetryRegistration?: () => Promise<boolean>;
+  /** Why it was refused. The open form shows it at the field. */
+  retryRefusal?: string | null;
   onAddVehicle?: (person: PreregistrationListItem) => void;
   onCorrectType?: (
     person: PreregistrationListItem,
@@ -60,6 +62,7 @@ export function PreregistrationView({
   onEdit,
   onOpenForm,
   onRetryRegistration,
+  retryRefusal,
   onAddVehicle,
   onCorrectType,
   onDeactivate,
@@ -162,7 +165,11 @@ export function PreregistrationView({
               <ActionFeedback
                 action={retryAction}
                 focusOnChange={!keepFocus}
-                message={mutationError}
+                message={
+                  retryRefusal
+                    ? `${retryRefusal} O pré-cadastro não foi gravado. Para continuar, abra um novo pré-cadastro e preencha de novo.`
+                    : mutationError
+                }
                 tone="error"
               />
             )}
