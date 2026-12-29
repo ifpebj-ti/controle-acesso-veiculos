@@ -58,11 +58,13 @@ from its first published release.
 - End every consultation without an answer in an error after 20 seconds, with a new
   attempt. Writes, login, session renewal and the report PDF keep their own limits
   (Refs #1148).
+- Offer a new attempt where a failed consultation had none: the entry search, the
+  pending mileage requests and the list of who wrote the paper (Refs #1148).
 - Use the server time, once known, for the time on campus, the forgotten exit and the
   periods, so a wrong device clock does not refuse a true time (Refs #1148).
 - Check the exit deadlines right after the session is renewed (Refs #1148).
 - Start whoever signs in after "Sair" from the overview, not from the screen of the
-  previous person (Refs #1148).
+  previous person, in the other open tabs too (Refs #1148).
 
 ### Security
 

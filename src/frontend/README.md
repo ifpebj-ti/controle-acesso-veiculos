@@ -42,11 +42,12 @@ Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
   dia. A data passada escolhida pela pessoa fica parada. Os números continuam na tela
   durante a leitura e em uma falha, que é avisada uma vez. "Última atualização" mostra a
   hora da leitura e, se ela foi de outro dia, também a data. A lista de veículos no
-  campus segue as mesmas ocasiões.
+  campus segue as mesmas ocasiões. Se uma resposta com os números de ontem chega depois
+  da meia-noite, a tela consulta de novo em 3 segundos, uma vez só.
 - **Autorizações de evento:** em Registrar entrada, são relidas ao abrir a seção, depois
   de uma entrada vinculada e depois de um conflito ou de uma gravação sem resposta. A
   lista tem "Atualizar autorizações". Se a autorização escolhida saiu de vigor, a tela
-  avisa e mantém a escolha até a pessoa trocar.
+  avisa, uma vez, e mantém a escolha até a pessoa trocar.
 - **Uma consulta por vez:** `useAutomaticRefresh` não consulta com a aba oculta nem antes
   da resposta anterior. A leitura automática não é atividade humana e não adia o fim da
   sessão sem uso.
@@ -54,6 +55,13 @@ Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
   de `X-Session-Server-Time`. `currentInstant` serve ao tempo no campus, à hora da saída
   esquecida, à validade das sugestões e aos períodos do dia. Antes da primeira resposta,
   vale o relógio do aparelho. Os prazos da sessão têm controle próprio.
+- **Limite da hora:** uma resposta lenta não atrasa a hora já conhecida. Se o relógio do
+  aparelho é adiantado com a tela aberta, isso se confunde com um tablet que dormiu: a
+  hora fica adiantada até a próxima resposta, e uma diferença menor que um minuto não é
+  corrigida. O aviso de prazo e a lista de contas usam `useServerNow`, que ignora esse
+  acerto, mas pode parar enquanto o tablet dorme. A volta à aba consulta de novo.
+- **Consulta que falhou:** a busca da entrada, os pedidos de quilometragem e a lista de
+  quem anotou no papel têm "Tentar de novo". Os campos continuam livres para digitar.
 
 ## Tela que não abre (Refs #1147)
 
@@ -323,7 +331,9 @@ e devolve o foco à ação que o abriu. Contas Google podem ser pessoais ou
 institucionais, desde que estejam ativas e previamente autorizadas pelo
 Administrador; identidade Google não concede acesso nem perfil.
 No logout explícito, a navegação de entrada é substituída sem intenção de retorno: quem
-entra em seguida começa pela Visão geral. Uma sessão que termina sozinha guarda a tela.
+entra em seguida começa pela Visão geral. Isso vale também para as outras abas abertas.
+Uma sessão que termina sozinha guarda a tela. O botão Voltar do navegador ainda pode
+levar ao caminho da tela anterior, sem dado pessoal: é um limite conhecido.
 Login local, restauração e callback Google conferem o destino pela matriz de
 rotas e pelo perfil recebido da API: páginas incompatíveis, desconhecidas ou
 externas levam à Visão geral. A troca obrigatória de senha tem prioridade.
