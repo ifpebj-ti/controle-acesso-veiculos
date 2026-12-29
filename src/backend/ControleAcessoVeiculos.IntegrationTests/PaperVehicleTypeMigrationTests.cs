@@ -90,10 +90,8 @@ public sealed class PaperVehicleTypeMigrationTests(ApiFactory factory)
             await migrator.MigrateAsync(migrations[index - 1], ct);
             await migrator.MigrateAsync(migrations[index], ct);
 
-            var reviewerPerson = new Pessoa("Pessoa fictícia que confere");
-            db.Pessoas.Add(reviewerPerson);
-            await db.SaveChangesAsync(ct);
-            var reviewer = new Usuario("review@example.test", "fictitious-hash", reviewerPerson.Id,
+            var reviewerPersonId = await LegacyPersonSeed.InsertAsync(db, "Pessoa fictícia que confere", ct);
+            var reviewer = new Usuario("review@example.test", "fictitious-hash", reviewerPersonId,
                 (await db.Usuarios.SingleAsync(ct)).PerfilId);
             db.Usuarios.Add(reviewer);
             await db.SaveChangesAsync(ct);
@@ -135,15 +133,15 @@ public sealed class PaperVehicleTypeMigrationTests(ApiFactory factory)
     {
         var entry = new DateTime(2026, 11, 14, 10, 0, 0, DateTimeKind.Utc);
         var profile = new Perfil("Perfil fictício de migration");
-        var person = new Pessoa("Pessoa fictícia de migration");
+        var personId = await LegacyPersonSeed.InsertAsync(db, "Pessoa fictícia de migration", ct);
         var category = new CategoriaAcesso("Categoria fictícia de migration");
         var vehicle = new Veiculo("ABC1D23", "Automóvel", null, false);
-        db.AddRange(profile, person, category, vehicle);
+        db.AddRange(profile, category, vehicle);
         await db.SaveChangesAsync(ct);
-        var user = new Usuario("migration@example.test", "fictitious-hash", person.Id, profile.Id);
+        var user = new Usuario("migration@example.test", "fictitious-hash", personId, profile.Id);
         db.Usuarios.Add(user);
         await db.SaveChangesAsync(ct);
-        var accessId = await LegacyAccessSeed.AddOpenAsync(db, vehicle.Id, person.Id, category.Id, entry, user.Id, ct);
+        var accessId = await LegacyAccessSeed.AddOpenAsync(db, vehicle.Id, personId, category.Id, entry, user.Id, ct);
         var incident = new IncidenteContingencia(Guid.NewGuid(), "Folha fictícia", entry.AddHours(-1), entry.AddHours(1),
             user.Id, entry.AddHours(2));
         db.IncidentesContingencia.Add(incident);
