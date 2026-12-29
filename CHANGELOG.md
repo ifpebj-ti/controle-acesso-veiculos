@@ -27,6 +27,8 @@ from its first published release.
   stop the check when the client gives up (Refs #862).
 - Refuse to authorize a fleet driver when the document already belongs to a person with
   another name, without showing the stored name (Refs #1151).
+- Read every number of the daily summary at the same instant, so the total and the chart
+  agree while somebody registers an access (Refs #1148).
 - Leave a refused and closed paper line out of the daily summary, so the line typed again
   does not count the vehicle twice (Refs #1151).
 - Refuse a numeric status in the reports, keep the order of a sheet stable between pages
