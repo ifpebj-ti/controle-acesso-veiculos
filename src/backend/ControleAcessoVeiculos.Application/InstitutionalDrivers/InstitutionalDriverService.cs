@@ -22,7 +22,8 @@ public sealed class InstitutionalDriverService(
             command.Name!.Trim(),
             NormalizeOptional(command.DocumentType)?.ToUpperInvariant(),
             NormalizeOptional(command.DocumentNumber),
-            command.ConfirmPossibleDuplicate);
+            command.ConfirmPossibleDuplicate,
+            command.RequestKey);
         var stored = await store.TryAuthorizeAsync(
             driver,
             actorUserId,
@@ -33,6 +34,8 @@ public sealed class InstitutionalDriverService(
         {
             InstitutionalDriverStoreAuthorizationStatus.Success =>
                 AuthorizeInstitutionalDriverResult.Success(stored.Driver!),
+            InstitutionalDriverStoreAuthorizationStatus.AlreadyAuthorized =>
+                AuthorizeInstitutionalDriverResult.AlreadyAuthorized(stored.Driver!),
             InstitutionalDriverStoreAuthorizationStatus.NameMatchesActiveDriver =>
                 AuthorizeInstitutionalDriverResult.PossibleDuplicate(hasActiveDriver: true),
             InstitutionalDriverStoreAuthorizationStatus.NameMatchesInactiveDriver =>
@@ -119,6 +122,11 @@ public sealed class InstitutionalDriverService(
         {
             errors["document"] =
                 ["Tipo e número do documento devem ser informados juntos e respeitar os limites de 10 e 20 caracteres."];
+        }
+
+        if (command.RequestKey == Guid.Empty)
+        {
+            errors["requestKey"] = ["Informe uma chave de requisição válida."];
         }
 
         return errors;

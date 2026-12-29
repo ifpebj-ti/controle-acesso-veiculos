@@ -198,6 +198,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AssinaturaRequisicao")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("assinatura_requisicao");
+
                     b.Property<bool>("Ativo")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -207,6 +212,10 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.Property<int?>("AtualizadoPorId")
                         .HasColumnType("integer")
                         .HasColumnName("atualizado_por_id");
+
+                    b.Property<Guid?>("ChaveRequisicao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_requisicao");
 
                     b.Property<string>("ContatoResponsavel")
                         .HasMaxLength(254)
@@ -290,6 +299,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.HasIndex("CriadoPorId")
                         .HasDatabaseName("ix_eventos_acesso_criado_por_id");
 
+                    b.HasIndex("CriadoPorId", "ChaveRequisicao")
+                        .IsUnique()
+                        .HasDatabaseName("ux_eventos_acesso_criador_chave")
+                        .HasFilter("chave_requisicao IS NOT NULL");
+
                     b.HasIndex("Inicio", "Fim")
                         .HasDatabaseName("ix_eventos_acesso_periodo");
 
@@ -298,6 +312,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("ck_eventos_acesso_local_estacionamento", "local_estacionamento IN ('ADefinir', 'Interno', 'Externo')");
 
                             t.HasCheckConstraint("ck_eventos_acesso_periodo", "fim > inicio");
+
+                            t.HasCheckConstraint("ck_eventos_acesso_requisicao", "(chave_requisicao IS NULL) = (assinatura_requisicao IS NULL) AND chave_requisicao IS DISTINCT FROM '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_eventos_acesso_telefone_responsavel", "telefone_responsavel ~ '^\\+55[1-9][1-9](9[0-9]{8}|[2-5][0-9]{7})$'");
                         });
@@ -359,6 +375,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AssinaturaRequisicao")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("assinatura_requisicao");
+
                     b.Property<bool>("Ativo")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -368,6 +389,10 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.Property<int?>("AtualizadoPorId")
                         .HasColumnType("integer")
                         .HasColumnName("atualizado_por_id");
+
+                    b.Property<Guid?>("ChaveRequisicao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_requisicao");
 
                     b.Property<int>("CriadoPorId")
                         .HasColumnType("integer")
@@ -401,7 +426,15 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_motoristas_institucionais_pessoa_id");
 
-                    b.ToTable("motoristas_institucionais", "dbo");
+                    b.HasIndex("CriadoPorId", "ChaveRequisicao")
+                        .IsUnique()
+                        .HasDatabaseName("ux_motoristas_institucionais_criador_chave")
+                        .HasFilter("chave_requisicao IS NOT NULL");
+
+                    b.ToTable("motoristas_institucionais", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("ck_motoristas_institucionais_requisicao", "(chave_requisicao IS NULL) = (assinatura_requisicao IS NULL) AND chave_requisicao IS DISTINCT FROM '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
                 });
 
             modelBuilder.Entity("ControleAcessoVeiculos.Domain.Entities.Perfil", b =>
@@ -460,6 +493,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AssinaturaRequisicao")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("assinatura_requisicao");
+
                     b.Property<bool>("Ativo")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -479,6 +517,10 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.Property<int?>("CadastroCampusConferidoPorId")
                         .HasColumnType("integer")
                         .HasColumnName("cadastro_campus_conferido_por_id");
+
+                    b.Property<Guid?>("ChaveRequisicao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_requisicao");
 
                     b.Property<DateTime?>("DataAlteracao")
                         .HasColumnType("timestamp with time zone")
@@ -533,6 +575,11 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
 
                     b.HasIndex("CadastroCampusAtivo", "TipoVinculo");
 
+                    b.HasIndex("CadastroCampusConferidoPorId", "ChaveRequisicao")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pessoas_conferente_chave")
+                        .HasFilter("chave_requisicao IS NOT NULL");
+
                     b.HasIndex("DocumentoTipo", "DocumentoNumero")
                         .IsUnique()
                         .HasDatabaseName("ux_pessoas_documento")
@@ -541,6 +588,8 @@ namespace ControleAcessoVeiculos.Infrastructure.Data.Migrations
                     b.ToTable("pessoas", "dbo", t =>
                         {
                             t.HasCheckConstraint("ck_pessoas_cadastro_campus_completo", "NOT cadastro_campus_ativo OR (data_nascimento IS NOT NULL AND cadastro_campus_conferido_em IS NOT NULL AND cadastro_campus_conferido_por_id IS NOT NULL AND tipo_vinculo IN ('Aluno', 'Terceirizado', 'Federal'))");
+
+                            t.HasCheckConstraint("ck_pessoas_requisicao", "(chave_requisicao IS NULL) = (assinatura_requisicao IS NULL) AND chave_requisicao IS DISTINCT FROM '00000000-0000-0000-0000-000000000000'::uuid");
                         });
                 });
 

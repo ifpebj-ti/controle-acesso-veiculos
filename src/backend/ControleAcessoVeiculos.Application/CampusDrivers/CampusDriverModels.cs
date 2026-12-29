@@ -2,16 +2,17 @@ namespace ControleAcessoVeiculos.Application.CampusDrivers;
 
 public sealed record RegisterCampusDriverCommand(
     string Name, string Affiliation, DateOnly BirthDate, bool BirthDateConfirmed,
-    string Plate, string VehicleType, bool ConfirmPossibleDuplicate = false);
+    string Plate, string VehicleType, bool ConfirmPossibleDuplicate = false,
+    Guid? RequestKey = null);
 public sealed record AddCampusDriverVehicleCommand(string Plate, string VehicleType);
 public sealed record CampusDriverRecord(
     int PersonId, int VehicleId, string Name, string Affiliation,
     string Plate, string? VehicleType, bool Active, DateTime VerifiedAtUtc);
 public sealed record CampusDriverPage(IReadOnlyList<CampusDriverRecord> Items,
     int TotalCount, int Page, int PageSize);
-public enum CampusDriverStatus { Success, Invalid, Conflict, NotFound }
+public enum CampusDriverStatus { Success, AlreadyRegistered, Invalid, Conflict, NotFound }
 public sealed record CampusDriverResult(CampusDriverStatus Status,
-    CampusDriverRecord? Item, IReadOnlyDictionary<string, string[]> Errors);
+    CampusDriverRecord? Item, IReadOnlyDictionary<string, string[]> Errors, string? Code = null);
 public sealed record EntrySuggestion(int VehicleId, int PersonId, string Plate,
     string DriverName, string? VehicleType, string Source, string? Affiliation,
     string? PreviousObjective, bool HasOpenAccess,

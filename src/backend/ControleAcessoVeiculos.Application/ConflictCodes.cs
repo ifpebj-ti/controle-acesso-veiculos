@@ -31,6 +31,7 @@ public static class ConflictCodes
     public const string EventAuthorizationVersionChanged = "event_authorization_version_changed";
     public const string EventAuthorizationHasEntries = "event_authorization_has_entries";
     public const string EventAuthorizationConflict = "event_authorization_conflict";
+    public const string EventAuthorizationRequestKeyReused = "event_authorization_request_key_reused";
 
     public const string DriverNameMatchesActive = "institutional_driver_name_matches_active";
     public const string DriverNameMatchesInactive = "institutional_driver_name_matches_inactive";
@@ -39,6 +40,11 @@ public static class ConflictCodes
     public const string DriverAlreadyActive = "institutional_driver_already_active";
     public const string DriverAlreadyInactive = "institutional_driver_already_inactive";
     public const string DriverConcurrentConflict = "institutional_driver_concurrent_conflict";
+    public const string DriverRequestKeyReused = "institutional_driver_request_key_reused";
+
+    // The pre-registration published one code for every other cause; errors tells them apart.
+    public const string CampusDriverConflict = "campus_driver_conflict";
+    public const string CampusDriverRequestKeyReused = "campus_driver_request_key_reused";
 
     public const string VehicleIdentityAlreadyExists = "vehicle_identity_already_exists";
     public const string FleetVehicleInactive = "institutional_vehicle_inactive";

@@ -16,6 +16,10 @@ public sealed class EventoAcessoConfiguration : IEntityTypeConfiguration<EventoA
                 "ck_eventos_acesso_periodo",
                 "fim > inicio");
             table.HasCheckConstraint(
+                "ck_eventos_acesso_requisicao",
+                "(chave_requisicao IS NULL) = (assinatura_requisicao IS NULL) AND " +
+                "chave_requisicao IS DISTINCT FROM '00000000-0000-0000-0000-000000000000'::uuid");
+            table.HasCheckConstraint(
                 "ck_eventos_acesso_local_estacionamento",
                 "local_estacionamento IN ('ADefinir', 'Interno', 'Externo')");
             table.HasCheckConstraint(
@@ -98,6 +102,18 @@ public sealed class EventoAcessoConfiguration : IEntityTypeConfiguration<EventoA
         builder.Property(evento => evento.DataAlteracao)
             .HasColumnName("data_alteracao")
             .HasColumnType("timestamp with time zone");
+
+        builder.Property(evento => evento.ChaveRequisicao)
+            .HasColumnName("chave_requisicao")
+            .HasColumnType("uuid");
+        builder.Property(evento => evento.AssinaturaRequisicao)
+            .HasColumnName("assinatura_requisicao")
+            .HasColumnType("character varying(64)")
+            .HasMaxLength(64);
+        builder.HasIndex(evento => new { evento.CriadoPorId, evento.ChaveRequisicao })
+            .IsUnique()
+            .HasFilter("chave_requisicao IS NOT NULL")
+            .HasDatabaseName("ux_eventos_acesso_criador_chave");
 
         builder.HasIndex(evento => new { evento.Inicio, evento.Fim })
             .HasDatabaseName("ix_eventos_acesso_periodo");

@@ -136,6 +136,11 @@ public sealed class EventAuthorizationService(
         var errors = Validate(command);
         var contact = ResolveContact(command, isUpdate: eventId.HasValue, errors);
 
+        if (command.RequestKey == Guid.Empty)
+        {
+            errors["requestKey"] = ["Informe uma chave de requisição válida."];
+        }
+
         if (eventId is <= 0)
         {
             errors["eventId"] = ["O identificador do evento deve ser positivo."];
@@ -162,7 +167,8 @@ public sealed class EventAuthorizationService(
                 rule!.VehicleType!.Trim().ToUpperInvariant(),
                 rule.Quantity,
                 NormalizePlate(rule.Plate))).ToArray(),
-            ExpectedVersion.ToStoredPrecision(expectedVersionUtc));
+            ExpectedVersion.ToStoredPrecision(expectedVersionUtc),
+            command.RequestKey);
         var occurredAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         var stored = eventId.HasValue
             ? await store.TryUpdateAsync(
@@ -174,6 +180,7 @@ public sealed class EventAuthorizationService(
             stored.Status switch
             {
                 EventAuthorizationStoreStatus.Success => EventAuthorizationOperationStatus.Success,
+                EventAuthorizationStoreStatus.AlreadyCreated => EventAuthorizationOperationStatus.AlreadyCreated,
                 EventAuthorizationStoreStatus.Invalid => EventAuthorizationOperationStatus.Invalid,
                 EventAuthorizationStoreStatus.NotFound => EventAuthorizationOperationStatus.NotFound,
                 _ => EventAuthorizationOperationStatus.Conflict

@@ -83,6 +83,29 @@ public sealed class EventAuthorizationServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_ShouldPassTheRequestKeyAndRefuseAnEmptyOne()
+    {
+        var store = new FakeStore { NextStoreStatus = EventAuthorizationStoreStatus.AlreadyCreated };
+        var service = CreateService(store);
+        var command = ValidCommand([new("Van", 1)]);
+
+        var empty = await service.CreateAsync(command with { RequestKey = Guid.Empty }, actorUserId: 7,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(EventAuthorizationOperationStatus.Invalid, empty.Status);
+        Assert.Equal("requestKey", Assert.Single(empty.Errors).Key);
+        Assert.Equal(0, store.CreateCalls);
+
+        var key = Guid.NewGuid();
+        var repeated = await service.CreateAsync(command with { RequestKey = key }, actorUserId: 7,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(EventAuthorizationOperationStatus.AlreadyCreated, repeated.Status);
+        Assert.NotNull(repeated.Event);
+        Assert.Equal(key, store.LastData!.RequestKey);
+    }
+
+    [Fact]
     public async Task CreateAsync_ShouldRejectDuplicateAndNonUnitPlateRules()
     {
         var store = new FakeStore();

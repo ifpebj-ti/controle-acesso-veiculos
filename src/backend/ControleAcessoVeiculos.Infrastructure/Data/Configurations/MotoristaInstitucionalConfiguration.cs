@@ -9,7 +9,13 @@ public sealed class MotoristaInstitucionalConfiguration :
 {
     public void Configure(EntityTypeBuilder<MotoristaInstitucional> builder)
     {
-        builder.ToTable("motoristas_institucionais", "dbo");
+        builder.ToTable("motoristas_institucionais", "dbo", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_motoristas_institucionais_requisicao",
+                "(chave_requisicao IS NULL) = (assinatura_requisicao IS NULL) AND " +
+                "chave_requisicao IS DISTINCT FROM '00000000-0000-0000-0000-000000000000'::uuid");
+        });
 
         builder.HasKey(driver => driver.Id)
             .HasName("pk_motoristas_institucionais");
@@ -47,6 +53,18 @@ public sealed class MotoristaInstitucionalConfiguration :
         builder.Property(driver => driver.DataAlteracao)
             .HasColumnName("data_alteracao")
             .HasColumnType("timestamp with time zone");
+
+        builder.Property(driver => driver.ChaveRequisicao)
+            .HasColumnName("chave_requisicao")
+            .HasColumnType("uuid");
+        builder.Property(driver => driver.AssinaturaRequisicao)
+            .HasColumnName("assinatura_requisicao")
+            .HasColumnType("character varying(64)")
+            .HasMaxLength(64);
+        builder.HasIndex(driver => new { driver.CriadoPorId, driver.ChaveRequisicao })
+            .IsUnique()
+            .HasFilter("chave_requisicao IS NOT NULL")
+            .HasDatabaseName("ux_motoristas_institucionais_criador_chave");
 
         builder.HasIndex(driver => driver.PessoaId)
             .IsUnique()

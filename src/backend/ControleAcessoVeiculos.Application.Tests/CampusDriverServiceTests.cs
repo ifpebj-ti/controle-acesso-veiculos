@@ -30,6 +30,18 @@ public sealed class CampusDriverServiceTests
         Assert.False(store.Called);
     }
 
+    [Fact]
+    public async Task RejectsAnEmptyRequestKeyBeforePersistence()
+    {
+        var store = new StubStore();
+        var result = await Create(store, "2026-11-13T02:00:00Z").RegisterAsync(
+            new("Pessoa Fictícia", "Aluno", new(1990, 1, 1), true, "ABC1D23", "Automóvel", RequestKey: Guid.Empty),
+            42, TestContext.Current.CancellationToken);
+        Assert.Equal(CampusDriverStatus.Invalid, result.Status);
+        Assert.Equal("requestKey", Assert.Single(result.Errors).Key);
+        Assert.False(store.Called);
+    }
+
     [Theory]
     [InlineData("  José  ", "")]
     [InlineData("J-O", "")]

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text.Json;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Application.Authorization;
@@ -28,7 +27,7 @@ public sealed class PaperReconciliationStore(
             await LockAsync($"paper/line/{data.IncidentId}/{data.LineNumber}", cancellationToken);
             // The typed vehicle type was already part of the entry before it had a column. Keep the shape
             // of PaperImportData, or the retry of a stored line would become a different payload.
-            var fingerprint = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(data)));
+            var fingerprint = RequestSignature.Compute(data);
             var previous = await db.ReconciliacoesContingencia.AsNoTracking().SingleOrDefaultAsync(
                 x => x.DigitadoPorId == actorUserId && x.ChaveIntencao == data.RequestKey, cancellationToken);
             if (previous is not null)

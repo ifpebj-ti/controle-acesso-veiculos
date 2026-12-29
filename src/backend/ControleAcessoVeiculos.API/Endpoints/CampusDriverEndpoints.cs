@@ -18,7 +18,7 @@ public static class CampusDriverEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageCampusDrivers)
             .WithName("RegisterCampusDriver")
             .WithSummary("Pré-cadastra condutor com vínculo e nascimento conferidos")
-            .WithDescription("Somente Transporte; Administrador apenas consulta. Idade mínima 18; não comprova habilitação nem autoriza entrada. Não cria conta de login.");
+            .WithDescription("Somente Transporte; Administrador apenas consulta. Idade mínima 18; não comprova habilitação nem autoriza entrada. Não cria conta de login. requestKey é opcional: o mesmo pedido com a mesma chave devolve 200 com o pré-cadastro já salvo, no estado atual, sem gravar de novo.");
         group.MapGet("", SearchAsync).WithName("SearchCampusDrivers")
             .WithSummary("Pesquisa pré-cadastros sem expor nascimento ou documentos");
         group.MapPost("/{personId:int:min(1)}/vehicles", AddVehicleAsync)
@@ -83,8 +83,9 @@ public static class CampusDriverEndpoints
     private static IResult Mutation(CampusDriverResult result) => result.Status switch
     {
         CampusDriverStatus.Success => Results.Json(result.Item, statusCode: StatusCodes.Status201Created),
+        CampusDriverStatus.AlreadyRegistered => Results.Ok(result.Item),
         CampusDriverStatus.NotFound => Results.NotFound(),
-        CampusDriverStatus.Conflict => Results.Conflict(new { code = "campus_driver_conflict", errors = result.Errors }),
+        CampusDriverStatus.Conflict => Results.Conflict(new { code = result.Code, errors = result.Errors }),
         _ => Results.ValidationProblem(result.Errors.ToDictionary(x => x.Key, x => x.Value))
     };
 }

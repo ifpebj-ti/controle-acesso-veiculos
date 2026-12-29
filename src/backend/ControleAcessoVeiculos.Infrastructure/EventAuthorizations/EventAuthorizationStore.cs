@@ -19,6 +19,12 @@ public sealed class EventAuthorizationStore(
         DateTime occurredAtUtc,
         CancellationToken cancellationToken)
     {
+        var signature = data.RequestKey is null ? null : RequestSignature.Compute(data);
+        if (await FindCreatedAsync(data.RequestKey, signature, actorUserId, cancellationToken) is { } created)
+        {
+            return created;
+        }
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync(
             cancellationToken);
 
@@ -37,6 +43,11 @@ public sealed class EventAuthorizationStore(
                 actorUserId,
                 occurredAtUtc);
             entity.DefinirContato(data.ResponsibleEmail, data.ResponsiblePhone);
+            if (data.RequestKey is { } requestKey)
+            {
+                entity.IdentificarRequisicao(requestKey, signature!);
+            }
+
             dbContext.EventosAcesso.Add(entity);
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -60,9 +71,44 @@ public sealed class EventAuthorizationStore(
         catch (DbUpdateException exception) when (IsConstraintViolation(exception))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return new(EventAuthorizationStoreStatus.Conflict, null,
-                ConflictCode: ConflictCodes.EventAuthorizationConflict);
+            dbContext.ChangeTracker.Clear();
+
+            // The index refuses the second of two simultaneous requests only after the first commits.
+            return await FindCreatedAsync(data.RequestKey, signature, actorUserId, cancellationToken) ??
+                new(EventAuthorizationStoreStatus.Conflict, null,
+                    ConflictCode: ConflictCodes.EventAuthorizationConflict);
         }
+    }
+
+    /// <summary>The event this person already created with the key, as it is now, or null.</summary>
+    private async Task<EventAuthorizationStoreResult?> FindCreatedAsync(
+        Guid? requestKey,
+        string? signature,
+        int actorUserId,
+        CancellationToken cancellationToken)
+    {
+        if (requestKey is null)
+        {
+            return null;
+        }
+
+        var entity = await dbContext.EventosAcesso.AsNoTracking().SingleOrDefaultAsync(
+            item => item.CriadoPorId == actorUserId && item.ChaveRequisicao == requestKey,
+            cancellationToken);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        if (entity.AssinaturaRequisicao != signature)
+        {
+            return Refused(ConflictCodes.EventAuthorizationRequestKeyReused, "requestKey",
+                "Esta chave já foi usada para salvar um evento com outros dados.");
+        }
+
+        var rules = (await LoadRulesAsync([entity.Id], cancellationToken)).GetValueOrDefault(entity.Id, []);
+        var usages = await LoadUsagesAsync(rules.Select(rule => rule.Id).ToArray(), cancellationToken);
+        return new(EventAuthorizationStoreStatus.AlreadyCreated, Map(entity, rules, usages));
     }
 
     public async Task<PagedEventAuthorizations> SearchAsync(

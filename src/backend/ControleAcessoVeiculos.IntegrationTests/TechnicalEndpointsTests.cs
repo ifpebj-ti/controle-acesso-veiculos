@@ -259,8 +259,16 @@ public sealed class TechnicalEndpointsTests(ApiFactory factory)
             ["200", "400", "401", "403"],
             ResponseCodes(paths, "/event-authorizations", "get"));
         Assert.Equal(
-            ["201", "400", "401", "403", "409"],
+            ["200", "201", "400", "401", "403", "409"],
             ResponseCodes(paths, "/event-authorizations", "post"));
+        foreach (var schema in new[] { "EventAuthorizationRequest", "AuthorizeInstitutionalDriverRequest", "RegisterCampusDriverCommand" })
+        {
+            Assert.True(schemas.GetProperty(schema).GetProperty("properties").TryGetProperty("requestKey", out _));
+            Assert.DoesNotContain("requestKey", schemas.GetProperty(schema).TryGetProperty("required", out var required)
+                ? required.EnumerateArray().Select(item => item.GetString())
+                : []);
+        }
+
         Assert.Equal(
             ["200", "400", "401", "403", "404", "409"],
             ResponseCodes(paths, "/event-authorizations/{id}", "put"));
