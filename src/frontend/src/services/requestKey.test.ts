@@ -99,6 +99,33 @@ describe("createRequestKeys", () => {
     expect((await send(first)).requestKey).toBe(sent.requestKey);
   });
 
+  it("prefers the key of the same content to the one of the form", async () => {
+    const { keys, send } = setup();
+    const sent = await send(first, noAnswer());
+    keys.startOver();
+    const other = await send(second, noAnswer());
+    expect((await send(first, noAnswer())).requestKey).toBe(sent.requestKey);
+    expect((await send(second)).requestKey).toBe(other.requestKey);
+  });
+
+  it("uses a new key for a content that a consultation found saved", async () => {
+    const { keys, send } = setup();
+    const sent = await send(first, noAnswer());
+    keys.forgetSaved(first);
+    expect((await send(first)).requestKey).not.toBe(sent.requestKey);
+  });
+
+  it("keeps the key of a deactivated record only for its content", async () => {
+    const { send } = setup();
+    const sent = await send(first, noAnswer());
+    const deactivated = "institutional_driver_already_inactive";
+    await send(first, refusal(409, deactivated));
+    expect((await send(second)).requestKey).not.toBe(sent.requestKey);
+    expect((await send(first, refusal(409, deactivated))).requestKey).toBe(
+      sent.requestKey,
+    );
+  });
+
   it("writes the key to no storage, address or log", async () => {
     const store = vi.spyOn(Storage.prototype, "setItem");
     const logs = (["log", "info", "warn", "error", "debug"] as const).map(

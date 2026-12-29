@@ -137,13 +137,23 @@ log, e se perde ao sair da tela ou recarregar a página.
   **mesmo que a pessoa mude um campo**. Se o primeiro envio foi gravado, o servidor
   recusa o segundo, e a tela diz que os dados de antes foram salvos. Uma chave nova
   gravaria os dois.
-- **Recusa, sucesso ou formulário novo:** o próximo envio leva outra chave. Confirmar
-  que é outra pessoa muda o conteúdo depois de uma recusa e também leva outra.
+- **Recusa:** se nenhum envio anterior ficou sem resposta, o próximo leva outra chave,
+  inclusive o que confirma que é outra pessoa. Se havia dúvida, a recusa não a encerra
+  e a chave continua a mesma.
+- **Sucesso, ou evento encontrado na consulta:** a chave é esquecida. O mesmo evento
+  digitado de novo é outro. Em motorista e pré-cadastro, a lista não prova quem foi
+  gravado, então só a resposta do servidor encerra a dúvida.
 - **Confirmação já dada:** ao repetir o mesmo conteúdo sem resposta, a confirmação vai
   junto e a tela não pergunta de novo.
-- **Fechar e digitar o mesmo cadastro:** encontra a chave do envio sem resposta.
-- **Registro já cancelado ou desativado:** a tela não anuncia sucesso. Diz o que
-  aconteceu e o próximo passo.
+- **Formulário novo:** só um conteúdo idêntico encontra a chave do envio sem resposta.
+  Qualquer diferença, até uma letra, leva outra chave.
+- **Registro já alterado, cancelado ou desativado:** a tela não anuncia sucesso. Diz o
+  que aconteceu e o próximo passo. A chave do motorista desativado continua ligada
+  àquele conteúdo, porque uma nova desfaria a desativação.
+
+"Não haverá duas" e "nada será gravado duas vezes" valem no formulário aberto ou para
+um conteúdo idêntico. Depois de recarregar a página ou mudar algo em outro formulário,
+a proteção é a consulta e a conferência da pessoa.
 
 No pré-cadastro, os campos ficam bloqueados enquanto há dúvida, e **Tentar de novo**
 repete o mesmo pedido. O vínculo de outro veículo e a desativação não têm chave e
