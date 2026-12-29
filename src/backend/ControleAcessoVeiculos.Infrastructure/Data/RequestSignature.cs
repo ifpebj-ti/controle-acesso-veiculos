@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace ControleAcessoVeiculos.Infrastructure.Data;
 
-internal static class RequestSignature
+public static class RequestSignature
 {
     /// <summary>
     /// Tells whether a repeated key carries the same normalized content. A stored signature is
