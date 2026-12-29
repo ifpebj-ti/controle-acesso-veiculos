@@ -30,8 +30,12 @@ const composeWith =
 
 const migrationsImage = (project: string) => `${project}-migrations`;
 
-const removeMigrationsImage = (project: string) =>
-  command("docker", ["image", "rm", "--force", migrationsImage(project)]);
+async function removeMigrations(project: string) {
+  const name = migrationsImage(project);
+  // An interrupted `docker run` can leave its container on the network.
+  await command("docker", ["rm", "--force", name]).catch(() => undefined);
+  await command("docker", ["image", "rm", "--force", name]);
+}
 
 /** The stack that the workflow has already started and will remove. */
 export function useRunningStack(): Stack {
@@ -41,9 +45,7 @@ export function useRunningStack(): Stack {
     compose: composeWith(project, {}),
     env: process.env,
     project,
-    remove: async () => {
-      await removeMigrationsImage(project);
-    },
+    remove: () => removeMigrations(project),
   };
 }
 
@@ -73,6 +75,9 @@ export function describeOwnStack(): Stack {
     project,
     remove: async () => {
       try {
+        await removeMigrations(project).catch((error: Error) =>
+          console.error(error.message),
+        );
         await compose([
           "down",
           "--volumes",
@@ -82,7 +87,6 @@ export function describeOwnStack(): Stack {
           "--timeout",
           "10",
         ]);
-        await removeMigrationsImage(project);
       } finally {
         rmSync(folder, { force: true, recursive: true });
       }
@@ -146,6 +150,8 @@ export async function applyMigrations({ env, project }: Stack) {
     [
       "run",
       "--rm",
+      "--name",
+      migrationsImage(project),
       "--network",
       `${project}_app-network`,
       "--env",

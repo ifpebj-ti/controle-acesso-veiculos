@@ -20,9 +20,15 @@ export const randomPassword = () =>
 
 const jsonWebToken = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 
+/** Playwright lists the headers of a request that fails, with the open session. */
+const sessionHeader =
+  /\b((?:set-)?cookie|authorization|[\w-]*csrf[\w-]*)(["']?\s*:).*/gi;
+
 /** A failed step of the browser shows the text that was typed. */
 export function redact(text: string) {
   let clean = text;
   for (const secret of known) clean = clean.replaceAll(secret, "[oculto]");
-  return clean.replace(jsonWebToken, "[oculto]");
+  return clean
+    .replace(sessionHeader, "$1$2 [oculto]")
+    .replace(jsonWebToken, "[oculto]");
 }

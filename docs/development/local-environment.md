@@ -211,8 +211,13 @@ npm test -- --grep "Porteiro"
 - O Compose local usa o ambiente `LocalContainer`, em que os cookies não levam
   `Secure`. O teste confere a sessão e o Web Locks, que `localhost` permite, mas não
   o atributo `Secure`.
-- Se a execução for encerrada à força, remova o conjunto pelo nome mostrado no início:
-  `docker compose -p cav-browser-<código> down --volumes --rmi local`.
+- Se a execução for encerrada à força, remova o que sobrou pelo nome mostrado no início:
+
+  ```bash
+  docker rm --force cav-browser-<código>-migrations
+  docker image rm --force cav-browser-<código>-migrations
+  docker compose -p cav-browser-<código> down --volumes --rmi local
+  ```
 
 ## Números de versão
 

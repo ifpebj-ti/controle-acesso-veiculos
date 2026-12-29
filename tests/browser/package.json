@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node scripts/run.ts",
     "test:running-stack": "node scripts/run.ts --running-stack",
+    "test:scripts": "node --test scripts/*.test.ts",
     "typecheck": "tsc"
   },
   "devDependencies": {

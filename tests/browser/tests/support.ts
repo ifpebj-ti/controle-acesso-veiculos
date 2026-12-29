@@ -48,10 +48,15 @@ export async function signIn(page: Page, profile: Profile) {
   await page.getByLabel("Senha:").fill(password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL("/visao-geral");
+  // Part of the daily summary, which only appears with its numbers.
+  await expect(
+    page.getByRole("heading", { name: /^Acessos (gerais|do dia)$/ }),
+  ).toBeVisible();
 }
 
-/** Looks at the current screen as it is, in the four widths. */
+/** Looks at the current screen, already with its data, in the four widths. */
 export async function checkScreen(page: Page, screen: string) {
+  await expect(page.getByText(/^Carregando/)).toHaveCount(0);
   for (const width of widths) {
     await page.setViewportSize({ width, height: desktop.height });
     await expect

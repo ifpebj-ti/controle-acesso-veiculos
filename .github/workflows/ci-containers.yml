@@ -572,6 +572,7 @@ jobs:
         run: |
           npm ci
           npm run typecheck
+          npm run test:scripts
           npx playwright install --with-deps --only-shell chromium
 
       - name: Run the main journeys in a real browser

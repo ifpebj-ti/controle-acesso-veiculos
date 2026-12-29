@@ -166,13 +166,11 @@ não inicia.
 ### Percursos no navegador
 
 Os testes de `tests/browser` usam o conjunto que o job já subiu. O tempo de cada
-etapa fica no resumo da execução. Em 29/12/2026, em uma máquina de desenvolvimento
-Windows, as etapas levaram 91,5 s com o conjunto já no ar: 52,8 s nas migrations,
-8,0 s nas contas e 30,2 s nos quatro percursos. O tempo no runner do GitHub, com a
-instalação do Chromium, ainda precisa ser lido na primeira execução.
+etapa fica no resumo da execução. Na primeira execução no GitHub, em 29/12/2026, o
+job inteiro levou 4min53s. A última execução sem os percursos tinha levado 4min08s.
 
 Quando um percurso falha, o artefato `browser-failure-*` guarda por três dias as
-mensagens, com senhas e tokens ocultos, e as capturas. O trace e o relatório HTML
+mensagens, com senhas, tokens e cookies ocultos, e as capturas. O trace e o relatório HTML
 do Playwright ficam desligados, porque guardam a senha digitada e as requisições.
 O [guia do ambiente local](local-environment.md#percursos-no-navegador) mostra como
 rodar na própria máquina.
