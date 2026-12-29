@@ -216,7 +216,9 @@ motorista e instante, única por autor e chave: o mesmo motorista pode ser criad
 e reativado por outros, e cada chave continua reconhecida.
 
 A assinatura é o SHA-256 do pedido normalizado. `RequestSignatureTests` fixa um valor por tipo,
-para que um campo novo não mude em silêncio a assinatura do que já foi gravado.
+para que um campo novo não mude em silêncio a assinatura do que já foi gravado. Ela resume
+dados pessoais e não é anonimização: ao descartar o registro, apague-a também, e as chaves do
+motorista antes dele.
 
 A versão anterior da aplicação funciona com o schema novo. O downgrade remove só essas
 colunas e essa tabela e mantém os registros; as chaves se perdem, e uma repetição posterior seria aceita
