@@ -113,6 +113,13 @@ navegador perde os microssegundos e causa recusa. A comparação ocorre com o ev
 bloqueado, antes das demais regras. Se outra pessoa já salvou, a resposta é 409 com a
 chave `version`. Sem o campo, não há verificação, como nos clientes anteriores.
 
+### Criação repetida (#1160)
+
+O `POST` aceita `requestKey`, opcional, para que o mesmo pedido enviado de novo não crie
+outro evento. As regras, inclusive para um evento já editado ou cancelado, estão em
+[repetição do mesmo pedido](conflict-codes.md#repetição-do-mesmo-pedido). O `PUT` ignora o
+campo.
+
 ### Migration
 
 `SplitEventResponsibleContact` acrescenta `email_responsavel` e `telefone_responsavel`

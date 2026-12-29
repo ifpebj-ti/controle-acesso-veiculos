@@ -59,6 +59,8 @@ mescla pessoas por esses campos. Diante de possível duplicidade, consultar a
 pessoa existente. Somente após conferência consciente, o responsável pode
 confirmar que se trata de homônimo por `confirmPossibleDuplicate=true`.
 O vínculo adicional deve usar o ID existente, não repetir o cadastro da pessoa.
+O campo opcional `requestKey` impede que o mesmo pedido confirmado, enviado de novo, crie
+duas pessoas (#1160). Veja a [repetição do mesmo pedido](conflict-codes.md#repetição-do-mesmo-pedido).
 
 Uma placa pode estar ligada a mais de um condutor. Veículo particular existente
 é reutilizado se estiver ativo e seu tipo for compatível; não sobrescrever o

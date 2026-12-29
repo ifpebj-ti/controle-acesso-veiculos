@@ -8,6 +8,12 @@ from its first published release.
 
 ## [Unreleased]
 
+### Added
+
+- Accept an optional `requestKey` when an event, a fleet driver or a campus driver is
+  created, so the same request sent again returns the stored record instead of a second
+  one. Requests without the key work as before (Refs #1160).
+
 ### Changed
 
 - Describe every attempt limit, how to recover and the availability risks in a single

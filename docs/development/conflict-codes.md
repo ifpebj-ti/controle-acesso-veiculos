@@ -57,6 +57,7 @@ O acréscimo de prazo tem [contrato próprio](exit-deadline-contract.md#dar-mais
 | `PUT /event-authorizations/{id}`            | Outra pessoa alterou o evento                         | `event_authorization_version_changed` |
 |                                             | A mudança contradiz entradas registradas              | `event_authorization_has_entries`     |
 | `POST` e `PUT`                              | Restrição do banco violada, sem causa mais específica | `event_authorization_conflict`        |
+| `POST /event-authorizations`                | A `requestKey` já foi usada com outro conteúdo        | `event_authorization_request_key_reused` |
 
 `event_authorization_has_entries` pode reunir várias regras e o período na mesma
 resposta. As chaves de `errors` dizem quais.
@@ -71,10 +72,13 @@ resposta. As chaves de `errors` dizem quais.
 | `POST /institutional-drivers` e `/{id}/reactivation` | Pessoa inativa                           | `institutional_driver_person_inactive`       |
 |                                                      | Motorista já ativo                       | `institutional_driver_already_active`        |
 | `POST /institutional-drivers`                        | Cadastro simultâneo da mesma pessoa      | `institutional_driver_concurrent_conflict`   |
+|                                                      | A `requestKey` já foi usada com outro conteúdo | `institutional_driver_request_key_reused` |
+|                                                      | A `requestKey` é de um motorista depois desativado | `institutional_driver_already_inactive` |
 | `DELETE /institutional-drivers/{id}`                 | Motorista já desativado                  | `institutional_driver_already_inactive`      |
 
 O pré-cadastro de condutores já respondia com `campus_driver_conflict` para todas as
-causas e continua assim; a chave de `errors` as separa. Veja o
+causas e continua assim; a chave de `errors` as separa. A exceção é a `requestKey` usada
+com outro conteúdo, que responde `campus_driver_request_key_reused`. Veja o
 [contrato](campus-driver-registry-contract.md).
 
 ## Frota e viagens
@@ -126,3 +130,69 @@ que o servidor não separa hoje.
 
 `GET /users` envia também o cabeçalho `X-Server-Time`, em UTC, para a tela conferir a
 validade da credencial temporária sem usar o relógio do aparelho.
+
+## Repetição do mesmo pedido
+
+Quando a resposta de uma gravação se perde, a pessoa pode enviar o mesmo pedido de novo
+(#1160). A tabela diz o que acontece com o segundo, enviado depois do primeiro ou ao mesmo
+tempo, **sem** `requestKey`. Os testes ficam em `RepeatedWriteTests`.
+
+| Gravação                                          | Repetição        | O que a impede                                | Teste                                                             |
+| ------------------------------------------------- | ---------------- | --------------------------------------------- | ----------------------------------------------------------------- |
+| `POST /access-records/entries`                    | Impossível (1)   | Um acesso aberto por veículo                  | `RepeatedEntryIsStoredOnce`                                       |
+| `POST /institutional-vehicle-usages/departures`   | Impossível (1)   | Uma viagem aberta por veículo e por motorista | `RepeatedFleetDepartureIsStoredOnce`                              |
+| `POST /event-authorizations`                      | **Possível**     | Nada: dois eventos iguais são aceitos         | `RepeatedEventWithoutKeyIsStoredTwice`                            |
+| `POST /institutional-drivers`, com documento      | Impossível       | Documento único e uma autorização por pessoa  | `RepeatedDriverWithDocumentIsStoredOnceEvenWhenConfirmed`         |
+| `POST /institutional-drivers`, sem documento      | Impossível       | Aviso de nome repetido                        | `RepeatedDriverWithoutKeyIsStoredTwiceOnlyWhenConfirmed`          |
+| A mesma, com `confirmPossibleDuplicate: true`     | **Possível**     | Nada: a confirmação pula o aviso              | `RepeatedDriverWithoutKeyIsStoredTwiceOnlyWhenConfirmed`          |
+| `POST /campus-drivers`                            | Impossível       | Aviso de nome e nascimento repetidos          | `RepeatedPreRegistrationWithoutKeyIsStoredTwiceOnlyWhenConfirmed` |
+| A mesma, com `confirmPossibleDuplicate: true`     | **Possível**     | Nada: a confirmação pula o aviso              | `RepeatedPreRegistrationWithoutKeyIsStoredTwiceOnlyWhenConfirmed` |
+| `POST /institutional-vehicles`                    | Impossível       | Placa e identificação únicas                  | `RepeatedFleetVehicleIsStoredOnce`                                |
+| `POST /users`                                     | Impossível (2)   | E-mail único                                  | `RepeatedAccountIsStoredOnce`                                     |
+
+1. Vale enquanto o acesso ou a viagem está aberto. Depois da saída, o mesmo pedido é outra
+   permanência (`EntryRepeatedAfterTheExitIsAnotherStay`). Um pedido atrasado só gravaria em
+   dobro se chegasse ao servidor depois da saída do veículo.
+2. A conta não se repete, mas a credencial temporária só aparece na primeira resposta. Se ela
+   se perder, a administração gera outra em `POST /users/{id}/temporary-credential`.
+
+### `requestKey`
+
+As três gravações possíveis aceitam `requestKey`, um UUID opcional criado pela tela para cada
+intenção de salvar. A tela o repete ao tentar de novo e cria outro para um cadastro novo. É a
+mesma regra das correções, da quilometragem e do papel. Os testes ficam em `RequestKeyTests`.
+
+| Pedido                                       | Resposta                                                       |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| Chave nova                                   | 201, como sem a chave                                          |
+| Mesma pessoa, mesma chave, mesmo conteúdo    | 200 com o registro já criado, sem novo registro nem auditoria  |
+| Mesma pessoa, mesma chave, outro conteúdo    | 409 com `..._request_key_reused`, em `errors.requestKey`       |
+| Chave usada por outra pessoa                 | A mesma de uma chave nova: não revela que a chave existe       |
+| Sem a chave ou com `null`                    | Como antes, sem proteção contra a repetição                    |
+| UUID vazio ou inválido                       | 400                                                            |
+
+- O conteúdo é comparado depois de normalizado, então espaço nas pontas não conta como
+  diferença. `confirmPossibleDuplicate` faz parte dele: confirmar é outro pedido.
+- A chave vale para sempre e identifica o pedido **original**. Uma edição posterior não muda
+  a comparação.
+- O registro volta **no estado atual**, e a repetição nunca recria nem reativa:
+  - evento editado: vem com os dados novos; evento cancelado: vem com `active: false`;
+  - pré-cadastro desativado: vem com `active: false` e o veículo do pedido original;
+  - motorista desativado: 409 com `institutional_driver_already_inactive`, porque a resposta
+    de motorista não tem campo de estado e um 200 pareceria uma autorização em vigor.
+- A chave só é guardada quando a gravação cria o registro. `POST /institutional-drivers` com
+  documento de um motorista desativado o reativa sem guardar a chave; a repetição recebe
+  `institutional_driver_already_active`.
+
+A tela deve ler o estado do registro antes de anunciar sucesso em uma resposta 200.
+
+### Banco
+
+`AddCreationRequestKeys` acrescenta `chave_requisicao` e `assinatura_requisicao`, nulas, a
+`eventos_acesso`, `motoristas_institucionais` e `pessoas`. A assinatura é o SHA-256 do pedido
+normalizado. Um índice único parcial por quem criou e chave garante uma só gravação com
+pedidos simultâneos.
+
+A versão anterior da aplicação funciona com o schema novo. O downgrade remove só essas
+colunas e mantém os registros; as chaves se perdem, e uma repetição posterior seria aceita
+como pedido novo. Prefira voltar só a imagem.
