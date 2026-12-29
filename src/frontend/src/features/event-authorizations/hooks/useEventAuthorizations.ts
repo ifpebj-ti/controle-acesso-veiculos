@@ -293,6 +293,7 @@ export function useEventAuthorizations() {
       Boolean(opened && found) && version(found!) !== version(opened!);
 
     if (found && (!opened || (changed && hasSameData(found, input)))) {
+      if (!opened) requestKeys.forgetSaved(input);
       setFormOpen(false);
       setSelectedEvent(null);
       const message = opened
@@ -337,9 +338,12 @@ export function useEventAuthorizations() {
         await updateEventAuthorization(eventBeingEdited.id, input);
       else {
         const created = await requestKeys.send(input, createEventAuthorization);
-        if (!created.active) {
+        const edited = created.existedBefore && !hasSameData(created, input);
+        if (!created.active || edited) {
           refuseEvent(
-            `A autorização “${input.name}” já tinha sido criada e depois foi cancelada. Nada novo foi criado. Se ainda precisar dela, crie de novo.`,
+            created.active
+              ? `A autorização “${input.name}” já existia e foi alterada depois. Nada novo foi criado. Procure na lista e confira. Se este for outro evento, crie de novo.`
+              : `A autorização “${input.name}” já tinha sido criada e depois foi cancelada. Nada novo foi criado. Se ainda precisar dela, crie de novo.`,
           );
           void loadEvents(applied);
           return;

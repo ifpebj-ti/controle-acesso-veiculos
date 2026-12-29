@@ -104,6 +104,20 @@ describe("eventAuthorizationsService", () => {
     expect(api.delete).toHaveBeenCalledWith("/event-authorizations/7");
   });
 
+  it.each([
+    [200, { existedBefore: true }],
+    [201, {}],
+  ])(
+    "tells an event that already existed from a new one (HTTP %s)",
+    async (status, extra) => {
+      vi.mocked(api.post).mockResolvedValueOnce({ data: event, status });
+      await expect(createEventAuthorization(input)).resolves.toEqual({
+        ...event,
+        ...extra,
+      });
+    },
+  );
+
   it("omits optional query parameters and rejects invalid responses", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({
       data: { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },

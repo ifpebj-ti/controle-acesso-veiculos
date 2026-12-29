@@ -503,6 +503,61 @@ describe("useEventAuthorizations outcomes", () => {
     expect(result.current.serverErrors).toHaveProperty("event");
   });
 
+  it("creates another event when the same data is typed after the first one was found", async () => {
+    const { result } = await setup();
+    vi.mocked(createEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    act(() => result.current.openForm());
+    await act(async () => result.current.saveEvent(input));
+    expect(result.current.notice).toContain("já está cadastrada");
+    act(() => result.current.openForm(event));
+    await act(async () =>
+      result.current.saveEvent({ ...input, area: "Outra área" }),
+    );
+    act(() => result.current.openForm());
+    await act(async () => result.current.saveEvent(input));
+    const [first, second] = sentBodies();
+    expect(second.requestKey).not.toBe(first.requestKey);
+  });
+
+  it("does not announce as created an event that somebody else edited meanwhile", async () => {
+    const { result } = await setup();
+    vi.mocked(createEventAuthorization)
+      .mockRejectedValueOnce(errorFrom(504))
+      .mockResolvedValueOnce({
+        ...event,
+        area: "Outra área",
+        existedBefore: true,
+      });
+    vi.mocked(searchEventAuthorizations).mockResolvedValue(absent);
+    act(() => result.current.openForm());
+    await act(async () => result.current.saveEvent(input));
+    await act(async () => result.current.saveEvent(input));
+    expect(result.current).toMatchObject({
+      formOpen: true,
+      notice: null,
+      pendingAction: null,
+    });
+    expect(result.current.formError).toBe(
+      "A autorização “Feira fictícia” já existia e foi alterada depois. Nada novo foi criado. Procure na lista e confira. Se este for outro evento, crie de novo.",
+    );
+    await act(async () => result.current.saveEvent(input));
+    const [first, second, third] = sentBodies();
+    expect(second.requestKey).toBe(first.requestKey);
+    expect(third.requestKey).not.toBe(first.requestKey);
+  });
+
+  it("announces the repeated event that nobody edited", async () => {
+    const { result } = await setup();
+    vi.mocked(createEventAuthorization).mockResolvedValueOnce({
+      ...event,
+      existedBefore: true,
+      name: "FEIRA fictícia",
+    });
+    act(() => result.current.openForm());
+    await act(async () => result.current.saveEvent(input));
+    expect(result.current.notice).toBe("Autorização criada com sucesso.");
+  });
+
   it("uses another key for another event after the form is closed", async () => {
     const { result } = await setup();
     vi.mocked(createEventAuthorization).mockRejectedValueOnce(errorFrom(504));

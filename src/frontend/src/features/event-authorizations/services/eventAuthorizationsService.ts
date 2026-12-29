@@ -45,12 +45,18 @@ export async function searchEventAuthorizations(
   return parseContract(eventAuthorizationPageSchema.safeParse(response.data));
 }
 
-/** The same key and values answer the stored event, which may be cancelled. */
+/**
+ * 200 is the event that the same key had already created, as it is now. It may
+ * have been edited or cancelled.
+ */
 export async function createEventAuthorization(
   input: EventAuthorizationInput & RequestKey,
-): Promise<EventAuthorization> {
+): Promise<EventAuthorization & { existedBefore?: true }> {
   const response = await api.post<unknown>("/event-authorizations", input);
-  return parseContract(eventAuthorizationSchema.safeParse(response.data));
+  const event = parseContract(
+    eventAuthorizationSchema.safeParse(response.data),
+  );
+  return response.status === 200 ? { ...event, existedBefore: true } : event;
 }
 
 export async function updateEventAuthorization(
