@@ -49,7 +49,7 @@ describe("the time of the server", () => {
 
   it("ignores an answer overtaken by a newer one", () => {
     clock.noteServerTime(says(server));
-    clock.noteServerTime(says(server - 15_000));
+    clock.noteServerTime(says(server - 15_000), 16_000);
     expect(clock.currentInstant()).toBe(server);
   });
 
@@ -57,7 +57,7 @@ describe("the time of the server", () => {
     clock.noteServerTime(says(server));
     vi.advanceTimersByTime(10_000);
     // Newer than the first answer, and already 50 ms old.
-    clock.noteServerTime(says(server + 9_950));
+    clock.noteServerTime(says(server + 9_950), 80);
     expect(clock.currentInstant()).toBe(server + 10_000);
   });
 
@@ -68,8 +68,17 @@ describe("the time of the server", () => {
     expect(clock.currentInstant()).toBe(server + 1_000);
   });
 
-  it("follows a server whose clock was put back", () => {
-    clock.noteServerTime(says(server + day));
+  it("is corrected by a quick answer even when it is only seconds ahead", () => {
+    clock.noteServerTime(says(server));
+    vi.setSystemTime(device + 5_000);
+    expect(clock.currentInstant()).toBe(server + 5_000);
+    // The latest that it can be is the time said plus the whole request.
+    clock.noteServerTime(says(server + 100), 40);
+    expect(clock.currentInstant()).toBe(server + 140);
+  });
+
+  it.each([50_000, day])("follows a server put back by %d ms", (difference) => {
+    clock.noteServerTime(says(server + difference));
     clock.noteServerTime(says(server));
     expect(clock.currentInstant()).toBe(server);
   });

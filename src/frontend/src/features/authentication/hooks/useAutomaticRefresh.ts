@@ -27,7 +27,11 @@ export function useAutomaticRefresh({
   const request = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused) {
+      // Something newer replaces it, so its answer no longer matters.
+      request.current = null;
+      return;
+    }
 
     let active = true;
     let timer: number | undefined;
@@ -42,10 +46,11 @@ export function useAutomaticRefresh({
       if (document.hidden || request.current) return;
       consultedSession.current = session;
       const settled = () => {
-        request.current = null;
+        if (request.current === pending) request.current = null;
       };
-      request.current = refresh().then(settled, settled);
-      scheduleAfter(request.current);
+      const pending = refresh().then(settled, settled);
+      request.current = pending;
+      scheduleAfter(pending);
     }
 
     // A failure may leave nothing changed on screen to schedule the next.

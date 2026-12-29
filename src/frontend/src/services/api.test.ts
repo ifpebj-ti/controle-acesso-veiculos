@@ -13,6 +13,7 @@ import {
   setApiUnauthorizedHandler,
 } from "./api";
 import { describeApiError } from "./api-errors";
+import { currentInstant } from "./serverTime";
 import { mayHaveBeenSaved } from "./writeOutcome";
 
 function unauthorized(config: InternalAxiosRequestConfig) {
@@ -34,6 +35,40 @@ afterEach(() => {
   setApiAccessToken(null);
   setApiSessionRefreshHandler(null);
   setApiUnauthorizedHandler(null);
+});
+
+describe("the time of the server in an answer", () => {
+  it("is not put back by a slow answer and is corrected by a quick one", async () => {
+    vi.useFakeTimers({ now: Date.parse("2030-06-10T12:00:00Z") });
+    /** The server writes its time as soon as the request is sent. */
+    const consult = async (time: number, tookMs: number) => {
+      const answer = api.get("/example", {
+        adapter: async (config) => {
+          await new Promise((resolve) => setTimeout(resolve, tookMs));
+          return {
+            ...success(config),
+            headers: { "x-server-time": new Date(time).toISOString() },
+          };
+        },
+      });
+      await vi.advanceTimersByTimeAsync(tookMs);
+      await answer;
+    };
+    try {
+      const server = Date.parse("2030-06-10T11:00:00Z");
+      await consult(server, 0);
+      await consult(server, 8_000);
+      expect(currentInstant()).toBe(server + 8_000);
+
+      // The device was put forward: only the next answer tells it.
+      vi.setSystemTime(Date.now() + 30_000);
+      expect(currentInstant()).toBe(server + 38_000);
+      await consult(server + 8_000, 50);
+      expect(currentInstant()).toBe(server + 8_050);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("authenticated API requests", () => {

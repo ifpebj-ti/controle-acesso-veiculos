@@ -55,11 +55,12 @@ Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
   de `X-Session-Server-Time`. `currentInstant` serve ao tempo no campus, à hora da saída
   esquecida, à validade das sugestões e aos períodos do dia. Antes da primeira resposta,
   vale o relógio do aparelho. Os prazos da sessão têm controle próprio.
-- **Limite da hora:** uma resposta lenta não atrasa a hora já conhecida. Se o relógio do
-  aparelho é adiantado com a tela aberta, isso se confunde com um tablet que dormiu: a
-  hora fica adiantada até a próxima resposta, e uma diferença menor que um minuto não é
-  corrigida. O aviso de prazo e a lista de contas usam `useServerNow`, que ignora esse
-  acerto, mas pode parar enquanto o tablet dorme. A volta à aba consulta de novo.
+- **Limite da hora:** cada resposta corrige a hora conhecida, e o tempo que o pedido levou
+  evita que uma resposta lenta a atrase. Se o relógio do aparelho é adiantado com a tela
+  aberta, isso se confunde com um tablet que dormiu, e a hora fica adiantada até a próxima
+  resposta. O aviso de prazo e a lista de contas usam `useServerNow`, que ignora esse
+  acerto, mas pode parar enquanto o tablet dorme. Na volta à aba, só o aviso de prazo do
+  Porteiro e do Vigilante consulta de novo.
 - **Consulta que falhou:** a busca da entrada, os pedidos de quilometragem e a lista de
   quem anotou no papel têm "Tentar de novo". Os campos continuam livres para digitar.
 

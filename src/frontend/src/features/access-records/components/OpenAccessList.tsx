@@ -54,8 +54,12 @@ export function OpenAccessList({
   const exitLabel = (record: AccessRecord) =>
     `Registrar saída de ${record.plate}, condutor ${record.driverName}`;
 
+  // `serverNow` may stop while the device sleeps, and `now` waits for its timer.
   const elapsed = (record: AccessRecord) =>
-    formatElapsedTime(record.entryAtUtc, new Date(serverNow ?? now));
+    formatElapsedTime(
+      record.entryAtUtc,
+      new Date(Math.max(serverNow ?? now, now)),
+    );
 
   function showMore() {
     const next = records[limit];

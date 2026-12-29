@@ -14,31 +14,34 @@ export function readServerTime(
   return serverTimeSchema.safeParse(headers?.[name]).data ?? null;
 }
 
-/** No answer takes longer than this to arrive. */
-const latestArrivalMs = 60_000;
+/**
+ * Milliseconds since it was called. `performance.now()` may stop while a tablet
+ * sleeps and the clock of the device may be put back, so the longer of the two
+ * is the time that passed. A clock put forward looks the same as a sleep.
+ */
+export function startStopwatch() {
+  const wall = Date.now();
+  const monotonic = performance.now();
+  return () => Math.max(Date.now() - wall, performance.now() - monotonic);
+}
 
 let serverClock: (() => number) | null = null;
 
 /**
- * Every answer that says the time of the server passes here, from `api.ts`.
- *
- * `performance.now()` may stop while a tablet sleeps and the clock of the device
- * may be put back, so the longer of the two is the time that passed. A clock put
- * forward looks the same as a sleep: the time is ahead by as much until the next
- * answer, and by less than a minute it is not corrected.
+ * Every answer that says the time of the server passes here, from `api.ts`, with
+ * how long the request took. The server wrote its time during the request, so
+ * now is between that time and that time plus the duration. The known time only
+ * changes when it is outside, and then as little as possible: a slow answer does
+ * not put it back, and a wrong one is corrected.
  */
-export function noteServerTime(headers: Headers) {
+export function noteServerTime(headers: Headers, tookMs = 0) {
   const serverTime =
     readServerTime(headers) ?? readServerTime(headers, "x-session-server-time");
   if (serverTime === null) return;
-  // A slow answer says an older time and must not put back the one already
-  // known. Older than any answer can be, what is wrong is the known one.
-  const delay = serverClock ? serverClock() - serverTime : 0;
-  if (delay > 0 && delay < latestArrivalMs) return;
-  const wall = Date.now();
-  const monotonic = performance.now();
-  serverClock = () =>
-    serverTime + Math.max(Date.now() - wall, performance.now() - monotonic);
+  const known = serverClock?.() ?? serverTime;
+  const now = Math.min(Math.max(known, serverTime), serverTime + tookMs);
+  const elapsed = startStopwatch();
+  serverClock = () => now + elapsed();
 }
 
 /** Now, for the server. Until it says its time, the device is all there is. */

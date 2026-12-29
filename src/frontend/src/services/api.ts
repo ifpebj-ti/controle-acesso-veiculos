@@ -5,7 +5,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
-import { noteServerTime } from "./serverTime";
+import { noteServerTime, startStopwatch } from "./serverTime";
 import { currentSessionEpoch, startSessionEpoch } from "./sessionEpoch";
 import { checkTimeoutMs, writeTimeoutMs } from "./writeOutcome";
 
@@ -25,6 +25,8 @@ declare module "axios" {
     sessionEpoch?: number;
     sessionTokenVersion?: number;
     skipSessionRefresh?: boolean;
+    /** How long ago it was requested. */
+    elapsedMs?: () => number;
   }
 }
 
@@ -89,6 +91,7 @@ class UnsentRequestError extends AxiosError {
 
 api.interceptors.request.use(async (config) => {
   config.timeout ||= defaultTimeout(config);
+  config.elapsedMs = startStopwatch();
   if (
     config.skipSessionRefresh ||
     sessionEndpointPattern.test(config.url ?? "")
@@ -117,7 +120,7 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => {
-    noteServerTime(response.headers);
+    noteServerTime(response.headers, response.config.elapsedMs?.());
     return response;
   },
   async (error: unknown) => {

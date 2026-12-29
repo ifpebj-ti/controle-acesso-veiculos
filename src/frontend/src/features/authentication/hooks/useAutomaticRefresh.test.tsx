@@ -68,6 +68,24 @@ it("waits for the pending answer when the session is renewed", async () => {
   expect(refresh).toHaveBeenCalledTimes(3);
 });
 
+it("does not wait for an answer that something newer replaced", async () => {
+  const answerReplaced = pendingAnswer();
+  const view = render(reader());
+  await wait(interval);
+  view.rerender(reader("first", true));
+  view.rerender(reader());
+  const answerCurrent = pendingAnswer();
+  await wait(interval);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  // The replaced answer does not free the way for a third one.
+  await answerReplaced();
+  await show();
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await answerCurrent();
+  await wait(interval);
+  expect(refresh).toHaveBeenCalledTimes(3);
+});
+
 it("asks nothing else when the screen is left before the answer", async () => {
   const answer = pendingAnswer();
   const view = render(reader());
