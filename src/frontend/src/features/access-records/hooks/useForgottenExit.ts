@@ -38,6 +38,8 @@ interface PlateState {
   /** The outcome of a closure or of a new consultation. */
   message: string | null;
   messageTone: "success" | "error";
+  /** The message says that nobody could check. The next answer ends that. */
+  unverified: boolean;
   /** The server already answered that this plate was not on campus. */
   seenClosed: boolean;
   /** When the last consultation was answered. */
@@ -55,6 +57,7 @@ const startWith = (plate: string): PlateState => ({
   plate,
   record: null,
   seenClosed: false,
+  unverified: false,
 });
 
 interface ForgottenExitOptions {
@@ -92,9 +95,18 @@ export function useForgottenExit({
 
   // Every change names its plate, so a late answer cannot reach another one.
   const update = useCallback(
-    (target: string, change: Partial<PlateState>) =>
+    (
+      target: string,
+      change:
+        Partial<PlateState> | ((current: PlateState) => Partial<PlateState>),
+    ) =>
       setState((current) =>
-        current.plate === target ? { ...current, ...change } : current,
+        current.plate === target
+          ? {
+              ...current,
+              ...(typeof change === "function" ? change(current) : change),
+            }
+          : current,
       ),
     [],
   );
@@ -116,13 +128,14 @@ export function useForgottenExit({
             (item) => normalizeVehiclePlate(item.plate) === target,
           ) ?? null;
         const message = describe(record);
-        update(target, {
+        update(target, ({ unverified }) => ({
           answeredAt: Date.now(),
           lookup: "idle",
           record,
-          ...(message && { message }),
+          unverified: false,
+          ...((message || unverified) && { message }),
           ...(!record && { seenClosed: true }),
-        });
+        }));
         if (!record) {
           onReleased(target, acted);
           if (acted) announceClosure(sequence);
@@ -233,7 +246,7 @@ export function useForgottenExit({
         // A newer answer may be on screen already, and it knows more.
         setState((latest) =>
           latest.plate === target && latest.lookup === "failed"
-            ? { ...latest, message: unverified }
+            ? { ...latest, message: unverified, unverified: true }
             : latest,
         );
       if (current === null)

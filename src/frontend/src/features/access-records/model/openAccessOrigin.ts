@@ -1,3 +1,4 @@
+import { plainText } from "../../../lib/plainText";
 import type { AccessRecord } from "../types";
 
 const minute = 60 * 1000;
@@ -24,9 +25,6 @@ export interface UncertainEntry {
  */
 export type OpenAccessOrigin = "own" | "recent" | "forgotten";
 
-const plainName = (name: string) =>
-  name.trim().replace(/\s+/gu, " ").toLocaleLowerCase("pt-BR");
-
 export function classifyOpenAccess(
   record: Pick<AccessRecord, "driverName" | "entryAtUtc">,
   {
@@ -46,7 +44,7 @@ export function classifyOpenAccess(
     attempt !== undefined &&
     answeredAt - attempt.startedAt < attemptLifetime &&
     attempt.driverNames.some(
-      (name) => plainName(name) === plainName(record.driverName),
+      (name) => plainText(name) === plainText(record.driverName),
     );
   if (
     sameDriver &&

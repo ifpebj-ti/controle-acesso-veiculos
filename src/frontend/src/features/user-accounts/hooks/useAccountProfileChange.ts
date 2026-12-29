@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { wasNotSent } from "../../../services/writeOutcome";
 import { changeAccountProfileFormSchema } from "../schemas/userAccountSchemas";
 import {
   changeAccountProfile,
@@ -11,6 +12,9 @@ import type {
   ChangedAccountProfile,
   UserAccount,
 } from "../types";
+
+const lostCredential =
+  "Se o perfil mudou e a pessoa precisa de senha temporária, use “Redefinir credencial”.";
 
 interface Options {
   pendingAction: string | null;
@@ -87,22 +91,23 @@ export function useAccountProfileChange({
         onDenied(description.message);
       } else {
         const uncertain =
-          failure instanceof UserAccountsContractError ||
-          description.status === 404 ||
-          !["validation", "conflict", "rate-limited"].includes(
-            description.kind,
-          );
+          !wasNotSent(failure) &&
+          (failure instanceof UserAccountsContractError ||
+            description.status === 404 ||
+            !["validation", "conflict", "rate-limited"].includes(
+              description.kind,
+            ));
         reconciliationRequired.current = uncertain;
         setRequiresReload(uncertain);
         setError(
           failure instanceof UserAccountsContractError
-            ? "Não foi possível confirmar o resultado. Feche esta janela e atualize a lista antes de tentar outra alteração."
+            ? `Não foi possível confirmar o resultado. Feche esta janela e atualize a lista antes de tentar outra alteração. ${lostCredential}`
             : description.status === 404
               ? "A conta não foi encontrada. Feche esta janela e atualize a lista."
-              : description.kind === "network"
-                ? "A conexão foi interrompida. Confira o perfil na lista antes de confirmar novamente; a alteração pode ter sido recebida."
+              : uncertain && description.kind === "network"
+                ? `A conexão foi interrompida. Confira o perfil na lista antes de confirmar novamente; a alteração pode ter sido recebida. ${lostCredential}`
                 : uncertain
-                  ? "Não foi possível confirmar o resultado; a alteração pode ter sido recebida. Feche esta janela e atualize a lista antes de tentar outra alteração."
+                  ? `Não foi possível confirmar o resultado; a alteração pode ter sido recebida. Feche esta janela e atualize a lista antes de tentar outra alteração. ${lostCredential}`
                   : description.message,
         );
       }

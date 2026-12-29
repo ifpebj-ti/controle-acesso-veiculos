@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { SelectField } from "../../../components/ui/SelectField";
 import {
   credentialResetReasons,
@@ -164,14 +165,12 @@ export function CredentialResetDialog({
               {reasonError}
             </p>
           )}
-          {errorMessage && (
-            <div
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
-              role="alert"
-            >
-              {errorMessage}
-            </div>
-          )}
+          <ActionFeedback
+            className="mt-4"
+            focusOnChange
+            message={errorMessage}
+            tone="error"
+          />
 
           <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <button

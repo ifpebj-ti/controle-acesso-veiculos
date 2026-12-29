@@ -29,6 +29,7 @@ import { ProfileRoute } from "../routes/ProfileRoute";
 import { ProtectedRoute } from "../routes/ProtectedRoute";
 import { api } from "../services/api";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
+import { unsentRequest } from "../test/unsentRequest";
 import { ReportsPage } from "./ReportsPage";
 
 const googleUrl =
@@ -501,28 +502,38 @@ describe("Google confirmation of the PDF export", () => {
     }
   });
 
-  it("uses the same confirmation after 429, when the person asks again", async () => {
-    returned("confirmed");
-    vi.mocked(api.post)
-      .mockRejectedValueOnce(httpError(429, {}, { "retry-after": "30" }))
-      .mockResolvedValueOnce(pdf());
-    const user = userEvent.setup();
-    open("/relatorios?exportStatus=confirmed");
-    const alert = (await screen.findByText(/Aguarde 30 segundos/)).closest(
-      '[role="alert"]',
-    ) as HTMLElement;
-    expect(api.post).toHaveBeenCalledOnce();
-    await user.click(
-      within(alert).getByRole("button", { name: "Tentar de novo" }),
-    );
-    expect(
-      await screen.findByText("Download iniciado: frota.pdf"),
-    ).toBeVisible();
-    const sent = calls("post", "/reports/institutional-fleet/pdf");
-    expect(sent.map(sentBody)).toEqual([restoredBody, restoredBody]);
-    expect(api.post).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
+  it.each([
+    [
+      "429",
+      () => httpError(429, {}, { "retry-after": "30" }),
+      /Aguarde 30 segundos/,
+    ],
+    ["a request that was not sent", unsentRequest, /o pedido não foi feito/],
+  ])(
+    "uses the same confirmation after %s, when the person asks again",
+    async (_, error, text) => {
+      returned("confirmed");
+      vi.mocked(api.post)
+        .mockRejectedValueOnce(error())
+        .mockResolvedValueOnce(pdf());
+      const user = userEvent.setup();
+      open("/relatorios?exportStatus=confirmed");
+      const alert = (await screen.findByText(text)).closest(
+        '[role="alert"]',
+      ) as HTMLElement;
+      expect(api.post).toHaveBeenCalledOnce();
+      await user.click(
+        within(alert).getByRole("button", { name: "Tentar de novo" }),
+      );
+      expect(
+        await screen.findByText("Download iniciado: frota.pdf"),
+      ).toBeVisible();
+      const sent = calls("post", "/reports/institutional-fleet/pdf");
+      expect(sent.map(sentBody)).toEqual([restoredBody, restoredBody]);
+      expect(api.post).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
 
   it("asks for a new confirmation when the filters changed after 429", async () => {
     returned("confirmed");

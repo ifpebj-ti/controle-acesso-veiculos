@@ -1,4 +1,5 @@
 ﻿import { act, renderHook } from "@testing-library/react";
+import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -25,11 +26,15 @@ import {
 import { SessionProvider } from "./SessionProvider";
 import { useSession } from "./useSession";
 
-vi.mock("../../../services/api", () => ({
-  setApiAccessToken: vi.fn(),
-  setApiSessionRefreshHandler: vi.fn(),
-  setApiUnauthorizedHandler: vi.fn(),
-}));
+vi.mock("../../../services/api", () => {
+  const setApiAccessToken = vi.fn();
+  return {
+    resetApiSession: vi.fn(() => setApiAccessToken(null)),
+    setApiAccessToken,
+    setApiSessionRefreshHandler: vi.fn(),
+    setApiUnauthorizedHandler: vi.fn(),
+  };
+});
 
 vi.mock("../services/authenticationService", async (importOriginal) => ({
   ...(await importOriginal<
@@ -371,5 +376,195 @@ describe("SessionProvider continuity outcomes", () => {
       status: "authenticated",
     });
     expect(setApiAccessToken).toHaveBeenLastCalledWith(null);
+  });
+
+  const noAnswer = new AxiosError("timeout", "ECONNABORTED");
+
+  it("repeats a restoration without an answer and recovers the session", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockResolvedValueOnce(session);
+    const view = await mountSession();
+
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    expect(view.result.current.status).toBe("authenticated");
+  });
+
+  it("lets the page be loaded again when no restoration is answered", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication).mockRejectedValue(noAnswer);
+    const view = await mountSession();
+
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: "restoration-unanswered",
+      status: "unauthenticated",
+    });
+    expect(readSessionContinuity()).not.toBeNull();
+    expect(broadcastSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it("keeps the restoration possible when the network is down", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication).mockRejectedValue(
+      new AxiosError("offline", "ERR_NETWORK"),
+    );
+    const view = await mountSession();
+
+    expect(refreshAuthentication).toHaveBeenCalledOnce();
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: "restoration-unanswered",
+      status: "unauthenticated",
+    });
+    expect(readSessionContinuity()).not.toBeNull();
+  });
+
+  it("ends the restoration when the repeated attempt is refused", async () => {
+    seedContinuity();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+    const view = await mountSession();
+
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: null,
+      status: "unauthenticated",
+    });
+    expect(readSessionContinuity()).toBeNull();
+  });
+
+  it("keeps the session after a renewal without an answer and tries again in time", async () => {
+    const view = await signIn();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockResolvedValueOnce(session);
+    // One minute before the end of the access token.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+    });
+    expect(refreshAuthentication).toHaveBeenCalledOnce();
+    expect(view.result.current).toMatchObject({
+      sessionNotice: "renewal-unavailable",
+      status: "authenticated",
+    });
+    expect(broadcastSessionEnded).not.toHaveBeenCalled();
+
+    // The server accepts the replaced token for 30 seconds only.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    expect(view.result.current).toMatchObject({
+      sessionNotice: null,
+      status: "authenticated",
+    });
+  });
+
+  it.each([
+    ["network", new AxiosError("offline", "ERR_NETWORK")],
+    ["503", { isAxiosError: true, response: { status: 503 } }],
+  ])(
+    "keeps the restoration possible when the repeated attempt fails by %s",
+    async (_case, failure) => {
+      seedContinuity();
+      vi.mocked(refreshAuthentication)
+        .mockRejectedValueOnce(noAnswer)
+        .mockRejectedValueOnce(failure);
+      const view = await mountSession();
+      expect(view.result.current.sessionEndReason).toBe(
+        "restoration-unanswered",
+      );
+      expect(readSessionContinuity()).not.toBeNull();
+    },
+  );
+
+  it("keeps the short wait until a lost renewal is answered", async () => {
+    const view = await signIn();
+    vi.mocked(refreshAuthentication)
+      .mockRejectedValueOnce(noAnswer)
+      .mockRejectedValueOnce(new AxiosError("offline", "ERR_NETWORK"))
+      .mockResolvedValueOnce(session);
+    await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(refreshAuthentication).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(refreshAuthentication).toHaveBeenCalledTimes(3);
+    expect(view.result.current.status).toBe("authenticated");
+  });
+
+  const otherSession = {
+    ...session,
+    accessToken: "other-account-token",
+    user: { ...session.user, email: "other@example.test", id: 2 },
+  };
+  const renew = () =>
+    vi.mocked(setApiSessionRefreshHandler).mock.lastCall![0]!();
+  const refusal = { isAxiosError: true, response: { status: 401 } };
+
+  it("leaves a renewed session of another account to the tab that opened it", async () => {
+    const view = await signIn();
+    vi.mocked(refreshAuthentication).mockResolvedValueOnce(otherSession);
+    await act(async () => {
+      await expect(renew()).rejects.toThrow("another account");
+    });
+    expect(view.result.current).toMatchObject({
+      sessionEndReason: "unauthorized",
+      status: "unauthenticated",
+      user: null,
+    });
+    expect(setApiAccessToken).not.toHaveBeenCalledWith(
+      otherSession.accessToken,
+    );
+    expect(broadcastSessionEnded).not.toHaveBeenCalled();
+    expect(readSessionContinuity()).not.toBeNull();
+  });
+
+  it("does not share or obey a renewal of the previous account", async () => {
+    const view = await signIn();
+    const old = deferred<AuthenticatedSession>();
+    vi.mocked(refreshAuthentication)
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValueOnce(otherSession);
+    const oldRenewal = renew().catch(() => undefined);
+    vi.mocked(authenticate).mockResolvedValueOnce(otherSession);
+    await act(async () => {
+      await view.result.current.login(credentials);
+    });
+    await act(async () => {
+      await expect(renew()).resolves.toBe(otherSession.accessToken);
+    });
+    await act(async () => {
+      old.reject(refusal);
+      await oldRenewal;
+    });
+    expect(view.result.current).toMatchObject({
+      sessionNotice: null,
+      status: "authenticated",
+      user: { id: 2 },
+    });
+  });
+
+  it("keeps a new sign-in when the old restoration fails late", async () => {
+    seedContinuity();
+    const old = deferred<AuthenticatedSession>();
+    vi.mocked(refreshAuthentication).mockReturnValueOnce(old.promise);
+    const view = await signIn();
+    await act(async () => old.reject(refusal));
+    expect(view.result.current.status).toBe("authenticated");
+    expect(readSessionContinuity()).not.toBeNull();
+    expect(setApiAccessToken).toHaveBeenLastCalledWith(session.accessToken);
+  });
+
+  it("schedules a single new attempt after two failed renewals", async () => {
+    await signIn();
+    vi.mocked(refreshAuthentication).mockRejectedValue(
+      new AxiosError("offline", "ERR_NETWORK"),
+    );
+    await act(async () => void (await renew().catch(() => undefined)));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    await act(async () => void (await renew().catch(() => undefined)));
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(refreshAuthentication).toHaveBeenCalledTimes(3);
   });
 });

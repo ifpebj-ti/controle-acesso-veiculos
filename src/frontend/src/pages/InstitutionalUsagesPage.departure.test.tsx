@@ -175,16 +175,12 @@ describe("fleet departure form", () => {
     await submit(context);
 
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledExactlyOnceWith(
-        departures,
-        {
-          departureMileage: 12_600,
-          driverId: 9,
-          itinerary: "Rota de alunos",
-          vehicleId: 5,
-        },
-        { timeout: 30_000 },
-      ),
+      expect(api.post).toHaveBeenCalledExactlyOnceWith(departures, {
+        departureMileage: 12_600,
+        driverId: 9,
+        itinerary: "Rota de alunos",
+        vehicleId: 5,
+      }),
     );
   });
 
@@ -233,7 +229,6 @@ describe("fleet departure form", () => {
           departureMileage: 0,
           itinerary: "Outro: Buscar equipamento",
         }),
-        { timeout: 30_000 },
       ),
     );
   });
@@ -258,7 +253,6 @@ describe("fleet departure form", () => {
       expect(api.post).toHaveBeenCalledExactlyOnceWith(
         departures,
         expect.objectContaining({ itinerary: "Serviço na cidade" }),
-        { timeout: 30_000 },
       ),
     );
   });

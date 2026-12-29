@@ -9,10 +9,12 @@ import {
 } from "react";
 
 import {
+  resetApiSession,
   setApiAccessToken,
   setApiSessionRefreshHandler,
   setApiUnauthorizedHandler,
 } from "../../../services/api";
+import { isTimeLimit } from "../../../services/writeOutcome";
 import {
   AuthenticationContractError,
   authenticate,
@@ -68,17 +70,45 @@ const initialState: SessionState = {
 
 const renewalLeadMilliseconds = 60_000;
 const renewalRetryMilliseconds = 15_000;
+/**
+ * After a renewal without an answer the server may have replaced the token
+ * already. It accepts the old one for 30 seconds (#1131), so do not wait long.
+ */
+const lostRenewalRetryMilliseconds = 5_000;
 
 class BackgroundSessionRefreshError extends Error {}
 class PendingHumanActivityError extends Error {}
+
+const isRefusal = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 401;
+
+/**
+ * One more attempt when the answer was lost, still within those 30 seconds. If
+ * nobody answers that one either, the first loss is what the caller has to know.
+ */
+async function repeatOnceIfLost<T>(renew: () => Promise<T>) {
+  try {
+    return await renew();
+  } catch (lost) {
+    if (!isTimeLimit(lost)) throw lost;
+    try {
+      return await renew();
+    } catch (error) {
+      throw axios.isAxiosError(error) && !isRefusal(error) ? lost : error;
+    }
+  }
+}
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialState);
   const expirationTimer = useRef<number | null>(null);
   const refreshInFlight = useRef<Promise<AuthenticatedSession> | null>(null);
   const renewalPending = useRef(false);
+  /** Kept until the server answers: the old token may be running out. */
+  const renewalLost = useRef(false);
   const renewalTimer = useRef<number | null>(null);
   const sessionGeneration = useRef(0);
+  const currentUserId = useRef<number | null>(null);
   const currentExpiration = useRef<number | null>(null);
   const mounted = useRef(false);
   const inactivityExpiredRef = useRef<() => void>(() => undefined);
@@ -117,24 +147,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     currentExpiration.current = null;
     renewalPending.current = false;
+    renewalLost.current = false;
   }, []);
 
+  /** Whatever is still on its way belongs to who was signed in until now. */
+  const leaveSession = useCallback(() => {
+    sessionGeneration.current += 1;
+    currentUserId.current = null;
+    refreshInFlight.current = null;
+    clearTimers();
+    resetApiSession();
+  }, [clearTimers]);
+
   const endSession = useCallback(
-    (reason: SessionEndReason, broadcast: boolean) => {
-      sessionGeneration.current += 1;
-      clearTimers();
+    (reason: SessionEndReason, broadcast: boolean, keepContinuity = false) => {
+      leaveSession();
       inactivityMonitor.current?.stop();
-      clearSessionContinuity();
-      setApiAccessToken(null);
+      if (!keepContinuity) clearSessionContinuity();
       setState({ ...unauthenticatedState, sessionEndReason: reason });
       if (broadcast) {
         broadcastSessionEnded(reason === "inactive" ? "inactivity" : undefined);
       }
     },
-    [clearTimers],
+    [leaveSession],
   );
 
-  const scheduleRenewalRetry = useCallback(() => {
+  const scheduleRenewalRetry = useCallback((wait: number) => {
     if (
       currentExpiration.current === null ||
       currentExpiration.current <= Date.now() + 1_000
@@ -143,9 +181,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
 
     const delay = Math.min(
-      renewalRetryMilliseconds,
+      wait,
       currentExpiration.current - Date.now() - 1_000,
     );
+    if (renewalTimer.current !== null) {
+      window.clearTimeout(renewalTimer.current);
+    }
     renewalTimer.current = window.setTimeout(() => {
       renewalTimer.current = null;
       if (document.visibilityState !== "visible") {
@@ -193,6 +234,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
 
       clearTimers();
+      currentUserId.current = session.user.id;
       currentExpiration.current = Date.now() + expiresInMilliseconds;
       setApiAccessToken(session.accessToken);
       expirationTimer.current = window.setTimeout(() => {
@@ -265,12 +307,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (generation !== sessionGeneration.current) {
           throw new Error("Session changed while refresh was in progress.");
         }
+        if (
+          currentUserId.current !== null &&
+          currentUserId.current !== session.user.id
+        ) {
+          // Somebody else signed in on another tab, which keeps its session.
+          endSession("unauthorized", false, true);
+          throw new Error("The renewed session belongs to another account.");
+        }
         if (mounted.current) applySession(session, true);
         else setApiAccessToken(session.accessToken);
         return session.accessToken;
       } catch (error) {
-        const rejected =
-          axios.isAxiosError(error) && error.response?.status === 401;
+        // An old answer says nothing about the session that came after it.
+        if (generation !== sessionGeneration.current) throw error;
+        const rejected = isRefusal(error);
         const invalidContract = error instanceof AuthenticationContractError;
         const inactive = error instanceof SessionInactiveError;
         const backgrounded = error instanceof BackgroundSessionRefreshError;
@@ -293,7 +344,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               ? { ...current, sessionNotice: "renewal-unavailable" }
               : current,
           );
-          scheduleRenewalRetry();
+          renewalLost.current ||= isTimeLimit(error);
+          scheduleRenewalRetry(
+            renewalLost.current
+              ? lostRenewalRetryMilliseconds
+              : renewalRetryMilliseconds,
+          );
         }
 
         throw error;
@@ -358,23 +414,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
 
     if (canRestore && inactivityMonitor.current?.checkNow()) {
-      void requestRefresh()
+      void repeatOnceIfLost(requestRefresh)
         .then((session) => {
           if (active && restorationGeneration === sessionGeneration.current) {
             applySession(session, true);
           }
         })
         .catch((error: unknown) => {
-          if (!active) return;
-          const noRenewableSession =
-            axios.isAxiosError(error) && error.response?.status === 401;
+          if (!active || restorationGeneration !== sessionGeneration.current)
+            return;
+          const noRenewableSession = isRefusal(error);
           setApiAccessToken(null);
-          clearSessionContinuity();
+          // Nobody refused the session, so loading the page again may find it.
+          const unanswered =
+            (axios.isAxiosError(error) && !error.response) ||
+            error instanceof BackgroundSessionRefreshError;
+          if (!unanswered) clearSessionContinuity();
           setState({
             ...unauthenticatedState,
             sessionEndReason: noRenewableSession
               ? null
-              : "restoration-unavailable",
+              : unanswered
+                ? "restoration-unanswered"
+                : "restoration-unavailable",
           });
         });
     }
@@ -458,9 +520,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (credentials: LoginCredentials) => {
-      sessionGeneration.current += 1;
-      clearTimers();
-      setApiAccessToken(null);
+      leaveSession();
       setState({ ...unauthenticatedState, status: "authenticating" });
 
       try {
@@ -472,18 +532,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [applySession, clearTimers, endSession],
+    [applySession, endSession, leaveSession],
   );
 
   const restoreExternalSession = useCallback(async () => {
-    sessionGeneration.current += 1;
+    leaveSession();
     const generation = sessionGeneration.current;
-    clearTimers();
-    setApiAccessToken(null);
     setState({ ...unauthenticatedState, status: "authenticating" });
 
     try {
-      const session = await refreshAuthentication();
+      const session = await repeatOnceIfLost(refreshAuthentication);
       if (generation !== sessionGeneration.current) {
         throw new Error("Session changed while restoration was in progress.");
       }
@@ -495,7 +553,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       throw error;
     }
-  }, [applySession, clearTimers, endSession]);
+  }, [applySession, endSession, leaveSession]);
 
   const logout = useCallback(async () => {
     endSession(null, true);

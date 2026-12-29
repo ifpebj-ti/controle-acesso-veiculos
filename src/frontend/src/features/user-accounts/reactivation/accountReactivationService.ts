@@ -4,6 +4,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { wasNotSent } from "../../../services/writeOutcome";
 import { temporaryCredentialSchema } from "../schemas/userAccountSchemas";
 import { UserAccountsContractError } from "../services/userAccountsService";
 import type { CredentialResetReason, TemporaryCredential } from "../types";
@@ -62,7 +63,8 @@ export function reactivationFailure(error: unknown) {
   const description = describeApiError(error);
   if (
     description.kind === "validation" ||
-    description.kind === "rate-limited"
+    description.kind === "rate-limited" ||
+    wasNotSent(error)
   ) {
     return {
       kind: "retryable" as const,

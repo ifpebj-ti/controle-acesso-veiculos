@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 
 import { AccessDeniedState } from "../components/ui/AccessDeniedState";
@@ -32,10 +33,17 @@ import {
   type InstitutionalVehicleView,
 } from "../features/institutional-vehicles";
 import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
+import { focusIsFree, returnFocus } from "../lib/focus";
+import { plainText } from "../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
+import {
+  checkAfterWrite,
+  mayHaveBeenSaved,
+  withinCheckLimit,
+} from "../services/writeOutcome";
 import {
   consultOnlyDescription,
   profileHasCapability,
@@ -77,9 +85,18 @@ function expectedVersion({ createdAtUtc, updatedAtUtc }: InstitutionalVehicle) {
     : { expectedVersionUtc: updatedAtUtc ?? createdAtUtc };
 }
 
+/** The server may change the case of what was typed. */
+const hasSameData = (
+  vehicle: InstitutionalVehicle,
+  input: InstitutionalVehicleInput,
+) =>
+  (Object.keys(input) as (keyof InstitutionalVehicleInput)[]).every(
+    (field) => plainText(vehicle[field]) === plainText(input[field]),
+  );
+
 /** Reactivating changes the version. Without the new one, none is sent. */
 async function readVersion(vehicle: InstitutionalVehicle) {
-  const active = await listInstitutionalVehicles().catch(() => []);
+  const active = (await checkAfterWrite(listInstitutionalVehicles)) ?? [];
   return (
     active.find(({ id }) => id === vehicle.id) ?? {
       ...vehicle,
@@ -130,6 +147,8 @@ export function FleetPage() {
     Partial<Record<InstitutionalVehicleField, string>>
   >({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  /** A late finding must not take the cursor from who is already typing. */
+  const [keepFocus, setKeepFocus] = useState(false);
 
   const loadVehicles = useCallback(async () => {
     setStatus("loading");
@@ -297,9 +316,115 @@ export function FleetPage() {
     setFormState(nextState);
   }
 
+  /** Nothing is sent again: only what the active list shows is told. */
+  async function checkSave(
+    operationForm: NonNullable<FormState>,
+    input: InstitutionalVehicleInput,
+  ) {
+    const label = vehicleLabel(input);
+    const known = new Set(vehicles.map(({ id }) => id));
+    const current = await checkAfterWrite(listInstitutionalVehicles);
+    setKeepFocus(!focusIsFree());
+    if (current) setVehicles(current);
+
+    if (operationForm.mode === "create") {
+      const alike = current?.filter((vehicle) =>
+        input.plate
+          ? vehicle.plate === input.plate
+          : plainText(vehicle.identification) ===
+            plainText(input.identification),
+      );
+      const created = alike?.some(
+        (vehicle) => !known.has(vehicle.id) && hasSameData(vehicle, input),
+      );
+      if (!created) {
+        setFormError(
+          alike?.length
+            ? `Já existe um veículo ${label} na frota. Confira os dados dele na lista antes de cadastrar de novo.`
+            : current
+              ? `O veículo ${label} não consta entre os ativos. Confira os dados e cadastre de novo.`
+              : `O veículo ${label} pode ter sido cadastrado, mas não foi possível conferir. Verifique a rede antes de cadastrar de novo.`,
+        );
+        return;
+      }
+      if (view === "inactive") changeView("active");
+      setNotice(
+        `O veículo ${label} já está cadastrado na frota. Não cadastre de novo.`,
+      );
+    } else {
+      const { vehicle: opened } = operationForm;
+      const found = current?.find(({ id }) => id === opened.id);
+      const versions = found && [found, opened].map(expectedVersion);
+      const sameVersion =
+        versions?.[0].expectedVersionUtc === versions?.[1].expectedVersionUtc;
+      const hasVersion = versions?.[0].expectedVersionUtc !== undefined;
+      if (!found || !hasSameData(found, input) || (hasVersion && sameVersion)) {
+        const changedMeanwhile = Boolean(found) && !sameVersion;
+        setOutdated(changedMeanwhile);
+        setFormError(
+          !current
+            ? "A alteração pode ter sido salva, mas não foi possível conferir. Verifique a rede antes de salvar de novo."
+            : !found
+              ? "Este veículo não está mais entre os ativos. Cancele e procure nos desativados."
+              : changedMeanwhile
+                ? "Este veículo mudou depois que você abriu o formulário, e não é o que você digitou. Carregue os dados atuais para conferir."
+                : "A alteração não foi salva. Confira os dados e salve de novo.",
+        );
+        return;
+      }
+      setNotice(`Os dados do veículo ${label} estão salvos.`);
+    }
+    setFormState((form) =>
+      isSameFormState(form, operationForm) ? null : form,
+    );
+  }
+
+  /** `active` is what the action wanted. The list says if it happened. */
+  async function checkState(
+    vehicle: InstitutionalVehicle,
+    active: boolean,
+    trigger: Element | null,
+  ) {
+    const label = vehicleLabel(vehicle);
+    const current = await checkAfterWrite(listInstitutionalVehicles);
+    setKeepFocus(!focusIsFree(trigger));
+    if (current) setVehicles(current);
+    const done = active ? "reativado" : "desativado";
+    const backToTrigger = () => {
+      // The message takes no focus here, and a disabled button accepts none.
+      flushSync(() => setPendingAction(null));
+      returnFocus(trigger);
+    };
+    if (!current) {
+      setErrorMessage(
+        `O veículo ${label} pode ter sido ${done}, mas não foi possível conferir. Verifique a rede e atualize a página antes de tentar de novo.`,
+      );
+      backToTrigger();
+      return;
+    }
+    if (current.some(({ id }) => id === vehicle.id) !== active) {
+      setErrorMessage(
+        `O veículo ${label} continua ${active ? "desativado" : "ativo"}. Tente de novo.`,
+      );
+      backToTrigger();
+      return;
+    }
+    if (active)
+      setInactive((shown) => ({
+        ...shown,
+        vehicles: shown.vehicles.filter((item) => item.id !== vehicle.id),
+      }));
+    else if (formState?.mode === "edit" && formState.vehicle.id === vehicle.id)
+      setFormState(null);
+    setNotice(
+      `O veículo ${label} já está ${active ? "ativo" : "desativado"}, por você ou por outra pessoa.`,
+    );
+  }
+
   async function saveVehicle(input: InstitutionalVehicleInput) {
     if (!formState || pendingAction) return;
     const operationForm = formState;
+    setKeepFocus(false);
 
     setPendingAction("save");
     setOutdated(false);
@@ -357,6 +482,8 @@ export function FleetPage() {
       if (description.kind === "access-denied") {
         setStatus("denied");
         setErrorMessage(description.message);
+      } else if (mayHaveBeenSaved(description)) {
+        await checkSave(operationForm, input);
       } else {
         setServerErrors(nextServerErrors);
         setOutdated(Boolean(versionConflict));
@@ -380,7 +507,7 @@ export function FleetPage() {
     if (formState?.mode !== "edit" || pendingAction) return;
     setPendingAction("reload");
     try {
-      const response = await listInstitutionalVehicles();
+      const response = await withinCheckLimit(listInstitutionalVehicles);
       const current = response.find(({ id }) => id === formState.vehicle.id);
       setVehicles(response);
       if (!current) {
@@ -427,6 +554,7 @@ export function FleetPage() {
     }
 
     setPendingAction(`deactivate-${vehicle.id}`);
+    setKeepFocus(false);
     setNotice(null);
     setErrorMessage(null);
     setFormError(null);
@@ -444,7 +572,9 @@ export function FleetPage() {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") setStatus("denied");
-      setErrorMessage(description.message);
+      if (mayHaveBeenSaved(description))
+        await checkState(vehicle, false, trigger);
+      else setErrorMessage(description.message);
     } finally {
       setPendingAction(null);
     }
@@ -452,7 +582,9 @@ export function FleetPage() {
 
   async function reactivateVehicle(vehicle: InstitutionalVehicle) {
     if (pendingAction) return;
+    const trigger = document.activeElement;
     setPendingAction(`reactivate-${vehicle.id}`);
+    setKeepFocus(false);
     setNotice(null);
     setErrorMessage(null);
     try {
@@ -473,6 +605,10 @@ export function FleetPage() {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") setStatus("denied");
+      if (mayHaveBeenSaved(description)) {
+        await checkState(vehicle, true, trigger);
+        return;
+      }
       setErrorMessage(
         getApiValidationErrors(error).vehicle ?? description.message,
       );
@@ -519,25 +655,23 @@ export function FleetPage() {
         <ActionFeedback
           className="mt-6"
           floating
-          focusOnChange
+          focusOnChange={!keepFocus}
           message={notice}
           onDismiss={() => setNotice(null)}
           tone="success"
         />
       )}
 
-      {errorMessage && status !== "loading" && (
+      {errorMessage && status === "error" && (
         <ContentState
           action={
-            status === "error" ? (
-              <button
-                className="ui-button ui-button--secondary"
-                onClick={() => void loadVehicles()}
-                type="button"
-              >
-                Tentar novamente
-              </button>
-            ) : undefined
+            <button
+              className="ui-button ui-button--secondary"
+              onClick={() => void loadVehicles()}
+              type="button"
+            >
+              Tentar novamente
+            </button>
           }
           className="mt-6"
           title={errorMessage}
@@ -545,9 +679,20 @@ export function FleetPage() {
         />
       )}
 
+      {errorMessage && status === "ready" && (
+        // The action may be far down the list, and the focus stays there.
+        <ActionFeedback
+          floating
+          message={errorMessage}
+          onDismiss={() => setErrorMessage(null)}
+          tone="error"
+        />
+      )}
+
       {formState && status === "ready" && (
         <InstitutionalVehicleForm
           busy={pendingAction !== null}
+          focusOnError={!keepFocus}
           formError={formError}
           formErrorAction={
             outdated ? (

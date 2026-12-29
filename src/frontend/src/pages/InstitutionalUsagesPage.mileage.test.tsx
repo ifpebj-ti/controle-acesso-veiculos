@@ -11,8 +11,10 @@ import {
 } from "../features/authentication";
 import type { MileageCorrection } from "../features/institutional-usages/mileage-corrections/schemas";
 import { api } from "../services/api";
+import { checkTimeoutMs } from "../services/writeOutcome";
 import { expectNoSeriousAccessibilityViolations } from "../test/accessibility";
 import { selectFieldOption } from "../test/selectField";
+import { clickAndWaitInVain } from "../test/silentClick";
 import { InstitutionalUsagesPage } from "./InstitutionalUsagesPage";
 
 vi.mock("../features/authentication", () => ({
@@ -383,6 +385,22 @@ describe("sending again", () => {
     expect(bodies(tripRequests)).toHaveLength(1);
   });
 
+  it("gives up on a lookup that never answers and keeps the request", async () => {
+    const { user } = await openPage();
+    vi.mocked(api.post).mockRejectedValueOnce(networkFailure());
+    await openRequest(user);
+    await fillRequest(user);
+    await send(user);
+    await dialog().findByText(/não cria um segundo pedido/);
+    vi.mocked(api.get).mockReturnValueOnce(new Promise(() => {}));
+    const retry = dialog().getByRole("button", { name: "Tentar de novo" });
+    await clickAndWaitInVain(retry, checkTimeoutMs);
+    expect(
+      dialog().getByRole("button", { name: "Tentar de novo" }),
+    ).toBeEnabled();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
   it("does not take a refused lookup as a refused request", async () => {
     const { user } = await openPage();
     vi.mocked(api.post).mockRejectedValueOnce(httpFailure(503));
@@ -712,6 +730,22 @@ describe("deciding on a mileage correction", () => {
 
     expect(await screen.findByText(/^Pedido rejeitado\./)).toBeVisible();
     expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up on a lookup that never answers and keeps the decision", async () => {
+    stored = [pendingRequest];
+    const { user } = await openPage("SetorTransporte");
+    await openReview(user);
+    vi.mocked(api.post).mockRejectedValueOnce(networkFailure());
+    await decide(user, "Rejeitar pedido");
+    await dialog().findByText(/não decide duas vezes/);
+    vi.mocked(api.get).mockReturnValueOnce(new Promise(() => {}));
+    const retry = dialog().getByRole("button", { name: "Tentar de novo" });
+    await clickAndWaitInVain(retry, checkTimeoutMs);
+    expect(
+      dialog().getByRole("button", { name: "Tentar de novo" }),
+    ).toBeEnabled();
+    expect(api.post).toHaveBeenCalledOnce();
   });
 
   it("lists the answers to the requester, by status", async () => {

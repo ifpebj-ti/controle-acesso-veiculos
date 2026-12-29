@@ -40,6 +40,7 @@ import {
   generalAccessCategories,
   registerAccessEntry,
   quickAccessObjectives,
+  searchAccessHistory,
   suggestExitDeadline,
   type AccessEntryFormValues,
   type ExitDeadlineOption,
@@ -63,6 +64,10 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
+import { formatCampusDateTime } from "../lib/campusTime";
+import { focusIsFree } from "../lib/focus";
+import { plainText } from "../lib/plainText";
+import { checkAfterWrite, mayHaveBeenSaved } from "../services/writeOutcome";
 
 const fieldNames: Record<string, keyof AccessEntryFormValues> = {
   eventAuthorizationId: "eventAuthorizationId",
@@ -95,6 +100,30 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
+/**
+ * Off campus, but the exit may have been registered already. The time goes on
+ * screen because the clock of the device cannot tell which visit that was.
+ */
+async function describeAbsentEntry(plate: string, driverName: string) {
+  const history = await checkAfterWrite(() =>
+    searchAccessHistory({
+      page: 1,
+      pageSize: 10,
+      plate: normalizeVehiclePlate(plate),
+    }),
+  );
+  if (!history)
+    return `A entrada de ${plate} não consta nos acessos em aberto, mas não foi possível conferir o Histórico. Confira lá antes de registrar de novo.`;
+  const last = history.items.find(
+    (item) => plainText(item.driverName) === plainText(driverName),
+  );
+  if (!last)
+    return `A entrada de ${plate} ainda não consta no sistema, mas pode demorar a aparecer. Espere um instante e confira em Acessos em aberto antes de registrar de novo.`;
+  return last.exitAtUtc
+    ? `A entrada de ${plate} não está em aberto. A última com este condutor foi em ${formatCampusDateTime(last.entryAtUtc)} e já tem saída. Se for esta, não registre de novo.`
+    : `A entrada de ${plate} pode ter acabado de ser registrada. Confira em Acessos em aberto antes de registrar de novo.`;
+}
+
 export function NewAccessPage() {
   const { user } = useAuthenticatedSession();
   const day = useInstitutionalDay();
@@ -118,6 +147,8 @@ function NewAccessWorkspace() {
   /** Submissions stopped because the vehicle still has an open access. */
   const [warnings, setWarnings] = useState(0);
   const [requestError, setRequestError] = useState<string | null>(null);
+  /** Only after a long wait, and never from who is already typing. */
+  const [errorTakesFocus, setErrorTakesFocus] = useState(false);
   const [keptVehicle, setKeptVehicle] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
   const [registered, setRegistered] = useState<{
@@ -517,18 +548,30 @@ function NewAccessWorkspace() {
         normalizeVehiclePlate(getValues("plate")) ===
         normalizeVehiclePlate(values.plate);
       // Without a refusal, the entry may be registered already.
-      const uncertain = !description.status || description.status >= 500;
+      const uncertain = mayHaveBeenSaved(description);
       if (uncertain)
         forgottenExit.rememberAttempt(values.driverName, startedAt);
-      if (
-        (uncertain || description.kind === "conflict") &&
-        samePlate() &&
-        (await forgottenExit.consult()) &&
-        samePlate()
-      ) {
+      const found =
+        (uncertain || description.kind === "conflict") && samePlate()
+          ? await forgottenExit.consult()
+          : undefined;
+      if (found && samePlate()) {
         setWarnings((current) => current + 1);
         return;
       }
+      if (uncertain) {
+        const plate = formatVehiclePlateInput(values.plate);
+        // Undefined without an answer, null when the vehicle is not on campus.
+        const message = !samePlate()
+          ? `A entrada de ${plate} pode ter sido registrada. Confira em Acessos em aberto e no Histórico antes de registrar ${plate} de novo.`
+          : found === null
+            ? await describeAbsentEntry(plate, values.driverName)
+            : `A entrada de ${plate} pode ter sido registrada, mas não foi possível conferir. Verifique a rede e confira os acessos em aberto antes de registrar de novo.`;
+        setErrorTakesFocus(focusIsFree());
+        setRequestError(message);
+        return;
+      }
+      setErrorTakesFocus(false);
       setRequestError(
         accessRecordError ??
           (hasFieldError
@@ -893,6 +936,7 @@ function NewAccessWorkspace() {
               {requestError && (
                 <ActionFeedback
                   className="mb-3 sm:mb-0 sm:basis-full"
+                  focusOnChange={errorTakesFocus}
                   message={requestError}
                   tone="error"
                 />

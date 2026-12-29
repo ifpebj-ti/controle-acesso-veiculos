@@ -5,8 +5,10 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../services/api";
+import { checkTimeoutMs } from "../../../services/writeOutcome";
 import { expectNoSeriousAccessibilityViolations } from "../../../test/accessibility";
 import { selectFieldOption } from "../../../test/selectField";
+import { clickAndWaitInVain } from "../../../test/silentClick";
 import { VehicleTypeCorrectionDialog } from "./VehicleTypeCorrectionDialog";
 
 vi.mock("../../../services/api", () => ({ api: { put: vi.fn() } }));
@@ -220,6 +222,19 @@ describe("VehicleTypeCorrectionDialog", () => {
       "Recusa fictícia nova.",
     );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("gives up on a reload that never answers and keeps what was typed", async () => {
+    vi.mocked(api.put).mockRejectedValueOnce(networkFailure());
+    const { onReload, user } = renderDialog();
+    onReload.mockReturnValue(new Promise(() => {}));
+    await fillAndSend(user);
+    const reload = await screen.findByRole("button", {
+      name: "Conferir tipo gravado",
+    });
+    await clickAndWaitInVain(reload, checkTimeoutMs);
+    expectKeptValues();
+    expect(api.put).toHaveBeenCalledOnce();
   });
 
   it("compares the stored type after a stale correction and sends only when asked", async () => {

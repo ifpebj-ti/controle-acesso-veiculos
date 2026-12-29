@@ -45,7 +45,7 @@ Se a tela depende de mudança no backend, registre a dependência na issue e com
 - Sem resposta a uma gravação, o resultado é **desconhecido**. Diga isso, consulte de novo e mostre o que encontrou. Não reenvie sozinho. Use a mesma chave se o contrato tiver chave de repetição.
 - Em 409, mantenha o que foi digitado, mostre o estado atual e ofereça o próximo passo.
 - Ação que encerra, exclui ou desativa pede confirmação com o nome do que será afetado: `useConfirmation` ou o diálogo próprio do fluxo, como `AccessExitDialog`.
-- Gravação tem limite de espera (`services/writeOutcome.ts`). As que ainda não têm estão na #1137; não as use como modelo.
+- Toda gravação já desiste em 30 segundos (`services/api.ts`). Não repita o limite no pedido; declare outro só com o motivo escrito. A consulta feita depois dela usa `checkAfterWrite`.
 
 ## Data e hora
 

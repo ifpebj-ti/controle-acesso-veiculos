@@ -496,7 +496,7 @@ describe("administrative profile changes", () => {
     );
     await user.click(screen.getByRole("button", { name: "Criar conta" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível confirmar os dados recebidos.",
+      "A conta de Nova Pessoa não consta no sistema.",
     );
     expect(screen.queryByText(/Verifique a rede/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("Nova Pessoa");
