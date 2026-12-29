@@ -4,7 +4,7 @@ import type { AccessRecord } from "../types";
 const minute = 60 * 1000;
 const recentEntry = 5 * minute;
 const attemptLifetime = 30 * minute;
-/** Tolerance between the clock of the device and the one of the server. */
+/** Tolerance for a device whose time the server did not correct yet. */
 const clockDifference = 2 * minute;
 /** Beyond this, the entry is older, whatever the clock of the device says. */
 const wrongClock = 12 * 60 * minute;
@@ -32,7 +32,7 @@ export function classifyOpenAccess(
     attempt,
     seenClosed,
   }: {
-    /** When the server listed the record, on the clock of the device. */
+    /** When the server listed the record, from `currentInstant`. */
     answeredAt: number;
     attempt: UncertainEntry | undefined;
     /** It was not open when this entry started. No clock is needed for that. */

@@ -152,15 +152,22 @@ describe("SessionProvider continuity outcomes", () => {
     expect(view.result.current.status).toBe("authenticated");
   });
 
+  it("tells the other tabs that the person chose to leave", async () => {
+    const view = await signIn();
+    await act(() => view.result.current.logout());
+    expect(broadcastSessionEnded).toHaveBeenCalledExactlyOnceWith("logout");
+  });
+
   it.each([
-    ["inactivity", "inactive"],
-    [undefined, "unauthorized"],
+    [{ reason: "inactivity" }, "inactive"],
+    [{ byChoice: true }, null],
+    [{}, "unauthorized"],
   ] as const)(
-    "ends the local session after a sibling tab reports %s",
-    async (reason, sessionEndReason) => {
+    "ends the local session after a sibling tab reports %j",
+    async (event, sessionEndReason) => {
       const view = await signIn();
       const listener = vi.mocked(subscribeToSessionEvents).mock.calls[0][0];
-      act(() => listener({ reason, type: "session-ended" }));
+      act(() => listener({ ...event, type: "session-ended" }));
       expect(view.result.current).toMatchObject({
         sessionEndReason,
         status: "unauthenticated",

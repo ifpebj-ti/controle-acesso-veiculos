@@ -10,7 +10,10 @@ import { currentSessionEpoch } from "./sessionEpoch";
  */
 export const writeTimeoutMs = 30_000;
 
-/** Limit of the consultation that finds out what happened to a write. */
+/**
+ * Limit of every read that does not set its own, applied by `api.ts`. Somebody
+ * waits for the screen, so it ends in an error that offers a new attempt.
+ */
 export const checkTimeoutMs = 20_000;
 
 /**
@@ -40,9 +43,9 @@ export const isTimeLimit = (error: unknown) =>
 export type EnsureWanted = () => void;
 
 /**
- * Ordinary reads have no limit, but one that somebody waits for needs it. A read
- * with several requests calls `ensureWanted` before each one. Otherwise it would
- * go on after the limit, or with the session of who signed in meanwhile.
+ * The limit of each request is not enough for a read with several of them. It
+ * calls `ensureWanted` before each one. Otherwise it would go on after the
+ * limit, or with the session of who signed in meanwhile.
  */
 export async function withinCheckLimit<T>(
   read: (ensureWanted: EnsureWanted) => Promise<T>,

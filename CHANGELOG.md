@@ -53,6 +53,20 @@ from its first published release.
   (Refs #1137).
 - Remove the "could not check" sentence of the forgotten exit once a later
   consultation answers (Refs #1137).
+- Keep the overview of today and the vehicles on campus up to date without a click, show
+  when they were read and keep the numbers when a consultation fails (Refs #1148).
+- Read the event authorizations again when the section is opened, after a linked entry
+  and after a conflict, with a button to update them (Refs #1148).
+- End every consultation without an answer in an error after 20 seconds, with a new
+  attempt. Writes, login, session renewal and the report PDF keep their own limits
+  (Refs #1148).
+- Offer a new attempt where a failed consultation had none: the entry search, the
+  pending mileage requests and the list of who wrote the paper (Refs #1148).
+- Use the server time, once known, for the time on campus, the forgotten exit and the
+  periods, so a wrong device clock does not refuse a true time (Refs #1148).
+- Check the exit deadlines right after the session is renewed (Refs #1148).
+- Start whoever signs in after "Sair" from the overview, not from the screen of the
+  previous person, in the other open tabs too (Refs #1148).
 
 ### Security
 

@@ -5,15 +5,17 @@ import { listPaperAuthors } from "./paperReconciliationService";
 
 export interface PaperAuthors {
   options: AuthorOption[];
+  retry: () => void;
   /** Without the list the name is typed, so an error never blocks the sheet. */
   status: "error" | "loading" | "ready";
 }
 
 export function usePaperAuthors(): PaperAuthors {
-  const [authors, setAuthors] = useState<PaperAuthors>({
+  const [authors, setAuthors] = useState<Omit<PaperAuthors, "retry">>({
     options: [],
     status: "loading",
   });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     void listPaperAuthors(controller.signal).then(
@@ -27,6 +29,12 @@ export function usePaperAuthors(): PaperAuthors {
       },
     );
     return () => controller.abort();
-  }, []);
-  return authors;
+  }, [attempt]);
+  return {
+    ...authors,
+    retry: () => {
+      setAuthors({ options: [], status: "loading" });
+      setAttempt((current) => current + 1);
+    },
+  };
 }

@@ -15,11 +15,13 @@ import {
   AdministrativeSummaryPanel,
   DailySummaryPanel,
   SummaryDateFilter,
+  SummaryReading,
   useOperationalSummary,
 } from "../features/operational-summary";
 
 import { PendingDecisions } from "../features/pending-decisions/PendingDecisions";
 import { profileHasCapability } from "../routes/routeMetadata";
+import { currentInstant } from "../services/serverTime";
 import { CampusYard } from "../features/access-records/components/CampusYard";
 
 function greetingForHour(hour: number) {
@@ -75,14 +77,17 @@ export function DashboardPage() {
   const showsConsolidatedIndicators = isAdministrator || isTransportation;
   const isGatehouse = !showsConsolidatedIndicators;
   const operationalSummary = useOperationalSummary();
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date(currentInstant()));
   const currentInstitutionalTime = useMemo(
     () => institutionalDateTime(now, operationalSummary.summary?.timeZoneId),
     [now, operationalSummary.summary?.timeZoneId],
   );
 
   useEffect(() => {
-    const intervalId = window.setInterval(() => setNow(new Date()), 1000);
+    const intervalId = window.setInterval(
+      () => setNow(new Date(currentInstant())),
+      1000,
+    );
     return () => window.clearInterval(intervalId);
   }, []);
 
@@ -175,6 +180,16 @@ export function DashboardPage() {
               onChange={operationalSummary.changeDate}
             />
           </div>
+
+          {operationalSummary.showsToday && (
+            <SummaryReading
+              isRefreshing={operationalSummary.isRefreshing}
+              onRefresh={operationalSummary.refresh}
+              readAt={operationalSummary.readAt}
+              refreshFailed={operationalSummary.refreshFailed}
+              today={currentInstitutionalTime.localDate}
+            />
+          )}
 
           {operationalSummary.status === "loading" && (
             <ContentState

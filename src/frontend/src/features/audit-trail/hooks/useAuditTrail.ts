@@ -9,6 +9,7 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { currentInstant } from "../../../services/serverTime";
 import { searchAuditTrail } from "../services/auditTrailService";
 import type {
   AuditTrailFilterErrors,
@@ -29,7 +30,7 @@ const filterErrorKeys = [
 const maximumPeriod = 90 * dayMilliseconds;
 
 function initialFilters(): AuditTrailFilters {
-  const now = Date.now();
+  const now = currentInstant();
   return {
     action: "",
     entity: "",

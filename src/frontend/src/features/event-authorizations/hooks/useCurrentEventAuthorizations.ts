@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeApiError } from "../../../services/api-errors";
+import { currentInstant } from "../../../services/serverTime";
 import {
   EventAuthorizationsContractError,
   searchEventAuthorizations,
@@ -16,12 +17,11 @@ export type CurrentEventAuthorizationsStatus =
   | "denied"
   | "contract-error";
 
-function isCurrentAuthorization(event: EventAuthorization, now: Date) {
-  const currentTime = now.getTime();
+function isCurrentAuthorization(event: EventAuthorization, now: number) {
   return (
     event.active &&
-    new Date(event.startsAtUtc).getTime() <= currentTime &&
-    new Date(event.endsAtUtc).getTime() >= currentTime
+    new Date(event.startsAtUtc).getTime() <= now &&
+    new Date(event.endsAtUtc).getTime() >= now
   );
 }
 
@@ -31,22 +31,27 @@ export function useCurrentEventAuthorizations(enabled: boolean) {
   const [status, setStatus] =
     useState<CurrentEventAuthorizationsStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [readAt, setReadAt] = useState<number | null>(null);
+  /** The last answer stays on screen while the list is read again. */
+  const answered = useRef(false);
 
   const load = useCallback(async () => {
     const currentRequest = ++requestId.current;
-    const now = new Date();
-    const queryEnd = new Date(now.getTime() + 1_000);
-    setStatus("loading");
-    setEvents([]);
-    setErrorMessage(null);
+    const now = currentInstant();
+    if (answered.current) setIsRefreshing(true);
+    else {
+      setStatus("loading");
+      setErrorMessage(null);
+    }
 
     try {
       const filters = {
         active: "true",
-        fromUtc: now.toISOString(),
+        fromUtc: new Date(now).toISOString(),
         name: "",
         pageSize: 100,
-        toUtc: queryEnd.toISOString(),
+        toUtc: new Date(now + 1_000).toISOString(),
       } as const;
       const firstPage = await searchEventAuthorizations({
         ...filters,
@@ -64,11 +69,17 @@ export function useCurrentEventAuthorizations(enabled: boolean) {
       const currentEvents = items.filter((event) =>
         isCurrentAuthorization(event, now),
       );
+      answered.current = true;
       setEvents(currentEvents);
+      setErrorMessage(null);
+      setReadAt(currentInstant());
       setStatus(currentEvents.length > 0 ? "ready" : "empty");
     } catch (error) {
       if (requestId.current !== currentRequest) return;
-      setEvents([]);
+      if (answered.current) {
+        setErrorMessage("Não foi possível atualizar as vagas.");
+        return;
+      }
 
       if (error instanceof EventAuthorizationsContractError) {
         setStatus("contract-error");
@@ -81,11 +92,13 @@ export function useCurrentEventAuthorizations(enabled: boolean) {
       const description = describeApiError(error);
       setStatus(description.kind === "access-denied" ? "denied" : "error");
       setErrorMessage(description.message);
+    } finally {
+      if (requestId.current === currentRequest) setIsRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!enabled || status !== "idle") return;
+    if (!enabled) return;
 
     let cancelled = false;
     void Promise.resolve().then(() => {
@@ -95,7 +108,7 @@ export function useCurrentEventAuthorizations(enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, load, status]);
+  }, [enabled, load]);
 
   useEffect(
     () => () => {
@@ -104,5 +117,5 @@ export function useCurrentEventAuthorizations(enabled: boolean) {
     [],
   );
 
-  return { errorMessage, events, retry: load, status };
+  return { errorMessage, events, isRefreshing, readAt, retry: load, status };
 }

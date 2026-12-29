@@ -18,6 +18,8 @@ import {
 import { searchMileageCorrections } from "./service";
 import type { MileageIntent } from "./useMileageCorrections";
 
+const toggleId = "mileage-queue-toggle";
+
 function change(request: MileageCorrection) {
   const { original, proposed } = request;
   return [
@@ -37,6 +39,8 @@ interface MileageRequestQueueProps {
   intents: Readonly<Record<number, MileageIntent>>;
   onOpen: (request: MileageCorrection, trigger: HTMLElement) => void;
   onResume: (usage: InstitutionalVehicleUsage, trigger: HTMLElement) => void;
+  /** Asks again for what is pending, and for the open list. */
+  onRetryPending: () => void;
   onShowUnderReview: () => void;
   pending: MileageCorrection[];
   pendingStatus: "loading" | "ready" | "error";
@@ -55,6 +59,7 @@ export function MileageRequestQueue({
   intents,
   onOpen,
   onResume,
+  onRetryPending,
   onShowUnderReview,
   pending,
   pendingStatus,
@@ -98,6 +103,8 @@ export function MileageRequestQueue({
     };
   }, [key, open, page, status]);
 
+  const pendingFailed = pendingStatus === "error";
+
   const waiting = pending.filter(
     (request) => !canReview || request.requestedByUserId !== userId,
   ).length;
@@ -107,7 +114,7 @@ export function MileageRequestQueue({
   const summary =
     pendingStatus === "loading"
       ? "Consultando pedidos…"
-      : pendingStatus === "error"
+      : pendingFailed
         ? "Não foi possível verificar os pedidos em análise."
         : waiting === 0
           ? canReview
@@ -137,13 +144,28 @@ export function MileageRequestQueue({
                 ? "font-semibold text-text"
                 : "text-sm text-text-muted"
             }
+            role="status"
           >
             {summary}
           </p>
         </div>
+        {/* The open list has its own button, which asks for both. */}
+        {pendingFailed && !(open && current?.error) && (
+          <Button
+            onClick={() => {
+              // This button leaves the screen while it asks.
+              document.getElementById(toggleId)?.focus();
+              onRetryPending();
+            }}
+            variant="secondary"
+          >
+            Tentar de novo
+          </Button>
+        )}
         <Button
           aria-controls="mileage-queue-results"
           aria-expanded={open}
+          id={toggleId}
           onClick={() => setOpen(!open)}
           variant="secondary"
         >
@@ -210,7 +232,11 @@ export function MileageRequestQueue({
             <div className="mt-4 grid justify-items-start gap-3">
               <ActionFeedback message={current.error} tone="error" />
               <Button
-                onClick={() => setAttempt((value) => value + 1)}
+                onClick={() =>
+                  pendingFailed
+                    ? onRetryPending()
+                    : setAttempt((value) => value + 1)
+                }
                 variant="secondary"
               >
                 Tentar de novo
