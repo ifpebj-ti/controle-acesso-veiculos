@@ -10,7 +10,12 @@ export type SessionEvent =
       occurredAtEpochMilliseconds: number;
       type: "human-activity";
     }
-  | { reason?: "inactivity"; type: "session-ended" };
+  | {
+      /** The person chose to leave, so nothing of the screen is kept. */
+      byChoice?: boolean;
+      reason?: "inactivity";
+      type: "session-ended";
+    };
 type SessionEventListener = (event: SessionEvent) => void;
 
 let channel: BroadcastChannel | null = null;
@@ -61,9 +66,10 @@ export function broadcastHumanActivity(occurredAtEpochMilliseconds: number) {
   } satisfies SessionEvent);
 }
 
-export function broadcastSessionEnded(reason?: "inactivity") {
+export function broadcastSessionEnded(cause?: "inactivity" | "logout") {
   getSessionChannel()?.postMessage({
-    ...(reason ? { reason } : {}),
+    // Not a new reason: a tab with the previous version would ignore the end.
+    ...(cause === "logout" ? { byChoice: true } : cause && { reason: cause }),
     type: "session-ended",
   } satisfies SessionEvent);
 }

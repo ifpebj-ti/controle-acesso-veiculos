@@ -166,7 +166,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!keepContinuity) clearSessionContinuity();
       setState({ ...unauthenticatedState, sessionEndReason: reason });
       if (broadcast) {
-        broadcastSessionEnded(reason === "inactive" ? "inactivity" : undefined);
+        broadcastSessionEnded(
+          reason === "inactive"
+            ? "inactivity"
+            : reason === null
+              ? "logout"
+              : undefined,
+        );
       }
     },
     [leaveSession],
@@ -381,7 +387,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
       endSession(
-        event.reason === "inactivity" ? "inactive" : "unauthorized",
+        event.reason === "inactivity"
+          ? "inactive"
+          : event.byChoice
+            ? null
+            : "unauthorized",
         false,
       );
     });
