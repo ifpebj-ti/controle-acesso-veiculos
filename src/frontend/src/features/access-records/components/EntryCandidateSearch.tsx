@@ -65,6 +65,7 @@ export function EntryCandidateSearch({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<AccessEntryCandidate[]>([]);
   const [status, setStatus] = useState<SearchStatus>("idle");
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const normalizedQuery = query.trim();
@@ -141,7 +142,7 @@ export function EntryCandidateSearch({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [normalizedQuery]);
+  }, [attempt, normalizedQuery]);
 
   function selectCandidate(candidate: AccessEntryCandidate) {
     if (!unexpired(candidate)) {
@@ -199,6 +200,13 @@ export function EntryCandidateSearch({
     onReuse?.(reusable.field, reusable.value);
     handleQueryChange("");
     setOpen(false);
+  }
+
+  function retrySearch() {
+    // This button leaves the screen. The results are chosen from the field.
+    document.getElementById(inputId)?.focus();
+    setStatus("loading");
+    setAttempt((current) => current + 1);
   }
 
   function handleQueryChange(value: string) {
@@ -396,15 +404,23 @@ export function EntryCandidateSearch({
         </div>
       )}
 
-      {reusable && (
-        <Button
-          className="mt-3 max-w-full [overflow-wrap:anywhere]"
-          type="button"
-          variant="secondary"
-          onClick={reuseQuery}
-        >
-          {reusable.label} {reusable.value}
-        </Button>
+      {(reusable || status === "error") && (
+        <div className="mt-3 flex flex-wrap gap-3">
+          {reusable && (
+            <Button
+              className="max-w-full [overflow-wrap:anywhere]"
+              onClick={reuseQuery}
+              variant="secondary"
+            >
+              {reusable.label} {reusable.value}
+            </Button>
+          )}
+          {status === "error" && (
+            <Button onClick={retrySearch} variant="secondary">
+              Tentar de novo
+            </Button>
+          )}
+        </div>
       )}
 
       {selectedCandidate && (
