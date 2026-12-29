@@ -13,6 +13,9 @@ from its first published release.
 - Accept an optional `requestKey` when an event, a fleet driver or a campus driver is
   created, so the same request sent again returns the stored record instead of a second
   one. Requests without the key work as before (Refs #1160).
+- Test the main journeys in a real browser with the frontend, the API and PostgreSQL,
+  on the machine and in the container workflow, with accessibility and side overflow
+  checks in four widths (Refs #1162).
 
 ### Changed
 

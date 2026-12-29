@@ -18,6 +18,7 @@ artifacts/
 docs/
 README.md
 src/backend/*Tests/
+tests/
 *.user
 *.suo
 *.log
