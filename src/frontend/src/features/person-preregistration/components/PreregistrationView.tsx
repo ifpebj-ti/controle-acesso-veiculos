@@ -27,7 +27,12 @@ interface Props {
   possibleDuplicate?: boolean;
   uncertain?: boolean;
   pending?: boolean;
+  /** True when the person is already typing somewhere else. */
+  keepFocus?: boolean;
   onEdit?: () => void;
+  onOpenForm?: () => void;
+  /** Present when an unanswered registration can be sent again safely. */
+  onRetryRegistration?: () => Promise<boolean>;
   onAddVehicle?: (person: PreregistrationListItem) => void;
   onCorrectType?: (
     person: PreregistrationListItem,
@@ -51,7 +56,10 @@ export function PreregistrationView({
   possibleDuplicate,
   uncertain,
   pending,
+  keepFocus = false,
   onEdit,
+  onOpenForm,
+  onRetryRegistration,
   onAddVehicle,
   onCorrectType,
   onDeactivate,
@@ -75,6 +83,17 @@ export function PreregistrationView({
   useEffect(() => {
     if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [notice]);
+  const retryAction = onRetryRegistration && (
+    <Button
+      onClick={() => {
+        void onRetryRegistration().then((saved) => {
+          if (saved) setFormOpen(false);
+        });
+      }}
+    >
+      Tentar de novo
+    </Button>
+  );
   const pages = Math.max(1, Math.ceil((totalCount ?? items.length) / 25));
   return (
     <div className="min-w-0">
@@ -85,7 +104,7 @@ export function PreregistrationView({
             <Button
               disabled={formOpen || pending || uncertain}
               onClick={() => {
-                onEdit?.();
+                onOpenForm?.();
                 setFormOpen(true);
               }}
               ref={trigger}
@@ -115,7 +134,10 @@ export function PreregistrationView({
           {onCreate && formOpen && (
             <PreregistrationForm
               onCancel={() => setFormOpen(false)}
+              keepFocus={keepFocus}
               onEdit={onEdit}
+              pending={pending}
+              retryAction={retryAction}
               onSubmit={async (draft) => {
                 const success = await onCreate(draft);
                 if (success) setFormOpen(false);
@@ -133,15 +155,19 @@ export function PreregistrationView({
               message={notice}
               tone="success"
             />
+            {!formOpen && onRetryRegistration && pending && (
+              <ActionFeedback message="Enviando de novo…" tone="info" />
+            )}
             {!formOpen && (
               <ActionFeedback
-                focusOnChange
+                action={retryAction}
+                focusOnChange={!keepFocus}
                 message={mutationError}
                 tone="error"
               />
             )}
           </div>
-          {uncertain && (
+          {uncertain && !onRetryRegistration && (
             <div className="mt-4 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-6 text-text">
               <p>
                 O resultado continua incerto. A consulta não repete o envio;

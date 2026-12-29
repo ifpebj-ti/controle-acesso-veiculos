@@ -104,7 +104,10 @@ function CampusDriversWorkspace({
             void deactivate(person);
           },
         })}
+        keepFocus={registry.keepFocus}
         onEdit={registry.clearFormErrors}
+        onOpenForm={registry.startRegistration}
+        onRetryRegistration={registry.retryRegistration}
         onPageChange={registry.goToPage}
         onRetry={registry.refresh}
         onSearch={(filters) =>

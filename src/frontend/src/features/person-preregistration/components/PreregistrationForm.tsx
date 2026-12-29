@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
@@ -23,6 +30,11 @@ interface Props {
   serverMessage?: string | null;
   possibleDuplicate?: boolean;
   uncertain?: boolean;
+  /** Also true while an unanswered registration is sent again. */
+  pending?: boolean;
+  /** True when the person is already typing somewhere else. */
+  keepFocus?: boolean;
+  retryAction?: ReactNode;
   onEdit?: () => void;
 }
 export function PreregistrationForm({
@@ -32,6 +44,9 @@ export function PreregistrationForm({
   serverMessage,
   possibleDuplicate = false,
   uncertain = false,
+  pending = false,
+  keepFocus = false,
+  retryAction,
   onEdit,
 }: Props) {
   const id = useId(),
@@ -47,9 +62,10 @@ export function PreregistrationForm({
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
   const [vehicle, setVehicle] = useState(emptyVehicle);
   const [errors, setErrors] = useState<Record<string, string>>({}),
-    [busy, setBusy] = useState(false),
+    [submitting, setSubmitting] = useState(false),
     [failed, setFailed] = useState(false);
   const effectiveErrors = { ...serverErrors, ...errors };
+  const busy = submitting || pending;
   const locked = busy || uncertain;
   useEffect(() => {
     nameRef.current?.focus();
@@ -107,7 +123,7 @@ export function PreregistrationForm({
       return;
     }
     sending.current = true;
-    setBusy(true);
+    setSubmitting(true);
     try {
       await onSubmit({
         name: name.trim(),
@@ -121,7 +137,7 @@ export function PreregistrationForm({
       setFailed(true);
     } finally {
       sending.current = false;
-      setBusy(false);
+      setSubmitting(false);
     }
   }
   return (
@@ -299,6 +315,8 @@ export function PreregistrationForm({
         )}
         <div className="mt-5" ref={feedbackRef}>
           <ActionFeedback
+            action={retryAction}
+            focusOnChange={!keepFocus && !Object.keys(serverErrors).length}
             message={
               serverMessage ||
               (failed
