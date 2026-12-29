@@ -910,6 +910,36 @@ describe("InstitutionalDriversPage", () => {
     expect(screen.getByText(inactiveDriver.name)).toBeVisible();
   });
 
+  it("keeps a deactivation made while an older list was still arriving", async () => {
+    vi.mocked(reactivateInstitutionalDriver).mockRejectedValueOnce(new Error());
+    refuseWith({ driver: "O motorista já está ativo." });
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "conflict",
+      message: "Conflito.",
+      status: 409,
+    });
+    const { user, reactivate } = await openInactiveList();
+    let answerOld!: (drivers: InstitutionalDriver[]) => void;
+    vi.mocked(listInstitutionalDrivers)
+      .mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)))
+      .mockResolvedValueOnce([]);
+    await user.click(reactivate);
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Voltar aos ativos" }));
+    vi.mocked(deactivateInstitutionalDriver).mockResolvedValueOnce();
+    await user.click(
+      screen.getByRole("button", { name: "Desativar autorização" }),
+    );
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Desativar autorização",
+      }),
+    );
+    await screen.findByText(/desativada com sucesso/);
+    await act(async () => answerOld([driver]));
+    expect(screen.queryByText(driver.name)).not.toBeInTheDocument();
+  });
+
   it("explains a registration that no longer exists", async () => {
     vi.mocked(reactivateInstitutionalDriver).mockRejectedValueOnce(new Error());
     vi.mocked(describeApiError).mockReturnValue({
@@ -1235,6 +1265,42 @@ describe("InstitutionalDriversPage", () => {
         screen.getByRole("heading", { name: "Motoristas desativados" }),
       ).toHaveFocus();
       expect(sentBodies()).toHaveLength(2);
+    });
+
+    it("uses another key for another driver after one that was deactivated", async () => {
+      const { name, user } = await authorize();
+      await user.click(send());
+      await screen.findByRole("alert");
+      refuseWithCode("institutional_driver_already_inactive");
+      await user.click(send());
+      await screen.findByText(/depois foi desativado/);
+      vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce(registered);
+      await user.clear(name);
+      await user.type(name, "Outra Pessoa{Enter}");
+      await screen.findByText(/autorizado com sucesso/);
+      const [first, second, third] = sentBodies();
+      expect(second.requestKey).toBe(first.requestKey);
+      expect(third.requestKey).not.toBe(first.requestKey);
+    });
+
+    it("keeps a driver authorized while an older list was still arriving", async () => {
+      const { user } = await authorize();
+      await user.click(send());
+      await screen.findByRole("alert");
+      let answerOld!: (drivers: InstitutionalDriver[]) => void;
+      vi.mocked(listInstitutionalDrivers)
+        .mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)))
+        .mockResolvedValueOnce([driver, inactiveDriver, registered]);
+      refuseWithCode("institutional_driver_request_key_reused");
+      await user.click(send());
+      await screen.findByText(/O envio anterior foi salvo/);
+      vi.mocked(authorizeInstitutionalDriver).mockResolvedValueOnce(registered);
+      await user.click(send());
+      await screen.findByText(/autorizado com sucesso/);
+      await act(async () => answerOld([driver]));
+      expect(screen.getByText(/Pessoa\s+de TESTE/)).toBeVisible();
+      // What the older list would have brought is read again.
+      expect(screen.getByText(inactiveDriver.name)).toBeVisible();
     });
 
     it("uses another key for another driver after the form is closed", async () => {
