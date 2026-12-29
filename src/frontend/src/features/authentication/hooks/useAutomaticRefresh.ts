@@ -23,12 +23,13 @@ export function useAutomaticRefresh({
 }: AutomaticRefreshOptions) {
   const session = useContext(SessionContext)?.expiresAtUtc;
   const consultedSession = useRef(session);
+  /** Outlives a renewal of the session, which must not start a second request. */
+  const request = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     if (paused) return;
 
     let active = true;
-    let requested = false;
     let timer: number | undefined;
 
     function schedule() {
@@ -38,12 +39,18 @@ export function useAutomaticRefresh({
     }
 
     function consult() {
-      if (document.hidden || requested) return;
-      requested = true;
+      if (document.hidden || request.current) return;
       consultedSession.current = session;
-      void refresh().finally(() => {
-        requested = false;
-        // A failure may leave nothing changed on screen to schedule the next.
+      const settled = () => {
+        request.current = null;
+      };
+      request.current = refresh().then(settled, settled);
+      scheduleAfter(request.current);
+    }
+
+    // A failure may leave nothing changed on screen to schedule the next.
+    function scheduleAfter(pending: Promise<void>) {
+      void pending.then(() => {
         if (active) schedule();
       });
     }
@@ -53,7 +60,8 @@ export function useAutomaticRefresh({
       consult();
     }
 
-    schedule();
+    if (request.current) scheduleAfter(request.current);
+    else schedule();
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;

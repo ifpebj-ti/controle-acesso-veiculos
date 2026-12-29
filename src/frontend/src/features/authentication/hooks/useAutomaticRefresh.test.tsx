@@ -43,6 +43,42 @@ it("goes on after a consultation that changed nothing on screen", async () => {
   expect(refresh).toHaveBeenCalledTimes(3);
 });
 
+function pendingAnswer() {
+  let answer!: () => void;
+  refresh.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  return () => act(async () => answer());
+}
+
+it("waits for the pending answer when the session is renewed", async () => {
+  const answer = pendingAnswer();
+  const view = render(reader());
+  await wait(interval);
+  view.rerender(reader("second"));
+  await wait(2 * interval);
+  await show();
+  expect(refresh).toHaveBeenCalledOnce();
+  await answer();
+  await wait(0);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await wait(interval);
+  expect(refresh).toHaveBeenCalledTimes(3);
+});
+
+it("asks nothing else when the screen is left before the answer", async () => {
+  const answer = pendingAnswer();
+  const view = render(reader());
+  await wait(interval);
+  view.unmount();
+  await answer();
+  await wait(2 * interval);
+  await show();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
 it("waits for the answer before asking again", async () => {
   let answer!: () => void;
   refresh.mockReturnValueOnce(
