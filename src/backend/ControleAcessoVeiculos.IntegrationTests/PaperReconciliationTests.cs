@@ -951,8 +951,9 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
         Assert.All(own!.Items, x => Assert.Equal(firstId, x.ImportedById));
         var hidden = await other.GetFromJsonAsync<PaperReconciliationPage>("/paper-reconciliation/imports", Ct);
         Assert.Empty(hidden!.Items);
-        var all = await manager.GetFromJsonAsync<PaperReconciliationPage>("/paper-reconciliation/imports?pageSize=100", Ct);
-        Assert.Contains(all!.Items, x => x.AccessRecordId == receipt.AccessRecordId);
+        // The database is shared, so the whole queue may not fit in one page.
+        var sheet = await QueueAsync(manager, $"?incidentId={incident.IncidentId}");
+        Assert.Equal(receipt.AccessRecordId, Assert.Single(sheet.Items).AccessRecordId);
         foreach (var suffix in new[] { "?page=0", "?page=2147483647", "?pageSize=101", "?status=Invalid" })
             Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync("/paper-reconciliation/imports" + suffix, Ct)).StatusCode);
         Assert.NotEqual(firstId, otherId);
@@ -1351,9 +1352,8 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             (await reader.GetAsync("/paper-reconciliation/imports?incidentId=invalid", Ct)).StatusCode);
 
         // The next number depends on the whole sheet, also for who sees only the own lines.
-        var sheets = await reader.GetFromJsonAsync<List<PaperIncidentRecord>>("/paper-reconciliation/incidents?pageSize=100", Ct);
-        Assert.Equal(7, sheets!.Single(x => x.IncidentId == incident.IncidentId).LastLineNumber);
-        Assert.Null(sheets!.Single(x => x.IncidentId == untouched.IncidentId).LastLineNumber);
+        Assert.Equal(7, (await SheetAsync(reader, incident.IncidentId)).LastLineNumber);
+        Assert.Null((await SheetAsync(reader, untouched.IncidentId)).LastLineNumber);
         var replay = await manager.PostAsJsonAsync("/paper-reconciliation/incidents", new PaperIncidentRequest(
             incident.IncidentId, incident.PaperReference, incident.StartedAtUtc.ToString("O"), incident.EndedAtUtc.ToString("O")), Ct);
         Assert.Equal(7, (await replay.Content.ReadFromJsonAsync<PaperIncidentRecord>(Ct))!.LastLineNumber);
@@ -1684,6 +1684,19 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             new RegisterVehicleEntryCommand("Condutor fictício " + Guid.NewGuid().ToString("N"),
                 TestPlate.From(Guid.NewGuid().ToString("N")), "Visita fictícia", "Visitante", VehicleType: "Automóvel"));
     }
+    /// <summary>The database is shared, so the sheet may not be in the first page.</summary>
+    private static async Task<PaperIncidentRecord> SheetAsync(HttpClient client, Guid incidentId)
+    {
+        for (var page = 1; ; page++)
+        {
+            var sheets = await client.GetFromJsonAsync<List<PaperIncidentRecord>>(
+                $"/paper-reconciliation/incidents?page={page}&pageSize=100", Ct);
+            Assert.NotEmpty(sheets!);
+            if (sheets!.SingleOrDefault(x => x.IncidentId == incidentId) is { } sheet)
+                return sheet;
+        }
+    }
+
     private static async Task<PaperReconciliationReceipt> ImportAsync(HttpClient client, PaperImportRequest request)
     {
         var response = await client.PostAsJsonAsync("/paper-reconciliation/imports", request, Ct);
