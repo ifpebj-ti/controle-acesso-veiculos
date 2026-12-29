@@ -283,6 +283,7 @@ export function InstitutionalUsagesPage() {
         intents={mileage.intents}
         onOpen={reviewMileage}
         onResume={correctMileage}
+        onRetryPending={mileage.retryPending}
         onShowUnderReview={() => {
           goToTrips.current = true;
           history.showUnderReview();

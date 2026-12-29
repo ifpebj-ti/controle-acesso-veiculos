@@ -22,7 +22,8 @@ substitui o da #820.
   lista mostra a hora do prazo e o aviso diz que não foi possível conferir.
 - **Consulta:** a lista é relida a cada 30 segundos ou no próximo vencimento, uma
   consulta por vez. Sem resposta em 20 segundos, a consulta falha e é refeita no
-  próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora.
+  próximo ciclo. A aba oculta não consulta, e a volta a ela consulta na hora. Se a
+  sessão precisava ser renovada, a consulta é refeita assim que ela é renovada.
   Enquanto uma saída ou um pedido de mais tempo espera resposta, a releitura fica
   parada. A saída e o pedido de mais tempo desistem em 30 segundos.
 - **Sessão:** o aviso para quando a sessão termina, inclusive por 15 minutos sem
@@ -33,6 +34,35 @@ substitui o da #820.
   tela consulta de novo e conta o que encontrou. Ela nunca reenvia sozinha.
 
 Os tempos oferecidos são hipótese a validar com porteiros e vigilantes.
+
+## Dados e hora atuais (Refs #1148)
+
+- **Visão geral:** com a data de hoje, os números são relidos a cada minuto, ao voltar à
+  aba, depois de uma saída registrada na tela, quando a sessão é renovada e na virada do
+  dia. A data passada escolhida pela pessoa fica parada. Os números continuam na tela
+  durante a leitura e em uma falha, que é avisada uma vez. "Última atualização" mostra a
+  hora da leitura e, se ela foi de outro dia, também a data. A lista de veículos no
+  campus segue as mesmas ocasiões. Se uma resposta com os números de ontem chega depois
+  da meia-noite, a tela consulta de novo em 3 segundos, uma vez só.
+- **Autorizações de evento:** em Registrar entrada, são relidas ao abrir a seção, depois
+  de uma entrada vinculada e depois de um conflito ou de uma gravação sem resposta. A
+  lista tem "Atualizar autorizações". Se a autorização escolhida saiu de vigor, a tela
+  avisa, uma vez, e mantém a escolha até a pessoa trocar.
+- **Uma consulta por vez:** `useAutomaticRefresh` não consulta com a aba oculta nem antes
+  da resposta anterior. A leitura automática não é atividade humana e não adia o fim da
+  sessão sem uso.
+- **Hora:** `services/serverTime.ts` guarda a hora do servidor, lida de `X-Server-Time` e
+  de `X-Session-Server-Time`. `currentInstant` serve ao tempo no campus, à hora da saída
+  esquecida, à validade das sugestões e aos períodos do dia. Antes da primeira resposta,
+  vale o relógio do aparelho. Os prazos da sessão têm controle próprio.
+- **Limite da hora:** cada resposta corrige a hora conhecida, e o tempo que o pedido levou
+  evita que uma resposta lenta a atrase. Se o relógio do aparelho é adiantado com a tela
+  aberta, isso se confunde com um tablet que dormiu, e a hora fica adiantada até a próxima
+  resposta. O aviso de prazo e a lista de contas usam `useServerNow`, que ignora esse
+  acerto, mas pode parar enquanto o tablet dorme. Na volta à aba, só o aviso de prazo do
+  Porteiro e do Vigilante consulta de novo.
+- **Consulta que falhou:** a busca da entrada, os pedidos de quilometragem e a lista de
+  quem anotou no papel têm "Tentar de novo". Os campos continuam livres para digitar.
 
 ## Tela que não abre (Refs #1147)
 
@@ -53,9 +83,9 @@ botões da operação continuam bloqueados.
 
 `src/services/api.ts` faz cada pedido de gravação desistir em 30 segundos, o que
 também deixa o resultado desconhecido: o servidor ainda pode concluí-lo. Esperar a
-renovação da sessão antes do pedido não entra nessa conta. Uma consulta
-comum não tem limite central. Um limite próprio, no pedido, vale mais que o
-central. As exceções são:
+renovação da sessão antes do pedido não entra nessa conta. Uma consulta desiste em
+20 segundos e termina em erro, com nova tentativa. Um limite próprio, no pedido, vale
+mais que o central. As exceções são:
 
 - **PDF do relatório:** 5 minutos. O servidor monta o arquivo inteiro antes de
   responder, e um período longo pode levar mais de 30 segundos sem haver falha. O
@@ -301,7 +331,10 @@ rota, e posiciona o foco no e-mail. “Voltar” desmonta o formulário, apaga a
 e devolve o foco à ação que o abriu. Contas Google podem ser pessoais ou
 institucionais, desde que estejam ativas e previamente autorizadas pelo
 Administrador; identidade Google não concede acesso nem perfil.
-No logout explícito, a navegação de entrada é substituída sem intenção de retorno.
+No logout explícito, a navegação de entrada é substituída sem intenção de retorno: quem
+entra em seguida começa pela Visão geral. Isso vale também para as outras abas abertas.
+Uma sessão que termina sozinha guarda a tela. O botão Voltar do navegador ainda pode
+levar ao caminho da tela anterior, sem dado pessoal: é um limite conhecido.
 Login local, restauração e callback Google conferem o destino pela matriz de
 rotas e pelo perfil recebido da API: páginas incompatíveis, desconhecidas ou
 externas levam à Visão geral. A troca obrigatória de senha tem prioridade.

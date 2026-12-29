@@ -125,9 +125,13 @@ describe("cross-tab session coordination", () => {
     const unsubscribe = subscribeToSessionEvents(listener);
 
     broadcastSessionEnded();
+    broadcastSessionEnded("logout");
     receiveMessage?.({ data: { type: "session-ended" } });
 
-    expect(postedMessages).toEqual([{ type: "session-ended" }]);
+    expect(postedMessages).toEqual([
+      { type: "session-ended" },
+      { byChoice: true, type: "session-ended" },
+    ]);
     expect(JSON.stringify(postedMessages)).not.toContain("token");
     expect(listener).toHaveBeenCalledWith({ type: "session-ended" });
     unsubscribe();

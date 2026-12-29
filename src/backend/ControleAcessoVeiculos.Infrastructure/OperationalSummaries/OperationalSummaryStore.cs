@@ -1,3 +1,4 @@
+using System.Data;
 using ControleAcessoVeiculos.Application.OperationalSummaries;
 using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
@@ -12,6 +13,11 @@ public sealed class OperationalSummaryStore(
         OperationalSummaryCriteria criteria,
         CancellationToken cancellationToken)
     {
+        // The numbers come from several queries. Under this level all of them see the same
+        // instant, so an entry saved meanwhile cannot be in the chart and not in the total.
+        await using var snapshot = await dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
+
         // A refused paper line is typed again after its access is closed, so counting both
         // would show one vehicle twice. While the access is open the vehicle is on campus.
         var countedAccesses = dbContext.RegistrosAcesso.AsNoTracking().Where(record =>

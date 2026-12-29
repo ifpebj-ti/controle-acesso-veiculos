@@ -108,6 +108,11 @@ export function useMileageCorrections(enabled: boolean, canReview: boolean) {
 
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
+  function retryPending() {
+    setPendingStatus("loading");
+    refresh();
+  }
+
   function store(usageId: number, intent: MileageIntent | null) {
     const next = { ...intentsRef.current };
     if (intent) next[usageId] = intent;
@@ -215,6 +220,7 @@ export function useMileageCorrections(enabled: boolean, canReview: boolean) {
     pending,
     pendingStatus,
     refresh,
+    retryPending,
     revision,
     submit,
     underReview,

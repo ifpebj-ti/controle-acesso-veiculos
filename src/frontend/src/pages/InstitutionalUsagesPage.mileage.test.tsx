@@ -953,6 +953,22 @@ describe("deciding on a mileage correction", () => {
   });
 });
 
+it("asks again for the pending requests without opening the list", async () => {
+  const answer = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation((url, config) =>
+    url === requests ? Promise.reject(httpFailure(500)) : answer(url, config),
+  );
+  const { user } = await openPage();
+  const again = queue().getByRole("button", { name: "Tentar de novo" });
+  vi.mocked(api.get).mockImplementation(answer);
+  await user.click(again);
+  expect(
+    await queue().findByText("Você não tem pedidos em análise."),
+  ).toHaveAttribute("role", "status");
+  expect(again).not.toBeInTheDocument();
+  expect(queue().getByRole("button", { name: "Ver pedidos" })).toHaveFocus();
+});
+
 describe("last return on the departure form", () => {
   it("warns about a lower value and still registers it", async () => {
     openTrips = [];

@@ -162,8 +162,8 @@ public sealed class PaperReconciliationTests(ApiFactory factory)
             var request = Request(incident.IncidentId, true) with
             {
                 Entry = template,
-                ObservedEntryAt = start.AddMinutes(line * 10).ToString("O"),
-                ObservedExitAt = start.AddMinutes((line * 10) + 5).ToString("O"),
+                ObservedEntryAt = start.AddMinutes(line * 10.0).ToString("O"),
+                ObservedExitAt = start.AddMinutes((line * 10.0) + 5).ToString("O"),
             };
             ids.Add((await ImportAsync(client, request)).AccessRecordId);
         }

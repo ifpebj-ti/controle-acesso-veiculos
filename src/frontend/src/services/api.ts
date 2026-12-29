@@ -5,8 +5,9 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
+import { noteServerTime, startStopwatch } from "./serverTime";
 import { currentSessionEpoch, startSessionEpoch } from "./sessionEpoch";
-import { writeTimeoutMs } from "./writeOutcome";
+import { checkTimeoutMs, writeTimeoutMs } from "./writeOutcome";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -24,6 +25,8 @@ declare module "axios" {
     sessionEpoch?: number;
     sessionTokenVersion?: number;
     skipSessionRefresh?: boolean;
+    /** How long ago it was requested. */
+    elapsedMs?: () => number;
   }
 }
 
@@ -45,10 +48,12 @@ const sessionEndpointPattern =
 export const sessionRenewalTimeoutMs = 10_000;
 const renewalEndpointPattern = /^\/?auth\/(?:csrf|refresh)(?:[/?#]|$)/;
 
-/** Zero, the axios default, waits forever. Ordinary reads keep it. */
+/** Zero, the axios default, waits forever. */
 function defaultTimeout({ method = "get", url = "" }: AxiosRequestConfig) {
   if (renewalEndpointPattern.test(url)) return sessionRenewalTimeoutMs;
-  return /^(?:get|head|options)$/i.test(method) ? 0 : writeTimeoutMs;
+  return /^(?:get|head|options)$/i.test(method)
+    ? checkTimeoutMs
+    : writeTimeoutMs;
 }
 
 export const api = axios.create({
@@ -86,6 +91,7 @@ class UnsentRequestError extends AxiosError {
 
 api.interceptors.request.use(async (config) => {
   config.timeout ||= defaultTimeout(config);
+  config.elapsedMs = startStopwatch();
   if (
     config.skipSessionRefresh ||
     sessionEndpointPattern.test(config.url ?? "")
@@ -113,7 +119,10 @@ api.interceptors.request.use(async (config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    noteServerTime(response.headers, response.config.elapsedMs?.());
+    return response;
+  },
   async (error: unknown) => {
     if (!axios.isAxiosError(error) || error.response?.status !== 401) {
       return Promise.reject(error);

@@ -5,22 +5,25 @@ B=sys.argv[1].rstrip('/'); write='--write' in sys.argv; ok=True
 def rep(n,c,d=""):
     global ok; ok&=bool(c); print(("OK    " if c else "FALHA ")+n+(" "+str(d) if d!="" else ""),flush=True)
 class S:
-    def __init__(s): s.jar=http.cookiejar.CookieJar(); s.o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(s.jar)); s.t=None
-    def r(s,m,p,b=None,h={}):
+    def __init__(self):
+        self.jar=http.cookiejar.CookieJar(); self.t=None
+        self.o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+    def r(self,m,p,b=None,h={}):
         hd={"Accept":"application/json","Origin":B,"User-Agent":"dat-smoke",**h}
-        if s.t: hd["Authorization"]="Bearer "+s.t
+        if self.t: hd["Authorization"]="Bearer "+self.t
         d=None
         if b is not None: d=json.dumps(b).encode(); hd["Content-Type"]="application/json"
         elif m=="POST": d=b""
         try:
-            with s.o.open(urllib.request.Request(B+p,d,hd,method=m),timeout=20) as x: raw=x.read(); c=x.status; hh=x.headers
+            with self.o.open(urllib.request.Request(B+p,d,hd,method=m),timeout=20) as x: raw=x.read(); c=x.status; hh=x.headers
         except urllib.error.HTTPError as e: raw=e.read(); c=e.code; hh=e.headers
         try: j=json.loads(raw)
         except Exception: j=None
         return c,j,hh,raw
 def creds():
     out={};title=mail=None
-    for l in open(sys.argv[2],encoding='utf-8-sig',errors='replace'):
+    with open(sys.argv[2],encoding='utf-8-sig',errors='replace') as f: lines=f.readlines()
+    for l in lines:
         l=l.strip(); m=re.match(r'([^:=]+)[:=]\s*(\S.*)$',l)
         if not m: title=l or title; continue
         k,v=m[1].strip(),m[2]
