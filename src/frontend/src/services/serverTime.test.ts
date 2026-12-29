@@ -53,6 +53,21 @@ describe("the time of the server", () => {
     expect(clock.currentInstant()).toBe(server);
   });
 
+  it("is not put back by an answer that took longer to arrive", () => {
+    clock.noteServerTime(says(server));
+    vi.advanceTimersByTime(10_000);
+    // Newer than the first answer, and already 50 ms old.
+    clock.noteServerTime(says(server + 9_950));
+    expect(clock.currentInstant()).toBe(server + 10_000);
+  });
+
+  it("is corrected by the next answer after the device is put forward", () => {
+    clock.noteServerTime(says(server));
+    vi.setSystemTime(device + 60 * minute);
+    clock.noteServerTime(says(server + 1_000));
+    expect(clock.currentInstant()).toBe(server + 1_000);
+  });
+
   it("follows a server whose clock was put back", () => {
     clock.noteServerTime(says(server + day));
     clock.noteServerTime(says(server));
