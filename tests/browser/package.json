@@ -1,0 +1,20 @@
+{
+  "name": "controle-acesso-veiculos-browser-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "test": "node scripts/run.ts",
+    "test:running-stack": "node scripts/run.ts --running-stack",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3"
+  }
+}
