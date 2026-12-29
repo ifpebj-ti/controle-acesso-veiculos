@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using ControleAcessoVeiculos.Application.AccessRecords;
 using ControleAcessoVeiculos.Application.Authorization;
 using ControleAcessoVeiculos.Domain.Entities;
+using ControleAcessoVeiculos.Domain.Enums;
 using ControleAcessoVeiculos.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +65,101 @@ public sealed class RepeatedWriteTests(ApiFactory factory)
 
         await ConflictAssert.HasCodeAsync(refused, "vehicle_in_fleet_trip");
         Assert.Equal(1, await CountAsync(db => db.UsosVeiculosInstitucionais.Where(x => x.VeiculoId == vehicleId)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedFleetReturnIsStoredOnceAndTheDepartureIsThenAnotherTrip(bool together)
+    {
+        using var gate = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
+        var (vehicleId, driverId) = await SeedFleetAsync(gate.UserId);
+        const string departures = "/institutional-vehicle-usages/departures";
+        var departure = new { vehicleId, driverId, departureMileage = 100, itinerary = "Roteiro fictício" };
+        var stored = await gate.Client.PostAsJsonAsync(departures, departure, Ct);
+        stored.EnsureSuccessStatusCode();
+        var usage = await stored.Content.ReadFromJsonAsync<StoredRow>(Ct);
+
+        await SendOnceAcceptedAsync(gate, $"/institutional-vehicle-usages/{usage!.Id}/returns",
+            new { returnMileage = 150 }, together, HttpStatusCode.OK, "fleet_trip_already_returned");
+
+        Assert.Equal(HttpStatusCode.Created, (await gate.Client.PostAsJsonAsync(departures, departure, Ct)).StatusCode);
+        Assert.Equal(2, await CountAsync(db => db.UsosVeiculosInstitucionais.Where(x => x.VeiculoId == vehicleId)));
+    }
+
+    // The state stops the repetition only while nobody changes it, and these routes have no key.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedDriverReactivationIsStoredOnceUntilAnotherDeactivation(bool together)
+    {
+        using var transport = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var driver = new
+        {
+            name = NewName(),
+            documentType = "TESTE",
+            documentNumber = Guid.NewGuid().ToString("N")[..20]
+        };
+        var id = await CreateAsync(transport, "/institutional-drivers", driver);
+        var path = $"/institutional-drivers/{id}";
+        (await transport.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+
+        await SendOnceAcceptedAsync(transport, $"{path}/reactivation", new { }, together,
+            HttpStatusCode.NoContent, "institutional_driver_already_active");
+
+        (await transport.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+        var late = await transport.Client.PostAsJsonAsync($"{path}/reactivation", new { }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, late.StatusCode);
+
+        // Without a key, the registration of a known document does the same.
+        (await transport.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(id, await CreateAsync(transport, "/institutional-drivers", driver));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedFleetVehicleReactivationIsStoredOnceUntilAnotherDeactivation(bool together)
+    {
+        using var transport = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var id = await CreateAsync(transport, "/institutional-vehicles",
+            new { plate = NewPlate(), vehicleType = "Automóvel" });
+        var path = $"/institutional-vehicles/{id}";
+        (await transport.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+
+        await SendOnceAcceptedAsync(transport, $"{path}/reactivation", new { }, together,
+            HttpStatusCode.NoContent, "institutional_vehicle_already_active");
+
+        (await transport.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await transport.Client.PostAsJsonAsync($"{path}/reactivation", new { }, Ct)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedExitDeadlineExtensionIsAddedOnce(bool together)
+    {
+        using var gate = await TestSession.SignInAsync(factory, ProfileNames.Doorman);
+        var stored = await gate.Client.PostAsJsonAsync("/access-records/entries", new
+        {
+            driverName = NewName(),
+            plate = NewPlate(),
+            objective = "Visita fictícia",
+            categoryName = AccessCategoryNames.Visitor,
+            vehicleType = "Automóvel",
+            exitDeadlineMinutes = 10
+        }, Ct);
+        stored.EnsureSuccessStatusCode();
+        var access = (await stored.Content.ReadFromJsonAsync<StoredAccess>(Ct))!;
+
+        await SendOnceAcceptedAsync(gate, $"/access-records/{access.Id}/exit-deadline/extension",
+            new { minutes = 5, expectedExitDeadlineAtUtc = access.ExitDeadlineAtUtc }, together,
+            HttpStatusCode.OK, "ExitDeadlineChanged");
+
+        var expected = access.ExitDeadlineAtUtc.UtcDateTime.AddMinutes(5);
+        Assert.Equal(1, await CountAsync(db => db.RegistrosAcesso.Where(
+            x => x.Id == access.Id && x.PrazoSaida == expected)));
     }
 
     [Theory]
@@ -192,6 +288,67 @@ public sealed class RepeatedWriteTests(ApiFactory factory)
         Assert.Equal(1, await CountAsync(db => db.Pessoas.Where(x => x.Nome == name)));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RepeatedAccountReactivationIsStoredOnceUntilAnotherDeactivation(bool google, bool together)
+    {
+        using var administrator = await TestSession.SignInAsync(factory, ProfileNames.Administrator);
+        await EnsureProfileAsync(ProfileNames.Doorman);
+        var id = await CreateAsync(administrator, "/users", new
+        {
+            name = NewName(),
+            email = $"reactivated-{Guid.NewGuid():N}@example.test",
+            profileName = ProfileNames.Doorman
+        });
+        if (google)
+        {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>();
+            var user = await db.Usuarios.SingleAsync(x => x.Id == id, Ct);
+            user.AlterarPerfilEAutenticacao(user.PerfilId, MetodoAutenticacao.Google, DateTime.UtcNow);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var path = $"/users/{id}";
+        var (route, accepted) = google
+            ? ($"{path}/reactivation", HttpStatusCode.NoContent)
+            : ($"{path}/reactivation-with-reset", HttpStatusCode.OK);
+        var request = new { reason = "SuspeitaComprometimento" };
+        (await administrator.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+
+        await SendOnceAcceptedAsync(administrator, route, request, together, accepted, "account_already_active");
+
+        (await administrator.Client.DeleteAsync(path, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(accepted, (await administrator.Client.PostAsJsonAsync(route, request, Ct)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedCampusDriverVehicleIsLinkedOnce(bool together)
+    {
+        using var transport = await TestSession.SignInAsync(factory, ProfileNames.TransportationDepartment);
+        var name = NewName();
+        (await transport.Client.PostAsJsonAsync("/campus-drivers", PreRegistration(name, false), Ct)).EnsureSuccessStatusCode();
+        int personId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            personId = await scope.ServiceProvider.GetRequiredService<ControleAcessoVeiculosDbContext>()
+                .Pessoas.Where(x => x.Nome == name).Select(x => x.Id).SingleAsync(Ct);
+        }
+
+        var refused = await SendTwiceAsync(transport, $"/campus-drivers/{personId}/vehicles",
+            new { plate = NewPlate(), vehicleType = "Automóvel" }, together);
+
+        // This contract sends the code without a message.
+        Assert.Contains("\"code\":\"campus_driver_conflict\"", await refused.Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal(2, await CountAsync(db => db.PessoasVeiculos.Where(x => x.PessoaId == personId)));
+    }
+
     /// <summary>One is stored and the other is refused. Returns the refusal.</summary>
     private static async Task<HttpResponseMessage> SendTwiceAsync(
         TestSession session, string path, object request, bool together)
@@ -199,6 +356,22 @@ public sealed class RepeatedWriteTests(ApiFactory factory)
         var responses = await SendAsync(session, path, request, together);
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
         return Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+    }
+
+    private static async Task SendOnceAcceptedAsync(TestSession session, string path, object request,
+        bool together, HttpStatusCode accepted, string code)
+    {
+        var responses = await SendAsync(session, path, request, together);
+        Assert.Single(responses, response => response.StatusCode == accepted);
+        await ConflictAssert.HasCodeAsync(
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict), code);
+    }
+
+    private static async Task<int> CreateAsync(TestSession session, string path, object request)
+    {
+        var response = await session.Client.PostAsJsonAsync(path, request, Ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<StoredRow>(Ct))!.Id;
     }
 
     private static async Task SendBothAsync(TestSession session, string path, object request, bool together) =>
@@ -279,4 +452,6 @@ public sealed class RepeatedWriteTests(ApiFactory factory)
     private static string NewPlate() => TestPlate.From(Guid.NewGuid().ToString("N"));
 
     private sealed record StoredRow(int Id);
+
+    private sealed record StoredAccess(int Id, DateTimeOffset ExitDeadlineAtUtc);
 }

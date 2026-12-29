@@ -137,24 +137,44 @@ Quando a resposta de uma gravação se perde, a pessoa pode enviar o mesmo pedid
 (#1160). A tabela diz o que acontece com o segundo, enviado depois do primeiro ou ao mesmo
 tempo, **sem** `requestKey`. Os testes ficam em `RepeatedWriteTests`.
 
-| Gravação                                          | Repetição        | O que a impede                                | Teste                                                             |
-| ------------------------------------------------- | ---------------- | --------------------------------------------- | ----------------------------------------------------------------- |
-| `POST /access-records/entries`                    | Impossível (1)   | Um acesso aberto por veículo                  | `RepeatedEntryIsStoredOnce`                                       |
-| `POST /institutional-vehicle-usages/departures`   | Impossível (1)   | Uma viagem aberta por veículo e por motorista | `RepeatedFleetDepartureIsStoredOnce`                              |
-| `POST /event-authorizations`                      | **Possível**     | Nada: dois eventos iguais são aceitos         | `RepeatedEventWithoutKeyIsStoredTwice`                            |
-| `POST /institutional-drivers`, com documento      | Impossível       | Documento único e uma autorização por pessoa  | `RepeatedDriverWithDocumentIsStoredOnceEvenWhenConfirmed`         |
-| `POST /institutional-drivers`, sem documento      | Impossível       | Aviso de nome repetido                        | `RepeatedDriverWithoutKeyIsStoredTwiceOnlyWhenConfirmed`          |
-| A mesma, com `confirmPossibleDuplicate: true`     | **Possível**     | Nada: a confirmação pula o aviso              | `RepeatedDriverWithoutKeyIsStoredTwiceOnlyWhenConfirmed`          |
-| `POST /campus-drivers`                            | Impossível       | Aviso de nome e nascimento repetidos          | `RepeatedPreRegistrationWithoutKeyIsStoredTwiceOnlyWhenConfirmed` |
-| A mesma, com `confirmPossibleDuplicate: true`     | **Possível**     | Nada: a confirmação pula o aviso              | `RepeatedPreRegistrationWithoutKeyIsStoredTwiceOnlyWhenConfirmed` |
-| `POST /institutional-vehicles`                    | Impossível       | Placa e identificação únicas                  | `RepeatedFleetVehicleIsStoredOnce`                                |
-| `POST /users`                                     | Impossível (2)   | E-mail único                                  | `RepeatedAccountIsStoredOnce`                                     |
+| Gravação                                                        | Repetição          | O que a impede                                             | Teste                                                                  |
+| --------------------------------------------------------------- | ------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `POST /access-records/entries`                                  | Impossível (1)     | Um acesso aberto por veículo                               | `RepeatedEntryIsStoredOnce`                                            |
+| `POST /access-records/{id}/exit-deadline/extension`             | Impossível         | O prazo informado já não é o atual (`ExitDeadlineChanged`) | `RepeatedExitDeadlineExtensionIsAddedOnce`                             |
+| `POST /institutional-vehicle-usages/departures`                 | Impossível (1)     | Uma viagem aberta por veículo e por motorista              | `RepeatedFleetDepartureIsStoredOnce`                                   |
+| `POST /institutional-vehicle-usages/{id}/returns`               | Impossível         | A viagem já terminou (`fleet_trip_already_returned`)       | `RepeatedFleetReturnIsStoredOnceAndTheDepartureIsThenAnotherTrip`      |
+| `POST /event-authorizations`                                    | **Possível**       | Nada: dois eventos iguais são aceitos                      | `RepeatedEventWithoutKeyIsStoredTwice`                                 |
+| `POST /institutional-drivers`, com documento                    | Não duplica (3)    | Documento único e uma autorização por pessoa               | `RepeatedDriverWithDocumentIsStoredOnceEvenWhenConfirmed`              |
+| `POST /institutional-drivers`, sem documento                    | Impossível         | Aviso de nome repetido                                     | `RepeatedDriverWithoutKeyIsStoredTwiceOnlyWhenConfirmed`               |
+| A mesma, com `confirmPossibleDuplicate: true`                   | **Possível**       | Nada: a confirmação pula o aviso                           | `RepeatedDriverWithoutKeyIsStoredTwiceOnlyWhenConfirmed`               |
+| `POST /institutional-drivers/{id}/reactivation`                 | Não duplica (3)    | Já está ativo (`institutional_driver_already_active`)      | `RepeatedDriverReactivationIsStoredOnceUntilAnotherDeactivation`       |
+| `POST /campus-drivers`                                          | Impossível         | Aviso de nome e nascimento repetidos                       | `RepeatedPreRegistrationWithoutKeyIsStoredTwiceOnlyWhenConfirmed`      |
+| A mesma, com `confirmPossibleDuplicate: true`                   | **Possível**       | Nada: a confirmação pula o aviso                           | `RepeatedPreRegistrationWithoutKeyIsStoredTwiceOnlyWhenConfirmed`      |
+| `POST /campus-drivers/{id}/vehicles`                            | Impossível         | O vínculo já existe (`campus_driver_conflict`)             | `RepeatedCampusDriverVehicleIsLinkedOnce`                              |
+| `POST /institutional-vehicles`                                  | Impossível         | Placa e identificação únicas                               | `RepeatedFleetVehicleIsStoredOnce`                                     |
+| `POST /institutional-vehicles/{id}/reactivation`                | Não duplica (3)    | Já está ativo (`institutional_vehicle_already_active`)     | `RepeatedFleetVehicleReactivationIsStoredOnceUntilAnotherDeactivation` |
+| `POST /users`                                                   | Impossível (2)     | E-mail único                                               | `RepeatedAccountIsStoredOnce`                                          |
+| `POST /users/{id}/reactivation` e `.../reactivation-with-reset` | Não duplica (2, 3) | Já está ativa (`account_already_active`)                   | `RepeatedAccountReactivationIsStoredOnceUntilAnotherDeactivation`      |
 
 1. Vale enquanto o acesso ou a viagem está aberto. Depois da saída, o mesmo pedido é outra
    permanência (`EntryRepeatedAfterTheExitIsAnotherStay`). Um pedido atrasado só gravaria em
    dobro se chegasse ao servidor depois da saída do veículo.
 2. A conta não se repete, mas a credencial temporária só aparece na primeira resposta. Se ela
-   se perder, a administração gera outra em `POST /users/{id}/temporary-credential`.
+   se perder, a administração gera outra em `POST /users/{id}/temporary-credential`. O mesmo
+   vale para `reactivation-with-reset`.
+3. O registro não se repete enquanto continua ativo. Se outra pessoa o desativar e só depois
+   o pedido atrasado chegar, ele **reativa de novo** e desfaz essa decisão, porque o servidor
+   não o distingue de um pedido novo. Só `POST /institutional-drivers` com `requestKey`
+   impede isso (`KeyThatReactivatedADriverNeverUndoesALaterDeactivation`). As rotas de
+   reativação não têm chave.
+
+A tabela não cobre:
+
+- correções de acesso e de quilometragem, ocorrências e linhas de papel, que têm chave própria
+  e contrato próprio;
+- saída, encerramento excepcional, decisões, cancelamentos, desativações e edições, que não
+  foram medidos nesta tabela;
+- `POST /users/{id}/temporary-credential`, sessão, senha e exportações.
 
 ### `requestKey`
 
@@ -175,24 +195,29 @@ mesma regra das correções, da quilometragem e do papel. Os testes ficam em `Re
   diferença. `confirmPossibleDuplicate` faz parte dele: confirmar é outro pedido.
 - A chave vale para sempre e identifica o pedido **original**. Uma edição posterior não muda
   a comparação.
-- O registro volta **no estado atual**, e a repetição nunca recria nem reativa:
+- O registro volta **no estado atual**. Com a mesma chave e o mesmo conteúdo, a repetição não
+  recria nem reativa:
   - evento editado: vem com os dados novos; evento cancelado: vem com `active: false`;
   - pré-cadastro desativado: vem com `active: false` e o veículo do pedido original;
   - motorista desativado: 409 com `institutional_driver_already_inactive`, porque a resposta
     de motorista não tem campo de estado e um 200 pareceria uma autorização em vigor.
-- A chave só é guardada quando a gravação cria o registro. `POST /institutional-drivers` com
-  documento de um motorista desativado o reativa sem guardar a chave; a repetição recebe
-  `institutional_driver_already_active`.
+- `POST /institutional-drivers` com o documento de um motorista desativado o reativa e também
+  guarda a chave. Assim, um pedido atrasado não desfaz uma desativação posterior.
+- A chave só é guardada quando o pedido é aceito. Depois de uma recusa, ela continua livre.
 
 A tela deve ler o estado do registro antes de anunciar sucesso em uma resposta 200.
 
 ### Banco
 
 `AddCreationRequestKeys` acrescenta `chave_requisicao` e `assinatura_requisicao`, nulas, a
-`eventos_acesso`, `motoristas_institucionais` e `pessoas`. A assinatura é o SHA-256 do pedido
-normalizado. Um índice único parcial por quem criou e chave garante uma só gravação com
-pedidos simultâneos.
+`eventos_acesso` e `pessoas`, com um índice único parcial por quem criou e chave. Para
+motoristas, cria a tabela `chaves_autorizacao_motorista`, com autor, chave, assinatura,
+motorista e instante, única por autor e chave: o mesmo motorista pode ser criado por um pedido
+e reativado por outros, e cada chave continua reconhecida.
+
+A assinatura é o SHA-256 do pedido normalizado. `RequestSignatureTests` fixa um valor por tipo,
+para que um campo novo não mude em silêncio a assinatura do que já foi gravado.
 
 A versão anterior da aplicação funciona com o schema novo. O downgrade remove só essas
-colunas e mantém os registros; as chaves se perdem, e uma repetição posterior seria aceita
+colunas e essa tabela e mantém os registros; as chaves se perdem, e uma repetição posterior seria aceita
 como pedido novo. Prefira voltar só a imagem.

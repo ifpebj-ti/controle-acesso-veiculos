@@ -34,7 +34,8 @@ e `confirmPossibleDuplicate` não for `true`, nada é gravado e a resposta é 40
 - Repetir o envio com `confirmPossibleDuplicate: true` cria outra pessoa. A
   auditoria registra `possibleDuplicateConfirmed`, sem nome ou documento.
 - O campo opcional `requestKey` impede que o mesmo pedido confirmado, enviado de novo,
-  crie duas pessoas (#1160). Veja a
+  crie duas pessoas, e que um pedido atrasado reative quem foi desativado depois (#1160).
+  Veja a
   [repetição do mesmo pedido](conflict-codes.md#repetição-do-mesmo-pedido).
 - Um documento que já pertence a um motorista identifica a pessoa. Nesse caso não
   há aviso de nome: o desativado é reativado e o ativo devolve 409 em
