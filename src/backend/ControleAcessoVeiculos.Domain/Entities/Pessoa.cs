@@ -46,6 +46,18 @@ public class Pessoa
         CadastroCampusAtivo = true;
     }
 
+    public void IdentificarRequisicao(Guid chave, string assinatura)
+    {
+        if (chave == Guid.Empty)
+        {
+            throw new ArgumentException("A chave da requisição não pode ser vazia.", nameof(chave));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(assinatura);
+        ChaveRequisicao = chave;
+        AssinaturaRequisicao = assinatura;
+    }
+
     public void DesativarCadastroCampus(DateTime alteradoEmUtc)
     {
         CadastroCampusAtivo = false;
@@ -56,6 +68,9 @@ public class Pessoa
     public bool CadastroCampusAtivo { get; private set; }
     public int? CadastroCampusConferidoPorId { get; private set; }
     public DateTime? CadastroCampusConferidoEm { get; private set; }
+    /// <summary>Chave enviada por quem fez o pré-cadastro e assinatura do pedido original, para reconhecer a repetição.</summary>
+    public Guid? ChaveRequisicao { get; private set; }
+    public string? AssinaturaRequisicao { get; private set; }
 
     public int Id { get; private set; }
     public string Nome { get; private set; } = null!;

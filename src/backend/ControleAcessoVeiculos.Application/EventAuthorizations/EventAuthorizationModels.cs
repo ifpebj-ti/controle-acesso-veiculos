@@ -19,7 +19,8 @@ public sealed record CreateEventAuthorizationCommand(
     IReadOnlyList<EventVehicleRuleInput?>? VehicleRules,
     string? Notes = null,
     string? ResponsibleEmail = null,
-    string? ResponsiblePhone = null);
+    string? ResponsiblePhone = null,
+    Guid? RequestKey = null);
 
 public sealed record UpdateEventAuthorizationCommand(
     string? Name,
@@ -43,6 +44,7 @@ public sealed record EventVehicleRuleData(
 
 /// <param name="LegacyContact">Single contact sent by clients that do not know e-mail and phone; null otherwise.</param>
 /// <param name="ExpectedVersionUtc">Last change the editor saw, in microseconds; null skips the check.</param>
+/// <param name="RequestKey">Identifies one creation, so its repetition is not stored again; null skips the check.</param>
 public sealed record EventAuthorizationData(
     string Name,
     string Responsible,
@@ -56,7 +58,8 @@ public sealed record EventAuthorizationData(
     LocalEstacionamentoEvento ParkingLocation,
     string? Notes,
     IReadOnlyList<EventVehicleRuleData> VehicleRules,
-    DateTime? ExpectedVersionUtc = null);
+    DateTime? ExpectedVersionUtc = null,
+    Guid? RequestKey = null);
 
 /// <param name="ConsumedQuantity">Every entry ever linked to the rule; kept for existing clients, equal to TotalEntries.</param>
 /// <param name="RemainingQuantity">Free slots now: Quantity minus PresentQuantity, never negative.</param>
@@ -118,6 +121,7 @@ public sealed record PagedEventAuthorizations(
 public enum EventAuthorizationOperationStatus
 {
     Success,
+    AlreadyCreated,
     Invalid,
     NotFound,
     Conflict
@@ -137,6 +141,7 @@ public sealed record SearchEventAuthorizationsResult(
 public enum EventAuthorizationStoreStatus
 {
     Success,
+    AlreadyCreated,
     Invalid,
     NotFound,
     Conflict

@@ -4,13 +4,15 @@ public sealed record AuthorizeInstitutionalDriverCommand(
     string? Name,
     string? DocumentType = null,
     string? DocumentNumber = null,
-    bool ConfirmPossibleDuplicate = false);
+    bool ConfirmPossibleDuplicate = false,
+    Guid? RequestKey = null);
 
 public sealed record InstitutionalDriverData(
     string Name,
     string? DocumentType,
     string? DocumentNumber,
-    bool ConfirmPossibleDuplicate);
+    bool ConfirmPossibleDuplicate,
+    Guid? RequestKey = null);
 
 public sealed record InstitutionalDriverRecord(
     int Id,
@@ -24,6 +26,7 @@ public sealed record InstitutionalDriverRecord(
 public enum AuthorizeInstitutionalDriverStatus
 {
     Success,
+    AlreadyAuthorized,
     Invalid,
     Conflict
 }
@@ -41,6 +44,13 @@ public sealed record AuthorizeInstitutionalDriverResult(
             driver,
             new Dictionary<string, string[]>());
 
+    public static AuthorizeInstitutionalDriverResult AlreadyAuthorized(
+        InstitutionalDriverRecord driver) =>
+        new(
+            AuthorizeInstitutionalDriverStatus.AlreadyAuthorized,
+            driver,
+            new Dictionary<string, string[]>());
+
     public static AuthorizeInstitutionalDriverResult Invalid(
         IReadOnlyDictionary<string, string[]> errors) =>
         new(AuthorizeInstitutionalDriverStatus.Invalid, null, errors);
@@ -49,17 +59,28 @@ public sealed record AuthorizeInstitutionalDriverResult(
         new(
             AuthorizeInstitutionalDriverStatus.Conflict,
             null,
-            code == ConflictCodes.DriverDocumentHasAnotherName
-                ? new Dictionary<string, string[]>
+            code switch
+            {
+                ConflictCodes.DriverDocumentHasAnotherName => new Dictionary<string, string[]>
                 {
                     ["documentNumber"] =
                         ["Este documento já está cadastrado com outro nome. Confira o número. Se estiver certo, procure a pessoa nos motoristas desativados ou autorize sem o documento."]
-                }
-                : new Dictionary<string, string[]>
+                },
+                ConflictCodes.DriverRequestKeyReused => new Dictionary<string, string[]>
+                {
+                    ["requestKey"] = ["Esta chave já foi usada para autorizar um motorista com outros dados."]
+                },
+                ConflictCodes.DriverAlreadyInactive => new Dictionary<string, string[]>
+                {
+                    ["driver"] =
+                        ["Este motorista já foi autorizado e depois desativado. Procure a pessoa nos motoristas desativados."]
+                },
+                _ => new Dictionary<string, string[]>
                 {
                     ["driver"] =
                         ["A pessoa está inativa ou já possui uma autorização ativa."]
-                },
+                }
+            },
             code);
 
     public static AuthorizeInstitutionalDriverResult PossibleDuplicate(
@@ -82,6 +103,7 @@ public sealed record AuthorizeInstitutionalDriverResult(
 public enum InstitutionalDriverStoreAuthorizationStatus
 {
     Success,
+    AlreadyAuthorized,
     Conflict,
     NameMatchesActiveDriver,
     NameMatchesInactiveDriver

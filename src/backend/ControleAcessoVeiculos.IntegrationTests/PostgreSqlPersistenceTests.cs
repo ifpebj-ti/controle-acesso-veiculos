@@ -51,7 +51,8 @@ public sealed class PostgreSqlPersistenceTests(ApiFactory factory)
             }
         }
 
-        Assert.Equal(17, tables.Count);
+        Assert.Equal(18, tables.Count);
+        Assert.Contains("chaves_autorizacao_motorista", tables);
         Assert.Contains("solicitacoes_correcao_acesso", tables);
         Assert.Contains("solicitacoes_correcao_quilometragem", tables);
         Assert.Contains("incidentes_contingencia", tables);

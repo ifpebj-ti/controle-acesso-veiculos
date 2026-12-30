@@ -87,6 +87,10 @@ que qualquer descarte automático seja implementado.
 | Backups de produção                              | janela móvel de 35 dias                                                                                          | recuperar falhas recentes sem transformar backup em arquivo histórico de cinco anos             | custodiante dos backups + responsável pelo processo                        |
 | Formulários de contingência reconciliados        | cinco anos após o fechamento do incidente                                                                        | preservar a evidência original e a comprovação da transcrição pelo mesmo prazo operacional      | responsável pelo processo                                                  |
 
+A assinatura de repetição (#1160) resume dados de Identidade e de Evento e segue o mesmo
+prazo. Ela fica em `pessoas`, `eventos_acesso` e `chaves_autorizacao_motorista`. Apague ou
+anonimize as três junto com os dados, e as chaves antes do motorista.
+
 Uma obrigação legal, apuração, incidente ou ordem institucional pode suspender o
 descarte de registros específicos. A exceção deve possuir motivo, responsável,
 escopo e data de revisão. A implementação de expurgo ou anonimização só deve ser

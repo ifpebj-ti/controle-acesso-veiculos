@@ -104,6 +104,22 @@ export async function openApi(request: APIRequestContext, profile: Profile) {
   const headers = { Authorization: `Bearer ${accessToken}` };
 
   return {
+    /** Every event with this name on the day, cancelled or not. */
+    async countEvents(name: string, day: string) {
+      const response = await request.get("/api/event-authorizations", {
+        headers,
+        params: {
+          fromUtc: `${day}T00:00:00Z`,
+          name,
+          page: 1,
+          pageSize: 10,
+          status: "all",
+          toUtc: `${day}T23:59:59Z`,
+        },
+      });
+      expect(response.status()).toBe(200);
+      return ((await response.json()) as { totalCount: number }).totalCount;
+    },
     /** Every access of the plate, open or closed. */
     async listAccesses(plate: string) {
       const response = await request.get("/api/access-records/history", {

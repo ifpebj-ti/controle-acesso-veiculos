@@ -14,6 +14,10 @@ import {
 } from "../../../services/api-errors";
 import { returnFocus } from "../../../lib/focus";
 import {
+  createRequestKeys,
+  wasSavedWithOtherData,
+} from "../../../services/requestKey";
+import {
   checkAfterWrite,
   type EnsureWanted,
   mayHaveBeenSaved,
@@ -155,6 +159,7 @@ export function useEventAuthorizations() {
   const [serverErrors, setServerErrors] =
     useState<EventAuthorizationServerErrors>({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [requestKeys] = useState(createRequestKeys);
 
   const loadEvents = useCallback(
     async (
@@ -241,6 +246,7 @@ export function useEventAuthorizations() {
     setErrorMessage(null);
     setFormError(null);
     setServerErrors({});
+    requestKeys.startOver();
     setSelectedEvent(event);
     setFormOpen(true);
   }
@@ -287,6 +293,7 @@ export function useEventAuthorizations() {
       Boolean(opened && found) && version(found!) !== version(opened!);
 
     if (found && (!opened || (changed && hasSameData(found, input)))) {
+      if (!opened) requestKeys.forgetSaved(input);
       setFormOpen(false);
       setSelectedEvent(null);
       const message = opened
@@ -305,10 +312,14 @@ export function useEventAuthorizations() {
             ? "Esta autorização mudou depois que você abriu o formulário, e não é o que você digitou. Carregue a versão atual para conferir."
             : "A alteração não foi salva. Confira os dados e salve de novo."
       : found === null
-        ? "A autorização pode ter sido criada, mas não foi possível conferir. Verifique a rede e procure o evento na lista antes de criar de novo."
-        : "A autorização ainda não consta no sistema, mas pode demorar a aparecer. Espere um instante e procure o evento na lista antes de criar de novo.";
-    // About the whole event, so the message itself receives the focus.
-    setServerErrors({ [changed ? "version" : "event"]: message });
+        ? "A autorização pode ter sido criada, mas não foi possível conferir. Verifique a rede e crie de novo: não haverá duas."
+        : "A autorização ainda não consta no sistema, mas pode demorar a aparecer. Crie de novo para confirmar: não haverá duas.";
+    refuseEvent(message, changed ? "version" : "event");
+  }
+
+  /** About the whole event, so the message itself receives the focus. */
+  function refuseEvent(message: string, cause: "event" | "version" = "event") {
+    setServerErrors({ [cause]: message });
     setFormError(message);
   }
 
@@ -325,7 +336,19 @@ export function useEventAuthorizations() {
     try {
       if (eventBeingEdited)
         await updateEventAuthorization(eventBeingEdited.id, input);
-      else await createEventAuthorization(input);
+      else {
+        const created = await requestKeys.send(input, createEventAuthorization);
+        const edited = created.existedBefore && !hasSameData(created, input);
+        if (!created.active || edited) {
+          refuseEvent(
+            created.active
+              ? `A autorização “${input.name}” já existia e foi alterada depois. Nada novo foi criado. Procure na lista e confira. Se este for outro evento, crie de novo.`
+              : `A autorização “${input.name}” já tinha sido criada e depois foi cancelada. Nada novo foi criado. Se ainda precisar dela, crie de novo.`,
+          );
+          void loadEvents(applied);
+          return;
+        }
+      }
       setFormOpen(false);
       setSelectedEvent(null);
       const successMessage = eventBeingEdited
@@ -344,6 +367,11 @@ export function useEventAuthorizations() {
         setErrorMessage(description.message);
       } else if (mayHaveBeenSaved(description)) {
         await checkSave(input, eventBeingEdited);
+      } else if (wasSavedWithOtherData(error)) {
+        refuseEvent(
+          "O envio anterior foi salvo, com os dados de antes da alteração. Procure a autorização na lista e edite. Se este for outro evento, crie de novo.",
+        );
+        void loadEvents(applied);
       } else {
         setServerErrors(validationErrors);
         setFormError(

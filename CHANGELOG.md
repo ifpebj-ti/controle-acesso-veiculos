@@ -10,12 +10,19 @@ from its first published release.
 
 ### Added
 
+- Accept an optional `requestKey` when an event, a fleet driver or a campus driver is
+  created, so the same request sent again returns the stored record instead of a second
+  one. Requests without the key work as before (Refs #1160).
 - Test the main journeys in a real browser with the frontend, the API and PostgreSQL,
   on the machine and in the container workflow, with accessibility and side overflow
   checks in four widths (Refs #1162).
 
 ### Changed
 
+- Let an event, a fleet driver or a campus driver be sent again safely when the answer
+  is lost. The screen repeats the same `requestKey`, says that nothing is saved twice,
+  tells when the first values were already saved, and never announces as registered
+  what was cancelled or deactivated meanwhile (Refs #1160).
 - Describe every attempt limit, how to recover and the availability risks in a single
   policy, with tests for two addresses, a lock caused by another person, simultaneous
   failures and uniform refusals (Refs #727).

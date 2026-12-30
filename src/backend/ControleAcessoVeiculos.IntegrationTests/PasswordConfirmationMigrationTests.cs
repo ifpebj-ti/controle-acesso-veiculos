@@ -35,10 +35,10 @@ public sealed class PasswordConfirmationMigrationTests(ApiFactory factory)
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(migrations[index - 1], ct);
             var profile = new Perfil("Perfil fictício de migration");
-            var person = new Pessoa("Pessoa fictícia de migration");
-            db.AddRange(profile, person);
+            var personId = await LegacyPersonSeed.InsertAsync(db, "Pessoa fictícia de migration", ct);
+            db.Add(profile);
             await db.SaveChangesAsync(ct);
-            var userId = await LegacyUserSeed.InsertAsync(db, person.Id, profile.Id, ct);
+            var userId = await LegacyUserSeed.InsertAsync(db, personId, profile.Id, ct);
 
             await migrator.MigrateAsync(migrations[index], ct);
             await AssertCleanAccountAsync(db, userId, ct);

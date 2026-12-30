@@ -59,6 +59,7 @@ A sugestão preenche campos. Autorização, unicidade de acesso aberto e horári
 | Assunto | Onde |
 | --- | --- |
 | Percursos da portaria e da conexão que cai | `tests/gatehouse.spec.ts` |
+| Evento enviado de novo sem resposta | `tests/events.spec.ts` |
 | Percursos do Transporte e do Administrador | `tests/profiles.spec.ts` |
 | Login, axe, sobra lateral e consulta direta à API | `tests/support.ts` |
 | Conjunto isolado, migrations, contas e ocultação de senhas | `scripts/` |

@@ -20,7 +20,7 @@ public static class InstitutionalDriverEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("AuthorizeInstitutionalDriver")
             .WithSummary("Autoriza um motorista institucional")
-            .WithDescription("Nome semelhante ao de outro motorista, ativo ou desativado, devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate. O 409 informa a causa em code.");
+            .WithDescription("Nome semelhante ao de outro motorista, ativo ou desativado, devolve 409 em possibleDuplicate até a confirmação por confirmPossibleDuplicate. O 409 informa a causa em code. requestKey é opcional: o mesmo pedido com a mesma chave devolve 200 com a autorização já criada, sem gravar de novo.");
         group.MapDelete("/{id:int}", DeactivateAsync)
             .RequireAuthorization(AuthorizationPolicies.ManageInstitutionalDrivers)
             .WithName("DeactivateInstitutionalDriver")
@@ -65,7 +65,8 @@ public static class InstitutionalDriverEndpoints
                 request.Name,
                 request.DocumentType,
                 request.DocumentNumber,
-                request.ConfirmPossibleDuplicate),
+                request.ConfirmPossibleDuplicate,
+                request.RequestKey),
             actorUserId,
             cancellationToken);
 
@@ -74,6 +75,7 @@ public static class InstitutionalDriverEndpoints
             AuthorizeInstitutionalDriverStatus.Success => Results.Created(
                 $"/institutional-drivers/{result.Driver!.Id}",
                 result.Driver),
+            AuthorizeInstitutionalDriverStatus.AlreadyAuthorized => Results.Ok(result.Driver),
             AuthorizeInstitutionalDriverStatus.Conflict => Results.Conflict(new
             {
                 result.Code,
@@ -170,6 +172,7 @@ public sealed record AuthorizeInstitutionalDriverRequest(
     string? Name,
     string? DocumentType = null,
     string? DocumentNumber = null,
-    bool ConfirmPossibleDuplicate = false);
+    bool ConfirmPossibleDuplicate = false,
+    Guid? RequestKey = null);
 
 public sealed record ReactivateInstitutionalDriverRequest(bool ConfirmPossibleDuplicate = false);

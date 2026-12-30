@@ -26,6 +26,12 @@ public sealed class InstitutionalDriverStore(
         {
             // Authorizations are rare; one at a time keeps simultaneous homonyms visible.
             await LockAuthorizationsAsync(cancellationToken);
+            var signature = driver.RequestKey is null ? null : RequestSignature.Compute(driver);
+            if (await FindAuthorizedAsync(driver.RequestKey, signature, actorUserId, cancellationToken) is { } authorized)
+            {
+                return authorized;
+            }
+
             var person = driver.DocumentNumber is null
                 ? null
                 : await dbContext.Pessoas.SingleOrDefaultAsync(
@@ -107,6 +113,12 @@ public sealed class InstitutionalDriverStore(
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
+            if (driver.RequestKey is { } requestKey)
+            {
+                dbContext.ChavesAutorizacaoMotorista.Add(new ChaveAutorizacaoMotorista(
+                    actorUserId, requestKey, signature!, authorization.Id, occurredAtUtc));
+            }
+
             dbContext.Auditorias.Add(CreateAuthorizationAudit(
                 authorization,
                 actorUserId,
@@ -239,6 +251,44 @@ public sealed class InstitutionalDriverStore(
         await transaction.CommitAsync(cancellationToken);
 
         return new(DeactivateInstitutionalDriverStatus.Success);
+    }
+
+    /// <summary>
+    /// What this person already authorized with the key, by creating or reactivating the driver, or null.
+    /// The caller holds the authorization lock, so the first of two simultaneous requests is visible here;
+    /// the primary key backs it up.
+    /// </summary>
+    private async Task<InstitutionalDriverStoreAuthorization?> FindAuthorizedAsync(
+        Guid? requestKey, string? signature, int actorUserId, CancellationToken cancellationToken)
+    {
+        if (requestKey is null)
+        {
+            return null;
+        }
+
+        var stored = await (
+            from request in dbContext.ChavesAutorizacaoMotorista.AsNoTracking()
+            join authorization in dbContext.MotoristasInstitucionais.AsNoTracking()
+                on request.MotoristaInstitucionalId equals authorization.Id
+            join person in dbContext.Pessoas.AsNoTracking() on authorization.PessoaId equals person.Id
+            where request.AutorId == actorUserId && request.ChaveRequisicao == requestKey
+            select new { request.AssinaturaRequisicao, Authorization = authorization, Person = person })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (stored is null)
+        {
+            return null;
+        }
+
+        if (stored.AssinaturaRequisicao != signature)
+        {
+            return Conflict(ConflictCodes.DriverRequestKeyReused);
+        }
+
+        // The response has no state field, so a success would read as an active authorization.
+        return stored.Authorization.Ativo && stored.Person.Ativo
+            ? new(InstitutionalDriverStoreAuthorizationStatus.AlreadyAuthorized,
+                Map(stored.Authorization, stored.Person))
+            : Conflict(ConflictCodes.DriverAlreadyInactive);
     }
 
     private Task<int> LockAuthorizationsAsync(CancellationToken cancellationToken) =>

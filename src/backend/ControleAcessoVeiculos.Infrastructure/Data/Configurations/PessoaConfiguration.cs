@@ -8,9 +8,16 @@ public class PessoaConfiguration : IEntityTypeConfiguration<Pessoa>
 {
     public void Configure(EntityTypeBuilder<Pessoa> builder)
     {
-        builder.ToTable("pessoas", "dbo", table => table.HasCheckConstraint(
-            "ck_pessoas_cadastro_campus_completo",
-            "NOT cadastro_campus_ativo OR (data_nascimento IS NOT NULL AND cadastro_campus_conferido_em IS NOT NULL AND cadastro_campus_conferido_por_id IS NOT NULL AND tipo_vinculo IN ('Aluno', 'Terceirizado', 'Federal'))"));
+        builder.ToTable("pessoas", "dbo", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_pessoas_requisicao",
+                "(chave_requisicao IS NULL) = (assinatura_requisicao IS NULL) AND " +
+                "chave_requisicao IS DISTINCT FROM '00000000-0000-0000-0000-000000000000'::uuid");
+            table.HasCheckConstraint(
+                "ck_pessoas_cadastro_campus_completo",
+                "NOT cadastro_campus_ativo OR (data_nascimento IS NOT NULL AND cadastro_campus_conferido_em IS NOT NULL AND cadastro_campus_conferido_por_id IS NOT NULL AND tipo_vinculo IN ('Aluno', 'Terceirizado', 'Federal'))");
+        });
 
         builder.Property(x => x.DataNascimento).HasColumnName("data_nascimento").HasColumnType("date");
         builder.Property(x => x.CadastroCampusAtivo).HasColumnName("cadastro_campus_ativo").HasDefaultValue(false);
@@ -18,6 +25,8 @@ public class PessoaConfiguration : IEntityTypeConfiguration<Pessoa>
         builder.Property(x => x.CadastroCampusConferidoEm).HasColumnName("cadastro_campus_conferido_em");
         builder.HasOne<Usuario>().WithMany().HasForeignKey(x => x.CadastroCampusConferidoPorId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.CadastroCampusAtivo, x.TipoVinculo });
+        // The index of the request key is partial, so it does not replace the one of the foreign key.
+        builder.HasIndex(x => x.CadastroCampusConferidoPorId);
 
         builder.HasKey(pessoa => pessoa.Id)
             .HasName("pk_pessoas");
@@ -77,6 +86,18 @@ public class PessoaConfiguration : IEntityTypeConfiguration<Pessoa>
             .IsUnique()
             .HasFilter("email IS NOT NULL")
             .HasDatabaseName("ux_pessoas_email");
+
+        builder.Property(pessoa => pessoa.ChaveRequisicao)
+            .HasColumnName("chave_requisicao")
+            .HasColumnType("uuid");
+        builder.Property(pessoa => pessoa.AssinaturaRequisicao)
+            .HasColumnName("assinatura_requisicao")
+            .HasColumnType("character varying(64)")
+            .HasMaxLength(64);
+        builder.HasIndex(pessoa => new { pessoa.CadastroCampusConferidoPorId, pessoa.ChaveRequisicao })
+            .IsUnique()
+            .HasFilter("chave_requisicao IS NOT NULL")
+            .HasDatabaseName("ux_pessoas_conferente_chave");
 
         builder.HasIndex(pessoa => pessoa.Ativo)
             .HasDatabaseName("ix_pessoas_ativo");

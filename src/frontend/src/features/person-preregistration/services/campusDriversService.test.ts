@@ -29,6 +29,7 @@ const input = {
   plate: person.plate,
   vehicleType: person.vehicleType,
   confirmPossibleDuplicate: false,
+  requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
 };
 describe("campusDriversService real contract", () => {
   beforeEach(() => vi.resetAllMocks());
@@ -86,7 +87,15 @@ describe("campusDriversService real contract", () => {
       }),
     ).resolves.toEqual(page);
   });
-  it.each([200, 204])(
+  it.each([true, false])(
+    "accepts the registration that the same key had saved (active: %s)",
+    async (active) => {
+      const stored = { ...person, active };
+      vi.mocked(api.post).mockResolvedValue({ status: 200, data: stored });
+      await expect(registerCampusDriver(input)).resolves.toEqual(stored);
+    },
+  );
+  it.each([202, 204])(
     "rejects a registration status outside the contract: %s",
     async (status) => {
       vi.mocked(api.post).mockResolvedValue({ status, data: person });

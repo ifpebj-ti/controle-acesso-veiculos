@@ -44,6 +44,8 @@ const rejection = (status: number, errors = {}) => ({
   isAxiosError: true,
   response: { status, data: { errors } },
 });
+const sentKeys = () =>
+  vi.mocked(registerCampusDriver).mock.calls.map(([body]) => body.requestKey);
 describe("useCampusDriverRegistry", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -74,8 +76,12 @@ describe("useCampusDriverRegistry", () => {
     expect(registerCampusDriver).toHaveBeenLastCalledWith({
       ...input,
       confirmPossibleDuplicate: true,
+      requestKey: expect.any(String),
     });
     expect(registerCampusDriver).toHaveBeenCalledTimes(2);
+    // The confirmation changes the content, and the first one was refused.
+    const [refused, confirmed] = sentKeys();
+    expect(confirmed).not.toBe(refused);
   });
   it.each(["vehicle", "registration"])(
     "does not present a homonym override for another conflict: %s",
@@ -296,5 +302,143 @@ describe("useCampusDriverRegistry", () => {
     expect(result.current.uncertain).toBe(true);
     expect(result.current.notice).toBeNull();
     expect(result.current.mutationError).toMatch(/se é a mesma pessoa/);
+  });
+
+  /** A registration without an answer that the consultation does not find. */
+  async function loseAnswer(body = input) {
+    const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce(rejection(504));
+    vi.mocked(searchCampusDrivers).mockResolvedValue({
+      ...page,
+      items: [],
+      totalCount: 0,
+    });
+    await act(async () => {
+      await result.current.register(body);
+    });
+    expect(result.current.mutationError).toBe(
+      "Não foi possível confirmar se o pré-cadastro foi gravado. Tente de novo: nada será gravado duas vezes.",
+    );
+    return result;
+  }
+
+  it("repeats the confirmed registration with the same key and values, once", async () => {
+    const result = await loseAnswer({
+      ...input,
+      confirmPossibleDuplicate: true,
+    });
+    await act(async () => {
+      const retry = result.current.retryRegistration!;
+      expect(await Promise.all([retry(), retry()])).toEqual([true, false]);
+    });
+    const [[first], [second]] = vi.mocked(registerCampusDriver).mock.calls;
+    expect(second).toEqual(first);
+    expect(registerCampusDriver).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({
+      mutationError: null,
+      retryRegistration: undefined,
+      uncertain: false,
+    });
+    expect(result.current.notice).toMatch(/Condutor pré-cadastrado/);
+  });
+
+  it.each([429, 504])(
+    "stays uncertain when the repeated registration ends with HTTP %s",
+    async (status) => {
+      const result = await loseAnswer();
+      vi.mocked(registerCampusDriver).mockRejectedValueOnce(rejection(status));
+      await act(async () => {
+        await result.current.retryRegistration!();
+      });
+      expect(result.current.uncertain).toBe(true);
+      await act(async () => {
+        await result.current.retryRegistration!();
+      });
+      expect(new Set(sentKeys()).size).toBe(1);
+      expect(registerCampusDriver).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it("releases the form when the repeated registration is refused", async () => {
+    const result = await loseAnswer();
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce(
+      rejection(409, { possibleDuplicate: ["Possível homônimo fictício."] }),
+    );
+    await act(async () => {
+      await result.current.retryRegistration!();
+    });
+    expect(result.current).toMatchObject({
+      possibleDuplicate: true,
+      retryRegistration: undefined,
+      uncertain: false,
+    });
+  });
+
+  it("does not announce as registered a person deactivated meanwhile", async () => {
+    const result = await loseAnswer();
+    vi.mocked(registerCampusDriver).mockResolvedValueOnce({
+      ...person,
+      active: false,
+    });
+    await act(async () => {
+      expect(await result.current.retryRegistration!()).toBe(false);
+    });
+    expect(result.current.notice).toBeNull();
+    expect(result.current.uncertain).toBe(false);
+    expect(result.current.mutationError).toMatch(
+      /já tinha sido gravado e depois foi desativado\. Nada novo foi gravado\. Antes de enviar de novo, confira por que ele foi desativado: esta tela não reativa .*vai apontar este cadastro anterior/,
+    );
+  });
+
+  it("tells that the first values were saved when they changed meanwhile", async () => {
+    const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        data: { code: "campus_driver_request_key_reused" },
+        status: 409,
+      },
+    });
+    await act(async () => {
+      await result.current.register(input);
+    });
+    expect(result.current.uncertain).toBe(false);
+    expect(result.current.mutationError).toMatch(
+      /O envio anterior foi salvo, com os dados de antes da alteração.*vai apontar o cadastro anterior/,
+    );
+  });
+
+  it("does not say that nothing was saved when the first values were", async () => {
+    const result = await loseAnswer();
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        data: {
+          code: "campus_driver_request_key_reused",
+          errors: { requestKey: ["Esta chave já foi usada."] },
+        },
+        status: 409,
+      },
+    });
+    await act(async () => {
+      await result.current.retryRegistration!();
+    });
+    expect(result.current.retryRefusal).toBeNull();
+    expect(result.current.mutationError).toMatch(/^O envio anterior foi salvo/);
+  });
+
+  it("offers no new attempt for a write without a key", async () => {
+    const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+    vi.mocked(addCampusDriverVehicle).mockRejectedValueOnce(rejection(504));
+    vi.mocked(searchCampusDrivers).mockResolvedValue({
+      ...page,
+      items: [],
+      totalCount: 0,
+    });
+    await act(async () => {
+      await result.current.addVehicle(1, input);
+    });
+    expect(result.current.uncertain).toBe(true);
+    expect(result.current.retryRegistration).toBeUndefined();
   });
 });

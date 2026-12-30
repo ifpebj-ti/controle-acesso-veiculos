@@ -21,6 +21,8 @@ public sealed class CampusDriverService(ICampusDriverStore store,
             errors["birthDate"] = ["O pré-cadastro de condutor exige idade mínima de 18 anos na data institucional."];
         if (!command.BirthDateConfirmed)
             errors["birthDateConfirmed"] = ["Confirme a data de nascimento conferida com a pessoa/documento apropriado."];
+        if (command.RequestKey == Guid.Empty)
+            errors["requestKey"] = ["Informe uma chave de requisição válida."];
         if (errors.Count > 0) return Task.FromResult(new CampusDriverResult(CampusDriverStatus.Invalid, null, errors));
         return store.RegisterAsync(command with
         {

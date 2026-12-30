@@ -45,6 +45,30 @@ public sealed class InstitutionalDriverServiceTests
         Assert.Equal(FixedNow.UtcDateTime, store.LastOccurredAtUtc);
     }
 
+    [Fact]
+    public async Task AuthorizeAsync_ShouldPassTheRequestKeyAndRefuseAnEmptyOne()
+    {
+        var store = new FakeStore();
+        var service = new InstitutionalDriverService(store, new FixedTimeProvider(FixedNow));
+
+        var empty = await service.AuthorizeAsync(
+            new AuthorizeInstitutionalDriverCommand("Motorista", RequestKey: Guid.Empty),
+            actorUserId: 7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(AuthorizeInstitutionalDriverStatus.Invalid, empty.Status);
+        Assert.Equal("requestKey", Assert.Single(empty.Errors).Key);
+        Assert.Equal(0, store.AuthorizeCalls);
+
+        var key = Guid.NewGuid();
+        await service.AuthorizeAsync(
+            new AuthorizeInstitutionalDriverCommand("Motorista", RequestKey: key),
+            actorUserId: 7,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(key, store.LastDriver!.RequestKey);
+    }
+
     [Theory]
     [InlineData(InstitutionalDriverStoreAuthorizationStatus.NameMatchesActiveDriver, "possibleDuplicate", "ativo")]
     [InlineData(InstitutionalDriverStoreAuthorizationStatus.NameMatchesInactiveDriver, "possibleDuplicate", "desativado")]

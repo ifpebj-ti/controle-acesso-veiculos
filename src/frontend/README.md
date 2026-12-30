@@ -107,24 +107,60 @@ Depois da consulta:
 - **Consulta sem resposta:** a tela diz que não conseguiu conferir e mantém o que
   foi digitado. A consulta desiste em 20 segundos. A que lê várias páginas também para
   aí, ou quando a sessão muda, e não pede a próxima.
-- **Evento novo ausente:** a tela diz que ele ainda não consta e pede para procurar na
-  lista antes de criar de novo.
+- **Evento novo, motorista da frota e pré-cadastro:** o pedido leva a chave
+  `requestKey`. A tela conta o que a consulta encontrou e diz que tentar de novo não
+  grava duas vezes. Veja "Chave de repetição nos cadastros".
 - **Contas:** a credencial temporária aparece uma única vez, na resposta. Se ela se
   perde, a tela localiza a conta pelo e-mail e orienta a usar "Redefinir
   credencial". Isso só vale se nome, perfil e hora de criação no servidor confirmam
   que é a conta nova; senão, ela diz apenas que o e-mail já tem conta. Na
   redefinição, compara a validade para dizer se a anterior ainda vale.
-- **Motorista e pré-cadastro:** nome igual não prova que é a mesma pessoa. O
-  formulário fica aberto e a tela pede para comparar.
+- **Reativação de motorista:** não tem chave. A tela confere a lista de ativos e a
+  pessoa decide.
 - **Papel, correção do histórico e quilometragem:** o pedido guarda a chave
   `requestKey`. A pessoa confere ou tenta de novo com a mesma chave, e o servidor
   não grava duas vezes.
 - **Troca de senha:** nenhuma consulta responde. A tela orienta a entrar com a nova
   senha e, se ela não funcionar, com a atual.
 
-Entrada, evento, motorista, veículo e conta não têm chave no servidor. A consulta
-compara o conteúdo e não prova quem gravou. Uma gravação que o servidor conclua
-depois da consulta ainda pode aparecer mais tarde.
+Entrada, veículo, vínculo de outro veículo, reativações e conta não têm chave no
+servidor. A consulta compara o conteúdo e não prova quem gravou. Uma gravação que o
+servidor conclua depois da consulta ainda pode aparecer mais tarde.
+
+### Chave de repetição nos cadastros (Refs #1160)
+
+`src/services/requestKey.ts` cria a chave de evento, motorista da frota e pré-cadastro.
+Ela fica só na memória da tela: não vai para o armazenamento do navegador, a URL nem o
+log, e se perde ao sair da tela ou recarregar a página.
+
+- **Sem resposta:** o formulário aberto mantém a chave até o resultado ser conhecido,
+  **mesmo que a pessoa mude um campo**. Se o primeiro envio foi gravado, o servidor
+  recusa o segundo, e a tela diz que os dados de antes foram salvos. Uma chave nova
+  gravaria os dois.
+- **Recusa:** se nenhum envio anterior ficou sem resposta, o próximo leva outra chave,
+  inclusive o que confirma que é outra pessoa. Se havia dúvida, a recusa não a encerra
+  e a chave continua a mesma.
+- **Sucesso, ou evento encontrado na consulta:** a chave é esquecida. O mesmo evento
+  digitado de novo é outro. Em motorista e pré-cadastro, a lista não prova quem foi
+  gravado, então só a resposta do servidor encerra a dúvida.
+- **Confirmação já dada:** ao repetir o mesmo conteúdo sem resposta, a confirmação vai
+  junto e a tela não pergunta de novo.
+- **Formulário novo:** só um conteúdo idêntico encontra a chave do envio sem resposta.
+  Qualquer diferença, até uma letra, leva outra chave. Com dois envios sem resposta, editar
+  um até ficar igual ao outro pode gravar os dois.
+- **Motorista sem documento:** um homônimo real enviado logo depois de um envio sem
+  resposta, com o mesmo nome, recebe o cadastro do primeiro. O documento distingue os dois.
+- **Registro já alterado, cancelado ou desativado:** a tela não anuncia sucesso. Diz o
+  que aconteceu e o próximo passo. A chave do motorista desativado continua ligada
+  àquele conteúdo, porque uma nova desfaria a desativação.
+
+"Não haverá duas" e "nada será gravado duas vezes" valem no formulário aberto ou para
+um conteúdo idêntico. Depois de recarregar a página ou mudar algo em outro formulário,
+a proteção é a consulta e a conferência da pessoa.
+
+No pré-cadastro, os campos ficam bloqueados enquanto há dúvida, e **Tentar de novo**
+repete o mesmo pedido. O vínculo de outro veículo e a desativação não têm chave e
+continuam só com a consulta.
 
 O 409 da saída geral, da saída esquecida e do retorno da frota também atualiza a
 lista. A regra que separa recusa de resultado desconhecido está em

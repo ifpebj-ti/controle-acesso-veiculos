@@ -56,13 +56,9 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
             await AssertSplitAsync(db, ids, ct);
 
             // An event edited after the upgrade may hold both channels.
-            var both = await db.EventosAcesso.SingleAsync(item => item.Id == ids[0], ct);
-            both.DefinirContato("evento@example.test", "+5581988887777");
+            await WriteContactAsync(db, ids[0], "evento@example.test", "+5581988887777", ct);
             // The previous version then rewrites only the single contact of another event.
-            var stale = await db.EventosAcesso.SingleAsync(item => item.Id == ids[1], ct);
-            stale.DefinirContato("desatualizado@example.test", "+5581988887777");
-            await db.SaveChangesAsync(ct);
-            db.ChangeTracker.Clear();
+            await WriteContactAsync(db, ids[1], "desatualizado@example.test", "+5581988887777", ct);
             await db.Database.ExecuteSqlAsync(
                 $"UPDATE dbo.eventos_acesso SET contato_responsavel = {Rows[1].Contact} WHERE id = {ids[1]}", ct);
 
@@ -74,10 +70,8 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
             }
 
             await migrator.MigrateAsync(migrations[index], ct);
-            var restored = await db.EventosAcesso.AsNoTracking().SingleAsync(item => item.Id == ids[0], ct);
-            Assert.Equal("evento@example.test", restored.ContatoResponsavel);
-            Assert.Equal("evento@example.test", restored.EmailResponsavel);
-            Assert.Equal("+5581988887777", restored.TelefoneResponsavel);
+            Assert.Equal(("evento@example.test", "evento@example.test", "+5581988887777"),
+                await ReadChannelsAsync(db, ids[0], ct));
             await AssertSplitAsync(db, ids, ct, skip: 1);
         }
         finally
@@ -93,10 +87,10 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
     private static async Task<int[]> SeedAsync(ControleAcessoVeiculosDbContext db, CancellationToken ct)
     {
         var profile = new Perfil("Perfil fictício de migration");
-        var person = new Pessoa("Pessoa fictícia de migration");
-        db.AddRange(profile, person);
+        var personId = await LegacyPersonSeed.InsertAsync(db, "Pessoa fictícia de migration", ct);
+        db.Add(profile);
         await db.SaveChangesAsync(ct);
-        var userId = await LegacyUserSeed.InsertAsync(db, person.Id, profile.Id, ct);
+        var userId = await LegacyUserSeed.InsertAsync(db, personId, profile.Id, ct);
         db.ChangeTracker.Clear();
 
         var ids = new int[Rows.Length];
@@ -123,10 +117,28 @@ public sealed class EventContactMigrationTests(ApiFactory factory)
     {
         for (var row = skip; row < Rows.Length; row++)
         {
-            var stored = await db.EventosAcesso.AsNoTracking().SingleAsync(item => item.Id == ids[row], ct);
-            Assert.Equal(Rows[row], (stored.ContatoResponsavel, stored.EmailResponsavel, stored.TelefoneResponsavel));
+            Assert.Equal(Rows[row], await ReadChannelsAsync(db, ids[row], ct));
         }
     }
+
+    // The current model has later columns, so only the ones of this schema are read and written.
+    private static async Task<(string? Contact, string? Email, string? Phone)> ReadChannelsAsync(
+        ControleAcessoVeiculosDbContext db, int id, CancellationToken ct)
+    {
+        var stored = await db.EventosAcesso.Where(item => item.Id == id)
+            .Select(item => new { item.ContatoResponsavel, item.EmailResponsavel, item.TelefoneResponsavel })
+            .SingleAsync(ct);
+        return (stored.ContatoResponsavel, stored.EmailResponsavel, stored.TelefoneResponsavel);
+    }
+
+    private static Task<int> WriteContactAsync(
+        ControleAcessoVeiculosDbContext db, int id, string email, string phone, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE dbo.eventos_acesso
+            SET contato_responsavel = {email}, email_responsavel = {email}, telefone_responsavel = {phone}
+            WHERE id = {id}
+            """, ct);
 
     private static async Task<string?> ReadContactAsync(
         ControleAcessoVeiculosDbContext db,

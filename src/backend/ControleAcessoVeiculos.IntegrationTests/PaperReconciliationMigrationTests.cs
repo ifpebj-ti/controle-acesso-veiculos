@@ -34,18 +34,16 @@ public sealed class PaperReconciliationMigrationTests(ApiFactory factory)
             var paper = migrations[paperIndex];
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(previous, ct);
-            var person = new Pessoa("Pessoa fictícia preexistente");
-            db.Pessoas.Add(person);
-            await db.SaveChangesAsync(ct);
+            var personId = await LegacyPersonSeed.InsertAsync(db, "Pessoa fictícia preexistente", ct);
             await migrator.MigrateAsync(paper, ct);
             // The current model has later columns, so the lines of this older schema are counted.
             Assert.Equal(0, await CountLinesAsync(db, ct));
             Assert.Empty(await db.IncidentesContingencia.ToListAsync(ct));
             Assert.False(db.Database.HasPendingModelChanges());
             await migrator.MigrateAsync(previous, ct);
-            Assert.Equal(person.Id, (await db.Pessoas.SingleAsync(ct)).Id);
+            Assert.Equal(personId, await db.Pessoas.Select(person => person.Id).SingleAsync(ct));
             await migrator.MigrateAsync(paper, ct);
-            Assert.Equal(person.Id, (await db.Pessoas.SingleAsync(ct)).Id);
+            Assert.Equal(personId, await db.Pessoas.Select(person => person.Id).SingleAsync(ct));
             Assert.Equal(0, await CountLinesAsync(db, ct));
         }
         finally

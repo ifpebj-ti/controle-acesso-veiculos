@@ -1,4 +1,5 @@
 import { api } from "../../../services/api";
+import type { RequestKey } from "../../../services/requestKey";
 import {
   campusDriverPageSchema,
   campusDriverSchema,
@@ -28,11 +29,18 @@ export async function searchCampusDrivers(
   });
   return parse(campusDriverPageSchema.safeParse(response.data));
 }
-export async function registerCampusDriver(input: RegisterCampusDriverInput) {
+/**
+ * 201 for a new registration. 200 for the one that the same key had already
+ * saved, as it is now: it may be inactive.
+ */
+export async function registerCampusDriver(
+  input: RegisterCampusDriverInput & RequestKey,
+) {
   const response = await api.post<unknown>("/campus-drivers", input, {
     skipSessionRetry: true,
   });
-  if (response.status !== 201) throw new CampusDriversContractError();
+  if (response.status !== 201 && response.status !== 200)
+    throw new CampusDriversContractError();
   return parse(campusDriverSchema.safeParse(response.data));
 }
 export async function addCampusDriverVehicle(

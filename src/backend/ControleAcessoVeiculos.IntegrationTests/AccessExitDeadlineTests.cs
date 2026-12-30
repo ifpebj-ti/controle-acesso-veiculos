@@ -286,19 +286,19 @@ public sealed class AccessExitDeadlineTests(ApiFactory factory)
 
             var entryAt = new DateTime(2026, 12, 27, 10, 0, 0, DateTimeKind.Utc).AddTicks(1_234_560);
             var profile = new Perfil("Perfil fictício de migration");
-            var person = new Pessoa("Pessoa fictícia de migration");
+            var personId = await LegacyPersonSeed.InsertAsync(db, "Pessoa fictícia de migration", Ct);
             var taxi = new CategoriaAcesso(AccessCategoryNames.MotorcycleTaxi);
             var visitor = new CategoriaAcesso(AccessCategoryNames.Visitor);
             var vehicles = new[] { "ABC1D21", "ABC1D22", "ABC1D23", "ABC1D24", "ABC1D25" }
                 .Select(plate => new Veiculo(plate, "Motocicleta", null, false)).ToArray();
-            db.AddRange(profile, person, taxi, visitor);
+            db.AddRange(profile, taxi, visitor);
             db.AddRange(vehicles);
             await db.SaveChangesAsync(Ct);
-            var user = new Usuario("deadline-migration@example.test", "fictitious-hash", person.Id, profile.Id);
+            var user = new Usuario("deadline-migration@example.test", "fictitious-hash", personId, profile.Id);
             db.Usuarios.Add(user);
             await db.SaveChangesAsync(Ct);
             Task<int> AddAsync(int vehicle, CategoriaAcesso category) => LegacyAccessSeed.AddOpenAsync(
-                db, vehicles[vehicle].Id, person.Id, category.Id, entryAt, user.Id, Ct);
+                db, vehicles[vehicle].Id, personId, category.Id, entryAt, user.Id, Ct);
             var openTaxi = await AddAsync(0, taxi);
             var closedTaxi = await AddAsync(1, taxi);
             var openVisitor = await AddAsync(2, visitor);

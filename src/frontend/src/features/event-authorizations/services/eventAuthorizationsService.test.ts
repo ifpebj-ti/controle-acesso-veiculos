@@ -53,6 +53,7 @@ const input = {
   parkingLocation: event.parkingLocation,
   responsible: event.responsible,
   responsibleEmail: event.responsibleEmail,
+  requestKey: "0d6f2f7e-3f6c-4a52-8a57-2b1f6c9d7e10",
   responsiblePhone: event.responsiblePhone,
   startsAtUtc: event.startsAtUtc,
   vehicleRules: [{ plate: null, quantity: 3, vehicleType: "Automóvel" }],
@@ -102,6 +103,20 @@ describe("eventAuthorizationsService", () => {
     expect(api.put).toHaveBeenCalledWith("/event-authorizations/7", input);
     expect(api.delete).toHaveBeenCalledWith("/event-authorizations/7");
   });
+
+  it.each([
+    [200, { existedBefore: true }],
+    [201, {}],
+  ])(
+    "tells an event that already existed from a new one (HTTP %s)",
+    async (status, extra) => {
+      vi.mocked(api.post).mockResolvedValueOnce({ data: event, status });
+      await expect(createEventAuthorization(input)).resolves.toEqual({
+        ...event,
+        ...extra,
+      });
+    },
+  );
 
   it("omits optional query parameters and rejects invalid responses", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({

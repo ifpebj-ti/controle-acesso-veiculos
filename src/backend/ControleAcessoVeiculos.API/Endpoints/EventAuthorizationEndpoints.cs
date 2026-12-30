@@ -25,8 +25,10 @@ public static class EventAuthorizationEndpoints
             .RequireAuthorization(AuthorizationPolicies.ManageEventAuthorizations)
             .WithName("CreateEventAuthorization")
             .WithSummary("Cria uma autorização de evento")
-            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate)
+            .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
+                " requestKey é opcional: o mesmo pedido com a mesma chave devolve 200 com o evento já criado, no estado atual, sem gravar de novo. A mesma chave com outro conteúdo recebe 409.")
             .Produces<EventAuthorizationRecord>(StatusCodes.Status201Created)
+            .Produces<EventAuthorizationRecord>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
@@ -36,7 +38,7 @@ public static class EventAuthorizationEndpoints
             .WithName("UpdateEventAuthorization")
             .WithSummary("Atualiza uma autorização de evento")
             .WithDescription(VehiclePlateOpenApi.OptionalCompletePlate +
-                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa a causa em code e errors por regra. Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada.")
+                " Regra com entrada registrada mantém placa e tipo, não pode ser removida e só pode reduzir até os veículos presentes. O conflito informa a causa em code e errors por regra. Envie expectedVersionUtc com updatedAtUtc, ou createdAtUtc se nunca alterado, para recusar uma edição desatualizada. requestKey só vale na criação.")
             .Produces<EventAuthorizationRecord>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -181,7 +183,8 @@ public static class EventAuthorizationEndpoints
             EventAuthorizationOperationStatus.Success when created => Results.Created(
                 $"/event-authorizations/{result.Event!.Id}",
                 result.Event),
-            EventAuthorizationOperationStatus.Success => Results.Ok(result.Event),
+            EventAuthorizationOperationStatus.Success or EventAuthorizationOperationStatus.AlreadyCreated =>
+                Results.Ok(result.Event),
             EventAuthorizationOperationStatus.Invalid => Results.ValidationProblem(result.Errors),
             EventAuthorizationOperationStatus.NotFound => Results.NotFound(new
             {
@@ -211,7 +214,8 @@ public static class EventAuthorizationEndpoints
             request.VehicleRules?.Select(ToInput).ToArray(),
             request.Notes,
             request.ResponsibleEmail,
-            request.ResponsiblePhone);
+            request.ResponsiblePhone,
+            request.RequestKey);
 
     private static EventVehicleRuleInput? ToInput(EventVehicleRuleRequest? request) =>
         request is null ? null : new(request.VehicleType, request.Quantity, request.Plate);
@@ -239,7 +243,8 @@ public sealed record EventAuthorizationRequest(
     string? Notes = null,
     string? ResponsibleEmail = null,
     string? ResponsiblePhone = null,
-    DateTimeOffset? ExpectedVersionUtc = null);
+    DateTimeOffset? ExpectedVersionUtc = null,
+    Guid? RequestKey = null);
 
 public sealed record EventVehicleRuleRequest(
     string? VehicleType,

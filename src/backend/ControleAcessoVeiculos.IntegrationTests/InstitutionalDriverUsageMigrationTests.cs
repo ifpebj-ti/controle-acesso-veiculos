@@ -112,17 +112,17 @@ public sealed class InstitutionalDriverUsageMigrationTests(ApiFactory factory)
         CancellationToken ct)
     {
         var profile = new Perfil("Perfil fictício de migração", "Perfil exclusivo de teste.");
-        var driver = new Pessoa("Motorista fictício");
+        var driverId = await LegacyPersonSeed.InsertAsync(db, "Motorista fictício", ct);
         var firstVehicle = new Veiculo(null, "Van", "FROTA-MIGRACAO-1", true);
         var secondVehicle = new Veiculo(null, "Van", "FROTA-MIGRACAO-2", true);
-        db.AddRange(profile, driver, firstVehicle, secondVehicle);
+        db.AddRange(profile, firstVehicle, secondVehicle);
         await db.SaveChangesAsync(ct);
-        var actorId = await LegacyUserSeed.InsertAsync(db, driver.Id, profile.Id, ct);
+        var actorId = await LegacyUserSeed.InsertAsync(db, driverId, profile.Id, ct);
 
         var departure = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
         db.AddRange(
-            new UsoVeiculoInstitucional(firstVehicle.Id, driver.Id, departure, 1000, "Itinerário fictício", actorId),
-            new UsoVeiculoInstitucional(secondVehicle.Id, driver.Id, departure, 1000, "Itinerário fictício", actorId));
+            new UsoVeiculoInstitucional(firstVehicle.Id, driverId, departure, 1000, "Itinerário fictício", actorId),
+            new UsoVeiculoInstitucional(secondVehicle.Id, driverId, departure, 1000, "Itinerário fictício", actorId));
         await db.SaveChangesAsync(ct);
         return actorId;
     }

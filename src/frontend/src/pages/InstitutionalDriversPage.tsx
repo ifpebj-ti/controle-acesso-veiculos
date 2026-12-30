@@ -37,6 +37,11 @@ import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
+import {
+  createRequestKeys,
+  wasDeactivatedLater,
+  wasSavedWithOtherData,
+} from "../services/requestKey";
 import { checkAfterWrite, mayHaveBeenSaved } from "../services/writeOutcome";
 import {
   consultOnlyDescription,
@@ -82,6 +87,8 @@ export function InstitutionalDriversPage() {
     status: "loading",
   });
   const inactiveRequest = useRef(0);
+  const driversRequest = useRef(0);
+  const refreshingDrivers = useRef(false);
   const [catalogFocusRequest, setCatalogFocusRequest] = useState(0);
   const [query, setQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -95,6 +102,7 @@ export function InstitutionalDriversPage() {
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   /** A late finding must not take the cursor from who is already typing. */
   const [keepFocus, setKeepFocus] = useState(false);
+  const [requestKeys] = useState(createRequestKeys);
 
   const loadDrivers = useCallback(async () => {
     setStatus("loading");
@@ -133,6 +141,24 @@ export function InstitutionalDriversPage() {
       active = false;
     };
   }, []);
+
+  /** Reads the list behind what the person is doing. */
+  async function refreshDrivers() {
+    const request = ++driversRequest.current;
+    refreshingDrivers.current = true;
+    const current = await listInstitutionalDrivers().catch(() => null);
+    if (request !== driversRequest.current) return;
+    refreshingDrivers.current = false;
+    if (current) setDrivers(current);
+  }
+
+  /** A read that started before this change does not have it, so it starts again. */
+  function changeDrivers(
+    change: (current: InstitutionalDriver[]) => InstitutionalDriver[],
+  ) {
+    setDrivers(change);
+    if (refreshingDrivers.current) void refreshDrivers();
+  }
 
   const shownDrivers = view === "active" ? drivers : inactive.drivers;
   const filteredDrivers = useMemo(
@@ -177,6 +203,7 @@ export function InstitutionalDriversPage() {
     setNotice(null);
     clearFormError();
     setServerErrors({});
+    requestKeys.startOver();
     setFormOpen(true);
   }
 
@@ -186,10 +213,13 @@ export function InstitutionalDriversPage() {
     setCatalogFocusRequest((current) => current + 1);
   }
 
+  const authorize = (input: InstitutionalDriverInput) =>
+    requestKeys.send(input, authorizeInstitutionalDriver);
+
   /** Returns null when the person goes back to the form. */
   async function authorizeOnceConfirmed(input: InstitutionalDriverInput) {
     try {
-      return await authorizeInstitutionalDriver(input);
+      return await authorize(input);
     } catch (error) {
       const duplicate = getApiValidationErrors(error).possibleDuplicate;
       // A deactivated driver has a better way out than a second registration.
@@ -204,30 +234,27 @@ export function InstitutionalDriversPage() {
         tone: "positive",
       });
       if (!confirmed) return null;
-      return authorizeInstitutionalDriver({
-        ...input,
-        confirmPossibleDuplicate: true,
-      });
+      return authorize({ ...input, confirmPossibleDuplicate: true });
     }
   }
 
   /**
-   * Nothing is sent again. The list has no document, so an equal name does not
-   * prove who was authorized: the person compares and decides.
+   * Nothing is sent again by itself. The list has no document, so an equal name
+   * does not prove who was authorized. The same request, sent again, does.
    */
   async function checkAuthorization({ name }: InstitutionalDriverInput) {
     const current = await checkAfterWrite(listInstitutionalDrivers);
     setKeepFocus(!focusIsFree());
-    if (current) setDrivers(current);
+    if (current) changeDrivers(() => current);
     const sameName = current?.some(
       (driver) => plainText(driver.name) === plainText(name),
     );
     setFormError(
       sameName
-        ? `Há uma autorização em nome de ${name}. Confira na lista se é a mesma pessoa antes de autorizar de novo.`
+        ? `Há uma autorização em nome de ${name}. Para saber se é a mesma pessoa, autorize de novo: nada será gravado duas vezes.`
         : current
           ? `A autorização de ${name} não consta na lista. Confira os dados e autorize de novo.`
-          : `${name} pode ter sido autorizado, mas não foi possível conferir. Verifique a rede antes de autorizar de novo.`,
+          : `${name} pode ter sido autorizado, mas não foi possível conferir. Verifique a rede e autorize de novo: nada será gravado duas vezes.`,
     );
   }
 
@@ -239,7 +266,7 @@ export function InstitutionalDriversPage() {
   ) {
     const current = await checkAfterWrite(listInstitutionalDrivers);
     setKeepFocus(!focusIsFree(trigger));
-    if (current) setDrivers(current);
+    if (current) changeDrivers(() => current);
     if (!current) {
       setErrorMessage(
         `A autorização de ${driver.name} pode ter sido ${active ? "reativada" : "desativada"}, mas não foi possível conferir. Verifique a rede e atualize a página antes de tentar de novo.`,
@@ -272,7 +299,7 @@ export function InstitutionalDriversPage() {
     setServerErrors({});
     try {
       const created = input.confirmPossibleDuplicate
-        ? await authorizeInstitutionalDriver(input)
+        ? await authorize(input)
         : await authorizeOnceConfirmed(input);
       if (!created) {
         window.requestAnimationFrame(() =>
@@ -280,7 +307,11 @@ export function InstitutionalDriversPage() {
         );
         return;
       }
-      setDrivers((current) => [created, ...current]);
+      // The check after an unknown result may have listed it already.
+      changeDrivers((current) => [
+        created,
+        ...current.filter(({ id }) => id !== created.id),
+      ]);
       if (view === "inactive") changeView("active");
       setNotice("Motorista institucional autorizado com sucesso.");
       setFormOpen(false);
@@ -304,6 +335,24 @@ export function InstitutionalDriversPage() {
         setErrorMessage(description.message);
       } else if (mayHaveBeenSaved(description)) {
         await checkAuthorization(input);
+      } else if (wasSavedWithOtherData(error)) {
+        setFormError(
+          "O envio anterior foi salvo, com os dados de antes da alteração. Se ele está errado, desative-o na lista. Depois, autorize este de novo.",
+        );
+        void refreshDrivers();
+      } else if (wasDeactivatedLater(error)) {
+        setFormErrorAction(
+          <Button
+            onClick={() => showInactiveNamesake(input.name)}
+            type="button"
+            variant="secondary"
+          >
+            Ver motorista desativado
+          </Button>,
+        );
+        setFormError(
+          `${input.name} já tinha sido autorizado e depois foi desativado. Nada novo foi gravado. Para autorizar de novo, reative o cadastro nos desativados.`,
+        );
       } else {
         setServerErrors(nextServerErrors);
         const namesake = validationErrors.possibleDuplicate;
@@ -372,7 +421,9 @@ export function InstitutionalDriversPage() {
     setServerErrors({});
     try {
       await deactivateInstitutionalDriver(driver.id);
-      setDrivers((current) => current.filter((item) => item.id !== driver.id));
+      changeDrivers((current) =>
+        current.filter((item) => item.id !== driver.id),
+      );
       setNotice(`Autorização de ${driver.name} desativada com sucesso.`);
     } catch (error) {
       const description = describeApiError(error);
@@ -425,7 +476,7 @@ export function InstitutionalDriversPage() {
         ...current,
         drivers: current.drivers.filter((item) => item.id !== driver.id),
       }));
-      setDrivers((current) => [
+      changeDrivers((current) => [
         driver,
         ...current.filter((item) => item.id !== driver.id),
       ]);
@@ -447,8 +498,7 @@ export function InstitutionalDriversPage() {
             : description.message),
       );
       // Someone else may have reactivated this driver first.
-      if (description.status === 409)
-        void listInstitutionalDrivers().then(setDrivers, () => undefined);
+      if (description.status === 409) void refreshDrivers();
     } finally {
       setPendingAction(null);
     }

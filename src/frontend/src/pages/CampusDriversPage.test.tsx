@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { runFramesBeforeRender } from "../test/animationFrame";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,11 +15,13 @@ import {
 import {
   addCampusDriverVehicle,
   deactivateCampusDriver,
+  registerCampusDriver,
   searchCampusDrivers,
 } from "../features/person-preregistration/services/campusDriversService";
 import { correctVehicleType } from "../features/access-records/services/vehicleTypesService";
 import { CampusDriversPage } from "./CampusDriversPage";
 import { MemoryRouter } from "react-router-dom";
+import { selectFieldOption } from "../test/selectField";
 vi.mock("../features/access-records/services/vehicleTypesService", () => ({
   correctVehicleType: vi.fn(),
 }));
@@ -34,6 +42,7 @@ vi.mock(
       ...actual,
       addCampusDriverVehicle: vi.fn(),
       deactivateCampusDriver: vi.fn(),
+      registerCampusDriver: vi.fn(),
       searchCampusDrivers: vi.fn(),
     };
   },
@@ -157,6 +166,160 @@ describe("CampusDriversPage route scope", () => {
       },
     );
     await waitFor(() => expect(panel).not.toBeInTheDocument());
+  });
+
+  async function fillRegistration(
+    operator: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) {
+    await operator.click(
+      screen.getByRole("button", { name: "Novo pré-cadastro" }),
+    );
+    const form = screen.getByRole("region", { name: "Novo pré-cadastro" });
+    await operator.type(within(form).getByLabelText("Nome completo"), name);
+    await selectFieldOption(
+      operator,
+      within(form).getByRole("combobox", { name: "Vínculo" }),
+      "Aluno",
+    );
+    fireEvent.change(within(form).getByLabelText("Data de nascimento"), {
+      target: { value: "2000-01-01" },
+    });
+    await operator.click(within(form).getByRole("checkbox"));
+    await operator.type(
+      within(form).getByLabelText("Placa do veículo"),
+      "QAZ8R13",
+    );
+    await selectFieldOption(
+      operator,
+      within(form).getByRole("combobox", { name: "Tipo do veículo" }),
+      "Automóvel",
+    );
+    return form;
+  }
+
+  /** Sends a registration that gets no answer. */
+  async function loseRegistration() {
+    const operator = userEvent.setup();
+    renderRegistry();
+    await screen.findByText(person.name);
+    const form = await fillRegistration(operator, "Pessoa Fictícia");
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce({
+      code: "ERR_NETWORK",
+      isAxiosError: true,
+    });
+    await operator.click(
+      within(form).getByRole("button", { name: "Pré-cadastrar" }),
+    );
+    const alert = await within(form).findByRole("alert");
+    expect(alert).toHaveTextContent("nada será gravado duas vezes");
+    return { alert, form, operator };
+  }
+
+  it("sends an unanswered registration again from the message, with the keyboard", async () => {
+    const { alert, form, operator } = await loseRegistration();
+    expect(alert).toHaveFocus();
+    expect(
+      screen.queryByText(/O resultado continua incerto/),
+    ).not.toBeInTheDocument();
+    vi.mocked(registerCampusDriver).mockResolvedValueOnce(person);
+    await operator.tab();
+    await operator.keyboard("{Enter}");
+    expect(await screen.findByText(/^Condutor pré-cadastrado\./)).toBeVisible();
+    expect(form).not.toBeInTheDocument();
+    const [[first], [second]] = vi.mocked(registerCampusDriver).mock.calls;
+    expect(second).toEqual(first);
+  });
+
+  it("still offers the new attempt after the form is closed", async () => {
+    const { operator } = await loseRegistration();
+    await operator.click(screen.getByRole("button", { name: "Cancelar" }));
+    let answer!: (value: typeof person) => void;
+    vi.mocked(registerCampusDriver).mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    await operator.click(
+      screen.getByRole("button", { name: "Tentar de novo" }),
+    );
+    expect(screen.getByText("Enviando de novo…")).toBeVisible();
+    answer(person);
+    expect(await screen.findByText(/^Condutor pré-cadastrado\./)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Novo pré-cadastro" }),
+    ).toBeEnabled();
+  });
+
+  it.each(["vehicle", "possibleDuplicate"])(
+    "tells why the new attempt was refused with the form closed (%s)",
+    async (field) => {
+      const { operator } = await loseRegistration();
+      await operator.click(screen.getByRole("button", { name: "Cancelar" }));
+      vi.mocked(registerCampusDriver).mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          data: { errors: { [field]: ["Motivo fictício da recusa."] } },
+          status: 409,
+        },
+      });
+      await operator.click(
+        screen.getByRole("button", { name: "Tentar de novo" }),
+      );
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Motivo fictício da recusa. O pré-cadastro não foi gravado. Para continuar, abra um novo pré-cadastro e preencha de novo.",
+      );
+      expect(alert).toHaveFocus();
+      await operator.click(
+        screen.getByRole("button", { name: "Novo pré-cadastro" }),
+      );
+      expect(alert).not.toBeInTheDocument();
+    },
+  );
+
+  it("uses another key for another person after the doubt ends in a refusal", async () => {
+    const { form, operator } = await loseRegistration();
+    vi.mocked(registerCampusDriver)
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          data: { errors: { possibleDuplicate: ["Homônimo fictício."] } },
+          status: 409,
+        },
+      })
+      .mockResolvedValueOnce(person);
+    await operator.click(
+      within(form).getByRole("button", { name: "Tentar de novo" }),
+    );
+    await within(form).findByRole("checkbox", { name: /outra pessoa/ });
+    await operator.click(
+      within(form).getByRole("button", { name: "Cancelar" }),
+    );
+    const another = await fillRegistration(operator, "Outra Pessoa");
+    await operator.click(
+      within(another).getByRole("button", { name: "Pré-cadastrar" }),
+    );
+    await screen.findByText(/^Condutor pré-cadastrado\./);
+    const [first, second, third] = vi
+      .mocked(registerCampusDriver)
+      .mock.calls.map(([body]) => body.requestKey);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  it("does not take the cursor from who searches when the answer is late", async () => {
+    const { form, operator } = await loseRegistration();
+    let fail!: (reason: unknown) => void;
+    vi.mocked(registerCampusDriver).mockReturnValueOnce(
+      new Promise((_resolve, reject) => (fail = reject)),
+    );
+    await operator.click(
+      within(form).getByRole("button", { name: "Tentar de novo" }),
+    );
+    const search = screen.getByRole("searchbox");
+    await operator.type(search, "Pes");
+    fail({ code: "ERR_NETWORK", isAxiosError: true });
+    expect(await within(form).findByRole("alert")).toBeVisible();
+    expect(search).toHaveFocus();
   });
 
   it.each([false, true])(
