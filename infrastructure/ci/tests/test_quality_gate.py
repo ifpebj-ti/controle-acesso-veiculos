@@ -47,6 +47,10 @@ class QualityGateTests(unittest.TestCase):
         self.assertEqual(set(gate.required_workflows(["src/frontend/src/Page.tsx"], ROOT)),
                          {"ci-frontend.yml", "ci-containers.yml", "dependency-review.yml"})
 
+    def test_browser_tests_require_the_stack_that_runs_them(self):
+        self.assertEqual(set(gate.required_workflows(["tests/browser/tests/gatehouse.spec.ts"], ROOT)),
+                         {"ci-containers.yml", "dependency-review.yml"})
+
     def test_workflow_and_terraform_paths_preserve_existing_triggers(self):
         cases = {
             "infrastructure/oci/backup/main.tf": {"ci-oci-backup.yml", "dependency-review.yml"},
