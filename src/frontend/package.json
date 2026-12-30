@@ -15,10 +15,10 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/barlow": "^6.0.0",
+    "@fontsource/barlow-semi-condensed": "^6.0.0",
     "@hookform/resolvers": "^7.0.29",
-    "@radix-ui/react-select": "^2.5.1",
+    "@radix-ui/react-select": "^2.5.2",
     "axios": "^1.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
