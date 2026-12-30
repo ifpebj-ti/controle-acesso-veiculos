@@ -1,5 +1,7 @@
 import axios from "axios";
 
+import { wasNotSent } from "./writeOutcome";
+
 export type ApiErrorKind =
   | "access-denied"
   | "cancelled"
@@ -130,6 +132,16 @@ export function describeApiError(error: unknown): ApiErrorDescription {
         firstValidationMessage(body?.errors) ??
         (typeof body?.detail === "string" ? body.detail : null) ??
         "Revise os dados informados e tente novamente.",
+      status,
+    };
+  }
+
+  // Refused before it was handled, so nothing was saved.
+  if (wasNotSent(error)) {
+    return {
+      kind: "network",
+      message:
+        "Não foi possível renovar sua sessão agora e o pedido não foi feito. Verifique a rede e tente de novo.",
       status,
     };
   }

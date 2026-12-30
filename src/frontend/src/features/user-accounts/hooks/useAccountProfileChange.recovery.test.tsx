@@ -6,6 +6,7 @@ import { describeApiError } from "../../../services/api-errors";
 import { changeAccountProfile } from "../services/userAccountsService";
 import type { UserAccount } from "../types";
 import { useAccountProfileChange } from "./useAccountProfileChange";
+import { unsentRequest } from "../../../test/unsentRequest";
 
 vi.mock("../../../services/api-errors", () => ({ describeApiError: vi.fn() }));
 vi.mock("../services/userAccountsService", async (original) => ({
@@ -135,5 +136,20 @@ describe("useAccountProfileChange recovery", () => {
 
     expect(changeAccountProfile).not.toHaveBeenCalled();
     expect(result.current.target).toEqual(account);
+  });
+
+  it("allows another confirmation when nothing was sent", async () => {
+    vi.mocked(changeAccountProfile).mockRejectedValue(unsentRequest());
+    vi.mocked(describeApiError).mockReturnValue({
+      kind: "network",
+      status: 401,
+      message: "O pedido não foi feito.",
+    });
+    const { result } = openProfileChange();
+    await act(async () => result.current.confirm(input));
+    expect(result.current.error).toBe("O pedido não foi feito.");
+    expect(result.current.requiresReload).toBe(false);
+    await act(async () => result.current.confirm(input));
+    expect(changeAccountProfile).toHaveBeenCalledTimes(2);
   });
 });

@@ -156,6 +156,34 @@ seguro. O cookie `HttpOnly`, `Secure` e
 aperta F5. Guardar o token no navegador para reenviar foi rejeitado por expor a
 credencial. Não rotacionar foi rejeitado por impedir a detecção.
 
+## Renovação sem resposta no navegador — Issue #1137
+
+- **Estado:** proposta; passa a valer com a aprovação do PR da #1137
+- **Data:** 28 de dezembro de 2026
+
+O navegador desiste de `/auth/csrf` e de `/auth/refresh` em 10 segundos cada. Antes deles,
+espera no máximo 10 segundos pela trava que outra aba segura na renovação. A falta de
+resposta não prova recusa: a sessão continua e a renovação é tentada de novo a cada 5
+segundos, até o access token vencer. Só o 401 do servidor, a inatividade, o prazo absoluto
+ou uma resposta fora do contrato encerram a sessão. Se a renovação devolve outra conta,
+porque alguém entrou em outra aba, esta aba encerra a sessão dela e não envia o que estava
+pendente. A outra aba continua.
+
+A tolerância de 30 segundos da #1131 conta desde a rotação. Depois de um `/auth/refresh`
+sem resposta, o próximo sai cerca de 15 segundos mais tarde quando a trava está livre e o
+CSRF responde logo. A espera pela trava e o CSRF somam até 20 segundos, então no pior caso
+ele sai cerca de 35 segundos depois e pode ser recusado. Se a rotação ocorreu, o servidor
+encerra então a família, como antes.
+
+Risco aceito: uma renovação antiga, respondida depois de um novo login em outra aba, ainda
+pode trocar o cookie do navegador. A tela ignora a resposta, mas não desfaz o cookie. Só o
+servidor poderia impedir.
+
+Ao abrir a página, a restauração que passa do limite é repetida uma vez. Se o servidor não
+responde, inclusive por falha de rede, a tela pede o login e mantém só os prazos locais,
+para que recarregar ainda possa recuperar a sessão. Num aparelho compartilhado, isso
+equivale a fechar e reabrir a página dentro do prazo de inatividade.
+
 ## Validação da família no token de acesso — Issue #647
 
 O JWT passa a incluir `sid`, com o UUID estável da família persistida. A

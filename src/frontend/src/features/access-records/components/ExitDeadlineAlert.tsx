@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { ActionFeedback } from "../../../components/ui/ActionFeedback";
@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { formatCampusTime } from "../../../lib/campusTime";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
+import { useAutomaticRefresh } from "../../authentication/hooks/useAutomaticRefresh";
 import { PlateBadge } from "../../vehicle-plates/PlateBadge";
 import { useAccessExit } from "../hooks/useAccessExit";
 import { useExitDeadlineExtension } from "../hooks/useExitDeadlineExtension";
@@ -28,7 +29,6 @@ type OpenAccessMonitor = Pick<
   ReturnType<typeof useOpenAccessRecords>,
   | "closingId"
   | "isRefreshing"
-  | "lastUpdatedAt"
   | "queryError"
   | "records"
   | "refresh"
@@ -36,10 +36,9 @@ type OpenAccessMonitor = Pick<
   | "status"
 >;
 
-/** Consults again on a schedule, one request at a time and never while hidden. */
-function useDeadlineChecks(access: OpenAccessMonitor, paused: boolean) {
-  const { isRefreshing, lastUpdatedAt, queryError, refresh, status } = access;
-  const { records, serverTime } = access;
+function useDeadlineChecks(access: OpenAccessMonitor, busy: boolean) {
+  const { isRefreshing, queryError, records, refresh, serverTime, status } =
+    access;
   const untilNextDeadline =
     serverTime === null || queryError
       ? Infinity
@@ -50,35 +49,17 @@ function useDeadlineChecks(access: OpenAccessMonitor, paused: boolean) {
             : next;
         }, Infinity);
 
-  useEffect(() => {
-    if (status === "loading" || status === "denied" || isRefreshing || paused)
-      return;
-
-    let timer: number | undefined;
-    let requested = false;
-
-    function check() {
-      if (document.hidden || requested) return;
-      requested = true;
-      void refresh({ keepQueryErrorUntilSuccess: true });
-    }
-
-    function onVisibilityChange() {
-      window.clearTimeout(timer);
-      check();
-    }
-
-    if (!document.hidden)
-      timer = window.setTimeout(
-        check,
-        Math.min(refreshIntervalMs, untilNextDeadline),
-      );
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [isRefreshing, lastUpdatedAt, paused, refresh, status, untilNextDeadline]);
+  useAutomaticRefresh({
+    nextDelay: useCallback(
+      () => Math.min(refreshIntervalMs, untilNextDeadline),
+      [untilNextDeadline],
+    ),
+    paused: status === "loading" || status === "denied" || isRefreshing || busy,
+    refresh: useCallback(
+      () => refresh({ keepQueryErrorUntilSuccess: true }),
+      [refresh],
+    ),
+  });
 }
 
 export function ExitDeadlineAlert({

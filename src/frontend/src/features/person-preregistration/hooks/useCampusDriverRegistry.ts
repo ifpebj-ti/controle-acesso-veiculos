@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { plainText } from "../../../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { checkAfterWrite } from "../../../services/writeOutcome";
+import { normalizeVehiclePlate } from "../../vehicle-plates/vehiclePlate";
 import type {
   AddCampusVehicleInput,
+  CampusDriver,
   CampusDriverPage,
   CampusDriverSearch,
   RegisterCampusDriverInput,
@@ -24,6 +28,8 @@ const initialFilters: CampusDriverSearch = {
   includeInactive: false,
 };
 type Status = "loading" | "ready" | "error" | "denied";
+const samePlate = (first: string, second: string) =>
+  normalizeVehiclePlate(first) === normalizeVehiclePlate(second);
 const formFields = [
   "name",
   "affiliation",
@@ -117,7 +123,21 @@ export function useCampusDriverRegistry(scope: string) {
     setPossibleDuplicate(false);
     setMutationError(null);
   }
-  async function execute(operation: () => Promise<unknown>, success: string) {
+  /**
+   * `outcome` tells how to find what was sent. Only its presence is a proof:
+   * the absence leaves the result uncertain and the sending locked. So does a
+   * presence that may be of somebody else, when it is not `conclusive`.
+   */
+  async function execute(
+    operation: () => Promise<unknown>,
+    success: string,
+    outcome: {
+      conclusive: boolean;
+      found: string;
+      matches: (items: CampusDriver[]) => boolean;
+      query: string;
+    },
+  ) {
     if (sending.current || uncertain) return false;
     sending.current = true;
     setPending(true);
@@ -160,11 +180,28 @@ export function useCampusDriverRegistry(scope: string) {
         duplicate ||
         Boolean(vehicleConflict);
       if (!certainRejection) {
+        const page = await checkAfterWrite(() =>
+          searchCampusDrivers({
+            includeInactive: true,
+            page: 1,
+            pageSize: 100,
+            query: outcome.query,
+          }),
+        );
+        if (!isActive() || sequence !== mutationSequence.current) return false;
+        const found = Boolean(page && outcome.matches(page.items));
+        if (found && outcome.conclusive) {
+          setNotice(outcome.found);
+          refresh();
+          return true;
+        }
         setUncertain(true);
         setMutationError(
-          error instanceof CampusDriversContractError
-            ? "A resposta do envio é incompatível; o resultado não foi confirmado. Não envie novamente. Consulte os cadastros para conferir."
-            : "Não foi possível confirmar o resultado do envio. Cancelamento ou perda de resposta não significam que ele foi desfeito. Não repita; consulte os cadastros para conferir.",
+          found
+            ? outcome.found
+            : error instanceof CampusDriversContractError
+              ? "A resposta do envio é incompatível; o resultado não foi confirmado. Não envie novamente. Consulte os cadastros para conferir."
+              : "Não foi possível confirmar o resultado do envio. Cancelamento ou perda de resposta não significam que ele foi desfeito. Não repita; consulte os cadastros para conferir.",
         );
       } else if (duplicate) {
         setMutationError(
@@ -235,16 +272,54 @@ export function useCampusDriverRegistry(scope: string) {
       execute(
         () => registerCampusDriver(input),
         "Condutor pré-cadastrado. A entrada ainda precisa ser registrada pela portaria.",
+        {
+          // The list has no birth date to tell two people apart.
+          conclusive: false,
+          found: `Há um pré-cadastro de ${input.name} com a placa ${input.plate}. Confira nos cadastros se é a mesma pessoa. Não envie de novo.`,
+          matches: (items) =>
+            items.some(
+              (item) =>
+                item.active &&
+                samePlate(item.plate, input.plate) &&
+                plainText(item.name) === plainText(input.name),
+            ),
+          query: input.plate,
+        },
       ),
     addVehicle: (personId: number, input: AddCampusVehicleInput) =>
       execute(
         () => addCampusDriverVehicle(personId, input),
         "Veículo vinculado à pessoa existente.",
+        {
+          conclusive: true,
+          found: `O veículo ${input.plate} já está vinculado a esta pessoa. Não envie de novo.`,
+          matches: (items) =>
+            items.some(
+              (item) =>
+                item.active &&
+                item.personId === personId &&
+                samePlate(item.plate, input.plate),
+            ),
+          query: input.plate,
+        },
       ),
-    deactivate: (personId: number) =>
-      execute(
+    deactivate: (personId: number) => {
+      const name =
+        result?.items.find((item) => item.personId === personId)?.name ?? "";
+      return execute(
         () => deactivateCampusDriver(personId),
         "Pré-cadastro desativado. Os registros históricos foram preservados.",
-      ),
+        {
+          conclusive: true,
+          found: `O pré-cadastro de ${name} já está desativado, por você ou por outra pessoa.`,
+          matches: (items) => {
+            const own = items.filter((item) => item.personId === personId);
+            return own.length > 0 && own.every((item) => !item.active);
+          },
+          // The longest text that the search field accepts.
+          query: name.slice(0, 80),
+        },
+      );
+    },
   };
 }

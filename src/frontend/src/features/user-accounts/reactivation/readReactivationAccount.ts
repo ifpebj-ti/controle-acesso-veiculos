@@ -5,8 +5,10 @@ import type { ReadReactivationAccount } from "./types";
 // Search uses the existing literal name filter; matching always uses the ID.
 export const readReactivationAccount: ReadReactivationAccount = async (
   target,
+  ensureWanted,
 ) => {
   for (let page = 1; page <= 5; page++) {
+    ensureWanted?.();
     const result = await searchUserAccounts({
       search: target.name,
       page,

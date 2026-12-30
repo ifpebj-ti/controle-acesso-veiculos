@@ -104,6 +104,12 @@ describe("useCampusDriverRegistry", () => {
                   name: kind,
                 });
       vi.mocked(registerCampusDriver).mockRejectedValueOnce(error);
+      // Finding the registration would end the doubt (#1137).
+      vi.mocked(searchCampusDrivers).mockResolvedValue({
+        ...page,
+        items: [],
+        totalCount: 0,
+      });
       const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
       await act(async () => {
         await result.current.register(input);
@@ -250,5 +256,45 @@ describe("useCampusDriverRegistry", () => {
       "Confira o campo destacado e tente novamente.",
     );
     expect(result.current.uncertain).toBe(false);
+  });
+
+  it.each(["addVehicle", "deactivate"] as const)(
+    "ends the doubt when the consultation finds the result of %s",
+    async (action) => {
+      const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      const lost = rejection(504);
+      vi.mocked(addCampusDriverVehicle).mockRejectedValueOnce(lost);
+      vi.mocked(deactivateCampusDriver).mockRejectedValueOnce(lost);
+      vi.mocked(searchCampusDrivers).mockResolvedValue({
+        ...page,
+        items: [{ ...person, active: action !== "deactivate" }],
+      });
+      await act(async () => {
+        const done = {
+          addVehicle: () => result.current.addVehicle(1, input),
+          deactivate: () => result.current.deactivate(1),
+        }[action]();
+        expect(await done).toBe(true);
+      });
+      expect(result.current.uncertain).toBe(false);
+      expect(result.current.notice).toMatch(/já (?:consta|está)/);
+    },
+  );
+
+  it("asks to compare a registered namesake and stays locked", async () => {
+    const { result } = renderHook(() => useCampusDriverRegistry("actor1"));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    vi.mocked(registerCampusDriver).mockRejectedValueOnce(rejection(504));
+    vi.mocked(searchCampusDrivers).mockResolvedValue({
+      ...page,
+      items: [person],
+    });
+    await act(async () => {
+      expect(await result.current.register(input)).toBe(false);
+    });
+    expect(result.current.uncertain).toBe(true);
+    expect(result.current.notice).toBeNull();
+    expect(result.current.mutationError).toMatch(/se é a mesma pessoa/);
   });
 });

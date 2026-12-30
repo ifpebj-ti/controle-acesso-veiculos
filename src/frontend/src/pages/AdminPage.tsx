@@ -107,6 +107,7 @@ function AdministratorPage({ currentUserId }: { currentUserId: number }) {
         <UserAccountForm
           busy={accounts.pendingAction !== null}
           formError={accounts.formError}
+          formErrorTakesFocus={accounts.formErrorTakesFocus}
           onCancel={accounts.closeForm}
           onFieldChange={accounts.clearServerError}
           onSubmit={accounts.saveAccount}

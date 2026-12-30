@@ -27,6 +27,8 @@ from its first published release.
   stop the check when the client gives up (Refs #862).
 - Refuse to authorize a fleet driver when the document already belongs to a person with
   another name, without showing the stored name (Refs #1151).
+- Read every number of the daily summary at the same instant, so the total and the chart
+  agree while somebody registers an access (Refs #1148).
 - Leave a refused and closed paper line out of the daily summary, so the line typed again
   does not count the vehicle twice (Refs #1151).
 - Refuse a numeric status in the reports, keep the order of a sheet stable between pages
@@ -41,6 +43,30 @@ from its first published release.
 - Show the notice of a registered entry once, with the plate (Refs #1147).
 - Recalculate a ready period of the access history when the filters are applied or a
   category is chosen after midnight (Refs #1147).
+- Give every write a time limit and treat a missing answer as an unknown result:
+  the screen consults again when it can, tells what it found, keeps what was typed
+  and never sends again by itself. The report PDF keeps a longer limit
+  (Refs #1137).
+- Limit the session renewal and keep a valid session when it is not answered
+  (Refs #1137).
+- Guide the Administrator when the answer with a temporary credential is lost
+  (Refs #1137).
+- Remove the "could not check" sentence of the forgotten exit once a later
+  consultation answers (Refs #1137).
+- Keep the overview of today and the vehicles on campus up to date without a click, show
+  when they were read and keep the numbers when a consultation fails (Refs #1148).
+- Read the event authorizations again when the section is opened, after a linked entry
+  and after a conflict, with a button to update them (Refs #1148).
+- End every consultation without an answer in an error after 20 seconds, with a new
+  attempt. Writes, login, session renewal and the report PDF keep their own limits
+  (Refs #1148).
+- Offer a new attempt where a failed consultation had none: the entry search, the
+  pending mileage requests and the list of who wrote the paper (Refs #1148).
+- Use the server time, once known, for the time on campus, the forgotten exit and the
+  periods, so a wrong device clock does not refuse a true time (Refs #1148).
+- Check the exit deadlines right after the session is renewed (Refs #1148).
+- Start whoever signs in after "Sair" from the overview, not from the screen of the
+  previous person, in the other open tabs too (Refs #1148).
 
 ### Security
 

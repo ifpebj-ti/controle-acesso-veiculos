@@ -31,10 +31,13 @@ import {
   type InstitutionalDriverView,
 } from "../features/institutional-drivers";
 import { getOpenTripNotice } from "../features/institutional-usages/model/openTripNotice";
+import { focusIsFree } from "../lib/focus";
+import { plainText } from "../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
 } from "../services/api-errors";
+import { checkAfterWrite, mayHaveBeenSaved } from "../services/writeOutcome";
 import {
   consultOnlyDescription,
   profileHasCapability,
@@ -90,6 +93,8 @@ export function InstitutionalDriversPage() {
     Partial<Record<InstitutionalDriverField, string>>
   >({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  /** A late finding must not take the cursor from who is already typing. */
+  const [keepFocus, setKeepFocus] = useState(false);
 
   const loadDrivers = useCallback(async () => {
     setStatus("loading");
@@ -206,8 +211,60 @@ export function InstitutionalDriversPage() {
     }
   }
 
+  /**
+   * Nothing is sent again. The list has no document, so an equal name does not
+   * prove who was authorized: the person compares and decides.
+   */
+  async function checkAuthorization({ name }: InstitutionalDriverInput) {
+    const current = await checkAfterWrite(listInstitutionalDrivers);
+    setKeepFocus(!focusIsFree());
+    if (current) setDrivers(current);
+    const sameName = current?.some(
+      (driver) => plainText(driver.name) === plainText(name),
+    );
+    setFormError(
+      sameName
+        ? `Há uma autorização em nome de ${name}. Confira na lista se é a mesma pessoa antes de autorizar de novo.`
+        : current
+          ? `A autorização de ${name} não consta na lista. Confira os dados e autorize de novo.`
+          : `${name} pode ter sido autorizado, mas não foi possível conferir. Verifique a rede antes de autorizar de novo.`,
+    );
+  }
+
+  /** `active` is what the action wanted. The list says if it happened. */
+  async function checkState(
+    driver: InstitutionalDriver,
+    active: boolean,
+    trigger: Element | null,
+  ) {
+    const current = await checkAfterWrite(listInstitutionalDrivers);
+    setKeepFocus(!focusIsFree(trigger));
+    if (current) setDrivers(current);
+    if (!current) {
+      setErrorMessage(
+        `A autorização de ${driver.name} pode ter sido ${active ? "reativada" : "desativada"}, mas não foi possível conferir. Verifique a rede e atualize a página antes de tentar de novo.`,
+      );
+      return;
+    }
+    if (current.some(({ id }) => id === driver.id) !== active) {
+      setErrorMessage(
+        `A autorização de ${driver.name} continua ${active ? "desativada" : "ativa"}. Tente de novo.`,
+      );
+      return;
+    }
+    if (active)
+      setInactive((shown) => ({
+        ...shown,
+        drivers: shown.drivers.filter((item) => item.id !== driver.id),
+      }));
+    setNotice(
+      `A autorização de ${driver.name} já está ${active ? "ativa" : "desativada"}, por você ou por outra pessoa.`,
+    );
+  }
+
   async function authorizeDriver(input: InstitutionalDriverInput) {
     if (!formOpen || pendingAction) return;
+    setKeepFocus(false);
     setPendingAction("authorize");
     setErrorMessage(null);
     setNotice(null);
@@ -245,6 +302,8 @@ export function InstitutionalDriversPage() {
       if (description.kind === "access-denied") {
         setStatus("denied");
         setErrorMessage(description.message);
+      } else if (mayHaveBeenSaved(description)) {
+        await checkAuthorization(input);
       } else {
         setServerErrors(nextServerErrors);
         const namesake = validationErrors.possibleDuplicate;
@@ -306,6 +365,7 @@ export function InstitutionalDriversPage() {
       return;
     }
     setPendingAction(`deactivate-${driver.id}`);
+    setKeepFocus(false);
     setNotice(null);
     setErrorMessage(null);
     setFormError(null);
@@ -317,7 +377,9 @@ export function InstitutionalDriversPage() {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") setStatus("denied");
-      setErrorMessage(description.message);
+      if (mayHaveBeenSaved(description))
+        await checkState(driver, false, trigger);
+      else setErrorMessage(description.message);
     } finally {
       setPendingAction(null);
     }
@@ -349,6 +411,7 @@ export function InstitutionalDriversPage() {
     if (pendingAction) return;
     const trigger = document.activeElement;
     setPendingAction(`reactivate-${driver.id}`);
+    setKeepFocus(false);
     setNotice(null);
     setErrorMessage(null);
     try {
@@ -373,6 +436,10 @@ export function InstitutionalDriversPage() {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") setStatus("denied");
+      if (mayHaveBeenSaved(description)) {
+        await checkState(driver, true, trigger);
+        return;
+      }
       setErrorMessage(
         getApiValidationErrors(error).driver ??
           (description.status === 404
@@ -422,7 +489,7 @@ export function InstitutionalDriversPage() {
         <ActionFeedback
           className="mt-6"
           floating
-          focusOnChange
+          focusOnChange={!keepFocus}
           message={notice}
           onDismiss={() => setNotice(null)}
           tone="success"
@@ -449,7 +516,7 @@ export function InstitutionalDriversPage() {
       {errorMessage && status === "ready" && (
         <ActionFeedback
           floating
-          focusOnChange
+          focusOnChange={!keepFocus}
           message={errorMessage}
           onDismiss={() => setErrorMessage(null)}
           tone="error"
@@ -459,6 +526,7 @@ export function InstitutionalDriversPage() {
       {formOpen && status === "ready" && (
         <InstitutionalDriverForm
           busy={pendingAction !== null}
+          focusOnError={!keepFocus}
           formError={formError}
           formErrorAction={formErrorAction}
           onCancel={() => setFormOpen(false)}

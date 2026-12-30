@@ -44,6 +44,7 @@ export type SessionEndReason =
   | "inactive"
   | "logout-unconfirmed"
   | "password-changed"
+  | "restoration-unanswered"
   | "restoration-unavailable"
   | "unauthorized"
   | null;

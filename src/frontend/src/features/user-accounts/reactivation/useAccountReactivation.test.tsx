@@ -1,14 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import { CanceledError } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkTimeoutMs } from "../../../services/writeOutcome";
 import { UserAccountsContractError } from "../services/userAccountsService";
 import {
   LocalReactivationResetRequiredError,
   reactivateGoogleAccount,
   reactivateLocalAccount,
 } from "./accountReactivationService";
-import type { ReactivationAccount } from "./types";
+import type { ReactivationAccount, ReadReactivationAccount } from "./types";
 import { useAccountReactivation } from "./useAccountReactivation";
 
 vi.mock("./accountReactivationService", async (importOriginal) => ({
@@ -30,10 +31,7 @@ const fixtureCredential = {
   temporaryCredential: "CREDENCIAL_FICTICIA_NAO_UTILIZAVEL",
   temporaryCredentialExpiresAtUtc: "2030-06-10T11:30:00Z",
 };
-function setup(
-  account = local,
-  read = vi.fn<() => Promise<ReactivationAccount | null>>(),
-) {
+function setup(account = local, read = vi.fn<ReadReactivationAccount>()) {
   return {
     ...renderHook(() => useAccountReactivation(account, read), {
       wrapper: ({ children }: { children: ReactNode }) => (
@@ -45,6 +43,7 @@ function setup(
 }
 describe("independent reactivation orchestration", () => {
   beforeEach(() => vi.resetAllMocks());
+  afterEach(() => vi.useRealTimers());
   it("requires a Local reason and clears the disclosed credential on close", async () => {
     vi.mocked(reactivateLocalAccount).mockResolvedValue(fixtureCredential);
     const { result } = setup();
@@ -109,7 +108,7 @@ describe("independent reactivation orchestration", () => {
     async (error) => {
       vi.mocked(reactivateLocalAccount).mockRejectedValue(error);
       const read = vi
-        .fn<() => Promise<ReactivationAccount | null>>()
+        .fn<ReadReactivationAccount>()
         .mockResolvedValueOnce({ ...local, active: true });
       const { result } = setup(local, read);
       act(() => result.current.changeReason("SuspeitaComprometimento"));
@@ -130,7 +129,7 @@ describe("independent reactivation orchestration", () => {
   it("does not treat absent, inactive or failed readback as rollback", async () => {
     vi.mocked(reactivateGoogleAccount).mockRejectedValue(new CanceledError());
     const read = vi
-      .fn<() => Promise<ReactivationAccount | null>>()
+      .fn<ReadReactivationAccount>()
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(google)
       .mockRejectedValueOnce(new Error("Fictitious read failure"));
@@ -150,9 +149,7 @@ describe("independent reactivation orchestration", () => {
     vi.mocked(reactivateGoogleAccount).mockRejectedValue(
       new LocalReactivationResetRequiredError(),
     );
-    const read = vi
-      .fn<() => Promise<ReactivationAccount | null>>()
-      .mockResolvedValue(local);
+    const read = vi.fn<ReadReactivationAccount>().mockResolvedValue(local);
     const { result } = setup(google, read);
     await act(() => result.current.confirm());
     await act(() => result.current.reconcile());
@@ -188,5 +185,22 @@ describe("independent reactivation orchestration", () => {
     await act(() => result.current.confirm());
     expect(result.current.phase).toBe("blocked");
     expect(reactivateLocalAccount).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a consultation that never answers and allows another", async () => {
+    vi.useFakeTimers();
+    vi.mocked(reactivateGoogleAccount).mockRejectedValue(
+      new CanceledError("fixture"),
+    );
+    const { result, read } = setup(google);
+    read.mockReturnValue(new Promise(() => {}));
+    await act(() => result.current.confirm());
+    act(() => void result.current.reconcile());
+    expect(result.current.phase).toBe("reading");
+    await act(() => vi.advanceTimersByTimeAsync(checkTimeoutMs));
+    expect(result.current.phase).toBe("reconcile");
+    expect(reactivateGoogleAccount).toHaveBeenCalledOnce();
+    // The reading asks this before each page.
+    expect(read.mock.lastCall?.[1]).toThrow();
   });
 });

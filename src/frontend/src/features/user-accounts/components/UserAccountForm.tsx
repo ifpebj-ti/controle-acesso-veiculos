@@ -16,6 +16,8 @@ import type { CreateUserAccountInput, UserAccountServerErrors } from "../types";
 interface UserAccountFormProps {
   busy: boolean;
   formError?: string | null;
+  /** After a long wait the button that had the focus may have lost it. */
+  formErrorTakesFocus?: boolean;
   onCancel: () => void;
   onFieldChange: (field: keyof UserAccountServerErrors) => void;
   onSubmit: (input: CreateUserAccountInput) => Promise<void>;
@@ -43,6 +45,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function UserAccountForm({
   busy,
   formError,
+  formErrorTakesFocus,
   onCancel,
   onFieldChange,
   onSubmit,
@@ -195,6 +198,7 @@ export function UserAccountForm({
 
         <ActionFeedback
           className="sm:col-span-2"
+          focusOnChange={formErrorTakesFocus}
           message={formError}
           tone="error"
         />

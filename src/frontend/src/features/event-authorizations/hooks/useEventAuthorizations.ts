@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useConfirmation } from "../../../components/ui/confirmationContext";
 import {
@@ -6,10 +7,18 @@ import {
   campusToday,
   parseCampusTime,
 } from "../../../lib/campusTime";
+import { plainText } from "../../../lib/plainText";
 import {
   describeApiError,
   getApiValidationErrors,
 } from "../../../services/api-errors";
+import { returnFocus } from "../../../lib/focus";
+import {
+  checkAfterWrite,
+  type EnsureWanted,
+  mayHaveBeenSaved,
+  withinCheckLimit,
+} from "../../../services/writeOutcome";
 import {
   cancelEventAuthorization,
   createEventAuthorization,
@@ -59,6 +68,70 @@ function hasValidPeriod(filters: EventAuthorizationFilters) {
   );
 }
 
+const halfPeriod = 183 * 24 * 60 * 60 * 1000;
+
+/**
+ * Any status, in the year around `startsAtUtc`. Undefined when it is not there.
+ * Another edit may have changed the name or the dates, so `name` is optional.
+ */
+async function findEvent(
+  ensureWanted: EnsureWanted,
+  startsAtUtc: string,
+  matches: (event: EventAuthorization) => boolean,
+  name = "",
+) {
+  const reference = Date.parse(startsAtUtc);
+  let found: EventAuthorization | undefined;
+  let lastPage = 1;
+  for (let page = 1; !found && page <= lastPage; page += 1) {
+    ensureWanted();
+    const result = await searchEventAuthorizations({
+      active: "all",
+      fromUtc: new Date(reference - halfPeriod).toISOString(),
+      name,
+      page,
+      pageSize: 100,
+      toUtc: new Date(reference + halfPeriod).toISOString(),
+    });
+    lastPage = result.totalPages;
+    found = result.items.find(matches);
+  }
+  return found;
+}
+
+/** The server may change the case and the order of what was typed. */
+function hasSameData(
+  event: EventAuthorization,
+  input: EventAuthorizationInput,
+) {
+  const describe = ({
+    area,
+    endsAtUtc,
+    name,
+    notes,
+    overnightAllowed,
+    parkingLocation,
+    responsible,
+    responsibleEmail,
+    responsiblePhone,
+    startsAtUtc,
+    vehicleRules,
+  }: EventAuthorization | EventAuthorizationInput) =>
+    JSON.stringify([
+      [area, name, notes, responsible, responsibleEmail].map(plainText),
+      [startsAtUtc, endsAtUtc].map((date) => Date.parse(date)),
+      overnightAllowed,
+      parkingLocation,
+      responsiblePhone,
+      vehicleRules
+        .map(({ plate, quantity, vehicleType }) =>
+          [plainText(plate), quantity, plainText(vehicleType)].join("|"),
+        )
+        .sort(),
+    ]);
+  return describe(event) === describe(input);
+}
+
 export function useEventAuthorizations() {
   const confirmAction = useConfirmation();
   const [firstFilters] = useState(initialFilters);
@@ -95,9 +168,11 @@ export function useEventAuthorizations() {
       setErrorMessage(null);
       if (clearNotice) setNotice(null);
       try {
-        const result = await searchEventAuthorizations(
-          asRequestFilters(filters),
-        );
+        const read = () => searchEventAuthorizations(asRequestFilters(filters));
+        // After a write, the buttons stay locked until this read ends.
+        const result = await (refreshFailureMessage
+          ? withinCheckLimit(read)
+          : read());
         if (requestId.current !== currentRequest) return false;
         setPage(result);
         setStatus("ready");
@@ -176,6 +251,67 @@ export function useEventAuthorizations() {
     setSelectedEvent(null);
   }
 
+  /** Nothing is sent again: only what a new consultation shows is told. */
+  async function checkSave(
+    input: EventAuthorizationInput,
+    opened: EventAuthorization | null,
+  ) {
+    // Absent, the event is undefined. Null means that nobody could tell.
+    const findOpened = async (
+      { id, startsAtUtc }: EventAuthorization,
+      ensureWanted: EnsureWanted,
+    ) => {
+      const isOpened = (event: EventAuthorization) => event.id === id;
+      const distance = Date.parse(input.startsAtUtc) - Date.parse(startsAtUtc);
+      // It is at the new date if it was saved, and at the old one if it was not.
+      return (
+        (await findEvent(ensureWanted, input.startsAtUtc, isOpened)) ??
+        (Math.abs(distance) < halfPeriod
+          ? undefined
+          : findEvent(ensureWanted, startsAtUtc, isOpened))
+      );
+    };
+    const found = await checkAfterWrite((ensureWanted) =>
+      opened
+        ? findOpened(opened, ensureWanted)
+        : findEvent(
+            ensureWanted,
+            input.startsAtUtc,
+            (event) => event.active && hasSameData(event, input),
+            input.name,
+          ),
+    );
+    const version = (event: EventAuthorization) =>
+      event.updatedAtUtc ?? event.createdAtUtc;
+    const changed =
+      Boolean(opened && found) && version(found!) !== version(opened!);
+
+    if (found && (!opened || (changed && hasSameData(found, input)))) {
+      setFormOpen(false);
+      setSelectedEvent(null);
+      const message = opened
+        ? `As alterações da autorização “${input.name}” estão salvas.`
+        : `A autorização “${input.name}” já está cadastrada. Não cadastre de novo.`;
+      if (await loadEvents(applied, false, message)) setNotice(message);
+      return;
+    }
+
+    const message = opened
+      ? found === null
+        ? "A alteração pode ter sido salva, mas não foi possível conferir. Verifique a rede antes de salvar de novo."
+        : !found
+          ? "Não foi possível localizar esta autorização. Feche o formulário e consulte o evento novamente."
+          : changed
+            ? "Esta autorização mudou depois que você abriu o formulário, e não é o que você digitou. Carregue a versão atual para conferir."
+            : "A alteração não foi salva. Confira os dados e salve de novo."
+      : found === null
+        ? "A autorização pode ter sido criada, mas não foi possível conferir. Verifique a rede e procure o evento na lista antes de criar de novo."
+        : "A autorização ainda não consta no sistema, mas pode demorar a aparecer. Espere um instante e procure o evento na lista antes de criar de novo.";
+    // About the whole event, so the message itself receives the focus.
+    setServerErrors({ [changed ? "version" : "event"]: message });
+    setFormError(message);
+  }
+
   async function saveEvent(input: EventAuthorizationInput) {
     if (!formOpen || pendingAction) return;
     const eventBeingEdited = selectedEvent;
@@ -206,6 +342,8 @@ export function useEventAuthorizations() {
       if (description.kind === "access-denied") {
         setStatus("denied");
         setErrorMessage(description.message);
+      } else if (mayHaveBeenSaved(description)) {
+        await checkSave(input, eventBeingEdited);
       } else {
         setServerErrors(validationErrors);
         setFormError(
@@ -224,26 +362,16 @@ export function useEventAuthorizations() {
   /** Replaces what was typed, so it only runs when the person asks for it. */
   async function reloadSelectedEvent() {
     if (!selectedEvent || pendingAction) return;
-    const reference = Date.parse(selectedEvent.startsAtUtc);
-    const halfPeriod = 183 * 24 * 60 * 60 * 1000;
     setPendingAction(`reload-${selectedEvent.id}`);
     setFormError(null);
     try {
-      // The other edit may have changed the name, the dates or the status.
-      let current: EventAuthorization | undefined;
-      let lastPage = 1;
-      for (let page = 1; !current && page <= lastPage; page += 1) {
-        const result = await searchEventAuthorizations({
-          active: "all",
-          fromUtc: new Date(reference - halfPeriod).toISOString(),
-          name: "",
-          page,
-          pageSize: 100,
-          toUtc: new Date(reference + halfPeriod).toISOString(),
-        });
-        lastPage = result.totalPages;
-        current = result.items.find((item) => item.id === selectedEvent.id);
-      }
+      const current = await withinCheckLimit((ensureWanted) =>
+        findEvent(
+          ensureWanted,
+          selectedEvent.startsAtUtc,
+          (item) => item.id === selectedEvent.id,
+        ),
+      );
       if (!current) {
         setFormError(
           "Não foi possível localizar a versão atual. Feche o formulário e consulte o evento novamente.",
@@ -265,8 +393,30 @@ export function useEventAuthorizations() {
     }
   }
 
+  async function checkCancellation(
+    { id, name, startsAtUtc }: EventAuthorization,
+    trigger: Element | null,
+  ) {
+    const found = await checkAfterWrite((ensureWanted) =>
+      findEvent(ensureWanted, startsAtUtc, (item) => item.id === id),
+    );
+    if (found && !found.active) {
+      const message = `A autorização “${name}” já está cancelada, por você ou por outra pessoa.`;
+      if (await loadEvents(applied, false, message)) setNotice(message);
+      return;
+    }
+    setErrorMessage(
+      found
+        ? `A autorização “${name}” continua ativa. Tente cancelar de novo.`
+        : `A autorização “${name}” pode ter sido cancelada, mas não foi possível conferir. Verifique a rede e consulte a lista antes de tentar de novo.`,
+    );
+    flushSync(() => setPendingAction(null));
+    returnFocus(trigger);
+  }
+
   async function cancelAuthorization(event: EventAuthorization) {
     if (pendingAction) return;
+    const trigger = document.activeElement;
     const confirmed = await confirmAction({
       confirmLabel: "Cancelar autorização",
       description: `A autorização “${event.name}” deixará de aceitar novas entradas. O histórico será preservado.`,
@@ -289,7 +439,9 @@ export function useEventAuthorizations() {
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === "access-denied") setStatus("denied");
-      setErrorMessage(description.message);
+      if (mayHaveBeenSaved(description))
+        await checkCancellation(event, trigger);
+      else setErrorMessage(description.message);
     } finally {
       setPendingAction(null);
     }

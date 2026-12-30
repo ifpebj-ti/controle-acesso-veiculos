@@ -405,8 +405,9 @@ describe("authentication flow", () => {
       });
       await keyboard.click(screen.getByRole("button", { name: "Sair" }));
       await screen.findByRole("heading", { name: "Bem-vindo(a)!" });
+      // The whole text, because an address also has fields that are null.
       expect(screen.getByLabelText("Intenção de retorno")).toHaveTextContent(
-        "null",
+        /^null$/,
       );
       await keyboard.click(
         screen.getByRole("button", { name: "Retorno Google fictício" }),

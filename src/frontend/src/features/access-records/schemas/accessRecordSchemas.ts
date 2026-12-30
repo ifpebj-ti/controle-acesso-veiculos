@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { parseCampusTime } from "../../../lib/campusTime";
+import { currentInstant } from "../../../services/serverTime";
 import {
   isValidVehiclePlate,
   vehiclePlateFormatError,
@@ -169,7 +170,7 @@ export const exceptionalClosureFormSchema = z
 
     if (values.observedExitAtLocal) {
       const observedAt = parseCampusTime(values.observedExitAtLocal);
-      if (Number.isNaN(observedAt) || observedAt > Date.now()) {
+      if (Number.isNaN(observedAt) || observedAt > currentInstant()) {
         context.addIssue({
           code: "custom",
           message: "Informe uma data e hora que já passaram.",

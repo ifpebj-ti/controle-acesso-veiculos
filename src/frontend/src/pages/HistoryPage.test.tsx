@@ -1128,17 +1128,16 @@ describe("HistoryPage", () => {
     const user = userEvent.setup();
     renderPage("SetorTransporte");
     await screen.findAllByText(record.plate);
-    await user.type(
-      screen.getByLabelText("Condutor"),
-      "Filtro fictício aplicado",
-    );
+    // Pasted: typing would draw the whole screen again at each letter.
+    await user.click(screen.getByLabelText("Condutor"));
+    await user.paste("Filtro fictício aplicado");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await waitFor(() => expect(searchAccessHistory).toHaveBeenCalledTimes(2));
     const applied = vi
       .mocked(countAccessHistoryByCategory)
       .mock.calls.at(-1)![0];
     await user.clear(screen.getByLabelText("Condutor"));
-    await user.type(screen.getByLabelText("Condutor"), "Rascunho não aplicado");
+    await user.paste("Rascunho não aplicado");
     const countBefore = vi.mocked(countAccessHistoryByCategory).mock.calls
       .length;
     await approveRequest(user);

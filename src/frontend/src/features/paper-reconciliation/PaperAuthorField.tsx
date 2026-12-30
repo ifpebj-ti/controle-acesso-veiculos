@@ -78,6 +78,19 @@ export function PaperAuthorField({
           value={value}
         />
       )}
+      {authors.status === "error" && (
+        <Button
+          className="mt-2"
+          onClick={() => {
+            // This button leaves the screen. The name can still be typed.
+            document.getElementById(inputId)?.focus();
+            authors.retry();
+          }}
+          variant="secondary"
+        >
+          Tentar de novo
+        </Button>
+      )}
       {other && authors.options.length > 0 && (
         <Button
           className="mt-2"

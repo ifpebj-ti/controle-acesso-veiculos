@@ -1,3 +1,7 @@
+import { AxiosError } from "axios";
+
+import { sessionRenewalTimeoutMs } from "../../../services/api";
+
 const refreshLockName = "controle-acesso-veiculos:session-refresh";
 const channelName = "controle-acesso-veiculos:session-events";
 
@@ -6,7 +10,12 @@ export type SessionEvent =
       occurredAtEpochMilliseconds: number;
       type: "human-activity";
     }
-  | { reason?: "inactivity"; type: "session-ended" };
+  | {
+      /** The person chose to leave, so nothing of the screen is kept. */
+      byChoice?: boolean;
+      reason?: "inactivity";
+      type: "session-ended";
+    };
 type SessionEventListener = (event: SessionEvent) => void;
 
 let channel: BroadcastChannel | null = null;
@@ -26,11 +35,27 @@ export async function runWithSessionRefreshLock<T>(
     throw new SessionCoordinationUnavailableError();
   }
 
-  return navigator.locks.request(
-    refreshLockName,
-    { mode: "exclusive" },
-    operation,
-  );
+  // A frozen tab may never release the lock. Only the wait for it is limited.
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), sessionRenewalTimeoutMs);
+  try {
+    return await navigator.locks.request(
+      refreshLockName,
+      { mode: "exclusive", signal: wait.signal },
+      () => {
+        clearTimeout(timer);
+        return operation();
+      },
+    );
+  } catch (error) {
+    if (!wait.signal.aborted) throw error;
+    throw new AxiosError(
+      "The session renewal waited too long for another tab.",
+      AxiosError.ECONNABORTED,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function broadcastHumanActivity(occurredAtEpochMilliseconds: number) {
@@ -41,9 +66,10 @@ export function broadcastHumanActivity(occurredAtEpochMilliseconds: number) {
   } satisfies SessionEvent);
 }
 
-export function broadcastSessionEnded(reason?: "inactivity") {
+export function broadcastSessionEnded(cause?: "inactivity" | "logout") {
   getSessionChannel()?.postMessage({
-    ...(reason ? { reason } : {}),
+    // Not a new reason: a tab with the previous version would ignore the end.
+    ...(cause === "logout" ? { byChoice: true } : cause && { reason: cause }),
     type: "session-ended",
   } satisfies SessionEvent);
 }

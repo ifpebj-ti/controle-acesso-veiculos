@@ -264,7 +264,9 @@ describe("FleetPage", () => {
     await user.click(screen.getByRole("button", { name: "Cadastrar veículo" }));
 
     expect(
-      await screen.findByText("Não foi possível consultar a frota."),
+      await screen.findByText(
+        "O veículo VEICULO 06 não consta entre os ativos. Confira os dados e cadastre de novo.",
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Veículo institucional cadastrado com sucesso."),
@@ -533,7 +535,7 @@ describe("FleetPage", () => {
 
   it.each([
     ["access-denied", 403, "Veículo restrito."],
-    ["unexpected", 503, "Falha na desativação."],
+    ["unexpected", 503, "O veículo DEM1A23 continua ativo. Tente de novo."],
   ] as const)(
     "does not repeat deactivation after a %s response",
     async (kind, status, message) => {

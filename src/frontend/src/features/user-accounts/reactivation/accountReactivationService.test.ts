@@ -9,6 +9,7 @@ import {
   reactivateLocalAccount,
   reactivationFailure,
 } from "./accountReactivationService";
+import { unsentRequest } from "../../../test/unsentRequest";
 
 vi.mock("../../../services/api", () => ({ api: { post: vi.fn() } }));
 const fixtureCredential = {
@@ -134,6 +135,10 @@ describe("candidate #668 reactivation contract", () => {
       reasonError: "Motivo fictício inválido.",
     });
     expect(reactivationFailure(httpError(429)).kind).toBe("retryable");
+    expect(reactivationFailure(unsentRequest())).toMatchObject({
+      kind: "retryable",
+      message: expect.stringContaining("o pedido não foi feito"),
+    });
     for (const status of [401, 403, 404])
       expect(reactivationFailure(httpError(status)).kind).toBe("blocked");
     for (const error of [

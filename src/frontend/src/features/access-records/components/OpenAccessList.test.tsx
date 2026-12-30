@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -54,6 +54,21 @@ describe("OpenAccessList", () => {
       expect(within(screen.getByTestId(layout)).getAllByText(/^Prazo/)).toEqual(
         [expect.objectContaining({ textContent: text })],
       );
+  });
+
+  it("counts the time that passed while the device slept", () => {
+    vi.useFakeTimers({ now });
+    try {
+      renderList([records[0]], now);
+      const cards = within(screen.getByTestId("open-access-cards"));
+      expect(cards.getByText("20 min")).toBeInTheDocument();
+      // The parent still has the time of before the sleep.
+      vi.setSystemTime(now + 10 * 60_000);
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(cards.getByText("30 min")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a long list in parts and moves the focus to the first new record", async () => {

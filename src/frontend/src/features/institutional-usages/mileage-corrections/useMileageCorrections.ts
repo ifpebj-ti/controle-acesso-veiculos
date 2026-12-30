@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { withinCheckLimit } from "../../../services/writeOutcome";
 import type { InstitutionalVehicleUsage } from "../types";
 import { readMileageFailure } from "./mileageErrors";
 import {
@@ -107,6 +108,11 @@ export function useMileageCorrections(enabled: boolean, canReview: boolean) {
 
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
+  function retryPending() {
+    setPendingStatus("loading");
+    refresh();
+  }
+
   function store(usageId: number, intent: MileageIntent | null) {
     const next = { ...intentsRef.current };
     if (intent) next[usageId] = intent;
@@ -167,7 +173,9 @@ export function useMileageCorrections(enabled: boolean, canReview: boolean) {
     try {
       const received =
         intent.phase === "uncertain"
-          ? await findOwnMileageCorrection(payload.requestKey)
+          ? await withinCheckLimit(() =>
+              findOwnMileageCorrection(payload.requestKey),
+            )
           : null;
       const request =
         received ?? (await submitMileageCorrection(usageId, payload));
@@ -212,6 +220,7 @@ export function useMileageCorrections(enabled: boolean, canReview: boolean) {
     pending,
     pendingStatus,
     refresh,
+    retryPending,
     revision,
     submit,
     underReview,

@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useConfirmation } from "../../../components/ui/confirmationContext";
+import { startSessionEpoch } from "../../../services/sessionEpoch";
+import { checkTimeoutMs } from "../../../services/writeOutcome";
 import {
   cancelEventAuthorization,
   createEventAuthorization,
@@ -336,11 +338,12 @@ describe("useEventAuthorizations outcomes", () => {
   });
 
   it.each([
-    [403, "denied"],
-    [503, "ready"],
+    [403, "denied", 1],
+    // The second search finds out whether the cancellation happened.
+    [503, "ready", 2],
   ] as const)(
     "reports an unsuccessful cancellation with HTTP %s without repeating it",
-    async (code, status) => {
+    async (code, status, searches) => {
       const { result } = await setup();
       vi.mocked(cancelEventAuthorization).mockRejectedValueOnce(
         errorFrom(code),
@@ -356,7 +359,168 @@ describe("useEventAuthorizations outcomes", () => {
       expect(cancelEventAuthorization).toHaveBeenCalledExactlyOnceWith(
         event.id,
       );
-      expect(searchEventAuthorizations).toHaveBeenCalledOnce();
+      expect(searchEventAuthorizations).toHaveBeenCalledTimes(searches);
     },
   );
+
+  const changedEvent = { ...event, updatedAtUtc: "2026-12-09T14:00:00.000Z" };
+  const absent = { ...page, items: [], totalCount: 0 };
+  const unknown = errorFrom(503);
+
+  it.each([
+    ["created", null, page, "já está cadastrada", false],
+    [
+      "absent",
+      null,
+      absent,
+      "ainda não consta no sistema, mas pode demorar",
+      true,
+    ],
+    ["unknown", null, unknown, "não foi possível conferir", true],
+    [
+      "edited",
+      event,
+      { ...page, items: [changedEvent] },
+      "estão salvas",
+      false,
+    ],
+    ["not edited", event, page, "não foi salva", true],
+    [
+      "edited by others",
+      event,
+      { ...page, items: [{ ...changedEvent, area: "Outra área" }] },
+      "Carregue a versão atual",
+      true,
+    ],
+    ["unknown edition", event, unknown, "não foi possível conferir", true],
+  ])(
+    "consults once instead of sending again (%s)",
+    async (_case, opened, answer, message, formOpen) => {
+      const { result } = await setup();
+      const write = opened
+        ? updateEventAuthorization
+        : createEventAuthorization;
+      vi.mocked(write).mockRejectedValueOnce(errorFrom(504));
+      if ("items" in answer)
+        vi.mocked(searchEventAuthorizations).mockResolvedValue(answer);
+      else vi.mocked(searchEventAuthorizations).mockRejectedValue(answer);
+      act(() => result.current.openForm(opened));
+      await act(async () => result.current.saveEvent(input));
+
+      expect(write).toHaveBeenCalledOnce();
+      expect(result.current).toMatchObject({ formOpen, pendingAction: null });
+      expect(
+        formOpen ? result.current.formError : result.current.notice,
+      ).toContain(message);
+    },
+  );
+
+  it("finds out that the cancellation without an answer happened", async () => {
+    const { result } = await setup();
+    vi.mocked(cancelEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    vi.mocked(searchEventAuthorizations).mockResolvedValue({
+      ...page,
+      items: [{ ...event, active: false }],
+    });
+    await act(async () => result.current.cancelAuthorization(event));
+    expect(result.current.notice).toContain("já está cancelada");
+    expect(result.current.errorMessage).toBeNull();
+    expect(cancelEventAuthorization).toHaveBeenCalledOnce();
+  });
+
+  /** Runs `action` and lets the limit pass before `late` is answered. */
+  async function waitInVain(action: () => Promise<void>) {
+    const late = pendingPage();
+    vi.mocked(searchEventAuthorizations).mockReturnValueOnce(late.promise);
+    vi.useFakeTimers();
+    try {
+      let done!: Promise<void>;
+      act(() => {
+        done = action();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(checkTimeoutMs));
+      await act(() => vi.runOnlyPendingTimersAsync());
+      return { done, late };
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("releases the buttons when the list after a saved edit never answers", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm(event));
+    await waitInVain(() => result.current.saveEvent(input));
+    expect(result.current).toMatchObject({
+      pendingAction: null,
+      status: "error",
+    });
+    expect(result.current.errorMessage).toContain("não repita a alteração");
+  });
+
+  it("releases the form when the current version never arrives", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm(event));
+    await waitInVain(() => result.current.reloadSelectedEvent());
+    expect(result.current).toMatchObject({
+      formOpen: true,
+      pendingAction: null,
+    });
+    expect(result.current.formError).toContain("Não foi possível conectar");
+  });
+
+  const firstOfMany = { ...absent, totalPages: 3 };
+
+  it("asks for no other page after the limit of the consultation", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm());
+    vi.mocked(createEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    const { late } = await waitInVain(() => result.current.saveEvent(input));
+    expect(result.current.formError).toContain("não foi possível conferir");
+    await act(async () => late.resolve(firstOfMany));
+    // The list of the page and the first page of the consultation.
+    expect(searchEventAuthorizations).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for no other page in the session of who signed in meanwhile", async () => {
+    const { result } = await setup();
+    act(() => result.current.openForm());
+    vi.mocked(createEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    const first = pendingPage();
+    vi.mocked(searchEventAuthorizations).mockReturnValueOnce(first.promise);
+    let saving!: Promise<void>;
+    await act(async () => {
+      saving = result.current.saveEvent(input);
+    });
+    startSessionEpoch();
+    await act(async () => {
+      first.resolve(firstOfMany);
+      await saving;
+    });
+    expect(searchEventAuthorizations).toHaveBeenCalledTimes(2);
+  });
+
+  it("finds an event that was moved to a far date", async () => {
+    const { result } = await setup();
+    const moved = {
+      ...input,
+      endsAtUtc: "2027-12-10T18:00:00.000Z",
+      startsAtUtc: "2027-12-10T12:00:00.000Z",
+    };
+    vi.mocked(updateEventAuthorization).mockRejectedValueOnce(errorFrom(504));
+    vi.mocked(searchEventAuthorizations).mockImplementation(
+      async ({ fromUtc, toUtc }) =>
+        fromUtc! < moved.startsAtUtc && moved.startsAtUtc < toUtc!
+          ? {
+              ...page,
+              items: [
+                { ...changedEvent, ...moved, vehicleRules: event.vehicleRules },
+              ],
+            }
+          : absent,
+    );
+    act(() => result.current.openForm(event));
+    await act(async () => result.current.saveEvent(moved));
+    expect(result.current.formOpen).toBe(false);
+    expect(result.current.notice).toContain("estão salvas");
+  });
 });
